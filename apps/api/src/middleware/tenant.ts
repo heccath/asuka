@@ -20,6 +20,14 @@ export function tenantMiddleware(pool: Pool) {
         await client.query('SELECT app_set_current_tenant($1)', [tenantId]);
       }
 
+      // Scopage par structure (migration 0005) : dérivé du jeton (claim sid),
+      // jamais du client. Sans sid (compte plateforme / dev), le filtre
+      // structure reste inactif (repli tenant seul).
+      const structureId = req.auth?.sid ?? null;
+      if (structureId) {
+        await client.query('SELECT app_set_current_structure($1)', [structureId]);
+      }
+
       // Les handlers tournent dans le contexte ALS (même connexion) ;
       // on attend la fin de la réponse pour décider COMMIT / ROLLBACK.
       await requestContext.run(

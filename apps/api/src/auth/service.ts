@@ -33,6 +33,7 @@ export const MAX_FAILED_ATTEMPTS = 5;
 export interface AuthUser {
   id: string;
   tenantId: string | null;
+  structureId: string | null;
   level: string;
   email: string | null;
   phone: string | null;
@@ -46,6 +47,7 @@ export interface AuthUser {
 interface UserRow {
   id: string;
   tenant_id: string | null;
+  structure_id: string | null;
   level: string;
   email: string | null;
   phone: string | null;
@@ -63,6 +65,7 @@ async function findUser(identifier: string): Promise<AuthUser | null> {
   return {
     id: r.id,
     tenantId: r.tenant_id,
+    structureId: r.structure_id,
     level: r.level,
     email: r.email,
     phone: r.phone,
@@ -119,6 +122,7 @@ export type LoginResult =
       user: {
         id: string;
         tenantId: string | null;
+        structureId: string | null;
         email: string | null;
         phone: string | null;
         level: string;
@@ -137,6 +141,7 @@ async function issueTokens(
   const token = await signAccessToken({
     userId: user.id,
     tenantId: user.tenantId,
+    structureId: user.structureId,
     level: user.level,
     jti: session.jti,
   });
@@ -148,6 +153,7 @@ async function issueTokens(
     user: {
       id: user.id,
       tenantId: user.tenantId,
+      structureId: user.structureId,
       email: user.email,
       phone: user.phone,
       level: user.level,
