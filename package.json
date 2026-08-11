@@ -1,0 +1,48 @@
+{
+  "name": "asuka",
+  "version": "1.1.4",
+  "private": true,
+  "packageManager": "yarn@4.13.0",
+  "scripts": {
+    "build": "turbo build",
+    "dev": "turbo dev --filter='./apps/*'",
+    "lint": "turbo lint",
+    "lint:fix": "turbo lint:fix",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md}\"",
+    "test": "turbo test",
+    "test:coverage": "turbo test:coverage",
+    "typecheck": "turbo typecheck",
+    "clean": "turbo clean && rm -rf node_modules",
+    "nexu:version": "cat \"$PNPM_SCRIPT_SRC_DIR/.nexu-version\" 2>/dev/null || cat .nexu-version",
+    "docker:dev": "docker-compose -f docker/docker-compose.dev.yml up",
+    "docker:build": "docker-compose -f docker/docker-compose.prod.yml build",
+    "docker:prod": "docker-compose -f docker/docker-compose.prod.yml up -d",
+    "generate:app": "node scripts/generate-app.mjs",
+    "audit": "node scripts/audit.mjs",
+    "audit:security": "node scripts/audit.mjs --security",
+    "audit:quality": "node scripts/audit.mjs --quality",
+    "audit:fix": "node scripts/audit.mjs --quality --fix"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^20.3.1",
+    "@commitlint/config-conventional": "^20.3.1",
+    "@typescript-eslint/eslint-plugin": "^7.0.0",
+    "@typescript-eslint/parser": "^7.0.0",
+    "@vitest/coverage-v8": "^2.0.0",
+    "@vitest/ui": "^2.0.0",
+    "eslint": "^8.57.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-import": "^2.29.0",
+    "eslint-plugin-unused-imports": "^4.3.0",
+    "prettier": "^3.8.0",
+    "prettier-plugin-tailwindcss": "^0.7.2",
+    "turbo": "^2.7.5",
+    "typescript": "^5.4.0",
+    "vitest": "^2.0.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
+}

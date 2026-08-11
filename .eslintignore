@@ -1,0 +1,16 @@
+# Config files (not part of TypeScript project)
+.eslintrc.js
+commitlint.config.js
+*.config.js
+*.config.mjs
+*.config.ts
+packages/config/**
+
+# Scripts (JavaScript, not TypeScript)
+scripts/**
+
+# Build outputs
+node_modules
+dist
+.next
+coverage

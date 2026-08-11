@@ -1,0 +1,6 @@
+# Main docker-compose - includes all apps
+# Each app has its own docker-compose.yml in apps/<app-name>/
+# Run: pnpm generate:app <name> <port> to add a new app
+
+include:
+  - path: ../apps/test-app/docker-compose.yml
