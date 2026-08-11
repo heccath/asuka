@@ -1,0 +1,94 @@
+// Jetons d'accès (bearer style OAuth2 — ADR-002/003) signés HS256 (jose, ESM).
+// Le tenant est dérivé du jeton à chaque requête (ADR-003), jamais du corps.
+// Chaque jeton porte un jti (user_sessions.token_jti) : la révocation à
+// distance (security.md §2) se fait en posant revoked_at sur la session.
+import { randomUUID } from 'node:crypto';
+
+import { jwtVerify, SignJWT } from 'jose';
+
+import { pool } from '../db/client.js';
+
+export const ACCESS_TOKEN_TTL_SECONDS = 8 * 60 * 60; // 8 h
+
+// Garde-fou : la clé de signature ne doit JAMAIS être celle de dev en production.
+if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET est obligatoire en production.');
+}
+const secret = new TextEncoder().encode(process.env.JWT_SECRET ?? 'dev-secret-change-me');
+
+export interface AccessTokenPayload {
+  sub: string; // user id
+  tid: string | null; // tenant id (null = compte plateforme)
+  lvl: string; // user level (user_level)
+  jti: string; // id de session (user_sessions.token_jti)
+}
+
+export async function createSession(
+  userId: string,
+  ip: string | null,
+  userAgent: string | null
+): Promise<{ jti: string; expiresAt: Date }> {
+  const jti = randomUUID();
+  const expiresAt = new Date(Date.now() + ACCESS_TOKEN_TTL_SECONDS * 1000);
+  await pool.query(
+    `INSERT INTO user_sessions (user_id, token_jti, ip, user_agent, expires_at)
+     VALUES ($1::uuid, $2, $3, $4, $5)`,
+    [userId, jti, ip, userAgent, expiresAt]
+  );
+  return { jti, expiresAt };
+}
+
+export async function signAccessToken(payload: {
+  userId: string;
+  tenantId: string | null;
+  level: string;
+  jti: string;
+}): Promise<string> {
+  return new SignJWT({ tid: payload.tenantId, lvl: payload.level })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setSubject(payload.userId)
+    .setJti(payload.jti)
+    .setIssuedAt()
+    .setExpirationTime(new Date(Date.now() + ACCESS_TOKEN_TTL_SECONDS * 1000))
+    .sign(secret);
+}
+
+export async function verifyAccessToken(token: string): Promise<AccessTokenPayload | null> {
+  try {
+    const { payload } = await jwtVerify(token, secret);
+    if (typeof payload.sub !== 'string' || typeof payload.jti !== 'string') {
+      return null;
+    }
+    return {
+      sub: payload.sub,
+      tid: typeof payload.tid === 'string' ? payload.tid : null,
+      lvl: typeof payload.lvl === 'string' ? payload.lvl : '',
+      jti: payload.jti,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** La session du jeton est-elle encore active (non révoquée, non expirée) ? */
+export async function sessionIsValid(jti: string): Promise<boolean> {
+  const res = await pool.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM user_sessions
+     WHERE token_jti = $1 AND revoked_at IS NULL AND expires_at > now()`,
+    [jti]
+  );
+  return res.rows[0].n > 0;
+}
+
+/** Révoque une session (logout, ou désactivation d'utilisateur — US-P-12). */
+export async function revokeSession(jti: string): Promise<void> {
+  await pool.query(`UPDATE user_sessions SET revoked_at = now() WHERE token_jti = $1`, [jti]);
+}
+
+/** Révoque toutes les sessions d'un utilisateur (déconnexion globale — §2).
+ *  Utilisé à la désactivation d'un compte (US-P-12). */
+export async function revokeAllUserSessions(userId: string): Promise<void> {
+  await pool.query(`UPDATE user_sessions SET revoked_at = now() WHERE user_id = $1::uuid`, [
+    userId,
+  ]);
+}

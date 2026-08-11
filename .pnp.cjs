@@ -1006,10 +1006,13 @@ const RAW_RUNTIME_STATE =
           ["@types/cors", "npm:2.8.19"],\
           ["@types/express", "npm:5.0.6"],\
           ["@types/pg", "npm:8.21.0"],\
+          ["bcryptjs", "npm:3.0.3"],\
           ["cors", "npm:2.8.6"],\
           ["drizzle-orm", "virtual:aae5e17831ef40175d529ce529ce18570f1a0561be252f6230ebd7ee34053de9c353c49097958f651a070eba2e77c4a84a93cb4dcad73f1cdcba45363107628c#npm:0.45.2"],\
           ["express", "npm:5.2.1"],\
+          ["express-rate-limit", "virtual:aae5e17831ef40175d529ce529ce18570f1a0561be252f6230ebd7ee34053de9c353c49097958f651a070eba2e77c4a84a93cb4dcad73f1cdcba45363107628c#npm:8.6.2"],\
           ["helmet", "npm:8.3.0"],\
+          ["jose", "npm:6.2.8"],\
           ["pg", "virtual:aae5e17831ef40175d529ce529ce18570f1a0561be252f6230ebd7ee34053de9c353c49097958f651a070eba2e77c4a84a93cb4dcad73f1cdcba45363107628c#npm:8.23.0"],\
           ["tsx", "npm:4.23.12"],\
           ["typescript", "patch:typescript@npm%3A5.9.3#optional!builtin<compat/typescript>::version=5.9.3&hash=5786d5"],\
@@ -2172,6 +2175,15 @@ const RAW_RUNTIME_STATE =
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/balanced-match-npm-4.0.4-fd666b3c7f-10c0.zip/node_modules/balanced-match/",\
         "packageDependencies": [\
           ["balanced-match", "npm:4.0.4"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["bcryptjs", [\
+      ["npm:3.0.3", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/bcryptjs-npm-3.0.3-834b97d2ce-10c0.zip/node_modules/bcryptjs/",\
+        "packageDependencies": [\
+          ["bcryptjs", "npm:3.0.3"]\
         ],\
         "linkType": "HARD"\
       }]\
@@ -3491,6 +3503,30 @@ const RAW_RUNTIME_STATE =
         "linkType": "HARD"\
       }]\
     ]],\
+    ["express-rate-limit", [\
+      ["npm:8.6.2", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/express-rate-limit-npm-8.6.2-d544bae950-10c0.zip/node_modules/express-rate-limit/",\
+        "packageDependencies": [\
+          ["express-rate-limit", "npm:8.6.2"]\
+        ],\
+        "linkType": "SOFT"\
+      }],\
+      ["virtual:aae5e17831ef40175d529ce529ce18570f1a0561be252f6230ebd7ee34053de9c353c49097958f651a070eba2e77c4a84a93cb4dcad73f1cdcba45363107628c#npm:8.6.2", {\
+        "packageLocation": "./.yarn/__virtual__/express-rate-limit-virtual-7db6553609/5/C:/Users/elano/AppData/Local/Yarn/Berry/cache/express-rate-limit-npm-8.6.2-d544bae950-10c0.zip/node_modules/express-rate-limit/",\
+        "packageDependencies": [\
+          ["@types/express", "npm:5.0.6"],\
+          ["debug", "virtual:1ff4b5f90832ba0a9c93ba1223af226e44ba70c1126a3740d93562b97bc36544e896a5e95908196f7458713e6a6089a34bfc67362fc6df7fa093bd06c878be47#npm:4.4.3"],\
+          ["express", "npm:5.2.1"],\
+          ["express-rate-limit", "virtual:aae5e17831ef40175d529ce529ce18570f1a0561be252f6230ebd7ee34053de9c353c49097958f651a070eba2e77c4a84a93cb4dcad73f1cdcba45363107628c#npm:8.6.2"],\
+          ["ip-address", "npm:10.5.0"]\
+        ],\
+        "packagePeers": [\
+          "@types/express",\
+          "express"\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
     ["fast-deep-equal", [\
       ["npm:3.1.3", {\
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/fast-deep-equal-npm-3.1.3-790edcfcf5-10c0.zip/node_modules/fast-deep-equal/",\
@@ -4124,6 +4160,15 @@ const RAW_RUNTIME_STATE =
         "linkType": "HARD"\
       }]\
     ]],\
+    ["ip-address", [\
+      ["npm:10.5.0", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/ip-address-npm-10.5.0-1dc99d14eb-10c0.zip/node_modules/ip-address/",\
+        "packageDependencies": [\
+          ["ip-address", "npm:10.5.0"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
     ["ipaddr.js", [\
       ["npm:1.9.1", {\
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/ipaddr.js-npm-1.9.1-19ae7878b4-10c0.zip/node_modules/ipaddr.js/",\
@@ -4547,6 +4592,15 @@ const RAW_RUNTIME_STATE =
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/jiti-npm-2.6.1-597ab7fb84-10c0.zip/node_modules/jiti/",\
         "packageDependencies": [\
           ["jiti", "npm:2.6.1"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["jose", [\
+      ["npm:6.2.8", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/jose-npm-6.2.8-b1eb860a41-10c0.zip/node_modules/jose/",\
+        "packageDependencies": [\
+          ["jose", "npm:6.2.8"]\
         ],\
         "linkType": "HARD"\
       }]\

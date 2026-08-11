@@ -1,0 +1,104 @@
+# CI — asuka (SP1-T2, deployment.md §5)
+# À chaque Pull Request (dev/main) : gates bloquants.
+#   quality        : yarn lint → typecheck → build
+#   db-integration : base PostgreSQL 16 jetable → migrate + seeds → tests
+#                    d'intégration (@repo/api : RLS multi-tenant + auth).
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Qualité (lint, typecheck, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: yarn
+
+      - name: Activer Corepack (Yarn 4)
+        run: corepack enable
+
+      - name: Installer les dépendances (PnP, immutable)
+        run: yarn install --immutable
+
+      - name: Lint
+        run: yarn lint
+
+      - name: Typecheck
+        run: yarn typecheck
+
+      - name: Build
+        run: yarn build
+
+  db-integration:
+    name: Intégration (base PostgreSQL jetable)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      # La base de test est recréée à chaque exécution (migrate + seeds idempotents) :
+      # c'est aussi la validation DDL en continu (test-strategy.md §4).
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/asuka
+      APP_DATABASE_URL: postgres://asuka_app:asuka_dev_app@localhost:5432/asuka
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: yarn
+
+      - name: Activer Corepack (Yarn 4)
+        run: corepack enable
+
+      - name: Installer les dépendances (PnP, immutable)
+        run: yarn install --immutable
+
+      - name: Créer la base de test
+        working-directory: packages/database
+        run: |
+          yarn node -e "const{Client}=require('pg');(async()=>{const c=new Client({connectionString:'postgres://postgres:postgres@localhost:5432/postgres'});await c.connect();await c.query('CREATE DATABASE asuka');await c.end()})().catch(e=>{if(e.code!=='42P04')throw e})"
+
+      - name: Migrations (DDL + RLS)
+        run: yarn workspace @repo/database migrate
+
+      - name: Seeds (SYSCOHADA, référence, RBAC)
+        run: yarn workspace @repo/database seed
+
+      - name: Vérifier l'isolation multi-tenant en base
+        run: |
+          cd packages/database
+          yarn node -e "const{Client}=require('pg');(async()=>{const a=new Client({connectionString:'postgres://asuka_app:asuka_dev_app@localhost:5432/asuka'});await a.connect();const r=await a.query(\"SELECT count(*)::int AS n FROM tenants\");console.log('asuka_app sans tenant → tenants:',r.rows[0].n,'(attendu 0)');if(r.rows[0].n!==0)process.exit(1);await a.end()})()"
+
+      - name: Tests d'intégration (RLS + auth)
+        run: yarn workspace @repo/api test
+
+      - name: Smoke API (login + requête scopée)
+        run: |
+          cd apps/api
+          (DATABASE_URL=$APP_DATABASE_URL yarn tsx src/index.ts > /tmp/api-ci.log 2>&1 &)
+          sleep 4
+          curl -sf http://localhost:4000/health >/dev/null && echo 'health OK'
+          curl -sf http://localhost:4000/api/v1/health/db >/dev/null && echo 'health/db OK'
+          pkill -f 'tsx src/index.ts' || true

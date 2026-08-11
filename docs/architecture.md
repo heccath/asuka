@@ -36,7 +36,8 @@ asuka/
 │   └── docker-compose.prod.yml  # Environnement de production
 ├── docs/                        # Documentation du projet
 ├── .github/
-│   └── dependabot.yml           # Mises à jour de dépendances automatiques
+│   ├── dependabot.yml           # Mises à jour de dépendances automatiques
+│   └── workflows/ci.yml         # ✅ CI sur PR (SP1-T2) : lint/typecheck/build + base jetable
 ├── package.json                 # Scripts + workspaces (yarn)
 ├── turbo.json                   # Tâches orchestrées
 ├── tsconfig.json                # TypeScript strict (base)
@@ -53,8 +54,8 @@ asuka/
 - **Workspaces** : `apps/*` et `packages/*` (déclarés dans `package.json`).
 - **PnP (Plug'n'Play)** : pas de `node_modules` classique — le cache se trouve dans
   `.yarn/cache/` et la résolution dans `.pnp.cjs` / `.pnp.loader.mjs`.
-- **Fichiers importants** : `yarn.lock` (à committer), `.pnp.cjs` (à committer),
-  `.yarn/install-state.gz` (ne pas committer).
+- **Fichiers importants** : `yarn.lock`, `.pnp.cjs` et `.yarn/install-state.gz`
+  (committés — la CI utilise `yarn install --immutable`).
 
 ```bash
 # Depuis la racine du projet
@@ -245,8 +246,14 @@ yarn docker:prod    # docker-compose -f docker/docker-compose.prod.yml up -d
 
 - **`.github/dependabot.yml`** : mises à jour hebdomadaires (npm + GitHub Actions),
   groupées par domaine (typescript, eslint, testing, build), avec préfixe `chore(deps)`.
-- **Workflows GitHub Actions** : à mettre en place (lint, typecheck, test, build,
-  déploiement Vercel) — voir [deployment.md](deployment.md).
+- **`.github/workflows/ci.yml`** (✅ sprint 1 — SP1-T2) : sur chaque Pull Request
+  (dev/main), deux jobs bloquants :
+  - `quality` : `yarn lint` → `yarn typecheck` → `yarn build` ;
+  - `db-integration` : base **PostgreSQL 16 jetable** (service container) →
+    `migrate` + `seed` → tests d'intégration (`@repo/api` : RLS multi-tenant + auth)
+    — c'est la validation DDL en continu ([test-strategy.md](test-strategy.md) §4).
+- **`deploy.yml`** (push dev/main) : à ajouter quand le déploiement (Vercel web / Docker
+  API) sera prêt — voir [deployment.md](deployment.md) §5.
 
 ## 9. Patterns de code
 

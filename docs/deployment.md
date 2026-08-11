@@ -109,35 +109,21 @@ node scripts/deploy.mjs production # + push vers le registre
 > Les secrets ne doivent **jamais** être commités. Utiliser les variables d'env du
 > dashboard Vercel et les fichiers `.env` non commités côté serveur.
 
-## 5. Intégration continue (à mettre en place)
+## 5. Intégration continue
 
-Le dépôt ne contient pour l'instant que **Dependabot** (mises à jour de dépendances).
-Workflows GitHub Actions recommandés (à ajouter dans `.github/workflows/`) :
+**✅ En place (sprint 1, SP1-T2)** : `.github/workflows/ci.yml` — deux jobs bloquants
+sur chaque Pull Request (dev/main) :
 
-| Workflow     | Déclencheur           | Actions                                                  |
-| ------------ | --------------------- | -------------------------------------------------------- |
-| `ci.yml`     | Pull Request          | `yarn install` → `lint` → `typecheck` → `test` → `build` |
-| `deploy.yml` | Push sur `dev`/`main` | Build + déploiement Vercel (web) et/ou Docker (API)      |
+| Job              | Actions                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `quality`        | `yarn install --immutable` → `lint` → `typecheck` → `build`                                                                          |
+| `db-integration` | base **PostgreSQL 16 jetable** (service container) → `migrate` + `seed` → tests d'intégration (`@repo/api` : RLS + auth) → smoke API |
 
-```yaml
-# .github/workflows/ci.yml (exemple)
-name: CI
-on:
-  pull_request:
-jobs:
-  ci:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - run: corepack enable
-      - run: yarn install
-      - run: yarn lint
-      - run: yarn typecheck
-      - run: yarn test
-```
+La base de test est **recréée à chaque exécution** (migrations + seeds idempotents) :
+c'est aussi la validation du DDL en continu (voir [test-strategy.md](test-strategy.md) §4).
+
+**À ajouter quand le déploiement sera prêt** : `deploy.yml` (push sur `dev`/`main`)
+→ build + déploiement Vercel (web) et/ou Docker (API).
 
 ## 6. Checklist de mise en production
 

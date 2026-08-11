@@ -1,8 +1,7 @@
 // Middleware multi-tenant (SP1-T5, ADR-003) :
 //  - une transaction par requête (les requêtes Drizzle de la route y restent) ;
-//  - app.tenant_id posé depuis le header X-Tenant-Id.
-//    ⚠️ TRANSITOIRE : à remplacer par le tenant dérivé du jeton (SP1-T3) —
-//    aujourd'hui, tout client peut fournir n'importe quel X-Tenant-Id.
+//  - app.tenant_id dérivé du jeton d'accès (req.auth.tid — SP1-T3, ADR-003) ;
+//    repli DEV : header X-Tenant-Id (supprimé quand l'auth couvre tout).
 //  - COMMIT si la réponse < 400 (ou res.locals.commit === true — ex. un 409/422
 //    métier renvoyé après des écritures légitimes), ROLLBACK sinon.
 import type { NextFunction, Request, Response } from 'express';
@@ -16,7 +15,7 @@ export function tenantMiddleware(pool: Pool) {
     try {
       await client.query('BEGIN');
 
-      const tenantId = req.header('x-tenant-id');
+      const tenantId = req.auth?.tid ?? req.header('x-tenant-id');
       if (tenantId) {
         await client.query('SELECT app_set_current_tenant($1)', [tenantId]);
       }
