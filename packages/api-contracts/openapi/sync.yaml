@@ -1,0 +1,266 @@
+openapi: 3.0.3
+info:
+  title: asuka — API de synchronisation hors-ligne
+  version: 1.0.0
+  description: |
+    Protocole de synchronisation (ADR-002, offline-sync.md §9) entre les
+    applications de terrain (mobile agent, desktop opérateur) et le serveur.
+    Idempotence par client_uuid — jamais de double débit.
+    Versionné sous /api/v1/sync/*.
+servers:
+  - url: https://api.example.com/api/v1
+    description: Production
+  - url: http://localhost:4000/api/v1
+    description: Dev / mock (packages/api-contracts/mock/mock-sync.mjs)
+tags:
+  - name: sync
+    description: Synchronisation hors-ligne
+security:
+  - bearerAuth: []
+    deviceCert: []
+    payloadSignature: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    deviceCert:
+      type: apiKey
+      in: header
+      name: X-Device-Id
+      description: Certificat d'appareil (device_id)
+    payloadSignature:
+      type: apiKey
+      in: header
+      name: X-Payload-Signature
+      description: HMAC du corps signé avec la clé de l'appareil (sécurité §4)
+  headers:
+    X-Request-Id:
+      schema: { type: string }
+      description: Corrélateur (réponse)
+  schemas:
+    Error:
+      type: object
+      required: [code, message, request_id]
+      properties:
+        code: { type: string, example: "SYNC_VALIDATION_ERROR" }
+        message: { type: string }
+        request_id: { type: string }
+        details:
+          type: array
+          items: { type: object }
+    SyncOperation:
+      type: object
+      required: [client_uuid, entity_type, payload, emitted_at]
+      properties:
+        client_uuid:
+          type: string
+          format: uuid
+          description: UUID v4 généré sur l'appareil — idempotence (§6)
+        entity_type:
+          type: string
+          enum: [repayment, savings_txn, prospect, collection_action, cash_op]
+        payload:
+          type: object
+          description: |
+            Données de l'opération. Montants en entier représentatif
+            (pas de float). Conserve emitted_at pour le calcul des retards.
+        emitted_at:
+          type: string
+          format: date-time
+    SyncBatch:
+      type: object
+      required: [device_id, operations]
+      properties:
+        device_id: { type: string, description: Certificat d'appareil }
+        since_token: { type: string, description: Horloge logique de l'appareil }
+        operations:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/SyncOperation' }
+    OperationResult:
+      type: object
+      required: [client_uuid, status]
+      properties:
+        client_uuid: { type: string, format: uuid }
+        status:
+          type: string
+          enum: [traitee, en_conflit, rejetee]
+        receipt_no:
+          type: string
+          description: N° de reçu définitif (remplace le provisoire P-…)
+        conflict: { type: object, description: Détails du conflit (entités en jeu) }
+        error: { type: object, description: Rejet métier (ex. solde insuffisant) }
+    SyncBatchResult:
+      type: object
+      required: [accepted, conflicts, rejected, next_token]
+      properties:
+        accepted: { type: array, items: { $ref: '#/components/schemas/OperationResult' } }
+        conflicts: { type: array, items: { $ref: '#/components/schemas/OperationResult' } }
+        rejected: { type: array, items: { $ref: '#/components/schemas/OperationResult' } }
+        next_token: { type: string }
+    AckItem:
+      type: object
+      required: [client_uuid, receipt_no, processed_at]
+      properties:
+        client_uuid: { type: string, format: uuid }
+        receipt_no: { type: string }
+        processed_at: { type: string, format: date-time }
+        result: { type: object, description: Résultat complet du traitement }
+    SyncAckRequest:
+      type: object
+      required: [device_id, acks]
+      properties:
+        device_id: { type: string }
+        acks: { type: array, items: { $ref: '#/components/schemas/AckItem' } }
+    PulledEntity:
+      type: object
+      required: [type, id, version, data]
+      properties:
+        type: { type: string, example: product }
+        id: { type: string, format: uuid }
+        version: { type: integer }
+        data: { type: object }
+    SyncPull:
+      type: object
+      required: [since_token, entities, receipts, resolved_conflicts]
+      properties:
+        since_token: { type: string, description: Stable quand aucune donnée en attente }
+        entities:
+          type: array
+          description: Delta des référentiels (produits, taux, plan comptable)
+          items: { $ref: '#/components/schemas/PulledEntity' }
+        receipts:
+          type: array
+          description: N° définitifs ↔ reçus provisoires des opérations traitées
+          items: { $ref: '#/components/schemas/AckItem' }
+        resolved_conflicts:
+          type: array
+          description: Conflits résolus (à rejouer localement)
+          items: { type: object }
+    CatalogDelta:
+      type: object
+      required: [type, since, items]
+      properties:
+        type: { type: string, example: product }
+        since: { type: string }
+        items: { type: array, items: { $ref: '#/components/schemas/PulledEntity' } }
+paths:
+  /sync/push:
+    post:
+      tags: [sync]
+      summary: Envoi d'un lot ordonné d'opérations hors-ligne
+      description: |
+        Répond immédiatement (insertion dans sync_queue). Un worker asynchrone
+        traite dans l'ordre ; l'appareil récupère les résultats via
+        /sync/pull puis /sync/ack. Réponse réentrante : lot renvoyé après
+        timeout → résultats déjà produits, jamais de double application.
+      security:
+        - bearerAuth: []
+          deviceCert: []
+          payloadSignature: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SyncBatch' }
+      responses:
+        "200":
+          description: Lot accepté (traitement asynchrone en cours)
+          headers:
+            X-Request-Id: { $ref: '#/components/schemas/Error/properties/request_id' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncBatchResult' }
+        "401": { $ref: '#/components/responses/Unauthorized' }
+        "422":
+          description: Lot invalide (schéma) ou rejet métier
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        "503": { $ref: '#/components/responses/Unavailable' }
+  /sync/ack:
+    post:
+      tags: [sync]
+      summary: Acquittements (reçu définitif ↔ reçu provisoire)
+      security:
+        - bearerAuth: []
+          deviceCert: []
+          payloadSignature: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SyncAckRequest' }
+      responses:
+        "204":
+          description: Acquittements enregistrés — l'appareil peut purger sa file
+        "401": { $ref: '#/components/responses/Unauthorized' }
+        "503": { $ref: '#/components/responses/Unavailable' }
+  /sync/pull:
+    get:
+      tags: [sync]
+      summary: Pull delta (référentiels + résultats des opérations traitées)
+      parameters:
+        - name: since
+          in: query
+          required: false
+          schema: { type: string }
+          description: since_token de l'appareil (vide = full)
+      security:
+        - bearerAuth: []
+          deviceCert: []
+          payloadSignature: []
+      responses:
+        "200":
+          description: Delta à appliquer localement (phase APPLY LOCAL)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncPull' }
+        "401": { $ref: '#/components/responses/Unauthorized' }
+        "503": { $ref: '#/components/responses/Unavailable' }
+  /sync/catalog/{type}:
+    get:
+      tags: [sync]
+      summary: Delta d'un référentiel (produits, taux, plan comptable)
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [product, exchange_rate, chart_account, notification_template]
+        - name: since
+          in: query
+          required: false
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+          deviceCert: []
+          payloadSignature: []
+      responses:
+        "200":
+          description: Delta du référentiel (serveur = source de vérité)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogDelta' }
+        "404":
+          description: Type de référentiel inconnu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        "401": { $ref: '#/components/responses/Unauthorized' }
+        "503": { $ref: '#/components/responses/Unavailable' }
+components:
+  responses:
+    Unauthorized:
+      description: Jeton OAuth2 / certificat d'appareil invalide ou révoqué
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unavailable:
+      description: Service temporairement indisponible (retry avec backoff)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }

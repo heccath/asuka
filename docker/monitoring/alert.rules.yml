@@ -1,0 +1,29 @@
+groups:
+  - name: asuka-base
+    rules:
+      - alert: ApiDown
+        expr: up{job="api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          tier: n1
+        annotations:
+          summary: "API indisponible depuis 2 minutes"
+
+      - alert: PostgresDown
+        expr: up{job="postgres"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          tier: n1
+        annotations:
+          summary: "PostgreSQL injoignable"
+
+      - alert: DiskSpaceLow
+        expr: (1 - (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})) * 100 > 85
+        for: 10m
+        labels:
+          severity: warning
+          tier: n1
+        annotations:
+          summary: "Espace disque de la base > 85 %"

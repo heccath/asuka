@@ -1,0 +1,62 @@
+# Stack monitoring de base (SP0-T7) — usage :
+#   docker compose -f docker/monitoring/docker-compose.monitoring.yml up -d
+#
+# ⚠️ postgres-exporter ne rejoint PAS la base du compose principal d'office :
+#   docker network connect <reseau_app> asuka-pg-exporter
+# (ou déclarer le réseau du compose principal dans networks: ci-dessous).
+services:
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: asuka-prometheus
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alert.rules.yml:/etc/prometheus/alert.rules.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    networks: [asuka-mon]
+
+  grafana:
+    image: grafana/grafana:11.2.2
+    container_name: asuka-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me} # ⚠️ dev uniquement — variable obligatoire en prod
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3001:3000"
+    networks: [asuka-mon]
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.15.0
+    container_name: asuka-pg-exporter
+    environment:
+      DATA_SOURCE_NAME: "postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/asuka?sslmode=disable"
+    ports:
+      - "9187:9187"
+    networks: [asuka-mon]
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    container_name: asuka-node-exporter
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--path.rootfs=/rootfs'
+    ports:
+      - "9100:9100"
+    networks: [asuka-mon]
+
+volumes:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  asuka-mon:
+    name: asuka-monitoring

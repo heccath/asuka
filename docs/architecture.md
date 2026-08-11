@@ -12,11 +12,14 @@ ESLint, Prettier, Vitest, commitlint.
 ```
 asuka/
 ├── apps/                        # Applications déployables
+│   ├── api/                     # ✅ API (Express) — livrée au sprint 0
 │   ├── web/                     # 🚧 Web (Next.js) — back-office & espace client
 │   ├── mobile/                  # 🚧 Mobile (Flutter) — clients & agents
 │   └── desktop/                 # 🚧 Desktop (Flutter) — opérateurs
 ├── packages/                    # Packages partagés (@repo/*)
-│   ├── config/                  # 🚧 Configs partagées (ESLint, TypeScript)
+│   ├── config/                  # ✅ Base TypeScript stricte (@repo/config)
+│   ├── database/                # ✅ Migrations SQL (~70 tables), seeds, runners
+│   ├── api-contracts/           # ✅ Spec OpenAPI sync + mock serveur
 │   ├── logger/                  # 🚧 Logger structuré
 │   ├── types/                   # 🚧 Types TypeScript partagés
 │   └── ...                      # 🚧 utils, result, constants, ui…
@@ -41,9 +44,9 @@ asuka/
 └── commitlint.config.js         # Conventions de commits
 ```
 
-> ⚠️ L'arbre ci-dessus montre la **structure cible** : `apps/` et `packages/` sont
-> actuellement **vides** (initialisation minimaliste). Ils se rempliront via
-> `yarn generate:app` et `nexu-app add package`.
+> ✅ **État au sprint 0** : l'app `api` et les packages `config`, `database`,
+> `api-contracts` sont livrés (SP0-T2/T3/T4). Les éléments marqués 🚧 se
+> remplissent dans les phases suivantes via `yarn generate:app`.
 
 ## 2. Gestion des paquets : Yarn 4
 

@@ -1,0 +1,9 @@
+{
+  "name": "@repo/api-contracts",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "mock:sync": "node mock/mock-sync.mjs"
+  }
+}

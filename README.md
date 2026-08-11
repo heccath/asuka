@@ -130,6 +130,11 @@ yarn dev
 | [Écrans des applications](docs/screens.md)                  | 79 écrans (back-office, espace client, mobile agent, desktop, console) rattachés aux stories                                                |
 | [Maquettes des écrans clés](docs/wireframes.md)             | 11 wireframes : DG, KYC, caisse (clôture, opérations, desktop), contentieux, onboarding, mobile agent (tournées, hors-ligne), espace client |
 | [Schéma de base de données](docs/database-schema.md)        | Modèle PostgreSQL : ~70 tables (tenancy, clients, contrats, caisse, comptabilité, recouvrement) reliées aux 112 stories                     |
+| [Stratégie de tests](docs/test-strategy.md)                 | Niveaux, outillage, couverture cible, CI multi-niveaux (livrable SP0-T5)                                                                    |
+| [Spike hors-ligne](docs/spike-offline.md)                   | Plan du prototype Flutter hors-ligne : critères, étapes, livrables (SP0-T8)                                                                 |
+| [Fiche de décisions sprint 0](docs/sprint0-decisions.md)    | Points à signer PO : périmètre MVP, cibles DRP, pénalités SLA, choix techniques                                                             |
+| [Socle DRP & monitoring](docs/drp-monitoring-foundation.md) | Livrables SP0-T6/T7 : scripts backup/restore, Prometheus/Grafana, alertes N1                                                                |
+| [ADR (décisions techniques)](docs/adr/)                     | 5 ADR : ORM & migrations, protocole sync, multi-tenant RLS, numérotation reçus, comptabilité partie double                                  |
 | [Produits microfinance](docs/products.md)                   | Crédit, groupes solidaires, épargne, tontines                                                                                               |
 | [Trésorerie & caisses](docs/cash-management.md)             | Caisses, opérations, clôture de journée, rapprochement                                                                                      |
 | [Comptabilité](docs/accounting.md)                          | SYSCOHADA, écritures auto, bilan, compte de résultat                                                                                        |
