@@ -1005,11 +1005,15 @@ const RAW_RUNTIME_STATE =
           ["@repo/config", "workspace:packages/config"],\
           ["@types/cors", "npm:2.8.19"],\
           ["@types/express", "npm:5.0.6"],\
+          ["@types/pg", "npm:8.21.0"],\
           ["cors", "npm:2.8.6"],\
+          ["drizzle-orm", "virtual:aae5e17831ef40175d529ce529ce18570f1a0561be252f6230ebd7ee34053de9c353c49097958f651a070eba2e77c4a84a93cb4dcad73f1cdcba45363107628c#npm:0.45.2"],\
           ["express", "npm:5.2.1"],\
           ["helmet", "npm:8.3.0"],\
+          ["pg", "virtual:aae5e17831ef40175d529ce529ce18570f1a0561be252f6230ebd7ee34053de9c353c49097958f651a070eba2e77c4a84a93cb4dcad73f1cdcba45363107628c#npm:8.23.0"],\
           ["tsx", "npm:4.23.12"],\
-          ["typescript", "patch:typescript@npm%3A5.9.3#optional!builtin<compat/typescript>::version=5.9.3&hash=5786d5"]\
+          ["typescript", "patch:typescript@npm%3A5.9.3#optional!builtin<compat/typescript>::version=5.9.3&hash=5786d5"],\
+          ["vitest", "virtual:aae5e17831ef40175d529ce529ce18570f1a0561be252f6230ebd7ee34053de9c353c49097958f651a070eba2e77c4a84a93cb4dcad73f1cdcba45363107628c#npm:2.1.9"]\
         ],\
         "linkType": "SOFT"\
       }]\
@@ -1037,7 +1041,7 @@ const RAW_RUNTIME_STATE =
         "packageLocation": "./packages/database/",\
         "packageDependencies": [\
           ["@repo/database", "workspace:packages/database"],\
-          ["pg", "virtual:49355cc0a5ff87cfcdc25fb4cf97b6c96fa7b24cfb21b82dc738a6973c472495263a1440a72447f6b95e545e27a151ee4c603a49cba7fb60c91ee8c4b6b5f211#npm:8.23.0"]\
+          ["pg", "virtual:aae5e17831ef40175d529ce529ce18570f1a0561be252f6230ebd7ee34053de9c353c49097958f651a070eba2e77c4a84a93cb4dcad73f1cdcba45363107628c#npm:8.23.0"]\
         ],\
         "linkType": "SOFT"\
       }]\
@@ -1438,6 +1442,18 @@ const RAW_RUNTIME_STATE =
         "packageDependencies": [\
           ["@types/node", "npm:26.2.0"],\
           ["undici-types", "npm:8.3.0"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["@types/pg", [\
+      ["npm:8.21.0", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/@types-pg-npm-8.21.0-8dc4812ebc-10c0.zip/node_modules/@types/pg/",\
+        "packageDependencies": [\
+          ["@types/node", "npm:26.2.0"],\
+          ["@types/pg", "npm:8.21.0"],\
+          ["pg-protocol", "npm:1.16.0"],\
+          ["pg-types", "npm:2.2.0"]\
         ],\
         "linkType": "HARD"\
       }]\
@@ -2688,6 +2704,128 @@ const RAW_RUNTIME_STATE =
         "packageDependencies": [\
           ["dot-prop", "npm:5.3.0"],\
           ["is-obj", "npm:2.0.0"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["drizzle-orm", [\
+      ["npm:0.45.2", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/drizzle-orm-npm-0.45.2-1e2f56525a-10c0.zip/node_modules/drizzle-orm/",\
+        "packageDependencies": [\
+          ["drizzle-orm", "npm:0.45.2"]\
+        ],\
+        "linkType": "SOFT"\
+      }],\
+      ["virtual:aae5e17831ef40175d529ce529ce18570f1a0561be252f6230ebd7ee34053de9c353c49097958f651a070eba2e77c4a84a93cb4dcad73f1cdcba45363107628c#npm:0.45.2", {\
+        "packageLocation": "./.yarn/__virtual__/drizzle-orm-virtual-377c24afed/5/C:/Users/elano/AppData/Local/Yarn/Berry/cache/drizzle-orm-npm-0.45.2-1e2f56525a-10c0.zip/node_modules/drizzle-orm/",\
+        "packageDependencies": [\
+          ["@aws-sdk/client-rds-data", null],\
+          ["@cloudflare/workers-types", null],\
+          ["@electric-sql/pglite", null],\
+          ["@libsql/client", null],\
+          ["@libsql/client-wasm", null],\
+          ["@neondatabase/serverless", null],\
+          ["@op-engineering/op-sqlite", null],\
+          ["@opentelemetry/api", null],\
+          ["@planetscale/database", null],\
+          ["@prisma/client", null],\
+          ["@tidbcloud/serverless", null],\
+          ["@types/aws-sdk__client-rds-data", null],\
+          ["@types/better-sqlite3", null],\
+          ["@types/bun-types", null],\
+          ["@types/cloudflare__workers-types", null],\
+          ["@types/electric-sql__pglite", null],\
+          ["@types/expo-sqlite", null],\
+          ["@types/gel", null],\
+          ["@types/knex", null],\
+          ["@types/kysely", null],\
+          ["@types/libsql__client", null],\
+          ["@types/libsql__client-wasm", null],\
+          ["@types/mysql2", null],\
+          ["@types/neondatabase__serverless", null],\
+          ["@types/op-engineering__op-sqlite", null],\
+          ["@types/opentelemetry__api", null],\
+          ["@types/pg", "npm:8.21.0"],\
+          ["@types/planetscale__database", null],\
+          ["@types/postgres", null],\
+          ["@types/prisma", null],\
+          ["@types/prisma__client", null],\
+          ["@types/sql.js", null],\
+          ["@types/sqlite3", null],\
+          ["@types/tidbcloud__serverless", null],\
+          ["@types/upstash__redis", null],\
+          ["@types/vercel__postgres", null],\
+          ["@types/xata.io__client", null],\
+          ["@upstash/redis", null],\
+          ["@vercel/postgres", null],\
+          ["@xata.io/client", null],\
+          ["better-sqlite3", null],\
+          ["bun-types", null],\
+          ["drizzle-orm", "virtual:aae5e17831ef40175d529ce529ce18570f1a0561be252f6230ebd7ee34053de9c353c49097958f651a070eba2e77c4a84a93cb4dcad73f1cdcba45363107628c#npm:0.45.2"],\
+          ["expo-sqlite", null],\
+          ["gel", null],\
+          ["knex", null],\
+          ["kysely", null],\
+          ["mysql2", null],\
+          ["pg", "virtual:aae5e17831ef40175d529ce529ce18570f1a0561be252f6230ebd7ee34053de9c353c49097958f651a070eba2e77c4a84a93cb4dcad73f1cdcba45363107628c#npm:8.23.0"],\
+          ["postgres", null],\
+          ["prisma", null],\
+          ["sql.js", null],\
+          ["sqlite3", null]\
+        ],\
+        "packagePeers": [\
+          "@aws-sdk/client-rds-data",\
+          "@cloudflare/workers-types",\
+          "@electric-sql/pglite",\
+          "@libsql/client-wasm",\
+          "@libsql/client",\
+          "@neondatabase/serverless",\
+          "@op-engineering/op-sqlite",\
+          "@opentelemetry/api",\
+          "@planetscale/database",\
+          "@prisma/client",\
+          "@tidbcloud/serverless",\
+          "@types/aws-sdk__client-rds-data",\
+          "@types/better-sqlite3",\
+          "@types/bun-types",\
+          "@types/cloudflare__workers-types",\
+          "@types/electric-sql__pglite",\
+          "@types/expo-sqlite",\
+          "@types/gel",\
+          "@types/knex",\
+          "@types/kysely",\
+          "@types/libsql__client-wasm",\
+          "@types/libsql__client",\
+          "@types/mysql2",\
+          "@types/neondatabase__serverless",\
+          "@types/op-engineering__op-sqlite",\
+          "@types/opentelemetry__api",\
+          "@types/pg",\
+          "@types/planetscale__database",\
+          "@types/postgres",\
+          "@types/prisma",\
+          "@types/prisma__client",\
+          "@types/sql.js",\
+          "@types/sqlite3",\
+          "@types/tidbcloud__serverless",\
+          "@types/upstash__redis",\
+          "@types/vercel__postgres",\
+          "@types/xata.io__client",\
+          "@upstash/redis",\
+          "@vercel/postgres",\
+          "@xata.io/client",\
+          "better-sqlite3",\
+          "bun-types",\
+          "expo-sqlite",\
+          "gel",\
+          "knex",\
+          "kysely",\
+          "mysql2",\
+          "pg",\
+          "postgres",\
+          "prisma",\
+          "sql.js",\
+          "sqlite3"\
         ],\
         "linkType": "HARD"\
       }]\
@@ -5093,15 +5231,15 @@ const RAW_RUNTIME_STATE =
         ],\
         "linkType": "SOFT"\
       }],\
-      ["virtual:49355cc0a5ff87cfcdc25fb4cf97b6c96fa7b24cfb21b82dc738a6973c472495263a1440a72447f6b95e545e27a151ee4c603a49cba7fb60c91ee8c4b6b5f211#npm:8.23.0", {\
-        "packageLocation": "./.yarn/__virtual__/pg-virtual-7567ad79f4/5/C:/Users/elano/AppData/Local/Yarn/Berry/cache/pg-npm-8.23.0-d6fec1028d-10c0.zip/node_modules/pg/",\
+      ["virtual:aae5e17831ef40175d529ce529ce18570f1a0561be252f6230ebd7ee34053de9c353c49097958f651a070eba2e77c4a84a93cb4dcad73f1cdcba45363107628c#npm:8.23.0", {\
+        "packageLocation": "./.yarn/__virtual__/pg-virtual-b1769a0bd2/5/C:/Users/elano/AppData/Local/Yarn/Berry/cache/pg-npm-8.23.0-d6fec1028d-10c0.zip/node_modules/pg/",\
         "packageDependencies": [\
           ["@types/pg-native", null],\
-          ["pg", "virtual:49355cc0a5ff87cfcdc25fb4cf97b6c96fa7b24cfb21b82dc738a6973c472495263a1440a72447f6b95e545e27a151ee4c603a49cba7fb60c91ee8c4b6b5f211#npm:8.23.0"],\
+          ["pg", "virtual:aae5e17831ef40175d529ce529ce18570f1a0561be252f6230ebd7ee34053de9c353c49097958f651a070eba2e77c4a84a93cb4dcad73f1cdcba45363107628c#npm:8.23.0"],\
           ["pg-cloudflare", "npm:1.4.0"],\
           ["pg-connection-string", "npm:2.14.0"],\
           ["pg-native", null],\
-          ["pg-pool", "virtual:7567ad79f4331b5c8ec03ab57072506b71bc317ade525010ee3398e23680745f310e29e44de311ad025271e87cfcbdec6b6f965b93dd145d393587166cee9e7c#npm:3.14.0"],\
+          ["pg-pool", "virtual:b1769a0bd220b360a2460dc4887cececb364fe76f103bea06cec814d89eff0694ad2e57f6fd54d23e8fb3e9778b8e18562e05f0739820c5cef0526307ea79616#npm:3.14.0"],\
           ["pg-protocol", "npm:1.16.0"],\
           ["pg-types", "npm:2.2.0"],\
           ["pgpass", "npm:1.0.5"]\
@@ -5148,12 +5286,12 @@ const RAW_RUNTIME_STATE =
         ],\
         "linkType": "SOFT"\
       }],\
-      ["virtual:7567ad79f4331b5c8ec03ab57072506b71bc317ade525010ee3398e23680745f310e29e44de311ad025271e87cfcbdec6b6f965b93dd145d393587166cee9e7c#npm:3.14.0", {\
-        "packageLocation": "./.yarn/__virtual__/pg-pool-virtual-2a53c0bab1/5/C:/Users/elano/AppData/Local/Yarn/Berry/cache/pg-pool-npm-3.14.0-ce6b206500-10c0.zip/node_modules/pg-pool/",\
+      ["virtual:b1769a0bd220b360a2460dc4887cececb364fe76f103bea06cec814d89eff0694ad2e57f6fd54d23e8fb3e9778b8e18562e05f0739820c5cef0526307ea79616#npm:3.14.0", {\
+        "packageLocation": "./.yarn/__virtual__/pg-pool-virtual-d30fdb2ea1/5/C:/Users/elano/AppData/Local/Yarn/Berry/cache/pg-pool-npm-3.14.0-ce6b206500-10c0.zip/node_modules/pg-pool/",\
         "packageDependencies": [\
           ["@types/pg", null],\
-          ["pg", "virtual:49355cc0a5ff87cfcdc25fb4cf97b6c96fa7b24cfb21b82dc738a6973c472495263a1440a72447f6b95e545e27a151ee4c603a49cba7fb60c91ee8c4b6b5f211#npm:8.23.0"],\
-          ["pg-pool", "virtual:7567ad79f4331b5c8ec03ab57072506b71bc317ade525010ee3398e23680745f310e29e44de311ad025271e87cfcbdec6b6f965b93dd145d393587166cee9e7c#npm:3.14.0"]\
+          ["pg", "virtual:aae5e17831ef40175d529ce529ce18570f1a0561be252f6230ebd7ee34053de9c353c49097958f651a070eba2e77c4a84a93cb4dcad73f1cdcba45363107628c#npm:8.23.0"],\
+          ["pg-pool", "virtual:b1769a0bd220b360a2460dc4887cececb364fe76f103bea06cec814d89eff0694ad2e57f6fd54d23e8fb3e9778b8e18562e05f0739820c5cef0526307ea79616#npm:3.14.0"]\
         ],\
         "packagePeers": [\
           "@types/pg",\
@@ -6472,6 +6610,57 @@ const RAW_RUNTIME_STATE =
           ["vitest", "npm:2.1.9"]\
         ],\
         "linkType": "SOFT"\
+      }],\
+      ["virtual:aae5e17831ef40175d529ce529ce18570f1a0561be252f6230ebd7ee34053de9c353c49097958f651a070eba2e77c4a84a93cb4dcad73f1cdcba45363107628c#npm:2.1.9", {\
+        "packageLocation": "./.yarn/__virtual__/vitest-virtual-468bbb5ffe/5/C:/Users/elano/AppData/Local/Yarn/Berry/cache/vitest-npm-2.1.9-da245b091d-10c0.zip/node_modules/vitest/",\
+        "packageDependencies": [\
+          ["@edge-runtime/vm", null],\
+          ["@types/edge-runtime__vm", null],\
+          ["@types/happy-dom", null],\
+          ["@types/jsdom", null],\
+          ["@types/node", null],\
+          ["@types/vitest__browser", null],\
+          ["@types/vitest__ui", null],\
+          ["@vitest/browser", null],\
+          ["@vitest/expect", "npm:2.1.9"],\
+          ["@vitest/mocker", "virtual:e528c4a8aa984d2c7b3cd3f6cd42f4cb803a18c3274492e74319b404068db95e939fa869e54815c17b2c49ba30459a478a5b64ddfeb8fee48ff545070798f805#npm:2.1.9"],\
+          ["@vitest/pretty-format", "npm:2.1.9"],\
+          ["@vitest/runner", "npm:2.1.9"],\
+          ["@vitest/snapshot", "npm:2.1.9"],\
+          ["@vitest/spy", "npm:2.1.9"],\
+          ["@vitest/ui", null],\
+          ["@vitest/utils", "npm:2.1.9"],\
+          ["chai", "npm:5.3.3"],\
+          ["debug", "virtual:1ff4b5f90832ba0a9c93ba1223af226e44ba70c1126a3740d93562b97bc36544e896a5e95908196f7458713e6a6089a34bfc67362fc6df7fa093bd06c878be47#npm:4.4.3"],\
+          ["expect-type", "npm:1.4.0"],\
+          ["happy-dom", null],\
+          ["jsdom", null],\
+          ["magic-string", "npm:0.30.21"],\
+          ["pathe", "npm:1.1.2"],\
+          ["std-env", "npm:3.10.0"],\
+          ["tinybench", "npm:2.9.0"],\
+          ["tinyexec", "npm:0.3.2"],\
+          ["tinypool", "npm:1.1.1"],\
+          ["tinyrainbow", "npm:1.2.0"],\
+          ["vite", "virtual:84dcff71db8be9cbe950d0756a4f7772695095a485baf88f1cc98436fdd0ea49e9c6ac7f535ec4b7b26fd24d60bd4323cc6ed6d8629d5b2015f92d4613c7ffb6#npm:5.4.21"],\
+          ["vite-node", "npm:2.1.9"],\
+          ["vitest", "virtual:aae5e17831ef40175d529ce529ce18570f1a0561be252f6230ebd7ee34053de9c353c49097958f651a070eba2e77c4a84a93cb4dcad73f1cdcba45363107628c#npm:2.1.9"],\
+          ["why-is-node-running", "npm:2.3.0"]\
+        ],\
+        "packagePeers": [\
+          "@edge-runtime/vm",\
+          "@types/edge-runtime__vm",\
+          "@types/happy-dom",\
+          "@types/jsdom",\
+          "@types/node",\
+          "@types/vitest__browser",\
+          "@types/vitest__ui",\
+          "@vitest/browser",\
+          "@vitest/ui",\
+          "happy-dom",\
+          "jsdom"\
+        ],\
+        "linkType": "HARD"\
       }],\
       ["virtual:e9ddabc2f026fcf11f77f34c3445eb55152253183e5fc5d9b49c01bf13e366954d61d4b20375d91f1f0b1c6680e6804b53b6c23d18a688554f0a35646fdc1381#npm:2.1.9", {\
         "packageLocation": "./.yarn/__virtual__/vitest-virtual-e528c4a8aa/5/C:/Users/elano/AppData/Local/Yarn/Berry/cache/vitest-npm-2.1.9-da245b091d-10c0.zip/node_modules/vitest/",\

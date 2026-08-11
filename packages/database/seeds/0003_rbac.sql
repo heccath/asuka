@@ -1,0 +1,155 @@
+-- =============================================================================
+-- Seed 0003 : matrice de permissions RBAC (US-P-05, actors.md §5)
+-- Modules : tableau_de_bord, prospects, clients, demandes, credits, groupes,
+--           tontines, epargne, caisse, comptabilite, reporting, parametrage,
+--           utilisateurs
+-- Actions : lire, creer, modifier, supprimer, approuver, executer, exporter,
+--           configurer
+-- Idempotent (ON CONFLICT DO NOTHING). Tenant DEMO.
+-- =============================================================================
+
+-- 1. super_admin — tous les modules, toutes les actions (console plateforme)
+INSERT INTO role_permissions (role_id, module, action)
+SELECT r.id, m.module, a.action
+FROM roles r
+JOIN tenants t ON t.id = r.tenant_id
+CROSS JOIN (VALUES
+  ('tableau_de_bord'), ('prospects'), ('clients'), ('demandes'), ('credits'),
+  ('groupes'), ('tontines'), ('epargne'), ('caisse'), ('comptabilite'),
+  ('reporting'), ('parametrage'), ('utilisateurs')
+) AS m(module)
+CROSS JOIN (VALUES
+  ('lire'), ('creer'), ('modifier'), ('supprimer'), ('approuver'),
+  ('executer'), ('exporter'), ('configurer')
+) AS a(action)
+WHERE t.code = 'DEMO' AND r.code = 'super_admin'
+ON CONFLICT (role_id, module, action) DO NOTHING;
+
+-- 2. dg — direction générale
+INSERT INTO role_permissions (role_id, module, action)
+SELECT r.id, p.module, p.action
+FROM roles r
+JOIN tenants t ON t.id = r.tenant_id
+CROSS JOIN (VALUES
+  ('tableau_de_bord','lire'), ('tableau_de_bord','exporter'),
+  ('prospects','lire'),
+  ('clients','lire'), ('clients','exporter'),
+  ('demandes','lire'), ('demandes','approuver'),
+  ('credits','lire'), ('credits','approuver'), ('credits','exporter'),
+  ('groupes','lire'), ('tontines','lire'), ('epargne','lire'),
+  ('caisse','lire'),
+  ('comptabilite','lire'), ('comptabilite','exporter'),
+  ('reporting','lire'), ('reporting','exporter'), ('reporting','configurer'),
+  ('parametrage','lire'), ('parametrage','configurer'),
+  ('utilisateurs','lire'), ('utilisateurs','configurer'), ('utilisateurs','approuver')
+) AS p(module, action)
+WHERE t.code = 'DEMO' AND r.code = 'dg'
+ON CONFLICT (role_id, module, action) DO NOTHING;
+
+-- 3. risques — risques & conformité
+INSERT INTO role_permissions (role_id, module, action)
+SELECT r.id, p.module, p.action
+FROM roles r
+JOIN tenants t ON t.id = r.tenant_id
+CROSS JOIN (VALUES
+  ('tableau_de_bord','lire'), ('tableau_de_bord','exporter'),
+  ('prospects','lire'),
+  ('clients','lire'), ('clients','exporter'),
+  ('demandes','lire'),
+  ('credits','lire'), ('credits','exporter'),
+  ('caisse','lire'),
+  ('reporting','lire'), ('reporting','exporter'),
+  ('parametrage','lire'),
+  ('utilisateurs','lire')
+) AS p(module, action)
+WHERE t.code = 'DEMO' AND r.code = 'risques'
+ON CONFLICT (role_id, module, action) DO NOTHING;
+
+-- 4. comptable — comptabilité & états financiers
+INSERT INTO role_permissions (role_id, module, action)
+SELECT r.id, p.module, p.action
+FROM roles r
+JOIN tenants t ON t.id = r.tenant_id
+CROSS JOIN (VALUES
+  ('tableau_de_bord','lire'),
+  ('clients','lire'),
+  ('credits','lire'),
+  ('caisse','lire'),
+  ('comptabilite','lire'), ('comptabilite','creer'), ('comptabilite','modifier'),
+  ('comptabilite','exporter'), ('comptabilite','configurer'),
+  ('reporting','lire'), ('reporting','exporter'),
+  ('parametrage','lire'), ('parametrage','configurer'),
+  ('utilisateurs','lire')
+) AS p(module, action)
+WHERE t.code = 'DEMO' AND r.code = 'comptable'
+ON CONFLICT (role_id, module, action) DO NOTHING;
+
+-- 5. caissier — guichet (caisse, encaissements)
+INSERT INTO role_permissions (role_id, module, action)
+SELECT r.id, p.module, p.action
+FROM roles r
+JOIN tenants t ON t.id = r.tenant_id
+CROSS JOIN (VALUES
+  ('tableau_de_bord','lire'),
+  ('prospects','lire'), ('prospects','creer'),
+  ('clients','lire'), ('clients','creer'), ('clients','modifier'),
+  ('credits','lire'),
+  ('groupes','lire'),
+  ('tontines','lire'), ('tontines','creer'),
+  ('epargne','lire'), ('epargne','creer'),
+  ('caisse','lire'), ('caisse','creer'), ('caisse','executer'), ('caisse','exporter')
+) AS p(module, action)
+WHERE t.code = 'DEMO' AND r.code = 'caissier'
+ON CONFLICT (role_id, module, action) DO NOTHING;
+
+-- 6. comite — comité de crédit (évaluation & décision)
+INSERT INTO role_permissions (role_id, module, action)
+SELECT r.id, p.module, p.action
+FROM roles r
+JOIN tenants t ON t.id = r.tenant_id
+CROSS JOIN (VALUES
+  ('tableau_de_bord','lire'),
+  ('prospects','lire'),
+  ('clients','lire'),
+  ('demandes','lire'), ('demandes','approuver'),
+  ('credits','lire'),
+  ('reporting','lire')
+) AS p(module, action)
+WHERE t.code = 'DEMO' AND r.code = 'comite'
+ON CONFLICT (role_id, module, action) DO NOTHING;
+
+-- 7. agent — agent de terrain (prospection, encaissements hors-ligne)
+INSERT INTO role_permissions (role_id, module, action)
+SELECT r.id, p.module, p.action
+FROM roles r
+JOIN tenants t ON t.id = r.tenant_id
+CROSS JOIN (VALUES
+  ('tableau_de_bord','lire'),
+  ('prospects','lire'), ('prospects','creer'), ('prospects','modifier'), ('prospects','exporter'),
+  ('clients','lire'), ('clients','creer'), ('clients','modifier'),
+  ('demandes','lire'), ('demandes','creer'),
+  ('credits','lire'),
+  ('groupes','lire'), ('groupes','creer'), ('groupes','modifier'),
+  ('tontines','lire'), ('tontines','creer'), ('tontines','executer'),
+  ('epargne','lire'), ('epargne','creer'), ('epargne','executer'),
+  ('caisse','lire'), ('caisse','creer'), ('caisse','executer')
+) AS p(module, action)
+WHERE t.code = 'DEMO' AND r.code = 'agent'
+ON CONFLICT (role_id, module, action) DO NOTHING;
+
+-- 8. recouvrement — contentieux & relances
+INSERT INTO role_permissions (role_id, module, action)
+SELECT r.id, p.module, p.action
+FROM roles r
+JOIN tenants t ON t.id = r.tenant_id
+CROSS JOIN (VALUES
+  ('tableau_de_bord','lire'),
+  ('prospects','lire'),
+  ('clients','lire'),
+  ('demandes','lire'),
+  ('credits','lire'), ('credits','creer'), ('credits','modifier'), ('credits','exporter'),
+  ('caisse','lire'),
+  ('reporting','lire')
+) AS p(module, action)
+WHERE t.code = 'DEMO' AND r.code = 'recouvrement'
+ON CONFLICT (role_id, module, action) DO NOTHING;

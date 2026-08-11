@@ -3,5 +3,4 @@
 # Run: pnpm generate:app <name> <port> to add a new app
 
 include:
-  - path: ../apps/test-app/docker-compose.yml
   - path: ../apps/api/docker-compose.yml

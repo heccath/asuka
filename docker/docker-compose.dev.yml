@@ -1,23 +1,16 @@
-version: '3.9'
-
+# Environnement de développement — SOCLE (sprint 1)
+#
+# ⚠️ DÉCISION ACTÉE (sprint 0) : la base de développement est le PostgreSQL
+# LOCAL (localhost:5432/asuka) — PAS de service `db` dans ce compose.
+# Docker reste utilisé pour la CI, les tests jetables et la production.
+#
+# Note : le service `web` (Next.js) sera ajouté quand l'app web sera générée
+# (sprint 2). Ce compose n'est PAS encore utilisable : le Dockerfile généré par
+# nexu est orienté pnpm (volumes /app/node_modules) alors que le monorepo est en
+# Yarn 4 PnP (pas de node_modules — il faudra copier .pnp.cjs + .yarn/cache et
+# lancer `yarn install --immutable`). À re-travailler quand Docker servira
+# (CI/prod).
 services:
-  web:
-    build:
-      context: ..
-      dockerfile: apps/web/Dockerfile
-      target: development
-    volumes:
-      - ../apps/web:/app/apps/web
-      - ../packages:/app/packages
-      - /app/node_modules
-      - /app/apps/web/node_modules
-    ports:
-      - '3000:3000'
-    environment:
-      - NODE_ENV=development
-      - WATCHPACK_POLLING=true
-    command: pnpm dev
-
   api:
     build:
       context: ..
@@ -32,18 +25,6 @@ services:
       - '4000:4000'
     environment:
       - NODE_ENV=development
-    command: pnpm dev
-
-  db:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: nexu_dev
-    ports:
-      - '5432:5432'
-    volumes:
-      - postgres_dev_data:/var/lib/postgresql/data
-
-volumes:
-  postgres_dev_data:
+      # Accès au PostgreSQL local de la machine hôte (Docker Desktop)
+      - DATABASE_URL=postgres://postgres:postgres@host.docker.internal:5432/asuka
+    command: yarn dev
