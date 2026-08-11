@@ -44,5 +44,10 @@
   "workspaces": [
     "apps/*",
     "packages/*"
-  ]
+  ],
+  "dependenciesMeta": {
+    "storybook@10.5.7": {
+      "unplugged": true
+    }
+  }
 }

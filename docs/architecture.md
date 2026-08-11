@@ -13,7 +13,7 @@ ESLint, Prettier, Vitest, commitlint.
 asuka/
 ├── apps/                        # Applications déployables
 │   ├── api/                     # ✅ API (Express) — livrée au sprint 0
-│   ├── web/                     # 🚧 Web (Next.js) — back-office & espace client
+│   ├── web/                     # ✅ Web (Next.js) — design system (SP2-T2) ; back-office à venir
 │   ├── mobile/                  # 🚧 Mobile (Flutter) — clients & agents
 │   └── desktop/                 # 🚧 Desktop (Flutter) — opérateurs
 ├── packages/                    # Packages partagés (@repo/*)
@@ -66,6 +66,12 @@ yarn workspace @repo/foo add lodash   # ajouter une dépendance à un workspace
 > ℹ️ Les scripts et templates du projet savent détecter yarn via
 > `scripts/lib/package-manager.mjs` (détection : `yarn.lock` → yarn).
 
+> ⚙️ **PnP + Storybook (apps/web, sprint 2)** : la résolution stricte PnP exige des
+> déclarations explicites — voir `.yarnrc.yml` (`packageExtensions` : `storybook`
+> → react/react-dom/react-vite/vite, `eslint-config-next` → next) ; `storybook`
+> est **unplugged** (fichiers réels requis par esbuild) et **vite est épinglé en
+> `^7`** — vite 8 (Rolldown) panique sur les chemins Windows des archives zip PnP.
+
 ## 3. Applications (`apps/`)
 
 Chaque application est un projet **indépendant et déployable** qui consomme les
@@ -107,6 +113,24 @@ Les applications Flutter (desktop opérateur, mobile client) utilisent leur prop
 2. **Hors monorepo** : des dépôts séparés qui consomment l'API d'asuka.
 
 Les deux sont viables ; le choix dépend de la stratégie de versioning des apps mobiles.
+
+### 3.4 Design system web (`apps/web`) — ✅ sprint 2 (SP2-T2)
+
+- **Stack** : Next.js 16 (App Router, Tailwind v4, build webpack), React 19,
+  Storybook 10 (Vite 7 — voir §2 pour le pourquoi du pin).
+- **Tokens** (`src/styles/tokens.css`) : neutres ardoise + accent par opérateur
+  (`--color-primary`…), typographie Inter, espacements/radius/ombres — variables
+  CSS consommées par Tailwind et les composants.
+- **10 composants de base** (`src/components/ui/`) : `Button`, `Input`, `Select`,
+  `Badge`/`StatusBadge`, `Card`, `StatCard`, `DataTable`, `Modal`, `Tabs`,
+  `Avatar` — exports groupés dans `index.ts`.
+- **Storybook** : `yarn workspace @repo/web storybook` (dev) / `build-storybook`
+  (statique dans `storybook-static/`) — **39 stories** documentent les 10 composants.
+- **Page démo** : `src/app/page.tsx` — galerie du design system (données microfinance).
+
+```bash
+yarn workspace @repo/web dev|build|lint|typecheck|storybook|build-storybook
+```
 
 ## 4. Packages partagés (`packages/`)
 
@@ -239,8 +263,8 @@ yarn docker:build   # docker-compose -f docker/docker-compose.prod.yml build
 yarn docker:prod    # docker-compose -f docker/docker-compose.prod.yml up -d
 ```
 
-> ⚠️ Les compose actuels référencent des apps (`apps/web`, `apps/api`, `test-app`)
-> qui n'existent pas encore — ils prendront vie une fois les apps générées.
+> ℹ️ Les apps `web` et `api` sont générées et incluses (`apps/*/docker-compose.yml`)
+> ; le `docker-compose.dev.yml` garde le socle local (base PostgreSQL 16, Yarn).
 
 ## 8. CI / Automatisation
 

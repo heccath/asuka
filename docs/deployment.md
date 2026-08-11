@@ -23,16 +23,22 @@ Ce document décrit la stratégie de déploiement du projet **asuka**.
 
 ### Configuration du projet (dashboard Vercel)
 
-| Paramètre        | Valeur                |
-| ---------------- | --------------------- |
-| Root Directory   | `apps/web`            |
-| Framework Preset | Next.js               |
-| Build Command    | `yarn build` (défaut) |
-| Install Command  | `yarn install`        |
+| Paramètre        | Valeur                 |
+| ---------------- | ---------------------- |
+| Root Directory   | `apps/web`             |
+| Framework Preset | Next.js                |
+| Build Command    | `next build --webpack` |
+| Install Command  | `yarn install`         |
 
 > Vercel détecte `yarn.lock` et installe avec Yarn automatiquement. Le build de
 > l'app doit être isolé : `yarn turbo build --filter=@repo/web` peut être nécessaire
 > si d'autres workspaces doivent être buildés d'abord.
+
+> ⚙️ **Build webpack obligatoire** : le monorepo est en Yarn **PnP** ; Turbopack ne
+> résout pas les modules PnP (et vite 8/Rolldown panique sur les zip en local).
+> Le script `build` d'`apps/web` est donc `next build --webpack` — sur Vercel,
+> renseigner `next build --webpack` en Build Command (voir aussi
+> [architecture.md](architecture.md) §2 pour les extensions PnP).
 
 ### Variables d'environnement (Vercel)
 
@@ -57,6 +63,16 @@ Chaque Pull Request reçoit automatiquement une **Preview** Vercel.
 # Depuis apps/web
 npx vercel --prod
 ```
+
+### Storybook (facultatif, hors Vercel)
+
+```bash
+yarn workspace @repo/web storybook      # dev sur http://localhost:6006
+yarn workspace @repo/web build-storybook  # build statique dans apps/web/storybook-static/
+```
+
+> Le build de Storybook utilise Vite 7 (voir architecture.md §2) : pas d'action
+> Vercel spécifique nécessaire.
 
 ## 3. Déploiement de l'API avec Docker
 

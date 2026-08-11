@@ -1,0 +1,74 @@
+/* ============================================================================
+ * asuka — Design tokens (SP2-T2)
+ * Direction visuelle (wireframes.md §13) : UI sobre et professionnelle (secteur
+ * financier), neutres ardoise + une couleur d'accent par opérateur (branding —
+ * multi-tenant.md §4), Inter, chiffres tabulaires pour les montants, états
+ * visibles (icône + libellé), contrastes AA.
+ *
+ * L'accent (brand) est surchargé par opérateur via les variables --brand-* :
+ * le white-label ne demande AUCUN code (multi-tenant.md §4).
+ * ========================================================================== */
+
+@theme {
+  /* Typographie — Inter (variable, embarquée) ; tabular-nums pour les chiffres */
+  --font-sans:
+    'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+
+  /* Neutres — ardoise */
+  --color-slate-50: #f8fafc;
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-slate-600: #475569;
+  --color-slate-700: #334155;
+  --color-slate-800: #1e293b;
+  --color-slate-900: #0f172a;
+  --color-slate-950: #020617;
+
+  /* Accent opérateur (défaut : vert pétrole profond — confiance, finance) */
+  --color-primary-50: #f0fdfa;
+  --color-primary-100: #ccfbf1;
+  --color-primary-200: #99f6e4;
+  --color-primary-300: #5eead4;
+  --color-primary-400: #2dd4bf;
+  --color-primary-500: #14b8a6;
+  --color-primary-600: #0d9488;
+  --color-primary-700: #0f766e;
+  --color-primary-800: #115e59;
+  --color-primary-900: #134e4a;
+  --color-primary-950: #042f2e;
+
+  /* Sémantique — succès / alerte / erreur / info */
+  --color-success: #16a34a;
+  --color-success-bg: #f0fdf4;
+  --color-warning: #d97706;
+  --color-warning-bg: #fffbeb;
+  --color-danger: #dc2626;
+  --color-danger-bg: #fef2f2;
+  --color-info: #2563eb;
+  --color-info-bg: #eff6ff;
+
+  /* Rayons — doux mais précis */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+
+  /* Ombres — discrètes (ardoise) */
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 12px rgb(15 23 42 / 0.05);
+  --shadow-pop: 0 8px 24px rgb(15 23 42 / 0.12), 0 2px 6px rgb(15 23 42 / 0.06);
+}
+
+:root {
+  /* Alias sémantiques (utilisés aussi hors utilitaires Tailwind) */
+  --surface: #ffffff;
+  --canvas: #f8fafc;
+  --ink: #0f172a;
+  --muted: #64748b;
+  --border: #e2e8f0;
+  --brand-600: #0d9488;
+  --brand-700: #0f766e;
+}

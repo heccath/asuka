@@ -4,12 +4,11 @@
 # LOCAL (localhost:5432/asuka) — PAS de service `db` dans ce compose.
 # Docker reste utilisé pour la CI, les tests jetables et la production.
 #
-# Note : le service `web` (Next.js) sera ajouté quand l'app web sera générée
-# (sprint 2). Ce compose n'est PAS encore utilisable : le Dockerfile généré par
-# nexu est orienté pnpm (volumes /app/node_modules) alors que le monorepo est en
-# Yarn 4 PnP (pas de node_modules — il faudra copier .pnp.cjs + .yarn/cache et
-# lancer `yarn install --immutable`). À re-travailler quand Docker servira
-# (CI/prod).
+# Note : le service `web` (Next.js) n'est PAS dockerisé pour l'instant — les
+# artefacts Docker générés par nexu (apps/web/docker*, docker-compose.yml) ont été
+# retirés au sprint 2 : orientés pnpm (volumes /app/node_modules) alors que le
+# monorepo est en Yarn 4 PnP (pas de node_modules). À re-travailler quand Docker
+# servira (CI/prod).
 services:
   api:
     build:
