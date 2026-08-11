@@ -702,6 +702,7 @@ tenants ──┬── structures ──────┬── cash_registers �
 | ------------------ | ----------- | ------------------------------------------------------ |
 | `id`               | BIGSERIAL   | PK (séquentiel — ordre d'audit)                        |
 | `tenant_id`        | UUID        | FK → `tenants` (NULL pour plateforme)                  |
+| `structure_id`     | UUID        | FK → `structures` (0006) — scopage par structure       |
 | `user_id`          | UUID        | FK → `users` (ou `actor_type`/`actor_id` pour clients) |
 | `action`           | VARCHAR(80) | Ex. `cash_operation.create`, `kyc.validate`            |
 | `entity_type`      | VARCHAR(40) | Table concernée                                        |
@@ -709,6 +710,18 @@ tenants ──┬── structures ──────┬── cash_registers �
 | `before` / `after` | JSONB       | Données avant/après                                    |
 | `terminal`         | VARCHAR(80) | Appareil, version de l'app                             |
 | `created_at`       | timestamptz | **Écriture seule** — aucune UPDATE/DELETE autorisée    |
+
+**Écriture** : uniquement via `app_audit(...)` (0003/0006) — fonction SECURITY
+DEFINER qui pose `tenant_id`, `structure_id`, `user_id`, `before`/`after`
+(JSONB) et `terminal`. Le service applicatif `src/db/audit.ts` (`auditWrite`)
+dérive tenant/structure/acteur du **contexte de requête** (`app_current_*`,
+posés par le middleware tenant — 0006).
+
+**Immutabilité (0006, DoD SP2-T1)** : trigger `trg_audit_log_immutable`
+(BEFORE UPDATE/DELETE) → `RAISE EXCEPTION` — même pour le rôle admin. Seul le
+**mode maintenance** (`app.audit_maintenance = 'on'`, réservé aux recettes)
+ouvre la porte : `asuka_app` n'a de toute façon ni UPDATE ni DELETE (0002).
+Index : `(tenant_id, created_at DESC)` et `(structure_id, created_at DESC)`.
 
 > **Stories** : US-C-45 (audit trail), [security.md](security.md) §3.
 

@@ -2302,9 +2302,15 @@ const RAW_RUNTIME_STATE =
           ["@types/cors", "npm:2.8.19"],\
           ["@types/express", "npm:5.0.6"],\
           ["@types/pg", "npm:8.21.0"],\
+          ["@typescript-eslint/eslint-plugin", "virtual:e9ddabc2f026fcf11f77f34c3445eb55152253183e5fc5d9b49c01bf13e366954d61d4b20375d91f1f0b1c6680e6804b53b6c23d18a688554f0a35646fdc1381#npm:7.18.0"],\
+          ["@typescript-eslint/parser", "virtual:e9ddabc2f026fcf11f77f34c3445eb55152253183e5fc5d9b49c01bf13e366954d61d4b20375d91f1f0b1c6680e6804b53b6c23d18a688554f0a35646fdc1381#npm:7.18.0"],\
           ["bcryptjs", "npm:3.0.3"],\
           ["cors", "npm:2.8.6"],\
           ["drizzle-orm", "virtual:aae5e17831ef40175d529ce529ce18570f1a0561be252f6230ebd7ee34053de9c353c49097958f651a070eba2e77c4a84a93cb4dcad73f1cdcba45363107628c#npm:0.45.2"],\
+          ["eslint", "npm:8.57.1"],\
+          ["eslint-config-prettier", "virtual:e9ddabc2f026fcf11f77f34c3445eb55152253183e5fc5d9b49c01bf13e366954d61d4b20375d91f1f0b1c6680e6804b53b6c23d18a688554f0a35646fdc1381#npm:10.1.8"],\
+          ["eslint-plugin-import", "virtual:e9ddabc2f026fcf11f77f34c3445eb55152253183e5fc5d9b49c01bf13e366954d61d4b20375d91f1f0b1c6680e6804b53b6c23d18a688554f0a35646fdc1381#npm:2.32.0"],\
+          ["eslint-plugin-unused-imports", "virtual:e9ddabc2f026fcf11f77f34c3445eb55152253183e5fc5d9b49c01bf13e366954d61d4b20375d91f1f0b1c6680e6804b53b6c23d18a688554f0a35646fdc1381#npm:4.4.1"],\
           ["express", "npm:5.2.1"],\
           ["express-rate-limit", "virtual:aae5e17831ef40175d529ce529ce18570f1a0561be252f6230ebd7ee34053de9c353c49097958f651a070eba2e77c4a84a93cb4dcad73f1cdcba45363107628c#npm:8.6.2"],\
           ["helmet", "npm:8.3.0"],\

@@ -28,6 +28,13 @@ export function tenantMiddleware(pool: Pool) {
         await client.query('SELECT app_set_current_structure($1)', [structureId]);
       }
 
+      // Acteur courant (migration 0006) : dérivé du jeton (req.auth.sub) pour
+      // l'écriture d'audit (app_current_user) et les requêtes « moi ».
+      const userId = req.auth?.sub ?? null;
+      if (userId) {
+        await client.query('SELECT app_set_current_user($1)', [userId]);
+      }
+
       // Les handlers tournent dans le contexte ALS (même connexion) ;
       // on attend la fin de la réponse pour décider COMMIT / ROLLBACK.
       await requestContext.run(

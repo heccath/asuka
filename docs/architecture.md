@@ -132,6 +132,28 @@ Les deux sont viables ; le choix dépend de la stratégie de versioning des apps
 yarn workspace @repo/web dev|build|lint|typecheck|storybook|build-storybook
 ```
 
+### 3.5 Couche d'accès & audit (`apps/api`) — ✅ sprint 2 (SP2-T1)
+
+- **Repository générique** (`src/db/repository.ts`) : `createRepository(table,
+{ entityType })` → `findById` / `list` / `insert` / `update` / `softDelete`.
+  Les requêtes passent par `getDb()` → transaction + RLS tenant/structure de la
+  requête courante (**aucun filtre manuel**, ADR-003 + migration 0005).
+  - soft delete uniquement : `deleted_at` posé, jamais de DELETE physique
+    (throw si la table n'a pas la colonne) ;
+  - audit **automatique et atomique** (`<entité>.create|update|soft_delete`,
+    before/after JSONB) quand `entityType` est fourni.
+- **Service audit** (`src/db/audit.ts`) : `auditWrite({ action, entityType,
+entityId, before, after, terminal })` — acteur/tenant/structure **dérivés du
+  contexte** (`app_current_user()`, `app_current_tenant()`, `app_current_structure()`,
+  posés par le middleware tenant). L'écriture passe par `app_audit` (SECURITY
+  DEFINER — l'INSERT reste permis ; le trigger 0006 interdit UPDATE/DELETE).
+- **Migration 0006** : `audit_log.structure_id` + index, `app_set_current_user` /
+  `app_current_user`, `app_audit` étendu (structure + before/after), RLS
+  tenant+structure sur `audit_log`, trigger d'immutabilité (mode maintenance
+  `app.audit_maintenance` pour les recettes).
+- **Tests** : `src/db/access.test.ts` — immutabilité, dérivation du contexte,
+  scopage structure du repo, audit alimenté (10 tests).
+
 ## 4. Packages partagés (`packages/`)
 
 Bibliothèques réutilisables exposées sous le scope `@repo/*`. À créer selon les besoins

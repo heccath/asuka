@@ -83,11 +83,12 @@ async function audit(
   action: string,
   entityType: string,
   entityId: string | null,
-  terminal: string | null
+  terminal: string | null,
+  structureId: string | null = null
 ): Promise<void> {
   await pool.query(
-    `SELECT app_audit($1::uuid, $2::uuid, $3::varchar, $4::varchar, $5::uuid, $6::text)`,
-    [tenantId, userId, action, entityType, entityId, terminal]
+    `SELECT app_audit($1::uuid, $2::uuid, $3::varchar, $4::varchar, $5::uuid, $6::text, $7::uuid)`,
+    [tenantId, userId, action, entityType, entityId, terminal, structureId]
   );
 }
 
@@ -146,7 +147,7 @@ async function issueTokens(
     jti: session.jti,
   });
   await pool.query('SELECT app_auth_record_success($1::uuid)', [user.id]);
-  await audit(user.tenantId, user.id, 'auth.login_ok', 'user', user.id, terminal);
+  await audit(user.tenantId, user.id, 'auth.login_ok', 'user', user.id, terminal, user.structureId);
   return {
     token,
     expiresIn: ACCESS_TOKEN_TTL_SECONDS,
@@ -178,18 +179,42 @@ export async function login(
     throw new AuthError('invalid_credentials', 'Identifiants invalides.');
   }
   if (user.status !== 'actif') {
-    await audit(user.tenantId, user.id, 'auth.login_failed', 'user', user.id, terminal);
+    await audit(
+      user.tenantId,
+      user.id,
+      'auth.login_failed',
+      'user',
+      user.id,
+      terminal,
+      user.structureId
+    );
     throw new AuthError('account_inactive', 'Compte inactif. Contactez votre administrateur.');
   }
   if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
-    await audit(user.tenantId, user.id, 'auth.login_locked', 'user', user.id, terminal);
+    await audit(
+      user.tenantId,
+      user.id,
+      'auth.login_locked',
+      'user',
+      user.id,
+      terminal,
+      user.structureId
+    );
     throw new AuthError('account_locked', 'Compte verrouillé. Réessayez plus tard.', 423);
   }
 
   const passwordOk = await verifyPassword(password, user.passwordHash);
   if (!passwordOk) {
     const lockedUntil = await recordFailure(user.id);
-    await audit(user.tenantId, user.id, 'auth.login_failed', 'user', user.id, terminal);
+    await audit(
+      user.tenantId,
+      user.id,
+      'auth.login_failed',
+      'user',
+      user.id,
+      terminal,
+      user.structureId
+    );
     if (lockedUntil) {
       throw new AuthError('account_locked', 'Compte verrouillé. Réessayez plus tard.', 423);
     }

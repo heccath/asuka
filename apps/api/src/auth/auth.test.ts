@@ -81,6 +81,9 @@ afterAll(async () => {
   if (!reachable) return;
   try {
     const ids = [plainUser.id, mfaUser.id, lockedUser.id];
+    // audit_log est en écriture seule (migration 0006) : le nettoyage des
+    // données de test passe par le mode maintenance (reservé aux recettes).
+    await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
     await admin.query(`DELETE FROM audit_log WHERE user_id = ANY($1::uuid[])`, [ids]);
     await admin.query(`DELETE FROM otp_codes WHERE user_id = ANY($1::uuid[])`, [ids]);
     await admin.query(`DELETE FROM user_sessions WHERE user_id = ANY($1::uuid[])`, [ids]);
