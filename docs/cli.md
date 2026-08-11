@@ -1,330 +1,107 @@
 # CLI nexu-app
 
-`nexu-app` est un outil en ligne de commande pour créer et gérer des projets monorepo Nexu.
+`nexu-app` est un outil en ligne de commande qui **crée et maintient les projets
+monorepo Nexu**. Dans le cadre du projet **asuka**, il est installé **globalement**
+(version 2.0.5) et sert d'outil de maintenance : il ne fait pas partie du dépôt.
 
 ## Installation
 
 ```bash
-# Créer un nouveau projet (installation automatique via npx)
-npx nexu-app my-project
+npm install -g nexu-app
 
-# Ou via npm create
-npx nexu-app my-project
+# Vérifier
+nexu-app --version
 ```
 
 ## Commandes
 
-### `nexu-app [project-name]` / `nexu-app init [project-name]`
+### `nexu-app init [project-name]`
 
-Crée un nouveau projet Nexu.
-
-```bash
-# Les deux syntaxes sont équivalentes
-npx nexu-app my-project
-npx nexu-app init my-project
-```
-
-#### Options
-
-| Option                      | Description                            |
-| --------------------------- | -------------------------------------- |
-| `-t, --template <template>` | Template à utiliser (default, minimal) |
-| `--skip-install`            | Ne pas installer les dépendances       |
-| `--skip-git`                | Ne pas initialiser Git                 |
-
-#### Exemples
+Crée un nouveau projet Nexu (déjà fait pour asuka — il a servi à initialiser le monorepo).
 
 ```bash
-# Projet standard
-npx nexu-app my-project
-
-# Avec la commande init explicite
-npx nexu-app init my-project
-
-# Initialiser dans le dossier courant
-npx nexu-app .
-npx nexu-app init .
-
-# Sans installation des dépendances
-npx nexu-app my-project --skip-install
-
-# Sans initialisation Git
-npx nexu-app my-project --skip-git
-
-# Les deux
-npx nexu-app my-project --skip-install --skip-git
+nexu-app init mon-projet        # nouveau projet
+nexu-app init .                 # dans le dossier courant
 ```
+
+Options : `-t, --template <template>` · `--skip-install` · `--skip-git`.
 
 ### `nexu-app update`
 
-Met à jour un projet Nexu existant avec les dernières fonctionnalités du template.
+Met à jour un projet existant avec les dernières évolutions du template Nexu.
+**C'est la commande la plus utile pour asuka** : elle synchronise les fichiers de
+configuration, scripts, workflows et packages avec la dernière version du template.
 
 ```bash
-cd my-project
-npx nexu-app update
+nexu-app update                 # tout mettre à jour (par défaut)
+nexu-app update --preview       # voir les différences avant d'appliquer
+nexu-app update --dry-run       # simuler sans modifier
 ```
 
-#### Options
+Options de sélection :
 
-| Option               | Description                                            |
-| -------------------- | ------------------------------------------------------ |
-| `-p, --packages`     | Mettre à jour uniquement les packages partagés         |
-| `-c, --config`       | Mettre à jour uniquement les fichiers de configuration |
-| `-w, --workflows`    | Mettre à jour uniquement les GitHub workflows          |
-| `-s, --services`     | Mettre à jour uniquement les services Docker           |
-| `--scripts`          | Mettre à jour uniquement le dossier scripts            |
-| `-d, --dependencies` | Mettre à jour uniquement les dépendances package.json  |
-| `--all`              | Mettre à jour tout (comportement par défaut)           |
-| `--dry-run`          | Afficher les changements sans les appliquer            |
-| `--preview`          | Afficher les différences détaillées avant d'appliquer  |
+| Option               | Description                                |
+| -------------------- | ------------------------------------------ |
+| `-p, --packages`     | Packages partagés uniquement               |
+| `-c, --config`       | Fichiers de configuration uniquement       |
+| `-w, --workflows`    | Workflows GitHub uniquement                |
+| `-s, --services`     | Services Docker uniquement                 |
+| `--scripts`          | Dossier `scripts/` uniquement              |
+| `-d, --dependencies` | Dépendances du `package.json` uniquement   |
+| `--all`              | Tout (comportement par défaut)             |
+| `--dry-run`          | Affiche les changements sans les appliquer |
+| `--preview`          | Affiche les différences détaillées avant   |
 
-#### Fonctionnalités
-
-1. **Détection des changements**
-   - Fichiers ajoutés (nouveaux dans le template)
-   - Fichiers modifiés (différents du template)
-   - Fichiers supprimés (présents localement mais plus dans le template)
-
-2. **Prévisualisation**
-   - Mode `--preview` pour voir les différences ligne par ligne
-   - Mode `--dry-run` pour simuler sans modifier
-
-3. **Sélection interactive**
-   - Choisissez quels fichiers mettre à jour
-   - Confirmez avant d'appliquer les changements
-
-4. **Mise à jour des dépendances**
-   - Nouvelles dépendances ajoutées au template
-   - Nouveaux scripts ajoutés au template
-   - Mise à jour automatique du package.json
-
-5. **Installation automatique**
-   - Exécute `pnpm install` si le package.json a été modifié
-
-#### Exemples
-
-```bash
-# Mise à jour complète avec prévisualisation
-npx nexu-app update --preview
-
-# Mise à jour des packages partagés uniquement
-npx nexu-app update --packages
-
-# Mise à jour des configs et workflows
-npx nexu-app update --config --workflows
-
-# Simulation (voir sans appliquer)
-npx nexu-app update --dry-run
-
-# Mise à jour des dépendances uniquement
-npx nexu-app update --dependencies
-```
-
-#### Catégories de fichiers
-
-| Catégorie   | Fichiers inclus                                          |
-| ----------- | -------------------------------------------------------- |
-| `packages`  | `packages/**/*`                                          |
-| `config`    | `*.json`, `*.js`, `*.cjs`, `*.yaml`, `*.yml` à la racine |
-| `workflows` | `.github/**/*`                                           |
-| `services`  | `services/**/*`                                          |
-| `scripts`   | `scripts/**/*`                                           |
-| `docker`    | `docker/**/*`                                            |
+Fonctionnement : détection des fichiers ajoutés / modifiés / supprimés par rapport au
+template, sélection interactive, puis mise à jour. Si le `package.json` est modifié,
+l'installation des dépendances est relancée automatiquement.
 
 ### `nexu-app add <component>`
 
 Ajoute un composant au projet.
 
 ```bash
-npx nexu-app add package
-npx nexu-app add service
+nexu-app add package            # nouveau package partagé dans packages/
+nexu-app add package --name logger   # avec un nom précis
+nexu-app add service            # nouveau service Docker
 ```
 
-#### Composants disponibles
+| Composant | Description                                     |
+| --------- | ----------------------------------------------- |
+| `package` | Ajoute un package partagé (`packages/<nom>/`)   |
+| `service` | Ajoute un service Docker (PostgreSQL, Redis, …) |
 
-| Composant | Description                                        |
-| --------- | -------------------------------------------------- |
-| `package` | Ajoute un nouveau package partagé dans `packages/` |
-| `service` | Ajoute un nouveau service Docker dans `services/`  |
-
-#### Options
-
-| Option              | Description      |
-| ------------------- | ---------------- |
-| `-n, --name <name>` | Nom du composant |
-
-#### Exemples
+## Workflow typique pour asuka
 
 ```bash
-# Ajouter un package (interactif)
-npx nexu-app add package
+# 1. (déjà fait) Initialiser le monorepo
+nexu-app init .
 
-# Ajouter un package avec un nom
-npx nexu-app add package --name my-utils
+# 2. Créer les applications avec les scripts du projet
+yarn generate:app web next 3000
+yarn generate:app api express 4000
 
-# Ajouter un service Docker
-npx nexu-app add service
+# 3. Ajouter les packages partagés utiles
+nexu-app add package --name logger
+nexu-app add package --name types
+nexu-app add package --name utils
+
+# 4. Mettre à jour le projet quand le template évolue
+nexu-app update --preview   # vérifier d'abord
+nexu-app update             # appliquer
 ```
 
-## Flux de travail typique
+## Différences avec les docs génériques du template
 
-### Nouveau projet
+Les docs d'origine du template décrivaient le **développement interne du CLI**
+(structure `src/commands/`, templates, publication npm). Ces éléments **ne concernent
+pas asuka** : ici, `nexu-app` est un outil externe installé globalement, et le projet
+est géré avec **Yarn** (pas pnpm).
 
-```bash
-# 1. Créer le projet
-npx nexu-app my-project
+## Dépannage
 
-# 2. Aller dans le projet
-cd my-project
-
-# 3. Créer une application
-pnpm generate:app web next 3000
-
-# 4. Démarrer le développement
-pnpm dev
-```
-
-### Mise à jour d'un projet existant
-
-```bash
-# 1. Aller dans le projet
-cd my-project
-
-# 2. Prévisualiser les changements
-npx nexu-app update --preview
-
-# 3. Appliquer les mises à jour souhaitées
-npx nexu-app update
-
-# 4. Vérifier que tout fonctionne
-pnpm build
-pnpm test
-```
-
-### Ajouter des fonctionnalités
-
-```bash
-# Ajouter un nouveau package partagé
-npx nexu-app add package --name validators
-
-# Ajouter un service Docker (Redis, etc.)
-npx nexu-app add service
-```
-
-## Structure du template
-
-Le template par défaut inclut:
-
-```
-template/
-├── apps/                    # Dossier pour les applications (vide)
-├── packages/                # Packages partagés
-│   ├── cache/
-│   ├── config/
-│   ├── constants/
-│   ├── logger/
-│   ├── result/
-│   ├── types/
-│   ├── utils/
-│   └── ui/
-├── scripts/                 # Scripts utilitaires
-│   ├── generate-app.mjs
-│   └── audit.mjs
-├── services/                # Services Docker externes
-├── docker/                  # Configuration Docker principale
-├── .github/                 # Workflows GitHub Actions
-├── package.json
-├── turbo.json
-├── pnpm-workspace.yaml
-└── ... (fichiers de config)
-```
-
-## Développement du CLI
-
-### Structure du code
-
-```
-nexu-app/
-├── src/
-│   ├── index.ts            # Point d'entrée
-│   ├── commands/
-│   │   ├── init.ts         # Commande de création
-│   │   ├── update.ts       # Commande de mise à jour
-│   │   └── add.ts          # Commande d'ajout
-│   └── utils/
-│       └── helpers.ts      # Fonctions utilitaires
-├── templates/
-│   └── default/            # Template par défaut
-└── package.json
-```
-
-### Générer le template
-
-Pour mettre à jour le template avec les derniers changements du monorepo:
-
-```bash
-pnpm generate:template
-```
-
-Ce script:
-
-1. Copie les fichiers du monorepo vers `nexu-app/templates/default/`
-2. Exclut `node_modules`, `.git`, `dist`, etc.
-3. Remplace le nom du projet par un placeholder
-4. Supprime les scripts spécifiques au développement du CLI
-
-### Publier le CLI
-
-```bash
-pnpm publish:cli
-```
-
-Ce script:
-
-1. Génère le template
-2. Build le CLI avec tsup
-3. Publie sur npm
-
-## Dépendances
-
-Le CLI utilise:
-
-| Package     | Usage                        |
-| ----------- | ---------------------------- |
-| `commander` | Parsing des arguments CLI    |
-| `inquirer`  | Prompts interactifs          |
-| `chalk`     | Couleurs dans le terminal    |
-| `ora`       | Spinners de chargement       |
-| `fs-extra`  | Opérations fichiers avancées |
-| `diff`      | Comparaison de fichiers      |
-| `semver`    | Gestion des versions         |
-
-## Troubleshooting
-
-### "Template not found"
-
-Le template doit être généré avant de publier:
-
-```bash
-pnpm generate:template
-```
-
-### "Permission denied"
-
-Assurez-vous d'avoir les droits d'écriture dans le dossier cible:
-
-```bash
-sudo chown -R $(whoami) /path/to/project
-```
-
-### "pnpm not found" lors de l'installation
-
-Le CLI utilise pnpm par défaut. Installez-le:
-
-```bash
-npm install -g pnpm
-```
-
-### Les fichiers ne sont pas mis à jour
-
-Vérifiez que vous êtes bien dans un projet Nexu (présence de `turbo.json` et `pnpm-workspace.yaml`).
+| Problème                        | Solution                                         |
+| ------------------------------- | ------------------------------------------------ |
+| `nexu-app: command not found`   | `npm install -g nexu-app`                        |
+| Update ne détecte pas le projet | Vérifier la présence de `turbo.json` à la racine |
+| Conflits lors de l'update       | Faire un commit propre avant, puis `--preview`   |

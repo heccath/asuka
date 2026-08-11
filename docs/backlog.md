@@ -1,0 +1,276 @@
+# Backlog d'exécution (sprint par sprint)
+
+## 1. Objectif & mode d'emploi
+
+Ce document est le **backlog d'exécution actionnable** du projet : chaque sprint
+liste ses **tâches concrètes**, les **documents de référence** qui les figent,
+les **dépendances** et les **critères de fin** (DoD). Il traduit la
+[Planification & estimation](planning.md) (phases, sprints, points, jalons) en
+tâches exécutables par l'équipe.
+
+**Conventions :**
+
+- Sprint de **2 semaines**, équipe de référence de 5 développeurs (2 web, 1
+  backend, 2 Flutter) — hypothèse [planning.md](planning.md) §2.2 ;
+- Identifiants de tâches : `SP<n>-T<m>` (`n` = sprint, `m` = numéro de
+  tâche) ; références courtes aux docs (`[actors](actors.md) §5.3`) ;
+- **Sprint 0** inclut les **artefacts transverses** (DDL SQL, spec API de
+  synchronisation, stratégie de tests, socle DRP/monitoring) ;
+- Chaque écran (`SC-*`) est rattaché au **critère de fin** de la tâche qui le
+  livre — les **79 écrans** ([screens.md](screens.md)) sont tous couverts ;
+- La **Phase 4 (Flutter)** tourne en parallèle des phases 2–3
+  ([planning.md](planning.md) §4.5) ;
+- Les points par sprint restent ceux de [planning.md](planning.md) (ordres de
+  grandeur, marge 35 % incluse dans les jalons).
+
+> ⚠️ Ce backlog est une **base de travail** : il sera affiné en sprint planning
+> (poker planning, priorisation, ré-estimation collective) — le sprint 0
+> produit la version v1 de ce backlog.
+
+## 2. Sprint 0 — Cadrage & fondations de conception
+
+**Objectif** : produire les artefacts qui débloquent tous les sprints suivants
+(backlog priorisé, architecture de référence, DDL, spec API, tests, DRP,
+monitoring) et valider les hypothèses avec le Product Owner.
+
+| ID      | Tâche                                                                                    | Référence                                                                    | Critère de fin (DoD)                                                        |
+| ------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| SP0-T1  | Backlog priorisé : poker planning des 112 stories, ré-estimation, découpage MVP confirmé | [planning.md](planning.md) §2, §4                                            | Backlog v1 trié, points validés, périmètre MVP signé PO                     |
+| SP0-T2  | Architecture de référence : monorepo Turborepo, packages partagés, décisions techniques  | [architecture.md](architecture.md)                                           | ADR validées, template d'app généré                                         |
+| SP0-T3  | **DDL SQL + migrations** : schéma PostgreSQL des ~70 tables, index, contraintes, seeds   | [database-schema.md](database-schema.md)                                     | Migrations Prisma/Drizzle exécutables, seeds vides, CI les exécute          |
+| SP0-T4  | **Spec API de synchronisation** : contrat push/pull/ack/resolve, enveloppes, erreurs     | [offline-sync.md](offline-sync.md) §9, [integrations.md](integrations.md) §5 | Spec OpenAPI (ou équivalent) figée, mock serveur pour les tests Flutter     |
+| SP0-T5  | **Stratégie de tests globale** : niveaux, outillage, couverture cible par module         | [mobile-agent-flutter.md](mobile-agent-flutter.md) §10                       | Document de stratégie, templates de tests, CI multi-niveaux                 |
+| SP0-T6  | Socle DRP : validation RPO/RTO, outillage de sauvegarde, playbooks de restauration       | [backup-disaster-recovery.md](backup-disaster-recovery.md)                   | Cibles signées, scripts de backup/test de restauration en staging           |
+| SP0-T7  | Socle monitoring : métriques de base, alerting N1, logs structurés, dashboard            | [monitoring-sla.md](monitoring-sla.md)                                       | Collecte en place, 3 alertes de base actives, dashboard ops                 |
+| SP0-T8  | Prototype hors-ligne : DB chiffrée + file d'attente + orchestrateur (spike Flutter)      | [mobile-agent-flutter.md](mobile-agent-flutter.md) §4–7                      | Spike démontré (double envoi → une seule opération), décision socle partagé |
+| SP0-T9  | Glossaire & langage commun : termes validés, conventions de nommage                      | [glossary.md](glossary.md)                                                   | Glossaire relu, conventions appliquées aux user stories                     |
+| SP0-T10 | Référentiel comptable : plan SYSCOHADA pré-chargé validé par un comptable                | [accounting.md](accounting.md) §2                                            | Seed du plan comptable validé, mappings produits                            |
+
+**Dépendances** : SP0-T3 bloque les phases 1–3 (toutes les tables) ; SP0-T4
+bloque la Phase 4 (les apps en dépendent) ; SP0-T8 désamorce le risque n° 1
+([planning.md](planning.md) §7).
+
+---
+
+## 3. Phase 0 — Socle technique & métier (Sprints 1–2 · 4 sem.)
+
+### Sprint 1 — Monorepo, CI, auth & multi-tenant
+
+| ID     | Tâche                                                                  | Référence                               | Critère de fin (DoD)                           |
+| ------ | ---------------------------------------------------------------------- | --------------------------------------- | ---------------------------------------------- |
+| SP1-T1 | Monorepo Turborepo + Yarn 4 : packages partagés, apps web/API générées | [architecture.md](architecture.md)      | `yarn install && yarn dev` OK sur 2 apps       |
+| SP1-T2 | CI : lint, typecheck, test, build sur Pull Request                     | [deployment.md](deployment.md) §5       | Pipeline vert sur PR, gates bloquants          |
+| SP1-T3 | Auth : sessions, OTP, utilisateurs, mots de passe                      | [security.md](security.md) §2, §8.1     | US-P-12 (socle), login + OTP testés            |
+| SP1-T4 | RBAC : rôles, groupes, permissions, **menu dynamique**                 | [actors.md](actors.md) §5–6             | Menu filtré par permissions, matrix vérifiée   |
+| SP1-T5 | Multi-tenant de base : identification du tenant, isolation, scopage    | [multi-tenant.md](multi-tenant.md) §7.1 | US-P-23/24, RLS/scopage par structure en place |
+
+### Sprint 2 — Données & design system
+
+| ID     | Tâche                                                                   | Référence                                      | Critère de fin (DoD)                                                                                            |
+| ------ | ----------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| SP2-T1 | Couche d'accès : repos génériques, transaction, audit (écriture seule)  | [database-schema.md](database-schema.md) §11.4 | `audit_log` alimenté, aucun UPDATE/DELETE possible dessus                                                       |
+| SP2-T2 | Design system web : tokens, composants (tables, formulaires, KPI cards) | [wireframes.md](wireframes.md) §13             | Storybook/librarie de composants, 10 composants de base                                                         |
+| SP2-T3 | Écran socle : layout, sidebar, menu dynamique, profil                   | [screens.md](screens.md) §2                    | SC-BO-01/02 livrés, navigation par permissions                                                                  |
+| SP2-T4 | Notification socle : moteur multi-canaux, templates                     | [notifications.md](notifications.md)           | Envoi SMS/email/in-app de test, traçabilité OK, SC-BO-47 — requis par les relances Phase 1 (US-C-37, SMS à J+1) |
+
+**Dépendances Phase 0** : sprint 1 (auth/RBAC/multi-tenant) bloque le sprint 2
+(le design system consomme le menu dynamique). Rien ne bloque en aval avant le
+sprint 3.
+
+---
+
+## 4. Phase 1 — MVP opérationnel (Sprints 3–9 · 14 sem.)
+
+### Sprint 3–4 — Clients & KYC (US-C-01 → 11)
+
+| ID     | Tâche                                                              | Référence                                             | Critère de fin (DoD)                                 |
+| ------ | ------------------------------------------------------------------ | ----------------------------------------------------- | ---------------------------------------------------- |
+| SP3-T1 | Inscription en ligne (formulaire, agence par zone)                 | [client-journey.md](client-journey.md) §1             | US-C-01, 04 ; SC-CL-01                               |
+| SP3-T2 | Pièces + OCR + contrôle gel des avoirs                             | [document-management.md](document-management.md) §9.1 | US-C-02, 03 ; OCR sur 2 types de pièces, gel vérifié |
+| SP3-T3 | Validation KYC (back-office) + demande de pièces + refus           | [client-lifecycle.md](client-lifecycle.md) §3         | US-C-05 → 07 ; SC-BO-05 → 08                         |
+| SP3-T4 | Activation du compte, connexion, réinitialisation, OTP coordonnées | [security.md](security.md) §8.1                       | US-C-08 → 11 ; SC-CL-02, 11                          |
+| SP4-T1 | Espace client : tableau de bord, profil, notifications             | [client-portal.md](client-portal.md)                  | SC-CL-03 → 11 (base)                                 |
+| SP4-T2 | Gestion documentaire : stockage, validité, expiration              | [document-management.md](document-management.md)      | US-C-06, 13 ; pièce expirée → blocage                |
+
+### Sprint 5–6 — Crédits, décaissement & caisse (US-C-12 → 28, US-O-01 → 07)
+
+| ID     | Tâche                                                                         | Référence                                                                | Critère de fin (DoD)                                              |
+| ------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| SP5-T1 | Demande en ligne : simulation, justificatifs, pré-qualification indicative    | [products.md](products.md) §2, [client-journey.md](client-journey.md) §4 | US-C-12 → 15 ; SC-BO-09 ; simulation conforme aux paramètres      |
+| SP5-T2 | Évaluation : RND, capacité, 5 C ; support à la décision (pas de scoring auto) | [client-lifecycle.md](client-lifecycle.md) §6                            | US-C-18, 19 ; SC-BO-10 ; calculs validés par le consultant métier |
+| SP5-T3 | Comité & décision : votes, délégations, double validation + OTP               | [security.md](security.md) §8.1                                          | US-C-20 → 22 ; SC-BO-11, 12, 14                                   |
+| SP5-T4 | Signature (consentement tracé), octroi, garanties                             | [client-journey.md](client-journey.md) §7                                | US-C-23 → 25 ; consentement versionné                             |
+| SP6-T1 | Décaissement guichet + mobile money + prime assurance + verrouillage épargne  | [integrations.md](integrations.md) §2, [products.md](products.md) §7     | US-C-26 → 28 ; webhook mobile money testé                         |
+| SP6-T2 | Caisse : encaisser/décaisser, plafonds, double validation, multidevise, reçus | [cash-management.md](cash-management.md) §3–4                            | US-O-01 → 07 ; SC-BO-17 → 20 ; plafond op. → double validation    |
+
+### Sprint 7–8 — Remboursements & recouvrement de base (US-C-29 → 36, US-O-08 → 13, 24–25, 33 → 36)
+
+| ID     | Tâche                                                                            | Référence                                     | Critère de fin (DoD)                                              |
+| ------ | -------------------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------- |
+| SP7-T1 | Paiements en ligne : mobile money (agrégateur), carte, virement ; rapprochement  | [integrations.md](integrations.md) §2–3       | US-C-29 → 33 ; SC-BO-22 ; réconciliation via comptes de transit   |
+| SP7-T2 | Encaissements guichet : imputation exacte, intérêts de retard, trop-perçu        | [cash-management.md](cash-management.md) §4.2 | US-C-32, US-O-02 ; imputation testée                              |
+| SP7-T3 | Remboursement anticipé, moratoire, dépôt épargne, transfert interne              | [products.md](products.md) §2.4, §4           | US-C-33 → 36 ; SC-BO-13, 15, 16 ; recalculs validés               |
+| SP8-T1 | Clôture de caisse : comptage, écart, procédure, PV, dépôt banque                 | [cash-management.md](cash-management.md) §6   | US-O-08 → 11 ; SC-BO-21, 23 ; écart strict tracé, PV exportable   |
+| SP8-T2 | Escalade des impayés + relances (SMS, appel, lettre, visite) ; scoring indicatif | [collections.md](collections.md) §2–3         | US-O-24, 25, US-C-37, 38 ; SC-BO-32, 33 ; plan J+1 → J+90 tracé   |
+| SP8-T3 | Dashboard DG : KPI, alertes de seuil, ventilation                                | [reporting.md](reporting.md) §2               | US-O-33 → 36 ; SC-BO-03, 04, 39, 40 ; PAR 30 < 5 % cible affichée |
+
+### Sprint 9 — Recette pilote & hardening
+
+| ID     | Tâche                                                               | Référence                                                                                  | Critère de fin (DoD)                                |
+| ------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| SP9-T1 | Hardening : performance, sécurité, correction des écarts de recette | [security.md](security.md)                                                                 | Aucun P0/P1 ouvert, pentest léger OK                |
+| SP9-T2 | Recette avec 1ᵉʳ opérateur pilote : jeu de données réel, formation  | [planning.md](planning.md) §4.2                                                            | Pilote utilise le MVP sur son cœur de métier        |
+| SP9-T3 | Déploiement production v1-pilote + sauvegardes actives + monitoring | [deployment.md](deployment.md), [backup-disaster-recovery.md](backup-disaster-recovery.md) | Restauration testée en staging, dashboard ops actif |
+
+**DoD MVP (fin sprint 9)** : une IMF pilote opérationnelle sur crédit individuel,
+épargne, caisse et remboursements — ~35 écrans, 55 stories.
+
+---
+
+## 5. Phase 2 — Back-office financier & fin de cycle (Sprints 10–15 · 12 sem.)
+
+### Sprint 10–11 — Comptabilité socle (US-O-14 → 18, 21)
+
+| ID      | Tâche                                                                  | Référence                                   | Critère de fin (DoD)                                         |
+| ------- | ---------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------ |
+| SP10-T1 | Écritures automatiques depuis les opérations (caisse, crédit, épargne) | [accounting.md](accounting.md) §3           | US-O-14 ; équilibre débit=crédit garanti                     |
+| SP10-T2 | Journal, contre-passation, saisie manuelle, balance                    | [accounting.md](accounting.md) §4           | US-O-15 → 17 ; SC-BO-24 → 26 ; balance à l'équilibre         |
+| SP11-T1 | Rapprochement bancaire (import relevés, lettrage)                      | [cash-management.md](cash-management.md) §7 | US-O-18 ; SC-BO-27 ; lettrage testé                          |
+| SP11-T2 | États financiers + FEC (export réglementaire)                          | [accounting.md](accounting.md) §6           | US-O-21 ; SC-BO-29 ; FEC conforme à la réglementation locale |
+
+### Sprint 12–13 — Clôtures & provisions (US-O-19, 20, 22, 23)
+
+| ID      | Tâche                                                     | Référence                           | Critère de fin (DoD)                                    |
+| ------- | --------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------- |
+| SP12-T1 | Clôture mensuelle souple + réouverture contrôlée          | [accounting.md](accounting.md) §8.5 | US-O-19 ; SC-BO-28 ; réouverture tracée (qui, pourquoi) |
+| SP12-T2 | Clôture annuelle verrouillante + à-nouveaux               | [accounting.md](accounting.md) §8.5 | US-O-20 ; à-nouveaux générés                            |
+| SP13-T1 | Immobilisations : amortissement automatique               | [accounting.md](accounting.md) §7   | US-O-22 ; SC-BO-30 ; plan d'amortissement testé         |
+| SP13-T2 | Provisions : 1 % sain + catégories, ajustements justifiés | [collections.md](collections.md) §5 | US-O-23 ; SC-BO-31 ; annexe créances conforme           |
+
+### Sprint 14–15 — Recouvrement, fin de cycle & reporting (US-C-37 → 45, US-O-26 → 32, 37 → 40)
+
+| ID      | Tâche                                                                              | Référence                                     | Critère de fin (DoD)                                                  |
+| ------- | ---------------------------------------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------- |
+| SP14-T1 | Contentieux : dossier, chronologie, frais, garanties, rééchelonnement (1 max)      | [collections.md](collections.md) §3–4, §9     | US-O-26 → 30, US-C-39 → 42 ; SC-BO-34 → 37 ; compteur rééchelonnement |
+| SP14-T2 | Radiation : double validation, suivi hors bilan                                    | [collections.md](collections.md) §7           | US-O-31, US-C-42 ; SC-BO-38 ; sortie comptable + hors bilan           |
+| SP15-T1 | Fin de cycle : clôture contrat, libération garanties, clôture relation, historique | [client-lifecycle.md](client-lifecycle.md) §9 | US-C-43 → 45 ; purge KYC 5 ans programmée                             |
+| SP15-T2 | Reporting avancé : consolidé siège, réglementaire LCB-FT, rapports programmés, BI  | [reporting.md](reporting.md) §5–7             | US-O-37 → 40 ; SC-BO-41 → 44 ; exports archivés dans `report_runs`    |
+
+---
+
+## 6. Phase 3 — Plateforme & multi-tenant (Sprints 16–20 · 10 sem.)
+
+### Sprint 16–17 — Onboarding opérateur (US-P-01 → 11)
+
+| ID      | Tâche                                                                             | Référence                               | Critère de fin (DoD)                                  |
+| ------- | --------------------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------- |
+| SP16-T1 | Création de tenant + wizard 10 étapes sauvegardable                               | [multi-tenant.md](multi-tenant.md) §3.2 | US-P-01 → 03 ; SC-PF-01 → 04 ; états ✓/⏳/○ persistés |
+| SP16-T2 | Config produits, devises/langues, structures, utilisateurs initiaux               | [products.md](products.md) §7           | US-P-04 → 06 ; catalogue activé par étape             |
+| SP17-T1 | Intégrations en sandbox (mobile money, SMS) puis mise en production après recette | [integrations.md](integrations.md) §7   | US-P-07 → 08 ; SC-PF-05 ; sandbox avant prod          |
+| SP17-T2 | Import de migration initiale (clients, contrats, historiques)                     | [integrations.md](integrations.md) §6   | US-P-09 → 10 ; contrôle qualité des imports           |
+
+### Sprint 18–19 — Portail & facturation (US-P-12 → 22)
+
+| ID      | Tâche                                                                       | Référence                                     | Critère de fin (DoD)                                               |
+| ------- | --------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------ |
+| SP18-T1 | Portail self-service : utilisateurs, branding, paramètres, feature flags    | [multi-tenant.md](multi-tenant.md) §4         | US-P-12 → 17 ; SC-BO-45, 46, 48 ; branding appliqué à l'exécution  |
+| SP18-T2 | Gestion produits, paramètres, intégrations depuis le portail                | [products.md](products.md) §7                 | US-P-15, 18 ; versionnage des produits                             |
+| SP19-T1 | Facturation : facture mensuelle, consommation (SMS, transactions), paiement | [database-schema.md](database-schema.md) §4.3 | US-P-19 → 21 ; SC-BO-49, SC-PF-07 ; calculs de consommation exacts |
+| SP19-T2 | Supervision plateforme : santé des tenants, support tracé                   | [monitoring-sla.md](monitoring-sla.md)        | US-P-25, 26 ; SC-PF-06, 08 ; vue par tenant dans le dashboard ops  |
+
+### Sprint 20 — Supervision & hardening (US-P-25 → 27)
+
+| ID      | Tâche                                                                  | Référence                                                                                                | Critère de fin (DoD)                        |
+| ------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| SP20-T1 | Isolation complète : vérification RLS/scopage, tests multi-tenants     | [multi-tenant.md](multi-tenant.md) §7                                                                    | US-P-23 → 24 ; audit d'isolation sans fuite |
+| SP20-T2 | Recette multi-opérateurs : 2ᵉ opérateur, charge, facturation réelle    | [planning.md](planning.md) §4.4                                                                          | 2ᵉ opérateur en production, factures émises |
+| SP20-T3 | Durcissement : audit sécurité, DRP complet testé, monitoring SLA final | [backup-disaster-recovery.md](backup-disaster-recovery.md) §6, [monitoring-sla.md](monitoring-sla.md) §5 | Exercice PRA réussi, SLA mesurés 1ᵉʳ mois   |
+
+---
+
+## 7. Phase 4 — Mobile & desktop Flutter (parallèle, dès la Phase 2)
+
+> Les 2 développeurs Flutter travaillent **en parallèle** des phases 2–3
+> ([planning.md](planning.md) §4.5). Le socle partagé (DB chiffrée, file,
+> orchestrateur) est issu du spike SP0-T8 et du package commun
+> ([desktop-operator-flutter.md](desktop-operator-flutter.md) §2).
+
+### Lot A — Socle Flutter partagé (avant tout flux)
+
+| ID     | Tâche                                                                 | Référence                                               | Critère de fin (DoD)                                             |
+| ------ | --------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------- |
+| SPF-T1 | Package partagé : Drift + SQLCipher, file d'attente, détection réseau | [mobile-agent-flutter.md](mobile-agent-flutter.md) §4–6 | Socle extrait en `packages/offline_sync/`, tests unitaires verts |
+| SPF-T2 | Orchestrateur + protocole 6 phases + acquittements                    | [offline-sync.md](offline-sync.md) §9                   | Push/pull/ack testés contre le mock serveur (SP0-T4)             |
+| SPF-T3 | Résolution de conflits (statuts, écran, traçage)                      | [offline-sync.md](offline-sync.md) §7                   | Conflit → résolution → audit testé                               |
+
+### Lot B — Mobile agent (SC-MO-01 → 07)
+
+| ID     | Tâche                                                                   | Référence                                                                                | Critère de fin (DoD)                                            |
+| ------ | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| SPF-T4 | Tournées & prospects : zone, objectifs, fiches, pièces hors-ligne       | [mobile-agent-flutter.md](mobile-agent-flutter.md) §4, [wireframes.md](wireframes.md) §9 | SC-MO-02 ; fiche créée hors-ligne, OCR à la synchro             |
+| SPF-T5 | Encaissements hors-ligne : échéance, épargne, tontine ; reçu provisoire | [offline-sync.md](offline-sync.md) §10, [wireframes.md](wireframes.md) §10               | SC-MO-03 ; P- reçu, n° définitif à la synchro                   |
+| SPF-T6 | Recouvrement terrain : relances, résultats, visites                     | [collections.md](collections.md) §3                                                      | US-O-25, US-C-37 (visite J+14) ; résultat enregistré hors-ligne |
+
+### Lot C — Mobile client (SC-CL-03 → 11)
+
+| ID     | Tâche                                                    | Référence                             | Critère de fin (DoD)                         |
+| ------ | -------------------------------------------------------- | ------------------------------------- | -------------------------------------------- |
+| SPF-T7 | Espace client mobile : consultation, paiements, demandes | [client-portal.md](client-portal.md)  | US-C-10, 30, 33 → 36 ; paiement mobile money |
+| SPF-T8 | Consultation hors-ligne (échéancier, solde) + synchro    | [offline-sync.md](offline-sync.md) §4 | Lecture en cache, fraîcheur affichée         |
+
+### Lot D — Desktop opérateur (SC-DK-01 → 04)
+
+| ID      | Tâche                                                                | Référence                                                       | Critère de fin (DoD)                                                 |
+| ------- | -------------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------- |
+| SPF-T9  | Caisse & opérations : plafonds, double validation + OTP, multidevise | [desktop-operator-flutter.md](desktop-operator-flutter.md) §4   | SC-DK-01 ; plafond → double validation testé                         |
+| SPF-T10 | Clôture de journée : comptage, écart, PV, dépôt banque               | [desktop-operator-flutter.md](desktop-operator-flutter.md) §5   | Clôture complète hors-ligne, PV archivé                              |
+| SPF-T11 | Rapports hors-ligne + archivage `report_runs` + mode papier/resaisie | [desktop-operator-flutter.md](desktop-operator-flutter.md) §6–7 | SC-DK-03 ; rapport généré hors-ligne, archivé à la synchro ; US-O-13 |
+
+---
+
+## 8. Récapitulatif des sprints & jalons
+
+| Période        | Sprints        | Phase                  | Contenu clé                                                                                              | Jalon                |
+| -------------- | -------------- | ---------------------- | -------------------------------------------------------------------------------------------------------- | -------------------- |
+| Semaine 1      | Sprint 0       | Cadrage                | Backlog, DDL, spec API, tests, DRP, monitoring, spike                                                    | Backlog v1 signé     |
+| Semaines 2–5   | Sprints 1–2    | Phase 0 — Socle        | Monorepo, CI, auth/RBAC, multi-tenant, design system                                                     | Socle stable         |
+| Semaines 6–19  | Sprints 3–9    | Phase 1 — MVP          | Clients/KYC, crédits, caisse, remboursements, pilote                                                     | **MVP ≈ 4 mois**     |
+| Semaines 20–31 | Sprints 10–15  | Phase 2 — Financier    | Comptabilité, clôtures, provisions, recouvrement, BI                                                     | v1 web ≈ 9 mois      |
+| Semaines 32–41 | Sprints 16–20  | Phase 3 — Plateforme   | Onboarding, portail, facturation, supervision                                                            | v1 complète ≈ 9 mois |
+| Parallèle      | Phase 4 (lots) | Flutter mobile/desktop | Socle partagé, mobile agent, mobile client, desktop                                                      | Apps stores          |
+| Continu        | Phase 5        | v2 (incréments)        | Ratios BCEAO, e-signature, API publique, assurance… — stories : [user-stories-v2.md](user-stories-v2.md) | v2                   |
+
+> Le **chemin critique** reste le web (phases 0 → 3). La Phase 4 (Flutter) ne
+> l'allonge pas. Les jalons détaillés (calendrier, équipe, risque) sont dans
+> [planning.md](planning.md) §8.
+
+## 9. Ordre & dépendances transverses
+
+```
+Sprint 0 (backlog, DDL, spec API sync, tests, DRP, monitoring, spike hors-ligne)
+   │
+   ▼
+Phase 0 (socle : monorepo, CI, auth/RBAC, multi-tenant, design system)
+   │
+   ▼
+Phase 1 MVP (clients → crédits → caisse → remboursements → pilote)
+   │                    └──────────► Phase 4 Flutter (parallèle, dès Phase 2)
+   ▼
+Phase 2 (comptabilité, recouvrement, reporting) ────────────────┘
+   │
+   ▼
+Phase 3 (onboarding, portail, facturation, supervision, hardening)
+   │
+   ▼
+Phase 5 v2 (incréments)
+```
+
+- **SP0-T3 (DDL)** bloque les phases 1–3 ; **SP0-T4 (spec API sync)** bloque la
+  Phase 4 ; **SP0-T8 (spike hors-ligne)** désamorce le risque n° 1 ;
+- **Couverture** : les **112 stories** et les **79 écrans** sont rattachés à au
+  moins une tâche (critères de fin) — matrice de traçabilité
+  [screens.md](screens.md) ;
+- **DRP & monitoring** : actifs dès le pilote (SP9-T3) puis durcis en SP20-T3 ;
+- Les **écrans web** sont livrés avec leurs stories
+  ([screens.md](screens.md)) ; les **wireframes** (`SC-*`) servent de référence
+  d'interface ([wireframes.md](wireframes.md)).

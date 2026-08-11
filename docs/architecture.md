@@ -1,452 +1,303 @@
 # Architecture
 
-Ce document décrit l'architecture du monorepo Nexu.
+Ce document décrit l'architecture réelle du monorepo **asuka**.
 
-## Vue d'ensemble
+## 1. Vue d'ensemble
 
-```
-nexu/
-├── apps/                    # Applications
-├── packages/                # Packages partagés
-├── services/                # Services Docker externes
-├── nexu-app/             # CLI
-├── scripts/                 # Scripts de build/automation
-├── docker/                  # Configuration Docker principale
-└── .github/                 # GitHub Actions workflows
-```
-
-## Composants principaux
-
-### Apps (`apps/`)
-
-Les applications sont des projets indépendants qui utilisent les packages partagés.
+**asuka** est un monorepo orchestré par **Turborepo** et géré avec **Yarn 4**
+(workspaces + PnP). Il regroupe des **applications** (`apps/`) et des **packages partagés**
+(`packages/`) dans un même dépôt Git, avec des outils communs : TypeScript strict,
+ESLint, Prettier, Vitest, commitlint.
 
 ```
-apps/
-├── web/                     # Frontend (Next.js, Vite, etc.)
-│   ├── src/
-│   ├── docker/
-│   │   └── Dockerfile
-│   ├── docker-compose.yml
-│   ├── docker-compose.prod.yml
-│   └── package.json
-└── api/                     # Backend (Express, Fastify, etc.)
-    ├── src/
-    ├── docker/
-    │   └── Dockerfile
-    ├── docker-compose.yml
-    ├── docker-compose.prod.yml
-    └── package.json
+asuka/
+├── apps/                        # Applications déployables
+│   ├── web/                     # 🚧 Web (Next.js) — back-office & espace client
+│   ├── mobile/                  # 🚧 Mobile (Flutter) — clients & agents
+│   └── desktop/                 # 🚧 Desktop (Flutter) — opérateurs
+├── packages/                    # Packages partagés (@repo/*)
+│   ├── config/                  # 🚧 Configs partagées (ESLint, TypeScript)
+│   ├── logger/                  # 🚧 Logger structuré
+│   ├── types/                   # 🚧 Types TypeScript partagés
+│   └── ...                      # 🚧 utils, result, constants, ui…
+├── scripts/                     # Scripts utilitaires (Node.js, pas de build)
+│   ├── audit.mjs                # Audit sécurité + qualité
+│   ├── deploy.mjs               # Déploiement Docker
+│   ├── generate-app.mjs         # Génération de nouvelles apps
+│   ├── setup.mjs                # Setup initial du monorepo
+│   └── lib/
+│       └── package-manager.mjs  # Détection pnpm/yarn/npm
+├── docker/                      # Configuration Docker racine
+│   ├── docker-compose.yml       # Compose principal (inclut les apps)
+│   ├── docker-compose.dev.yml   # Environnement de développement
+│   └── docker-compose.prod.yml  # Environnement de production
+├── docs/                        # Documentation du projet
+├── .github/
+│   └── dependabot.yml           # Mises à jour de dépendances automatiques
+├── package.json                 # Scripts + workspaces (yarn)
+├── turbo.json                   # Tâches orchestrées
+├── tsconfig.json                # TypeScript strict (base)
+├── vitest.config.ts             # Config tests
+└── commitlint.config.js         # Conventions de commits
 ```
 
-**Conventions:**
+> ⚠️ L'arbre ci-dessus montre la **structure cible** : `apps/` et `packages/` sont
+> actuellement **vides** (initialisation minimaliste). Ils se rempliront via
+> `yarn generate:app` et `nexu-app add package`.
 
-- Nom du package: `@repo/<app-name>`
-- Chaque app a son propre Dockerfile
-- Les apps sont indépendantes et peuvent être déployées séparément
+## 2. Gestion des paquets : Yarn 4
 
-### Packages (`packages/`)
-
-Les packages partagés sont des bibliothèques réutilisables.
-
-```
-packages/
-├── cache/                   # Cache in-memory avec TTL
-├── config/                  # Configurations ESLint/TypeScript
-│   ├── eslint-config/
-│   └── typescript-config/
-├── constants/               # Constantes partagées
-├── logger/                  # Logger structuré
-├── result/                  # Try/catch fonctionnel
-├── types/                   # Types TypeScript partagés
-├── ui/                      # Composants React
-└── utils/                   # Fonctions utilitaires
-```
-
-**Conventions:**
-
-- Nom du package: `@repo/<package-name>`
-- Chaque package expose un point d'entrée dans `src/index.ts`
-- Les packages sont buildés avec `tsup`
-
-### Services (`services/`)
-
-Services Docker externes (bases de données, monitoring, etc.).
-
-```
-services/
-├── docker-compose.yml       # Configuration avec profiles
-├── postgres/
-│   └── init/
-├── prometheus/
-│   └── prometheus.yml
-└── grafana/
-    └── dashboards/
-```
-
-**Profiles Docker:**
-
-- `database`: PostgreSQL, Redis
-- `messaging`: RabbitMQ, Kafka
-- `monitoring`: Prometheus, Grafana
-- `storage`: MinIO
-- `search`: Elasticsearch
-- `all`: Tous les services
-
-### CLI (`nexu-app/`)
-
-Outil CLI pour créer et gérer des projets Nexu.
-
-```
-nexu-app/
-├── src/
-│   ├── index.ts             # Point d'entrée
-│   ├── commands/
-│   │   ├── init.ts          # Création de projet
-│   │   ├── update.ts        # Mise à jour
-│   │   └── add.ts           # Ajout de composants
-│   └── utils/
-│       └── helpers.ts
-├── templates/
-│   └── default/             # Template par défaut
-└── package.json
-```
-
-## Dépendances entre packages
-
-```
-┌─────────────────────────────────────────────────────┐
-│                      APPS                           │
-│  ┌─────────┐  ┌─────────┐  ┌─────────────────────┐  │
-│  │   web   │  │   api   │  │   ...autres apps    │  │
-│  └────┬────┘  └────┬────┘  └──────────┬──────────┘  │
-│       │            │                   │            │
-└───────┼────────────┼───────────────────┼────────────┘
-        │            │                   │
-        ▼            ▼                   ▼
-┌─────────────────────────────────────────────────────┐
-│                    PACKAGES                         │
-│  ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌────────┐  │
-│  │  types  │  │  utils  │  │  logger │  │ cache  │  │
-│  └─────────┘  └─────────┘  └─────────┘  └────────┘  │
-│  ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌────────┐  │
-│  │   ui    │  │constants│  │ result  │  │ config │  │
-│  └─────────┘  └─────────┘  └─────────┘  └────────┘  │
-└─────────────────────────────────────────────────────┘
-```
-
-**Règles de dépendances:**
-
-1. Les apps peuvent dépendre de n'importe quel package
-2. Les packages ne dépendent pas des apps
-3. Les packages peuvent dépendre d'autres packages
-4. `config` (eslint, typescript) sont des dépendances de dev
-
-## Configuration
-
-### Turborepo (`turbo.json`)
-
-```json
-{
-  "tasks": {
-    "build": {
-      "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".next/**"]
-    },
-    "dev": {
-      "cache": false,
-      "persistent": true
-    },
-    "lint": {
-      "dependsOn": ["^build"]
-    },
-    "test": {
-      "dependsOn": ["build"]
-    },
-    "typecheck": {
-      "dependsOn": ["^build"]
-    }
-  }
-}
-```
-
-**Explications:**
-
-- `^build`: Build les dépendances d'abord
-- `outputs`: Fichiers à mettre en cache
-- `persistent`: Pour les processus long-running (dev servers)
-
-### Workspaces (`pnpm-workspace.yaml`)
-
-```yaml
-packages:
-  - 'apps/*'
-  - 'packages/*'
-  - 'nexu-app'
-```
-
-### TypeScript
-
-Chaque package hérite d'une config de base:
-
-```json
-// packages/*/tsconfig.json
-{
-  "extends": "@repo/typescript-config/base.json",
-  "compilerOptions": {
-    "outDir": "dist",
-    "rootDir": "src"
-  },
-  "include": ["src/**/*"]
-}
-```
-
-Configs disponibles:
-
-- `@repo/typescript-config/base.json` - Configuration de base
-- `@repo/typescript-config/node.json` - Pour Node.js
-- `@repo/typescript-config/react.json` - Pour React/Next.js
-
-### ESLint
-
-```javascript
-// packages/*/.eslintrc.js
-module.exports = {
-  extends: ['@repo/eslint-config/base'],
-  // ...
-};
-```
-
-Configs disponibles:
-
-- `@repo/eslint-config/base` - Configuration de base
-- `@repo/eslint-config/react` - Pour React
-
-## Docker
-
-### Architecture Docker
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    docker-compose.yml                        │
-│                    (docker/docker-compose.yml)               │
-│                                                              │
-│  ┌──────────────────────┐  ┌──────────────────────┐         │
-│  │   apps/web/          │  │   apps/api/          │         │
-│  │   docker-compose.yml │  │   docker-compose.yml │         │
-│  └──────────────────────┘  └──────────────────────┘         │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│                    services/                                 │
-│                    docker-compose.yml                        │
-│                                                              │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐    │
-│  │ postgres │  │  redis   │  │ rabbitmq │  │  grafana │    │
-│  └──────────┘  └──────────┘  └──────────┘  └──────────┘    │
-└─────────────────────────────────────────────────────────────┘
-```
-
-### Dockerfile multi-stage
-
-```dockerfile
-# Base
-FROM node:20-alpine AS base
-RUN corepack enable && corepack prepare pnpm@9 --activate
-WORKDIR /app
-
-# Dependencies
-FROM base AS deps
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
-COPY apps/<app>/package.json ./apps/<app>/
-COPY packages/*/package.json ./packages/
-RUN pnpm install --frozen-lockfile
-
-# Development
-FROM base AS development
-COPY --from=deps /app/node_modules ./node_modules
-COPY . .
-WORKDIR /app/apps/<app>
-CMD ["pnpm", "dev"]
-
-# Builder
-FROM base AS builder
-COPY --from=deps /app/node_modules ./node_modules
-COPY . .
-RUN pnpm turbo build --filter=@repo/<app>
-
-# Production
-FROM node:20-alpine AS production
-WORKDIR /app
-COPY --from=builder /app/apps/<app>/dist ./dist
-CMD ["node", "dist/index.js"]
-```
-
-## CI/CD
-
-### Workflow GitHub Actions
-
-```
-.github/
-└── workflows/
-    ├── ci.yml               # Lint, test, build
-    ├── deploy-dev.yml       # Déploiement dev
-    ├── deploy-rec.yml       # Déploiement recette
-    └── deploy-prod.yml      # Déploiement production
-```
-
-### Pipeline CI
-
-```
-┌─────────┐    ┌─────────┐    ┌─────────┐    ┌─────────┐
-│  Lint   │ -> │  Test   │ -> │  Build  │ -> │  Push   │
-└─────────┘    └─────────┘    └─────────┘    └─────────┘
-```
-
-### Branches et environnements
-
-| Branche | Environnement | Trigger |
-| ------- | ------------- | ------- |
-| `dev`   | development   | Push    |
-| `rec`   | recette       | Push    |
-| `main`  | production    | Push    |
-
-## Cache et performances
-
-### Turborepo Remote Cache
+- **Workspaces** : `apps/*` et `packages/*` (déclarés dans `package.json`).
+- **PnP (Plug'n'Play)** : pas de `node_modules` classique — le cache se trouve dans
+  `.yarn/cache/` et la résolution dans `.pnp.cjs` / `.pnp.loader.mjs`.
+- **Fichiers importants** : `yarn.lock` (à committer), `.pnp.cjs` (à committer),
+  `.yarn/install-state.gz` (ne pas committer).
 
 ```bash
-# Configuration
-npx turbo login
-npx turbo link
-
-# Variables d'environnement
-TURBO_TOKEN=xxx
-TURBO_TEAM=xxx
+# Depuis la racine du projet
+yarn install            # installe tout le monorepo
+yarn workspace @repo/foo add lodash   # ajouter une dépendance à un workspace
 ```
 
-### Cache local
+> ℹ️ Les scripts et templates du projet savent détecter yarn via
+> `scripts/lib/package-manager.mjs` (détection : `yarn.lock` → yarn).
 
-Les outputs sont cachés localement dans:
+## 3. Applications (`apps/`)
 
-- `.turbo/` - Cache Turborepo
-- `node_modules/.cache/` - Cache des outils
+Chaque application est un projet **indépendant et déployable** qui consomme les
+packages partagés.
 
-### Optimisations
+### 3.1 Conventions
 
-1. **Parallel builds** - Turborepo exécute les tâches en parallèle
-2. **Incremental builds** - Seuls les packages modifiés sont rebuild
-3. **Remote caching** - Partage du cache entre CI et développeurs
-4. **Hoisting** - pnpm hoist les dépendances communes
+| Élément         | Convention                                       |
+| --------------- | ------------------------------------------------ |
+| Nom du package  | `@repo/<nom-de-l-app>`                           |
+| Structure       | `src/`, `package.json`, `tsconfig.json`          |
+| Docker          | `docker/Dockerfile` (multi-stage)                |
+| Compose         | `docker-compose.yml` + `docker-compose.prod.yml` |
+| Port par défaut | web : `3000`, api : `4000`                       |
 
-## Patterns de code
+### 3.2 Créer une application
 
-### Packages partagés
+```bash
+# Mode interactif (choix du framework)
+yarn generate:app
 
-```typescript
-// packages/utils/src/index.ts
-export * from './string';
-export * from './array';
-export * from './object';
+# Avec arguments : <nom> <framework> <port>
+yarn generate:app web next 3000        # Next.js
+yarn generate:app api express 4000     # Express.js
+yarn generate:app api fastify 4000     # Fastify
+yarn generate:app api hono 4000        # Hono
+```
 
-// packages/utils/src/string.ts
-export function capitalize(str: string): string {
-  return str.charAt(0).toUpperCase() + str.slice(1);
+Frameworks supportés par le script : `next`, `vite-react`, `vite-vue`, `vite-svelte`,
+`nuxt`, `express`, `fastify`, `hono`, `nestjs`, `empty`.
+
+### 3.3 Apps Flutter (mobile / desktop)
+
+Les applications Flutter (desktop opérateur, mobile client) utilisent leur propre
+écosystème (**pub** / `pubspec.yaml`), indépendant de Yarn. Deux options possibles :
+
+1. **Dans le monorepo** : un dossier `apps/mobile/` et `apps/desktop/` contenant un
+   projet Flutter — Yarn l'ignore (pas de `package.json`), Flutter le gère seul ;
+2. **Hors monorepo** : des dépôts séparés qui consomment l'API d'asuka.
+
+Les deux sont viables ; le choix dépend de la stratégie de versioning des apps mobiles.
+
+## 4. Packages partagés (`packages/`)
+
+Bibliothèques réutilisables exposées sous le scope `@repo/*`. À créer selon les besoins
+via `nexu-app add package` :
+
+| Package     | Rôle prévu                                    |
+| ----------- | --------------------------------------------- |
+| `config`    | Configs ESLint / TypeScript partagées         |
+| `logger`    | Logger structuré (JSON, niveaux)              |
+| `types`     | Types TypeScript partagés (acteurs, produits) |
+| `utils`     | Fonctions utilitaires                         |
+| `constants` | Constantes partagées                          |
+| `result`    | Pattern Result (try/catch fonctionnel)        |
+| `ui`        | Composants React réutilisables (web)          |
+| `cache`     | Cache in-memory avec TTL                      |
+
+**Conventions :**
+
+- Nom : `@repo/<package>`, point d'entrée dans `src/index.ts` ;
+- Buildé avec `tsup` (si configuré) ou `tsc` ;
+- Les apps peuvent dépendre de n'importe quel package ;
+- Les packages ne dépendent **pas** des apps.
+
+## 5. Règles de dépendances
+
+```
+                    ┌─────────────────────────────────┐
+                    │             APPS                │
+                    │  web · mobile · desktop · api   │
+                    └───────────────┬─────────────────┘
+                                    │
+                                    ▼
+                    ┌─────────────────────────────────┐
+                    │        PACKAGES (@repo/*)       │
+                    │  config · types · utils · ...   │
+                    └─────────────────────────────────┘
+```
+
+1. Apps → packages : ✅ autorisé ;
+2. Packages → apps : ❌ interdit ;
+3. Packages → packages : ✅ autorisé ;
+4. `config` (eslint/ts) : en `devDependencies`.
+
+## 6. Configuration
+
+### 6.1 Turborepo (`turbo.json`)
+
+| Tâche                     | `dependsOn` | Particularités                   |
+| ------------------------- | ----------- | -------------------------------- |
+| `build`                   | `^build`    | outputs : `dist/**`, `.next/**`  |
+| `dev`                     | —           | `persistent: true`, pas de cache |
+| `lint`                    | `^build`    | —                                |
+| `lint:fix`                | —           | —                                |
+| `test`                    | `build`     | outputs : `coverage/**`          |
+| `test:coverage`           | `build`     | outputs : `coverage/**`          |
+| `typecheck`               | `^build`    | —                                |
+| `format` / `format:check` | —           | —                                |
+| `clean`                   | —           | pas de cache                     |
+
+- `^build` : build d'abord les dépendances du workspace ;
+- `globalEnv: [NODE_ENV]`, `globalDependencies: **/.env.*local` : toute variable d'env
+  ou fichier local modifié invalide le cache.
+
+### 6.2 TypeScript (`tsconfig.json`)
+
+Base racine **stricte**, héritée par les apps et packages :
+
+```jsonc
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noImplicitAny": true,
+    "strictNullChecks": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "isolatedModules": true,
+    // ...
+  },
 }
 ```
 
-### Utilisation dans les apps
+### 6.3 ESLint (`.eslintrc.js`)
+
+- Base : `eslint:recommended` + `@typescript-eslint/recommended` +
+  `@typescript-eslint/recommended-requiring-type-checking` + `prettier` ;
+- Règles notables : `no-floating-promises` (error), `import/order` (error),
+  `unused-imports/no-unused-imports` (error), `no-console` (warn) ;
+- Ordre des imports : builtin → external → internal → parent → sibling → index.
+
+### 6.4 Vitest (`vitest.config.ts`)
+
+- Tests : `**/*.{test,spec}.{ts,tsx}` ;
+- Coverage : provider `v8`, formats `text`, `json`, `html`.
+
+### 6.5 Commitlint (`commitlint.config.js`)
+
+Types autorisés : `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`,
+`build`, `ci`, `chore`, `revert` — sujet ≤ 100 caractères.
+
+## 7. Docker
+
+### 7.1 Fichiers
+
+| Fichier                          | Rôle                                                   |
+| -------------------------------- | ------------------------------------------------------ |
+| `docker/docker-compose.yml`      | Compose principal — inclut les apps                    |
+| `docker/docker-compose.dev.yml`  | Dev : `web` (3000), `api` (4000), `db` (PostgreSQL 16) |
+| `docker/docker-compose.prod.yml` | Prod : `web`, `api`, `db`, `redis`                     |
+
+### 7.2 Dockerfile multi-stage (généré par app)
+
+Chaque app générée possède un `Dockerfile` multi-stage :
+
+1. **base** : `node:20-alpine` + activation de Yarn (corepack) ;
+2. **deps** : installation des dépendances (lockfile frozen) ;
+3. **development** : source montée en volume, serveur de dev ;
+4. **builder** : build via `yarn turbo build --filter=@repo/<app>` ;
+5. **production** : image légère (standalone Next.js, `dist/`, ou nginx pour Vite).
+
+### 7.3 Commandes
+
+```bash
+yarn docker:dev     # docker-compose -f docker/docker-compose.dev.yml up
+yarn docker:build   # docker-compose -f docker/docker-compose.prod.yml build
+yarn docker:prod    # docker-compose -f docker/docker-compose.prod.yml up -d
+```
+
+> ⚠️ Les compose actuels référencent des apps (`apps/web`, `apps/api`, `test-app`)
+> qui n'existent pas encore — ils prendront vie une fois les apps générées.
+
+## 8. CI / Automatisation
+
+- **`.github/dependabot.yml`** : mises à jour hebdomadaires (npm + GitHub Actions),
+  groupées par domaine (typescript, eslint, testing, build), avec préfixe `chore(deps)`.
+- **Workflows GitHub Actions** : à mettre en place (lint, typecheck, test, build,
+  déploiement Vercel) — voir [deployment.md](deployment.md).
+
+## 9. Patterns de code
+
+### 9.1 Imports (ordre imposé par ESLint)
 
 ```typescript
-// apps/web/src/utils.ts
-import { capitalize } from '@repo/utils';
+import { readFile } from 'node:fs'; // 1. Node natifs
+
+import { useState } from 'react'; // 2. Externes
+
+import { formatDate } from '@repo/utils'; // 3. Monorepo (@repo/*)
 import type { User } from '@repo/types';
-import { logger } from '@repo/logger';
 
-export function formatUser(user: User): string {
-  logger.debug('Formatting user', { userId: user.id });
-  return capitalize(user.name);
-}
+import { UserCard } from './components/UserCard'; // 4. Relatifs
 ```
 
-### Error handling avec Result
+### 9.2 Error handling (pattern recommandé)
 
 ```typescript
 import { tryCatchAsync, match } from '@repo/result';
 
 const result = await tryCatchAsync(() => fetchUser(id));
-
 return match(result, {
   ok: user => ({ status: 200, body: user }),
   err: error => ({ status: 500, body: { error: error.message } }),
 });
 ```
 
-## Sécurité
+### 9.3 Health check
 
-### Bonnes pratiques
-
-1. **Secrets** - Jamais de secrets hardcodés, utiliser les variables d'environnement
-2. **Dependencies** - Audit régulier avec `pnpm audit`
-3. **Types** - TypeScript strict mode activé
-4. **Validation** - Validation des entrées avec zod ou similaire
-
-### Audit automatique
-
-```bash
-# Audit complet
-pnpm audit
-
-# Vérification en CI
-pnpm audit:security
-```
-
-### Gestion des secrets
-
-```bash
-# .env.local (non commité)
-DATABASE_URL=postgres://...
-API_KEY=xxx
-
-# .env.example (commité)
-DATABASE_URL=postgres://user:pass@localhost:5432/db
-API_KEY=your-api-key
-```
-
-## Monitoring
-
-### Logs structurés
+Chaque API expose `/health` :
 
 ```typescript
-import { logger } from '@repo/logger';
-
-logger.info('Request received', {
-  method: req.method,
-  path: req.path,
-  userId: user?.id,
+app.get('/health', (_req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString(), uptime: process.uptime() });
 });
 ```
 
-### Métriques
+## 10. Multi-tenant (perspective)
 
-Prometheus et Grafana sont préconfigurés dans `services/`.
+Le domaine métier (multi-opérateurs, multi-versions) impose, au niveau architecture :
 
-```bash
-# Démarrer le monitoring
-docker compose -f services/docker-compose.yml --profile monitoring up -d
-```
+- **Isolation par tenant** : champ `tenantId` / `operatorId` sur les entités métier ;
+- **RBAC** : rôles (super admin, opérateur, agent, client) et permissions par tenant ;
+- **Configuration par opérateur** : moteur de config (produits, taux, règles, branding) ;
+- **API** : identification du tenant à chaque requête (header ou token).
 
-### Health checks
+Voir [product.md](product.md) (vision globale), [actors.md](actors.md) (modèle
+d'acteurs et RBAC), [client-lifecycle.md](client-lifecycle.md) (parcours client),
+[products.md](products.md) (produits de microfinance) et
+[multi-tenant.md](multi-tenant.md) (onboarding des opérateurs, isolation, branding).
 
-Chaque app devrait exposer un endpoint `/health`:
-
-```typescript
-app.get('/health', (req, res) => {
-  res.json({
-    status: 'ok',
-    timestamp: new Date().toISOString(),
-    uptime: process.uptime(),
-  });
-});
-```
+Les exigences transverses de la plateforme sont documentées dans
+[security.md](security.md) (sécurité, audit trail, RGPD, LCB-FT),
+[integrations.md](integrations.md) (mobile money, banque, SMS, API),
+[reporting.md](reporting.md) (tableaux de bord & BI) et
+[glossary.md](glossary.md) (glossaire métier et modèle de données).

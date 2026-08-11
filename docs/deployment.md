@@ -1,0 +1,149 @@
+# Déploiement
+
+Ce document décrit la stratégie de déploiement du projet **asuka**.
+
+## 1. Stratégie globale
+
+| Composant            | Cible de déploiement                  | Note                                |
+| -------------------- | ------------------------------------- | ----------------------------------- |
+| **Web (Next.js)**    | **Vercel**                            | Déploiement automatique par branche |
+| **API (backend)**    | **Docker** (VPS, etc.)                | Image multi-stage + Compose prod    |
+| **Base de données**  | PostgreSQL / Redis (Docker ou managé) | Compose prod prêt                   |
+| **Mobile / Desktop** | Stores / distribution                 | Flutter (build `release`)           |
+
+> Le frontend web étant sur Vercel, il faut renseigner l'URL publique de l'API dans
+> les variables d'environnement de Vercel (ex : `NEXT_PUBLIC_API_URL`).
+
+## 2. Déploiement du web sur Vercel
+
+### Prérequis
+
+- Un compte [Vercel](https://vercel.com) ;
+- Le dépôt Git connecté à Vercel.
+
+### Configuration du projet (dashboard Vercel)
+
+| Paramètre        | Valeur                |
+| ---------------- | --------------------- |
+| Root Directory   | `apps/web`            |
+| Framework Preset | Next.js               |
+| Build Command    | `yarn build` (défaut) |
+| Install Command  | `yarn install`        |
+
+> Vercel détecte `yarn.lock` et installe avec Yarn automatiquement. Le build de
+> l'app doit être isolé : `yarn turbo build --filter=@repo/web` peut être nécessaire
+> si d'autres workspaces doivent être buildés d'abord.
+
+### Variables d'environnement (Vercel)
+
+| Variable              | Exemple                    | Note                  |
+| --------------------- | -------------------------- | --------------------- |
+| `NEXT_PUBLIC_API_URL` | `https://api.example.com`  | URL publique de l'API |
+| `NODE_ENV`            | `production` (automatique) | —                     |
+| `DATABASE_URL`        | `postgresql://…`           | Si accès direct au DB |
+
+### Branches et environnements
+
+| Branche | Environnement Vercel | Usage               |
+| ------- | -------------------- | ------------------- |
+| `dev`   | Preview              | Déploiement de test |
+| `main`  | Production           | Déploiement public  |
+
+Chaque Pull Request reçoit automatiquement une **Preview** Vercel.
+
+### CLI Vercel (optionnel)
+
+```bash
+# Depuis apps/web
+npx vercel --prod
+```
+
+## 3. Déploiement de l'API avec Docker
+
+### Fichiers concernés
+
+- `docker/docker-compose.prod.yml` — services `web`, `api`, `db`, `redis` ;
+- `apps/<api>/docker/Dockerfile` — build multi-stage ;
+- `scripts/deploy.mjs` — pipeline de déploiement Docker.
+
+### Étapes manuelles
+
+```bash
+# 1. Build des images de production
+yarn docker:build
+
+# 2. Configurer les variables d'environnement (.env sur le serveur)
+DATABASE_URL=postgresql://user:pass@db:5432/asuka
+DB_USER=asuka
+DB_PASSWORD=<mot-de-passe-fort>
+DB_NAME=asuka
+
+# 3. Lancer l'environnement de production
+yarn docker:prod
+
+# 4. Vérifier
+curl http://localhost:4000/health
+```
+
+### Script `deploy.mjs`
+
+```bash
+node scripts/deploy.mjs            # staging (défaut) : build des images
+node scripts/deploy.mjs production # + push vers le registre
+```
+
+Étapes : `yarn build` → `docker-compose -f docker/docker-compose.prod.yml build` →
+`push` si l'environnement est `production`.
+
+## 4. Variables d'environnement (synthèse)
+
+| Variable                              | Composant    | Description                   |
+| ------------------------------------- | ------------ | ----------------------------- |
+| `DATABASE_URL`                        | API          | URL PostgreSQL                |
+| `DB_USER` / `DB_PASSWORD` / `DB_NAME` | Compose prod | Crédentials DB (avec défauts) |
+| `PORT`                                | API          | Port d'écoute (défaut 4000)   |
+| `NODE_ENV`                            | tous         | `development` / `production`  |
+| `NEXT_PUBLIC_API_URL`                 | Web          | URL publique de l'API         |
+| `API_URL`                             | divers       | URL interne de l'API          |
+
+> Les secrets ne doivent **jamais** être commités. Utiliser les variables d'env du
+> dashboard Vercel et les fichiers `.env` non commités côté serveur.
+
+## 5. Intégration continue (à mettre en place)
+
+Le dépôt ne contient pour l'instant que **Dependabot** (mises à jour de dépendances).
+Workflows GitHub Actions recommandés (à ajouter dans `.github/workflows/`) :
+
+| Workflow     | Déclencheur           | Actions                                                  |
+| ------------ | --------------------- | -------------------------------------------------------- |
+| `ci.yml`     | Pull Request          | `yarn install` → `lint` → `typecheck` → `test` → `build` |
+| `deploy.yml` | Push sur `dev`/`main` | Build + déploiement Vercel (web) et/ou Docker (API)      |
+
+```yaml
+# .github/workflows/ci.yml (exemple)
+name: CI
+on:
+  pull_request:
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: corepack enable
+      - run: yarn install
+      - run: yarn lint
+      - run: yarn typecheck
+      - run: yarn test
+```
+
+## 6. Checklist de mise en production
+
+- [ ] App web générée (`apps/web`) et buildée sur Vercel (Preview OK) ;
+- [ ] API générée et accessible (`/health` répond) ;
+- [ ] Base de données provisionnée (Docker ou managée) et `DATABASE_URL` configurée ;
+- [ ] Variables d'environnement renseignées (Vercel + serveur) ;
+- [ ] Workflows CI ajoutés et verts ;
+- [ ] Documentation à jour (ce guide + README).

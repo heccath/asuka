@@ -1,0 +1,99 @@
+# Sécurité & Conformité
+
+## 1. Vue d'ensemble
+
+La plateforme manipule des **données financières et personnelles sensibles**. Ce document
+couvre la sécurité applicative, la protection des données, la **conformité LCB-FT**
+(lutte contre le blanchiment et le financement du terrorisme) et les obligations
+réglementaires locales (protection des données personnelles, RGPD le cas échéant).
+
+Le contrôle d'accès (RBAC, permissions, menu dynamique) est documenté dans
+[Acteurs & Accès](actors.md) ; la double validation dans sa §9.
+
+## 2. Sécurité des accès
+
+- **Authentification** : mots de passe robustes (politique de complexité, expiration),
+  **OTP SMS** pour les actions sensibles, **verrouillage** après échecs répétés ;
+- **Sessions** : expiration automatique, révocation à distance (déconnexion globale d'un
+  utilisateur), historique des connexions (appareil, IP) ;
+- **Délégation temporaire** tracée (voir [Acteurs & Accès](actors.md), §9) ;
+- **Rôles & permissions** : principe du **moindre privilège**, scopage par structure
+  (un caissier d'agence ne voit que son agence) ;
+- **Espace client** : double vérification (OTP) pour les actions sensibles
+  (voir [Espace client](client-portal.md)).
+
+## 3. Audit trail (traçabilité)
+
+Chaque action significative est journalisée (horodatage, utilisateur, terminal, version
+de l'app, données avant/après) :
+
+- opérations de caisse, écritures comptables, validations ;
+- modifications de configuration (produits, profils, permissions) ;
+- consultations de données sensibles (fichier client, relevé) ;
+- exports et imports de données.
+
+L'audit trail est **inmodifiable** (écriture seule), consultable par les rôles autorisés,
+et exportable pour les auditeurs. Durée de conservation conforme à la réglementation.
+
+## 4. Protection des données personnelles
+
+- **Base légale** : consentement explicite pour les données personnelles ; finalité
+  limitée (KYC, gestion de crédit, relances) ;
+- **Minimisation** : collecte limitée aux données nécessaires ;
+- **Droits des personnes** : accès, rectification, effacement (dans les limites légales
+  — une dette ne peut être « effacée »), portabilité ;
+- **Consentements communication** : canaux et catégories choisis par le client
+  (voir [Notifications](notifications.md)) ;
+- **Sous-traitants** : passerelles SMS, agrégateurs de paiement, hébergeur — cadre
+  contractuel et registre des traitements ;
+- **Conservation** : durées de rétention par type de donnée, archivage, purge automatique ;
+- **Violation de données** : détection, notification à l'autorité et aux personnes
+  concernées selon les délais réglementaires.
+
+## 5. Conformité LCB-FT (Anti-blanchiment)
+
+La plateforme aide les opérateurs à respecter leurs obligations (souvent via la cellule
+nationale de renseignement financier — type CENTIF/GABAC selon les pays) :
+
+- **Vigilance** :
+  - **KYC obligatoire** avant toute opération (voir [Cycle de vie client](client-lifecycle.md)) ;
+  - **vigilance renforcée** pour les opérations au-delà d'un seuil, les personnes
+    politiquement exposées (PPE), les transactions inhabituelles ;
+  - **gel des avoirs** : liste des personnes/entités sanctionnées (blocage automatique) ;
+- **Seuils** : paramétrables par opérateur (ex. opérations fractionnées au-delà du seuil) ;
+- **Déclaration d'opérations suspectes (DOS)** : détection d'alertes (fractionnement,
+  opérations anormales), constitution du dossier, **déclaration tracée** à l'autorité ;
+- **Archivage** : pièces et alertes conservées selon les délais réglementaires (souvent
+  5 ans ou plus) ;
+- **Formation & rôles** : un **responsable de conformité** par opérateur valide les
+  alertes et les déclarations.
+
+## 6. Sécurité technique
+
+- **Transport** : TLS partout (API, web, mobile) ;
+- **Stockage** : chiffrement au repos des données sensibles ; secrets (clés API, tokens)
+  jamais en clair ;
+- **Sauvegardes** : sauvegardes chiffrées, tests de restauration, **plan de reprise
+  d'activité (PRA)** et de continuité (PCA) ;
+- **Durcissement** : gestion des dépendances (audit régulier — `yarn audit` est intégré
+  aux scripts du projet, voir [Scripts](scripts.md)), mise à jour des bibliothèques,
+  scans de vulnérabilités ;
+- **Hors-ligne** : les données synchronisées sur les appareils des agents sont
+  **chiffrées** et effaçables à distance (perte de téléphone).
+
+## 7. Rôles & permissions
+
+- **Responsable conformité** : alertes, DOS, gel des avoirs ;
+- **DPO / référent données** : registre, droits des personnes ;
+- **Admin technique** : utilisateurs, sessions, sauvegardes ;
+- Module **Sécurité & Conformité** dans la matrice des permissions
+  (voir [Acteurs & Accès](actors.md)).
+
+## 8. Décisions actées
+
+| #   | Décision                                           | Détail d'implémentation                                                                                                                                                                                                                                                                                                                                                 |
+| --- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **OTP SMS sur toutes les actions sensibles**       | Envoi d'un code à usage unique par SMS pour toute action sensible, en interne (décaissement, retrait, clôture avec écart, transfert, modification de configuration) et côté client (retrait en ligne, modification des coordonnées bancaires). L'OTP s'ajoute à la double validation par 2ᵉ utilisateur (voir [Acteurs & Accès](actors.md), §9) — il n'en dispense pas. |
+| 2   | **Signature : consentement tracé en v1**           | Les contrats sont signés via un consentement cliquable **horodaté et journalisé** (qui, quand, version du contrat, terminal). La **e-signature avancée** (certificats, conformité type eIDAS/OHADA) est prévue en v2 — voir [Gestion documentaire](document-management.md).                                                                                             |
+| 3   | **Conservation KYC : 5 ans après fin de relation** | Les pièces KYC sont conservées **5 ans après la dernière opération du client** (standard LCB-FT), puis archivées et purgées (voir [Gestion documentaire](document-management.md)). Durée paramétrable par opérateur si la réglementation locale l'exige.                                                                                                                |
+| 4   | **Gel des avoirs : abonnement + manuel**           | Mise à jour des listes de personnes/entités sanctionnées via un **flux automatisé** (liste nationale/internationale) complété par des **ajouts manuels** de l'opérateur. Toute modification est tracée et datée.                                                                                                                                                        |
