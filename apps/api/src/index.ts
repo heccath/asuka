@@ -3,12 +3,13 @@ import express, { type ErrorRequestHandler } from 'express';
 import helmet from 'helmet';
 
 import { pool } from './db/client.js';
-import { getDb } from './db/context.js';
-import { tenants } from './db/schema.js';
 import { authenticate } from './middleware/auth.js';
 import { tenantMiddleware } from './middleware/tenant.js';
 import { authProtectedRouter, authRouter } from './routes/auth.js';
 import { healthRouter } from './routes/health.js';
+import { kycRouter } from './routes/kyc.js';
+import { meRouter } from './routes/me.js';
+import { notificationsRouter } from './routes/notifications.js';
 
 const app = express();
 const port = Number(process.env.PORT) || 4000;
@@ -33,14 +34,11 @@ app.use(tenantMiddleware(pool));
 
 // Routes protégées (requièrent un jeton valide + session active)
 app.use(authProtectedRouter);
+app.use(meRouter);
+app.use(notificationsRouter);
 
-// Exemple scopé RLS : renvoie le tenant courant (0 ligne si non authentifié).
-// Les requêtes passent par getDb() → restent dans la transaction + le scopage.
-app.get('/api/v1/me', async (_req, res) => {
-  const db = getDb();
-  const rows = await db.select().from(tenants);
-  res.json({ tenants: rows });
-});
+// Parcours Clients & KYC (Sprint 3–4) — inscription publique + décisions
+app.use(kycRouter);
 
 // Erreurs JSON (AuthError → code + statut, sinon 500)
 const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {

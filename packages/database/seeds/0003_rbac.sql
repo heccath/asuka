@@ -2,9 +2,9 @@
 -- Seed 0003 : matrice de permissions RBAC (US-P-05, actors.md §5)
 -- Modules : tableau_de_bord, prospects, clients, demandes, credits, groupes,
 --           tontines, epargne, caisse, comptabilite, reporting, parametrage,
---           utilisateurs
+--           utilisateurs, notifications
 -- Actions : lire, creer, modifier, supprimer, approuver, executer, exporter,
---           configurer
+--           configurer, envoyer
 -- Idempotent (ON CONFLICT DO NOTHING). Tenant DEMO.
 -- =============================================================================
 
@@ -16,7 +16,7 @@ JOIN tenants t ON t.id = r.tenant_id
 CROSS JOIN (VALUES
   ('tableau_de_bord'), ('prospects'), ('clients'), ('demandes'), ('credits'),
   ('groupes'), ('tontines'), ('epargne'), ('caisse'), ('comptabilite'),
-  ('reporting'), ('parametrage'), ('utilisateurs')
+  ('reporting'), ('parametrage'), ('utilisateurs'), ('notifications')
 ) AS m(module)
 CROSS JOIN (VALUES
   ('lire'), ('creer'), ('modifier'), ('supprimer'), ('approuver'),
@@ -41,7 +41,8 @@ CROSS JOIN (VALUES
   ('comptabilite','lire'), ('comptabilite','exporter'),
   ('reporting','lire'), ('reporting','exporter'), ('reporting','configurer'),
   ('parametrage','lire'), ('parametrage','configurer'),
-  ('utilisateurs','lire'), ('utilisateurs','configurer'), ('utilisateurs','approuver')
+  ('utilisateurs','lire'), ('utilisateurs','configurer'), ('utilisateurs','approuver'),
+  ('notifications','lire'), ('notifications','envoyer')
 ) AS p(module, action)
 WHERE t.code = 'DEMO' AND r.code = 'dg'
 ON CONFLICT (role_id, module, action) DO NOTHING;
@@ -97,7 +98,8 @@ CROSS JOIN (VALUES
   ('groupes','lire'),
   ('tontines','lire'), ('tontines','creer'),
   ('epargne','lire'), ('epargne','creer'),
-  ('caisse','lire'), ('caisse','creer'), ('caisse','executer'), ('caisse','exporter')
+  ('caisse','lire'), ('caisse','creer'), ('caisse','executer'), ('caisse','exporter'),
+  ('notifications','lire'), ('notifications','envoyer')
 ) AS p(module, action)
 WHERE t.code = 'DEMO' AND r.code = 'caissier'
 ON CONFLICT (role_id, module, action) DO NOTHING;
@@ -126,13 +128,14 @@ JOIN tenants t ON t.id = r.tenant_id
 CROSS JOIN (VALUES
   ('tableau_de_bord','lire'),
   ('prospects','lire'), ('prospects','creer'), ('prospects','modifier'), ('prospects','exporter'),
-  ('clients','lire'), ('clients','creer'), ('clients','modifier'),
+  ('clients','lire'), ('clients','creer'), ('clients','modifier'), ('clients','approuver'),
   ('demandes','lire'), ('demandes','creer'),
   ('credits','lire'),
   ('groupes','lire'), ('groupes','creer'), ('groupes','modifier'),
   ('tontines','lire'), ('tontines','creer'), ('tontines','executer'),
   ('epargne','lire'), ('epargne','creer'), ('epargne','executer'),
-  ('caisse','lire'), ('caisse','creer'), ('caisse','executer')
+  ('caisse','lire'), ('caisse','creer'), ('caisse','executer'),
+  ('notifications','lire'), ('notifications','envoyer')
 ) AS p(module, action)
 WHERE t.code = 'DEMO' AND r.code = 'agent'
 ON CONFLICT (role_id, module, action) DO NOTHING;

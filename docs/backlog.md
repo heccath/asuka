@@ -66,12 +66,12 @@ bloque la Phase 4 (les apps en dépendent) ; SP0-T8 désamorce le risque n° 1
 
 ### Sprint 2 — Données & design system
 
-| ID     | Tâche                                                                   | Référence                                      | Critère de fin (DoD)                                                                                            |
-| ------ | ----------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| SP2-T1 | Couche d'accès : repos génériques, transaction, audit (écriture seule)  | [database-schema.md](database-schema.md) §11.4 | `audit_log` alimenté, aucun UPDATE/DELETE possible dessus                                                       |
-| SP2-T2 | Design system web : tokens, composants (tables, formulaires, KPI cards) | [wireframes.md](wireframes.md) §13             | Storybook/librarie de composants, 10 composants de base                                                         |
-| SP2-T3 | Écran socle : layout, sidebar, menu dynamique, profil                   | [screens.md](screens.md) §2                    | SC-BO-01/02 livrés, navigation par permissions                                                                  |
-| SP2-T4 | Notification socle : moteur multi-canaux, templates                     | [notifications.md](notifications.md)           | Envoi SMS/email/in-app de test, traçabilité OK, SC-BO-47 — requis par les relances Phase 1 (US-C-37, SMS à J+1) |
+| ID     | Tâche                                                                   | Référence                                      | Critère de fin (DoD)                                                                                                                                          |
+| ------ | ----------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SP2-T1 | Couche d'accès : repos génériques, transaction, audit (écriture seule)  | [database-schema.md](database-schema.md) §11.4 | `audit_log` alimenté, aucun UPDATE/DELETE possible dessus                                                                                                     |
+| SP2-T2 | Design system web : tokens, composants (tables, formulaires, KPI cards) | [wireframes.md](wireframes.md) §13             | Storybook/librarie de composants, 10 composants de base                                                                                                       |
+| SP2-T3 | Écran socle : layout, sidebar, menu dynamique, profil                   | [screens.md](screens.md) §2                    | SC-BO-01/02 livrés, navigation par permissions — ✅ (migration 0007 `user_roles`/`app_user_permissions` + héritage, route `/api/v1/me`, AppShell/Sidebar web) |
+| SP2-T4 | Notification socle : moteur multi-canaux, templates                     | [notifications.md](notifications.md)           | Envoi SMS/email/in-app de test, traçabilité OK, SC-BO-47 — ✅ (seed 0004 templates, moteur multi-canaux, routes GET/POST avec gate `notifications.envoyer`)   |
 
 **Dépendances Phase 0** : sprint 1 (auth/RBAC/multi-tenant) bloque le sprint 2
 (le design system consomme le menu dynamique). Rien ne bloque en aval avant le

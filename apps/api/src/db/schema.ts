@@ -7,6 +7,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgEnum,
   pgTable,
   primaryKey,
@@ -41,7 +42,9 @@ export const kycStatus = pgEnum('kyc_status', [
   'valide',
   'pieces_demandees',
   'bloque',
+  'refuse',
 ]);
+export const amlStatus = pgEnum('aml_status', ['ok', 'gel', 'vigilance_renforcee', 'ppe']);
 export const productType = pgEnum('product_type', [
   'credit_individuel',
   'credit_groupe',
@@ -190,7 +193,12 @@ export const clients = pgTable(
     status: entityStatus('status').notNull().default('prospect'),
     kycStatus: kycStatus('kyc_status').notNull().default('a_valider'),
     kycValidatedAt: timestamp('kyc_validated_at', { withTimezone: true, mode: 'date' }),
+    amlStatus: amlStatus('aml_status').notNull().default('ok'),
     amlCheckedAt: timestamp('aml_checked_at', { withTimezone: true, mode: 'date' }),
+    kycRefusalMotif: text('kyc_refusal_motif'),
+    onboardingChannel: varchar('onboarding_channel', { length: 20 }).notNull().default('guichet'),
+    kycDecidedBy: uuid('kyc_decided_by').references(() => users.id),
+    kycDecidedAt: timestamp('kyc_decided_at', { withTimezone: true, mode: 'date' }),
     relationshipEnd: date('relationship_end', { mode: 'date' }),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
@@ -199,7 +207,28 @@ export const clients = pgTable(
   table => [
     index('idx_clients_tenant').on(table.tenantId),
     index('idx_clients_structure').on(table.structureId),
+    index('idx_clients_phone').on(table.phone),
+    index('idx_clients_kyc_status').on(table.kycStatus),
   ]
+);
+
+export const kycRefusals = pgTable(
+  'kyc_refusals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => clients.id, { onDelete: 'cascade' }),
+    refusedBy: uuid('refused_by')
+      .notNull()
+      .references(() => users.id),
+    motif: text('motif').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [index('idx_kyc_refusals_client').on(table.clientId)]
 );
 
 // --- Domaine 4 — Produits (cœur, complété en Phase 1) ------------------------
@@ -220,4 +249,78 @@ export const products = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   },
   table => [index('idx_products_tenant_code').on(table.tenantId, table.code)]
+);
+
+// --- Domaine 2 bis — RBAC : liaison user ↔ rôle (migration 0007) ------------
+export const userRoles = pgTable(
+  'user_roles',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    roleId: uuid('role_id')
+      .notNull()
+      .references(() => roles.id, { onDelete: 'cascade' }),
+  },
+  table => [primaryKey({ columns: [table.userId, table.roleId] })]
+);
+
+// --- Domaine 8 — Notifications (SP2-T4) -------------------------------------
+export const notificationStatus = pgEnum('notification_status', [
+  'planifiee',
+  'envoyee',
+  'echouee',
+]);
+
+export const notificationTemplates = pgTable(
+  'notification_templates',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    code: varchar('code', { length: 40 }).notNull(),
+    channel: varchar('channel', { length: 20 }).notNull(),
+    body: text('body').notNull(),
+    variables: text('variables').array().notNull().default([]),
+  },
+  // NB : pas de created_at dans le DDL 0001 — UNIQUE(tenant_id, code) garantit
+  // un seul template par code ; l'ordre de sélection n'est pas un problème.
+  table => [uniqueIndex('uq_notification_templates_tenant_code').on(table.tenantId, table.code)]
+);
+
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    templateId: uuid('template_id').references(() => notificationTemplates.id),
+    recipientType: varchar('recipient_type', { length: 20 }).notNull(),
+    recipientId: uuid('recipient_id').notNull(),
+    context: jsonb('context').notNull().default({}),
+    status: notificationStatus('status').notNull().default('planifiee'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [
+    index('idx_notifications_recipient').on(table.recipientId, table.createdAt),
+    index('idx_notifications_tenant').on(table.tenantId),
+  ]
+);
+
+export const notificationDeliveries = pgTable(
+  'notification_deliveries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    notificationId: uuid('notification_id')
+      .notNull()
+      .references(() => notifications.id, { onDelete: 'cascade' }),
+    channel: varchar('channel', { length: 20 }).notNull(),
+    providerRef: varchar('provider_ref', { length: 120 }),
+    deliveredAt: timestamp('delivered_at', { withTimezone: true, mode: 'date' }),
+    cost: numeric('cost', { precision: 19, scale: 2 }).notNull().default('0'),
+  },
+  table => [index('idx_notification_deliveries_notif').on(table.notificationId)]
 );

@@ -154,6 +154,48 @@ entityId, before, after, terminal })` — acteur/tenant/structure **dérivés du
 - **Tests** : `src/db/access.test.ts` — immutabilité, dérivation du contexte,
   scopage structure du repo, audit alimenté (10 tests).
 
+### 3.6 Écran socle back-office & notifications — ✅ sprint 2 (SP2-T3/T4)
+
+- **Menu dynamique** : migration **0007** `user_roles` (liaison user↔rôle,
+  RLS via `users`) + fonction `app_user_permissions(user_id)` (rôles directs +
+  héritage via `roles.parent_id`, garde anti-cycle sur la CTE récursive).
+  Route `GET /api/v1/me` enrichie : profil (user + structure + tenant),
+  **permissions** et **menu filtré** (reflet serveur — actors.md §6.1,
+  `src/routes/me.ts`).
+- **Back-office web** (`apps/web` — SP2-T3) : `AppShell` + `Sidebar` filtrée par
+  permissions (`src/components/layout/`, `src/lib/menu.ts`), pages `/bo`
+  (tableau de bord), `/bo/profil` (SC-BO-02), `/bo/notifications` (SC-BO-47).
+- **Moteur de notifications** (`apps/api/src/notifications/service.ts` — SP2-T4) :
+  multi-canaux (sms/email/in_app/whatsapp), templates par opérateur (seed
+  **0004** : relances échéance J−3/J−1, impayé J+1, reçus, statut de demande),
+  rendu de variables `{nom}`, `{montant}`…, providers injectables (console en
+  socle), traçabilité `notifications` + `notification_deliveries` + audit.
+- **Routes API** : `GET /api/v1/notifications` (centre SC-BO-47), `POST
+/api/v1/notifications/send` (envoi unitaire, gate de permission
+  `notifications.envoyer` — seed 0003 enrichi).
+- **Tests** : `src/db/access2.test.ts` — user_roles/permissions (dont héritage),
+  moteur de notifications (template, envoi tracé, template inconnu) — 7 tests.
+
+### 3.7 Parcours Clients & KYC (`apps/api/src/kyc`, Sprint 3–4)
+
+- **Migration 0008** : `kyc_status 'refuse'` (US-C-07), `clients.aml_status`
+  (gel des avoirs US-C-03), `kyc_refusal_motif`, `onboarding_channel`,
+  `kyc_decided_by/at`, table **`kyc_refusals`** (refus motivé opposable, RLS
+  tenant+structure), index `valid_until` sur `client_documents` (pièce expirée
+  → blocage US-C-06).
+- **Service KYC** (`src/kyc/service.ts`) : `registerProspect` (contrôle de gel
+  sur `sanctioned_persons`, agence par zone US-C-04, téléphone unique),
+  `addClientDocument` (OCR pré-rempli validé par un humain US-C-02),
+  `decideKyc` (valide → `prospect_qualifie` ; pieces_demandees ; refuse avec
+  motif obligatoire — `kyc_checks` + `kyc_refusals` + audit tracés).
+- **Routes** (`src/routes/kyc.ts`) : `POST /api/v1/prospects` (publique),
+  `POST /api/v1/clients/:id/docs` (gate `clients.creer`),
+  `POST /api/v1/clients/:id/kyc` (gate `clients.approuver` — seed 0003 enrichi).
+- **Écrans web** : file KYC `/bo/prospects` (SC-BO-05) et dossier `/bo/clients/[id]`
+  (SC-BO-06/07 — validation, demande de pièces, refus motivé) — démo en socle.
+- **Tests** : `src/db/kyc.test.ts` — inscription, gel, pièces OCR, décision
+  valide/refus, pièce expirée bloquante — 6 tests.
+
 ## 4. Packages partagés (`packages/`)
 
 Bibliothèques réutilisables exposées sous le scope `@repo/*`. À créer selon les besoins
