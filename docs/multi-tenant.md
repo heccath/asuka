@@ -1,9 +1,12 @@
 # Multi-tenant & Onboarding des opérateurs
 
-> **✅ Sprint 16 livré** (US-P-01 → 06 — [backlog.md](backlog.md) SP16) :
+> **✅ Sprints 16–17 livrés** (US-P-01 → 11 — [backlog.md](backlog.md) SP16-17) :
 > création de tenant guidée (wizard 10 étapes sauvegardable), profils
 > pré-configurés clonés par tenant, produits standards (MCI/EPN/TON), admin
-> opérateur provisionné. Implémentation : migration 0014 (fonctions SQL
+> opérateur provisionné, intégrations sandbox et imports de migration (0015),
+> et **garde de mise en production** : le passage à l'état actif exige les 10
+> étapes du wizard « fait » (US-P-11). Implémentation : migrations 0014/0015
+> (fonctions SQL
 > `SECURITY DEFINER` `app_platform_*` — le super admin plateforme n'a pas de
 > tenant, la RLS FORCE le bloquerait), service `apps/api/src/platform/`,
 > routes `/api/v1/platform/*` (gate niveau plateforme), console `/pf`.

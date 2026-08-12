@@ -185,8 +185,8 @@ sprint 3.
 | ------- | --------------------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------- | ------ |
 | SP16-T1 | Création de tenant + wizard 10 étapes sauvegardable                               | [multi-tenant.md](multi-tenant.md) §3.2 | US-P-01 → 03 ; SC-PF-01 → 04 ; états ✓/⏳/○ persistés | ✅     |
 | SP16-T2 | Config produits, devises/langues, structures, utilisateurs initiaux               | [products.md](products.md) §7           | US-P-04 → 06 ; catalogue activé par étape             | ✅     |
-| SP17-T1 | Intégrations en sandbox (mobile money, SMS) puis mise en production après recette | [integrations.md](integrations.md) §7   | US-P-07 → 08 ; SC-PF-05 ; sandbox avant prod          |        |
-| SP17-T2 | Import de migration initiale (clients, contrats, historiques)                     | [integrations.md](integrations.md) §6   | US-P-09 → 10 ; contrôle qualité des imports           |        |
+| SP17-T1 | Intégrations en sandbox (mobile money, SMS) puis mise en production après recette | [integrations.md](integrations.md) §7   | US-P-07 → 08 ; SC-PF-05 ; sandbox avant prod          | ✅     |
+| SP17-T2 | Import de migration initiale (clients, contrats, historiques)                     | [integrations.md](integrations.md) §6   | US-P-09 → 10 ; contrôle qualité des imports           | ✅     |
 
 ### Sprint 18–19 — Portail & facturation (US-P-12 → 22)
 

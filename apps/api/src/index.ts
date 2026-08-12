@@ -13,6 +13,8 @@ import { cashRouter } from './routes/cash.js';
 import { collectionsRouter } from './routes/collections.js';
 import { creditsRouter } from './routes/credits.js';
 import { healthRouter } from './routes/health.js';
+import { importsRouter } from './routes/imports.js';
+import { integrationsRouter } from './routes/integrations.js';
 import { kycRouter } from './routes/kyc.js';
 import { litigationRouter } from './routes/litigation.js';
 import { meRouter } from './routes/me.js';
@@ -84,6 +86,10 @@ app.use(reportingRouter);
 
 // Console plateforme — onboarding opérateur (Sprint 16)
 app.use(platformRouter);
+
+// Intégrations & imports de migration (Sprint 17)
+app.use(integrationsRouter);
+app.use(importsRouter);
 
 // Comptabilité (Sprint 10–11)
 app.use(accountingRouter);

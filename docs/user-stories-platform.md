@@ -42,10 +42,12 @@ Scénario : <cas nominal ou alternatif>
 
 > Références : [multi-tenant.md](multi-tenant.md) §3.
 
-> **✅ Sprint 16 livré** : US-P-01 → 06 implémentées (migration 0014,
-> `apps/api/src/platform/onboarding.ts`, routes `/api/v1/platform/*`, console
-> `/pf` — voir [backlog.md](backlog.md) SP16 et [multi-tenant.md](multi-tenant.md)
-> §3.2). US-P-07 → 11 : Sprint 17.
+> **✅ Sprints 16–17 livrés** : US-P-01 → 11 implémentées (migrations 0014/0015
+> — wizard + garde de mise en production US-P-11, intégrations sandbox → prod
+> avec secrets chiffrés, imports de migration avec contrôle qualité ; services
+> `apps/api/src/{platform,integrations,imports}/*`, routes `/api/v1/platform/*`,
+> `/integrations/*`, `/imports/*`, console `/pf` — voir [backlog.md](backlog.md)
+> SP16-17 et [multi-tenant.md](multi-tenant.md) §3.2).
 
 ### US-P-01 — Créer un tenant (demande & validation)
 

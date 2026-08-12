@@ -9,7 +9,7 @@
 //  3. un utilisateur non plateforme ne peut pas créer un tenant (42501) ;
 //  4. wizardList : 10 étapes 'a_faire' (US-P-02) ;
 //  5. wizardUpsert : étape sauvegardée + reprenable (status fait) (US-P-02/03) ;
-//  6. updateTenantStatus : essai → actif (US-P-09) ;
+//  6. updateTenantStatus : refus si wizard incomplet (US-P-11), puis essai → actif (US-P-09) ;
 //  7. getTenant : structures, wizard, produits exposés.
 import { Client, Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -33,6 +33,20 @@ const APP_URL =
 let admin: Client;
 let appPool: Pool;
 let reachable = true;
+
+/** Les 10 étapes du wizard (US-P-02) — ordre de création côté SQL. */
+const WIZARD_STEPS = [
+  'identite_localisation',
+  'devises_langues',
+  'structure_organisationnelle',
+  'profils_roles',
+  'catalogue_produits',
+  'parametres_financiers',
+  'integrations',
+  'branding',
+  'utilisateurs_initiaux',
+  'import_donnees',
+];
 
 let platformAdminId: string;
 let normalUserId: string;
@@ -327,10 +341,36 @@ describe('onboarding opérateur (SP16)', () => {
     expect(devises.status).toBe('fait');
   });
 
-  it.skipIf(!reachable)('active le tenant (US-P-09)', async () => {
+  it.skipIf(!reachable)(
+    "refuse l'activation si le wizard est incomplet (US-P-11)",
+    async () => {
+      const t = await admin.query<{ id: string }>(
+        "SELECT id FROM tenants WHERE code = 'TESTPF'"
+      );
+      await expect(
+        asRequest({ userId: platformAdminId }, async () => {
+          await updateTenantStatus(platformAdminId, t.rows[0].id, 'actif');
+        })
+      ).rejects.toThrow(/wizard incomplet/);
+
+      const db = await admin.query<{ status: string }>(
+        'SELECT status FROM tenants WHERE id = $1',
+        [t.rows[0].id]
+      );
+      expect(db.rows[0].status).toBe('essai');
+    }
+  );
+
+  it.skipIf(!reachable)('active le tenant (US-P-09/11)', async () => {
     const t = await admin.query<{ id: string }>(
       "SELECT id FROM tenants WHERE code = 'TESTPF'"
     );
+    // Garde US-P-11 : wizard complet (10 étapes 'fait') avant mise en production.
+    await asRequest({ userId: platformAdminId }, async () => {
+      for (const step of WIZARD_STEPS) {
+        await wizardUpsert(platformAdminId, t.rows[0].id, step, 'fait');
+      }
+    });
     let updated!: { status: string };
     await asRequest({ userId: platformAdminId }, async () => {
       updated = (await updateTenantStatus(

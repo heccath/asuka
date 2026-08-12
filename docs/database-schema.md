@@ -818,6 +818,50 @@ la RLS FORCE rend les tables invisibles, pattern `app_audit`/`app_user_permissio
 | `app_platform_wizard_list`        | étapes du wizard (admin plateforme ou opérateur)        |
 | `app_platform_wizard_upsert`      | progression d'une étape (upsert, reprenable)             |
 
+> **✅ Sprint 17** (US-P-07 → 10, migration 0015) : `app_platform_update_tenant_status`
+> refuse la mise en production tant que les 10 étapes du wizard ne sont pas
+> « fait » (US-P-11) — cf. [integrations.md](integrations.md) §6-7.
+
+## 11.7 Domaine 10 — Intégrations & imports (`integration_*`, `import_*`)
+
+> **✅ Sprint 17** (US-P-07 → 10, migration 0015) :
+
+`integration_providers` (catalogue partagé, lecture seule via RLS) :
+
+| Colonne        | Type        | Notes                                                    |
+| -------------- | ----------- | ------------------------------------------------------- |
+| id             | uuid PK     |                                                          |
+| code           | varchar(40) | WAVE, ORANGE_MONEY, MTN_MOMO, AGGREGATOR, BANK_WS, SMS_GW, EMAIL_SMTP |
+| name           | varchar(120)|                                                          |
+| category       | varchar(20) | mobile_money / banque / sms / email                      |
+| is_aggregator  | bool        | agrégateur multi-opérateurs (décision actée §8.1)       |
+
+`integration_configs` (configuration par opérateur — **secrets chiffrés** app-side) :
+
+| Colonne             | Type        | Notes                                                    |
+| ------------------- | ----------- | ------------------------------------------------------- |
+| id                  | uuid PK     |                                                          |
+| tenant_id           | uuid FK     | tenants(id) CASCADE, RLS tenant, UNIQUE (tenant, provider, env) |
+| provider_id         | uuid FK     | integration_providers(id)                                |
+| environment         | varchar(12) | sandbox / production (sandbox par défaut)                |
+| status              | varchar(12) | configured → tested → active / suspended                 |
+| credentials         | jsonb       | secrets AES-256-GCM `iv:tag:cipher` — jamais exposés     |
+| merchant_code       | varchar(60) | numéro marchand / compte technique (clair)               |
+| thresholds / fees   | jsonb       | seuils d'opération, frais de transaction                 |
+| sandbox_validated_at | timestamptz | test sandbox validé — prérequis à l'activation (§7)     |
+
+`import_jobs` / `import_errors` (imports de migration initiale, US-P-10) :
+
+| Colonne      | Type        | Notes                                                    |
+| ------------ | ----------- | ------------------------------------------------------- |
+| import_jobs  | —           | traçabilité : qui/quand, fichier, compteurs, rapport jsonb |
+| status       | varchar(12) | en_cours / termine / partiel / echec                     |
+| import_errors | —          | ligne/colonne/message/raw_row — **aucune ligne invalide importée** |
+
+API : `/api/v1/integrations/*` (providers, configs, test, activate, suspend —
+gate `parametrage.configurer`) et `/api/v1/imports/*` (clients CSV, historique,
+rapport — gate `clients.creer`/`clients.lire`).
+
 ## 12. Matrice des stories ↔ tables
 
 | Domaine                | Tables principales                                                                                                                                                                           | Stories clés                       |

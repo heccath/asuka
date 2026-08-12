@@ -1411,3 +1411,79 @@ export const tenantWizardSteps = pgTable(
   },
   table => [unique('uq_tenant_wizard_step').on(table.tenantId, table.stepKey)]
 );
+
+// --- Domaine 10 — Intégrations & imports (SP17, US-P-07 → 10) -------------
+export const integrationProviders = pgTable('integration_providers', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  code: varchar('code', { length: 40 }).notNull().unique(),
+  name: varchar('name', { length: 120 }).notNull(),
+  category: varchar('category', { length: 20 }).notNull(),
+  isAggregator: boolean('is_aggregator').notNull().default(false),
+  supportsWebhooks: boolean('supports_webhooks').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
+
+export const integrationConfigs = pgTable(
+  'integration_configs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    providerId: uuid('provider_id')
+      .notNull()
+      .references(() => integrationProviders.id),
+    environment: varchar('environment', { length: 12 }).notNull().default('sandbox'),
+    status: varchar('status', { length: 12 }).notNull().default('configured'),
+    credentials: jsonb('credentials').notNull().default({}),
+    merchantCode: varchar('merchant_code', { length: 60 }),
+    thresholds: jsonb('thresholds').notNull().default({}),
+    fees: jsonb('fees').notNull().default({}),
+    sandboxValidatedAt: timestamp('sandbox_validated_at', { withTimezone: true, mode: 'date' }),
+    activatedAt: timestamp('activated_at', { withTimezone: true, mode: 'date' }),
+    createdBy: uuid('created_by').references(() => users.id),
+    updatedBy: uuid('updated_by').references(() => users.id),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [unique('uq_integration_cfg').on(table.tenantId, table.providerId, table.environment)]
+);
+
+export const importJobs = pgTable(
+  'import_jobs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    importType: varchar('import_type', { length: 30 }).notNull(),
+    filename: varchar('filename', { length: 255 }).notNull(),
+    status: varchar('status', { length: 12 }).notNull().default('en_attente'),
+    totalRows: integer('total_rows').notNull().default(0),
+    validRows: integer('valid_rows').notNull().default(0),
+    errorRows: integer('error_rows').notNull().default(0),
+    importedRows: integer('imported_rows').notNull().default(0),
+    report: jsonb('report').notNull().default({}),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true, mode: 'date' }),
+  },
+  table => [index('idx_import_jobs_tenant').on(table.tenantId)]
+);
+
+export const importErrors = pgTable(
+  'import_errors',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    importJobId: uuid('import_job_id')
+      .notNull()
+      .references(() => importJobs.id, { onDelete: 'cascade' }),
+    rowNumber: integer('row_number').notNull(),
+    columnName: varchar('column_name', { length: 80 }),
+    message: text('message').notNull(),
+    rawRow: jsonb('raw_row').notNull().default({}),
+  },
+  table => [index('idx_import_errors_job').on(table.importJobId)]
+);

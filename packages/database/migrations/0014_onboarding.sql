@@ -482,7 +482,10 @@ BEGIN
 END;
 $$;
 
--- Change le statut d'un tenant (essai → actif/suspendu/sortie — US-P-09).
+-- Change le statut d'un tenant (essai → actif/suspendu/sortie — US-P-09/11).
+-- Passage en production (actif) : exige un wizard de configuration COMPLET
+-- (10/10 étapes faites — US-P-11, multi-tenant.md §3.1 : « tenant configuré et
+-- recetté »). Les autres transitions restent libres (suspension/sortie).
 CREATE OR REPLACE FUNCTION app_platform_update_tenant_status(
   p_user_id uuid, p_tenant_id uuid, p_status varchar
 ) RETURNS jsonb
@@ -492,12 +495,25 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_tenant jsonb;
+  v_wizard_done integer;
+  v_wizard_total integer;
 BEGIN
   IF NOT app_platform_is_superadmin(p_user_id) THEN
     RAISE EXCEPTION 'super admin plateforme requis' USING ERRCODE = '42501';
   END IF;
   IF p_status NOT IN ('essai', 'actif', 'suspendu', 'sortie') THEN
     RAISE EXCEPTION 'statut invalide' USING ERRCODE = '22023';
+  END IF;
+
+  IF p_status = 'actif' THEN
+    SELECT count(*) FILTER (WHERE status = 'fait'), count(*)
+    INTO v_wizard_done, v_wizard_total
+    FROM tenant_wizard_steps WHERE tenant_id = p_tenant_id;
+    IF v_wizard_total <> 10 OR v_wizard_done <> 10 THEN
+      RAISE EXCEPTION 'wizard incomplet (%%/10 étapes faites) — configurer le tenant avant la mise en production'
+        USING ERRCODE = '22023',
+              DETAIL = 'Mise en production refusée (US-P-11) : compléter les 10 étapes du wizard.';
+    END IF;
   END IF;
 
   UPDATE tenants

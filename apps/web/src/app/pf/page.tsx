@@ -117,6 +117,135 @@ function stepTone(s: string): BadgeTone {
   return s === 'fait' ? 'success' : s === 'en_cours' ? 'warning' : 'neutral';
 }
 
+// --- Intégrations (US-P-08) -----------------------------------------------
+interface IntegrationRow {
+  id: string;
+  provider: string;
+  category: string;
+  environment: 'sandbox' | 'production';
+  status: 'configured' | 'tested' | 'active' | 'suspended';
+  merchant: string;
+}
+
+const DEMO_INTEGRATIONS: IntegrationRow[] = [
+  {
+    id: 'I1',
+    provider: 'Wave Mobile Money',
+    category: 'mobile_money',
+    environment: 'production',
+    status: 'active',
+    merchant: 'SN-WAVE-001',
+  },
+  {
+    id: 'I2',
+    provider: 'Orange Money',
+    category: 'mobile_money',
+    environment: 'sandbox',
+    status: 'tested',
+    merchant: 'SN-OM-002',
+  },
+  {
+    id: 'I3',
+    provider: 'Passerelle SMS',
+    category: 'sms',
+    environment: 'sandbox',
+    status: 'configured',
+    merchant: '—',
+  },
+  {
+    id: 'I4',
+    provider: 'SMTP transactionnel',
+    category: 'email',
+    environment: 'sandbox',
+    status: 'configured',
+    merchant: '—',
+  },
+];
+
+function integrationTone(s: IntegrationRow['status']): BadgeTone {
+  return s === 'active' ? 'success' : s === 'tested' ? 'success' : s === 'suspended' ? 'danger' : 'neutral';
+}
+
+const INTEGRATION_COLUMNS: Column<IntegrationRow>[] = [
+  { key: 'provider', header: 'Fournisseur', render: r => r.provider },
+  {
+    key: 'category',
+    header: 'Catégorie',
+    render: r => <Badge tone="neutral">{r.category}</Badge>,
+  },
+  {
+    key: 'environment',
+    header: 'Environnement',
+    render: r => (
+      <Badge tone={r.environment === 'production' ? 'success' : 'warning'}>{r.environment}</Badge>
+    ),
+  },
+  {
+    key: 'status',
+    header: 'Statut',
+    render: r => <Badge tone={integrationTone(r.status)}>{r.status}</Badge>,
+  },
+  { key: 'merchant', header: 'Numéro marchand', render: r => r.merchant },
+];
+
+// --- Imports de migration initiale (US-P-10) -------------------------------
+interface ImportRow {
+  id: string;
+  filename: string;
+  type: string;
+  total: number;
+  imported: number;
+  errors: number;
+  status: 'termine' | 'partiel' | 'echec';
+}
+
+const DEMO_IMPORTS: ImportRow[] = [
+  {
+    id: 'J1',
+    filename: 'clients-soleil-2026-08.csv',
+    type: 'clients',
+    total: 1240,
+    imported: 1187,
+    errors: 53,
+    status: 'partiel',
+  },
+  {
+    id: 'J2',
+    filename: 'clients-kafo-init.csv',
+    type: 'clients',
+    total: 86,
+    imported: 86,
+    errors: 0,
+    status: 'termine',
+  },
+  {
+    id: 'J3',
+    filename: 'clients-novaf-retry.csv',
+    type: 'clients',
+    total: 4,
+    imported: 0,
+    errors: 4,
+    status: 'echec',
+  },
+];
+
+function importTone(s: ImportRow['status']): BadgeTone {
+  return s === 'termine' ? 'success' : s === 'partiel' ? 'warning' : 'danger';
+}
+
+const IMPORT_COLUMNS: Column<ImportRow>[] = [
+  { key: 'filename', header: 'Fichier', render: r => r.filename },
+  { key: 'type', header: 'Type', render: r => r.type },
+  { key: 'total', header: 'Lignes', render: r => r.total },
+  { key: 'imported', header: 'Importées', render: r => r.imported },
+  { key: 'errors', header: 'Erreurs', render: r => r.errors },
+  {
+    key: 'status',
+    header: 'Statut',
+    render: r => <Badge tone={importTone(r.status)}>{r.status}</Badge>,
+  },
+];
+
 // ---------------------------------------------------------------------------
 // Console plateforme
 // ---------------------------------------------------------------------------
@@ -129,6 +258,8 @@ export default function PlatformConsolePage() {
   const [currency, setCurrency] = useState('XOF');
   const [adminEmail, setAdminEmail] = useState('');
   const [created, setCreated] = useState(false);
+  const [integrationsOpen, setIntegrationsOpen] = useState(false);
+  const [importsOpen, setImportsOpen] = useState(false);
 
   const handleCreate = () => {
     if (code && name && adminEmail) setCreated(true);
@@ -290,6 +421,129 @@ export default function PlatformConsolePage() {
                     <p className="mt-4 text-xs text-slate-400">
                       Chaque étape est sauvegardable et reprenable — le wizard n&apos;est pas bloquant (US-P-02).
                     </p>
+                  </Card>
+                </div>
+              ),
+            },
+            {
+              id: 'integrations',
+              label: 'Intégrations',
+              content: (
+                <div className="space-y-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <p className="text-sm text-slate-500">
+                      Connecteurs mobile money, SMS et email — sandbox d&apos;abord, secrets chiffrés
+                      (AES-256-GCM), mise en production uniquement après validation des tests sandbox
+                      (US-P-08, integrations.md §7).
+                    </p>
+                    <Button variant="secondary" onClick={() => setIntegrationsOpen(v => !v)}>
+                      {integrationsOpen ? 'Fermer' : '+ Configurer un connecteur'}
+                    </Button>
+                  </div>
+                  {integrationsOpen && (
+                    <Card title="Configurer un connecteur (sandbox)">
+                      <div className="grid gap-4 md:grid-cols-2">
+                        <Select
+                          label="Fournisseur"
+                          value="WAVE"
+                          onChange={() => undefined}
+                          options={[
+                            { value: 'WAVE', label: 'Wave Mobile Money' },
+                            { value: 'ORANGE_MONEY', label: 'Orange Money' },
+                            { value: 'MTN_MOMO', label: 'MTN MoMo' },
+                            { value: 'SMS_GW', label: 'Passerelle SMS' },
+                            { value: 'EMAIL_SMTP', label: 'SMTP transactionnel' },
+                          ]}
+                        />
+                        <Input
+                          label="Numéro marchand"
+                          placeholder="SN-WAVE-XXX"
+                          value=""
+                          onChange={() => undefined}
+                        />
+                      </div>
+                      <p className="mt-3 text-xs text-slate-400">
+                        Les clés API saisies sont chiffrées en base et jamais exposées par l&apos;API. La
+                        configuration directe en production est refusée : d&apos;abord tester en sandbox,
+                        puis activer.
+                      </p>
+                    </Card>
+                  )}
+                  <Card>
+                    <DataTable
+                      columns={INTEGRATION_COLUMNS}
+                      data={DEMO_INTEGRATIONS}
+                      rowKey={r => r.id}
+                    />
+                  </Card>
+                </div>
+              ),
+            },
+            {
+              id: 'imports',
+              label: 'Imports',
+              content: (
+                <div className="space-y-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <p className="text-sm text-slate-500">
+                      Migration initiale des clients (US-P-10) : contrôle qualité ligne à ligne — aucune
+                      ligne invalide n&apos;est importée, un rapport d&apos;erreurs est fourni pour correction.
+                    </p>
+                    <Button variant="secondary" onClick={() => setImportsOpen(v => !v)}>
+                      {importsOpen ? 'Fermer' : '+ Importer un CSV'}
+                    </Button>
+                  </div>
+                  {importsOpen && (
+                    <Card title="Importer un fichier CSV">
+                      <div className="grid gap-4 md:grid-cols-2">
+                        <Input
+                          label="Fichier"
+                          placeholder="clients-migration.csv"
+                          value=""
+                          onChange={() => undefined}
+                        />
+                        <Select
+                          label="Type"
+                          value="clients"
+                          onChange={() => undefined}
+                          options={[{ value: 'clients', label: 'Clients' }]}
+                        />
+                      </div>
+                      <p className="mt-3 text-xs text-slate-400">
+                        Colonnes attendues : first_name, last_name, phone (obligatoires), email, type.
+                        Les clients importés arrivent en statut « prospect » — KYC à valider.
+                      </p>
+                    </Card>
+                  )}
+                  <Card>
+                    <DataTable columns={IMPORT_COLUMNS} data={DEMO_IMPORTS} rowKey={r => r.id} />
+                  </Card>
+                  <Card title="Rapport d&apos;erreurs — J1 (extrait)">
+                    <table className="w-full text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
+                          <th className="py-2 pr-3 font-medium">Ligne</th>
+                          <th className="py-2 pr-3 font-medium">Colonne</th>
+                          <th className="py-2 font-medium">Erreur</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {[
+                          ['14', 'phone', 'Téléphone invalide : « 77123 ».'],
+                          ['27', 'first_name', 'Colonne requise manquante.'],
+                          ['31', 'phone', 'Téléphone invalide : « +221 77 abc ».'],
+                          ['52', 'last_name', 'Colonne requise manquante.'],
+                        ].map(([line, column, message]) => (
+                          <tr key={`${line}-${column}`} className="border-b border-slate-50">
+                            <td className="py-2 pr-3 text-slate-500">{line}</td>
+                            <td className="py-2 pr-3">
+                              <Badge tone="neutral">{column}</Badge>
+                            </td>
+                            <td className="py-2 text-slate-700">{message}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </Card>
                 </div>
               ),

@@ -1,5 +1,16 @@
 # Intégrations & API
 
+> **✅ Sprint 17 livré** (US-P-07 → 10 — [backlog.md](backlog.md) SP17) :
+> socle des connecteurs (migration 0015) — catalogue `integration_providers`
+> (Wave, Orange Money, MTN MoMo, agrégateur, banque, SMS, SMTP), configurations
+> par opérateur `integration_configs` avec **secrets chiffrés AES-256-GCM**,
+> cycle **sandbox → tested → active** (la mise en production exige un test
+> sandbox validé — §7), et imports de migration initiale `import_jobs` /
+> `import_errors` avec **contrôle qualité ligne à ligne** (aucune ligne invalide
+> importée, rapport fourni — §6). API : `/api/v1/integrations/*` et
+> `/api/v1/imports/*`. Les vrais connecteurs s'injectent via l'interface
+> `IntegrationClient` (même pattern que `NotificationSender`).
+
 ## 1. Vue d'ensemble
 
 La plateforme s'intègre à l'écosystème financier de chaque opérateur. Décisions actées
