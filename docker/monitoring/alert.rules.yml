@@ -27,3 +27,33 @@ groups:
           tier: n1
         annotations:
           summary: "Espace disque de la base > 85 %"
+
+      # --- Alertes API (SP9-T3 — métriques exposées par l'API sur /metrics) ---
+      - alert: ApiErrorRateHigh
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m])) by (instance)
+            / clamp_min(sum(rate(http_requests_total[5m])) by (instance), 1) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          tier: n1
+        annotations:
+          summary: "Taux d'erreurs 5xx de l'API > 5 % sur 5 minutes"
+
+      - alert: ApiLatencyHigh
+        expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le, instance)) > 1
+        for: 5m
+        labels:
+          severity: warning
+          tier: n2
+        annotations:
+          summary: "Latence p95 de l'API > 1 s sur 5 minutes"
+
+      - alert: ApiErrorBurst
+        expr: sum(increase(http_requests_total{status=~"5.."}[10m])) by (instance) > 50
+        for: 2m
+        labels:
+          severity: critical
+          tier: n1
+        annotations:
+          summary: "Plus de 50 erreurs 5xx en 10 minutes — incident probable"

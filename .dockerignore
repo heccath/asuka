@@ -1,0 +1,19 @@
+# Exclusions du contexte Docker (SP9-T3) — le cache Yarn reste volontairement
+# inclus (install --immutable rejoue la résolution PnP sans réseau si présent).
+.git
+.gitignore
+node_modules
+**/node_modules
+**/dist
+**/.next
+**/storybook-static
+**/coverage
+*.log
+.env
+.env.*
+!.env.example
+docker
+docs
+.idea
+.vscode
+.DS_Store

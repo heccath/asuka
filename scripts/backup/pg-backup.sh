@@ -18,7 +18,7 @@ DAYS_KEEP="${DAYS_KEEP:-35}"
 
 STAMP="$(date +%Y%m%d_%H%M%S)"
 FULL_DIR="${BACKUP_DIR}/base/${STAMP}"
-mkdir -p "${FULL_DIR}"
+mkdir -p "${FULL_DIR}" "${BACKUP_DIR}/wal"
 
 echo "→ pg_basebackup vers ${FULL_DIR}"
 pg_basebackup -h "${PGHOST}" -U "${PGUSER}" -D "${FULL_DIR}" -Ft -z -P

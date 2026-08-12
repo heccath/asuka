@@ -41,6 +41,25 @@ jobs:
       - name: Build
         run: yarn build
 
+  security:
+    # SP9-T1 (hardening) — audit des dépendances de production. Bloquant :
+    # tout P0/P1 détecté casse la PR (DoD « aucun P0/P1 ouvert »).
+    name: Sécurité (audit dépendances)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: yarn
+
+      - name: Activer Corepack (Yarn 4)
+        run: corepack enable
+
+      - name: Audit de sécurité (dépendances de production)
+        run: yarn npm audit --recursive --environment production --severity high
+
   db-integration:
     name: Intégration (base PostgreSQL jetable)
     runs-on: ubuntu-latest
@@ -83,8 +102,13 @@ jobs:
       - name: Migrations (DDL + RLS)
         run: yarn workspace @repo/database migrate
 
-      - name: Seeds (SYSCOHADA, référence, RBAC)
+      - name: Seeds (SYSCOHADA, référence, RBAC, notifications, pilote)
         run: yarn workspace @repo/database seed
+
+      - name: Vérifier le jeu de données pilote (seed 0005)
+        run: |
+          cd packages/database
+          yarn node -e "const{Client}=require('pg');(async()=>{const c=new Client({connectionString:'postgres://postgres:postgres@localhost:5432/asuka'});await c.connect();const r=await c.query(\"SELECT (SELECT count(*)::int FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE t.code='PILOT1') AS users, (SELECT count(*)::int FROM clients cl JOIN tenants t ON t.id=cl.tenant_id WHERE t.code='PILOT1') AS clients, (SELECT count(*)::int FROM contracts ct JOIN tenants t ON t.id=ct.tenant_id WHERE t.code='PILOT1') AS contracts, (SELECT count(*)::int FROM installments i JOIN tenants t ON t.id=i.tenant_id WHERE t.code='PILOT1') AS installments\");console.log('PILOT1:',JSON.stringify(r.rows[0]));if(r.rows[0].users<7||r.rows[0].clients<7||r.rows[0].contracts<3||r.rows[0].installments<22)process.exit(1);await c.end()})()"
 
       - name: Vérifier l'isolation multi-tenant en base
         run: |
@@ -94,11 +118,13 @@ jobs:
       - name: Tests d'intégration (RLS + auth)
         run: yarn workspace @repo/api test
 
-      - name: Smoke API (login + requête scopée)
+      - name: Smoke API (health, métriques, auth)
         run: |
           cd apps/api
           (DATABASE_URL=$APP_DATABASE_URL yarn tsx src/index.ts > /tmp/api-ci.log 2>&1 &)
           sleep 4
           curl -sf http://localhost:4000/health >/dev/null && echo 'health OK'
           curl -sf http://localhost:4000/api/v1/health/db >/dev/null && echo 'health/db OK'
+          # Endpoint /metrics (SP9-T3) : format Prometheus avec les métriques HTTP
+          curl -sf http://localhost:4000/metrics | grep -q 'http_requests_total' && echo 'metrics OK'
           pkill -f 'tsx src/index.ts' || true

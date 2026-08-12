@@ -247,6 +247,29 @@ entityId, before, after, terminal })` — acteur/tenant/structure **dérivés du
   solde d'anticipation, clôture écart + OTP superviseur, scan + relance —
   6 tests.
 
+### 3.10 Hardening, observabilité & recette pilote (Sprint 9)
+
+- **Durcissement HTTP** (`apps/api/src/middleware/hardening.ts` — SP9-T1) :
+  `X-Request-Id` (corrélation logs ↔ support), **logs structurés JSON** une
+  ligne par requête (ts, requestId, method, path, status, durationMs, tenant,
+  user, ip), **CORS restreint** (`CORS_ORIGINS`), **body limit 1 Mo**, **limiteur
+  global 600 req/min/IP** (les routes d'auth gardent leur limiteur strict
+  10/min), **timeout 30 s** (503 propre), error handler 5xx structuré.
+- **Métriques Prometheus** (`apps/api/src/metrics/metrics.ts` — SP9-T3) :
+  registre minimal **sans dépendance** exposé sur `GET /metrics` (protégé par
+  `METRICS_TOKEN` si défini) : `http_requests_total{method,route,status}`,
+  `http_request_duration_seconds` (histogramme), `http_requests_inflight`,
+  `process_*` (CPU, mémoire, uptime, node), `db_pool_total/idle/waiting`,
+  `event_loop_lag_seconds`. Scrape par le job « api » de `prometheus.yml`.
+- **Recette pilote** (SP9-T2) : seed **0005** — tenant `PILOT1` « IMF Soleil »
+  (structures, rôles copiés des templates DEMO, 7 utilisateurs, produits MCI +
+  EPG, 7 clients KYC, 3 contrats actif/soldé/impayé + échéanciers, arriérés,
+  épargne, caisse) ; runbook [recette-pilote.md](recette-pilote.md).
+- **Déploiement v1-pilote** (SP9-T3) : Dockerfiles API/Web multi-stage,
+  compose prod avec healthchecks + service `backup` PITR (WAL archiving
+  continu + pg_basebackup quotidien), redis-exporter, alertes API (5xx,
+  latence p95, burst) — [deployment.md](deployment.md) §6.
+
 ### 3.7 Parcours Clients & KYC (`apps/api/src/kyc`, Sprint 3–4)
 
 - **Migration 0008** : `kyc_status 'refuse'` (US-C-07), `clients.aml_status`

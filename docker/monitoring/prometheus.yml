@@ -8,19 +8,29 @@ rule_files:
 alerting:
   alertmanagers:
     - static_configs:
-        - targets: []
+        - targets: []   # alertmanager optionnel en v1-pilote (webhook ops si besoin)
 
 scrape_configs:
   - job_name: postgres
     static_configs:
-      - targets: ["postgres-exporter:9187"]
+      - targets: ['postgres-exporter:9187']
+        labels:
+          service: asuka-db
   - job_name: node
     static_configs:
-      - targets: ["node-exporter:9100"]
+      - targets: ['node-exporter:9100']
+        labels:
+          service: asuka-host
+  # Exposé par l'API elle-même (SP9-T3 — apps/api/src/metrics/metrics.ts) :
+  # http_requests_total, http_request_duration_seconds, pool DB, process.
   - job_name: api
     metrics_path: /metrics
     static_configs:
-      - targets: ["api:4000"]   # exporter /metrics à implémenter en Phase 0
+      - targets: ['api:4000']
+        labels:
+          service: asuka-api
   - job_name: redis
     static_configs:
-      - targets: ["redis:9121"] # redis_exporter (Phase 0)
+      - targets: ['redis-exporter:9121']
+        labels:
+          service: asuka-redis

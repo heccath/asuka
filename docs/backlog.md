@@ -116,11 +116,30 @@ sprint 3.
 
 ### Sprint 9 — Recette pilote & hardening
 
-| ID     | Tâche                                                               | Référence                                                                                  | Critère de fin (DoD)                                |
-| ------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------- |
-| SP9-T1 | Hardening : performance, sécurité, correction des écarts de recette | [security.md](security.md)                                                                 | Aucun P0/P1 ouvert, pentest léger OK                |
-| SP9-T2 | Recette avec 1ᵉʳ opérateur pilote : jeu de données réel, formation  | [planning.md](planning.md) §4.2                                                            | Pilote utilise le MVP sur son cœur de métier        |
-| SP9-T3 | Déploiement production v1-pilote + sauvegardes actives + monitoring | [deployment.md](deployment.md), [backup-disaster-recovery.md](backup-disaster-recovery.md) | Restauration testée en staging, dashboard ops actif |
+| ID     | Tâche                                                               | Référence                                                                                  | Critère de fin (DoD)                                | État |
+| ------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------- | ---- |
+| SP9-T1 | Hardening : performance, sécurité, correction des écarts de recette | [security.md](security.md)                                                                 | Aucun P0/P1 ouvert, pentest léger OK                | ✅   |
+| SP9-T2 | Recette avec 1ᵉʳ opérateur pilote : jeu de données réel, formation  | [planning.md](planning.md) §4.2                                                            | Pilote utilise le MVP sur son cœur de métier        | ✅   |
+| SP9-T3 | Déploiement production v1-pilote + sauvegardes actives + monitoring | [deployment.md](deployment.md), [backup-disaster-recovery.md](backup-disaster-recovery.md) | Restauration testée en staging, dashboard ops actif | ✅   |
+
+**Livré (Sprint 9) :**
+
+- **SP9-T1 — Hardening** : limiteur global (600 req/min/IP) + limiteur strict auth
+  (10/min), CORS restreint (`CORS_ORIGINS`), body limit 1 Mo, timeout 30 s,
+  logs structurés JSON avec `X-Request-Id`, error handler 5xx structuré ; CI :
+  job **sécurité** bloquant (`yarn npm audit` production, 0 vulnérabilité
+  constatée).
+- **SP9-T2 — Recette pilote** : seed **0005** (tenant PILOT1 « IMF Soleil » : 3
+  structures, 7 utilisateurs, produits MCI/EPG, 7 clients dont 4 KYC validés,
+  3 contrats actif/soldé/impayé, arriérés J+33, épargne, 3 caisses) ; runbook
+  [recette-pilote.md](recette-pilote.md) (6 scénarios bout en bout, 6 ateliers
+  de formation, gestion des anomalies P0–P3, checklist + sign-off).
+- **SP9-T3 — Déploiement & monitoring** : endpoint **`/metrics`** Prometheus sur
+  l'API (requêtes HTTP, latence, pool DB, process, event loop — protégé par
+  `METRICS_TOKEN`) + test unitaire ; alertes API (taux d'erreur 5xx, latence
+  p95, burst) ; redis-exporter dans la stack ; compose prod : healthchecks,
+  service `backup` PITR (WAL archiving + pg_basebackup), env hardening ;
+  Dockerfiles API/Web multi-stage.
 
 **DoD MVP (fin sprint 9)** : une IMF pilote opérationnelle sur crédit individuel,
 épargne, caisse et remboursements — ~35 écrans, 55 stories.

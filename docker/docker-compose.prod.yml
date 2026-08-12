@@ -1,3 +1,14 @@
+# =============================================================================
+# Compose production — v1-pilote (SP9-T3, deployment.md §3)
+#
+#   docker-compose -f docker/docker-compose.prod.yml up -d
+#
+# Durcissement ajouté au Sprint 9 :
+#   - healthchecks api/db/redis (démarrage ordonné + monitoring) ;
+#   - service `backup` : pg_basebackup quotidien + WAL archiving continu par la
+#     base (volume backup_data partagé — RPO 5 min, backup-disaster-recovery.md) ;
+#   - variables CORS_ORIGINS / METRICS_TOKEN / DATABASE_URL injectées à l'API.
+# =============================================================================
 version: '3.9'
 
 services:
@@ -10,9 +21,15 @@ services:
       - '3000:3000'
     environment:
       - NODE_ENV=production
-      - NEXT_PUBLIC_API_URL=http://api:4000
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://api:4000}
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:3000']
+      interval: 30s
+      timeout: 5s
+      retries: 3
     restart: unless-stopped
     networks:
       - app-network
@@ -28,9 +45,18 @@ services:
       - NODE_ENV=production
       - DATABASE_URL=${DATABASE_URL}
       - PORT=4000
+      - CORS_ORIGINS=${CORS_ORIGINS}
+      - METRICS_TOKEN=${METRICS_TOKEN}
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:4000/health']
+      interval: 30s
+      timeout: 5s
+      retries: 3
     restart: unless-stopped
     networks:
       - app-network
@@ -40,17 +66,66 @@ services:
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: ${DB_NAME:-nexu}
+      POSTGRES_DB: ${DB_NAME:-asuka}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - backup_data:/backups
+    # WAL archiving continu (RPO 5 min) — voir backup-disaster-recovery.md §3
+    command:
+      - postgres
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=test ! -f /backups/wal/%f && cp %p /backups/wal/%f
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-asuka}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
     restart: unless-stopped
     networks:
       - app-network
 
   redis:
     image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes']
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  # Sauvegarde PITR (SP9-T3) : pg_basebackup quotidien + purge. La restauration
+  # est testée mensuellement en staging (scripts/backup/pg-restore.sh) — DoD.
+  backup:
+    image: postgres:16-alpine
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: ${DB_USER:-postgres}
+      PGPASSWORD: ${DB_PASSWORD}
+      BACKUP_DIR: /backups
+    volumes:
+      - ../scripts/backup:/scripts/backup:ro
+      - backup_data:/backups
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        # Le WAL archiving de la base écrit dans /backups/wal : le répertoire
+        # doit exister avant le 1er cp (sinon archivage en échec silencieux).
+        mkdir -p /backups/base /backups/wal
+        while true; do
+          /scripts/backup/pg-backup.sh || echo "BACKUP FAILED $(date -Is)"
+          sleep 86400
+        done
     restart: unless-stopped
     networks:
       - app-network
@@ -62,3 +137,4 @@ networks:
 volumes:
   postgres_data:
   redis_data:
+  backup_data:

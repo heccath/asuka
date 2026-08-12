@@ -1,9 +1,13 @@
 # Stack monitoring de base (SP0-T7) — usage :
 #   docker compose -f docker/monitoring/docker-compose.monitoring.yml up -d
 #
-# ⚠️ postgres-exporter ne rejoint PAS la base du compose principal d'office :
+# ⚠️ La stack tourne sur le réseau isolé « asuka-mon » : les cibles du
+# compose principal (api:4000, db, redis:6379) ne sont PAS résolues d'office.
+# À connecter une fois (ou déclarer le réseau applicatif ci-dessous) :
+#   docker network connect <reseau_app> asuka-prometheus
 #   docker network connect <reseau_app> asuka-pg-exporter
-# (ou déclarer le réseau du compose principal dans networks: ci-dessous).
+#   docker network connect <reseau_app> asuka-redis-exporter
+#   docker network connect <reseau_app> asuka-grafana
 services:
   prometheus:
     image: prom/prometheus:v2.55.1
@@ -36,6 +40,16 @@ services:
       DATA_SOURCE_NAME: "postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/asuka?sslmode=disable"
     ports:
       - "9187:9187"
+    networks: [asuka-mon]
+
+  # Exporteur Redis (SP9-T3) — scrape par le job « redis » de prometheus.yml
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.61.0
+    container_name: asuka-redis-exporter
+    environment:
+      REDIS_ADDR: redis:6379
+    ports:
+      - "9121:9121"
     networks: [asuka-mon]
 
   node-exporter:

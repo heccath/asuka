@@ -141,11 +141,23 @@ c'est aussi la validation du DDL en continu (voir [test-strategy.md](test-strate
 **À ajouter quand le déploiement sera prêt** : `deploy.yml` (push sur `dev`/`main`)
 → build + déploiement Vercel (web) et/ou Docker (API).
 
-## 6. Checklist de mise en production
+## 6. Checklist de mise en production — v1-pilote (✅ Sprint 9, SP9-T3)
 
 - [ ] App web générée (`apps/web`) et buildée sur Vercel (Preview OK) ;
 - [ ] API générée et accessible (`/health` répond) ;
 - [ ] Base de données provisionnée (Docker ou managée) et `DATABASE_URL` configurée ;
-- [ ] Variables d'environnement renseignées (Vercel + serveur) ;
-- [ ] Workflows CI ajoutés et verts ;
+- [ ] Variables d'environnement renseignées (Vercel + serveur) — dont
+      `CORS_ORIGINS` et `METRICS_TOKEN` ;
+- [ ] Workflows CI ajoutés et verts (qualité, intégration, **sécurité**) ;
+- [ ] Migrations + seeds appliqués (`yarn workspace @repo/database migrate && seed` —
+      seed 0005 = jeu de données pilote PILOT1) ;
+- [ ] Compose prod : **healthchecks** actifs (`docker compose ps` → healthy) ;
+- [ ] **Sauvegardes actives** : service `backup` (pg_basebackup quotidien + WAL
+      archiving) — vérifier `BACKUP FAILED` absent des logs ;
+- [ ] **Restauration testée en staging** : `scripts/backup/pg-restore.sh` sur un
+      conteneur neuf (DoD SP9-T3) ;
+- [ ] **Monitoring actif** : stack `docker/monitoring` (Prometheus + Grafana +
+      postgres/node/redis exporters), `/metrics` scrapé par le job « api »,
+      alertes `ApiDown`/`ApiErrorRateHigh`/`ApiLatencyHigh` actives ;
+- [ ] Recette pilote signée ([recette-pilote.md](recette-pilote.md) §7) ;
 - [ ] Documentation à jour (ce guide + README).

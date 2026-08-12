@@ -78,6 +78,10 @@ nationale de renseignement financier — type CENTIF/GABAC selon les pays) :
 - **Durcissement** : gestion des dépendances (audit régulier — `yarn audit` est intégré
   aux scripts du projet, voir [Scripts](scripts.md)), mise à jour des bibliothèques,
   scans de vulnérabilités ;
+- **Durcissement HTTP (✅ Sprint 9, SP9-T1)** : limiteur global par IP
+  (600 req/min — 10/min sur login/OTP), CORS restreint (`CORS_ORIGINS`),
+  body limit 1 Mo, timeout 30 s, `X-Request-Id` + logs structurés JSON,
+  `yarn npm audit` en gate CI bloquante (job `security`).
 - **Hors-ligne** : les données synchronisées sur les appareils des agents sont
   **chiffrées** et effaçables à distance (perte de téléphone).
 
@@ -97,3 +101,4 @@ nationale de renseignement financier — type CENTIF/GABAC selon les pays) :
 | 2   | **Signature : consentement tracé en v1**           | Les contrats sont signés via un consentement cliquable **horodaté et journalisé** (qui, quand, version du contrat, terminal). La **e-signature avancée** (certificats, conformité type eIDAS/OHADA) est prévue en v2 — voir [Gestion documentaire](document-management.md).                                                                                             |
 | 3   | **Conservation KYC : 5 ans après fin de relation** | Les pièces KYC sont conservées **5 ans après la dernière opération du client** (standard LCB-FT), puis archivées et purgées (voir [Gestion documentaire](document-management.md)). Durée paramétrable par opérateur si la réglementation locale l'exige.                                                                                                                |
 | 4   | **Gel des avoirs : abonnement + manuel**           | Mise à jour des listes de personnes/entités sanctionnées via un **flux automatisé** (liste nationale/internationale) complété par des **ajouts manuels** de l'opérateur. Toute modification est tracée et datée.                                                                                                                                                        |
+| 5   | **Rate limiting & durcissement HTTP (✅ Sprint 9)** | Limiteur global 600 req/min/IP (10/min sur login/OTP) — en mémoire pour le pilote mono-instance, Redis si plusieurs instances ; CORS restreint par `CORS_ORIGINS` ; body limit 1 Mo ; timeout 30 s ; `X-Request-Id` (corrélation logs/support) ; `yarn npm audit` en gate CI bloquante.                                                              |

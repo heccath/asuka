@@ -65,6 +65,13 @@ Périmètre couvert :
 | **Disque / mémoire**               | > 85 %                                                           | Élevée    | Slack, email      |
 | **Échec intégration mobile money** | > 5 % sur 10 min                                                 | Élevée    | Pager (N2), Slack |
 
+> ✅ **Sprint 9 (SP9-T3)** : l'API expose **`/metrics`** (Prometheus) — les
+> alertes « API down », « taux d'erreur 5xx > 5 % » (`ApiErrorRateHigh`),
+> « latence p95 > 1 s » (`ApiLatencyHigh`) et « burst d'erreurs »
+> (`ApiErrorBurst`) sont configurées dans
+> `docker/monitoring/alert.rules.yml` et scrapées par le job « api » de
+> `prometheus.yml`. Endpoint protégé par `METRICS_TOKEN` si exposé publiquement.
+
 ### 3.2 Escalade
 
 ```
@@ -83,7 +90,7 @@ N1 (ops) ── non résolu 30 min ──► N2 (développeur on-call) ── 2 
 
 | Exigence              | Implémentation                                                                                                                                                    |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Logs structurés**   | JSON (niveaux, corrélation `request_id`), version de l'app, tenant, structure                                                                                     |
+| **Logs structurés**   | JSON (niveaux, corrélation `request_id`), version de l'app, tenant, structure. ✅ **Sprint 9** : une ligne JSON par requête (ts, requestId, method, path, status, durationMs, tenant, user, ip) + erreurs 5xx structurées (`apps/api/src/middleware/hardening.ts`)                                                                                    |
 | **Centralisation**    | Collector unique + stockage central (rétention : 30 j actifs, 1 an archivé)                                                                                       |
 | **Corrélation**       | Traces distributées (API → DB → Redis → intégrations) via `trace_id`                                                                                              |
 | **Audit vs logs**     | L'**audit** (qui/quoi) reste dans `audit_log` PostgreSQL (écriture seule — [database-schema.md](database-schema.md) §11.4) ; les **logs** techniques sont séparés |
