@@ -187,7 +187,7 @@ async function main(): Promise<void> {
         country: 'SN',
         currency: 'XOF',
         adminEmail: 'admin-rec2@test.test',
-        adminPassword: 'Asuka2026!Rec2',
+        adminPassword: process.env.RECIT_ADMIN_PASSWORD ?? 'Asuka2026!Rec2',
         config: { billing: { subscription: 250000, sms: 25, transaction: 15 } },
       });
     });

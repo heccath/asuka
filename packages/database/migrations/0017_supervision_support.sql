@@ -296,6 +296,10 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 7. GRANTs (fonctions uniquement — la table reste hors d'atteinte directe)
 -- ---------------------------------------------------------------------------
+-- Contre-mesure au ALTER DEFAULT PRIVILEGES global (0002 : arwd sur toutes les
+-- tables) : la table support_sessions ne doit JAMAIS être accessible en direct
+-- par asuka_app — uniquement via les fonctions SECURITY DEFINER ci-dessous.
+REVOKE ALL ON TABLE support_sessions FROM asuka_app;
 GRANT EXECUTE ON FUNCTION app_platform_is_support(uuid) TO asuka_app;
 GRANT EXECUTE ON FUNCTION app_platform_supervision(uuid) TO asuka_app;
 GRANT EXECUTE ON FUNCTION app_platform_tenant_health(uuid, uuid) TO asuka_app;

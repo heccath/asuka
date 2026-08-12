@@ -245,3 +245,23 @@ yarn recette:multi --cleanup  # supprime le tenant RECIT2 en fin de run
 - **Vérification des calculs** : facture RECIT2 = abonnement + `SMS × 25 F` +
   `transactions × 15 F` (défauts socle, configurables via `tenants.config.billing`) ;
 - la facture du 1ᵉʳ opérateur (tenant `DEMO` existant) est émise en abonnement seul.
+
+---
+
+## 8. Mesure SLA (SP20-T3)
+
+Script CLI : sonde `/health`, calcule disponibilité + latence p50/p95/p99 +
+écart-type, compare aux cibles (dispo ≥ 99,5 %, p95 ≤ 1 s) et génère un rapport
+markdown archivé dans `docs/reports/`.
+
+**Usage** (depuis `apps/api`) :
+
+```bash
+yarn sla:measure                                      # 60 sondes / 2 s (≈ 2 min)
+yarn sla:measure --probes 300 --interval 1000          # fenêtre plus longue
+API_BASE=http://localhost:4000 yarn sla:measure --report ../../docs/reports/sla-YYYY-MM-DD.md
+```
+
+- **Code de sortie** : 0 si SLA respecté, 1 sinon (prêt pour la CI/cron) ;
+- **Première mesure (12/08/2026)** : 100 % dispo · p95 = 5,3 ms · 0 échec —
+  [reports/sla-2026-08-12.md](reports/sla-2026-08-12.md).

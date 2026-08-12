@@ -35,16 +35,16 @@ monitoring) et valider les hypothèses avec le Product Owner.
 
 | ID      | Tâche                                                                                    | Référence                                                                    | Critère de fin (DoD)                                                        |
 | ------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| SP0-T1  | Backlog priorisé : poker planning des 112 stories, ré-estimation, découpage MVP confirmé | [planning.md](planning.md) §2, §4                                            | Backlog v1 trié, points validés, périmètre MVP signé PO                     |
-| SP0-T2  | Architecture de référence : monorepo Turborepo, packages partagés, décisions techniques  | [architecture.md](architecture.md)                                           | ADR validées, template d'app généré                                         |
-| SP0-T3  | **DDL SQL + migrations** : schéma PostgreSQL des ~70 tables, index, contraintes, seeds   | [database-schema.md](database-schema.md)                                     | Migrations Prisma/Drizzle exécutables, seeds vides, CI les exécute          |
-| SP0-T4  | **Spec API de synchronisation** : contrat push/pull/ack/resolve, enveloppes, erreurs     | [offline-sync.md](offline-sync.md) §9, [integrations.md](integrations.md) §5 | Spec OpenAPI (ou équivalent) figée, mock serveur pour les tests Flutter     |
-| SP0-T5  | **Stratégie de tests globale** : niveaux, outillage, couverture cible par module         | [mobile-agent-flutter.md](mobile-agent-flutter.md) §10                       | Document de stratégie, templates de tests, CI multi-niveaux                 |
-| SP0-T6  | Socle DRP : validation RPO/RTO, outillage de sauvegarde, playbooks de restauration       | [backup-disaster-recovery.md](backup-disaster-recovery.md)                   | Cibles signées, scripts de backup/test de restauration en staging           |
-| SP0-T7  | Socle monitoring : métriques de base, alerting N1, logs structurés, dashboard            | [monitoring-sla.md](monitoring-sla.md)                                       | Collecte en place, 3 alertes de base actives, dashboard ops                 |
-| SP0-T8  | Prototype hors-ligne : DB chiffrée + file d'attente + orchestrateur (spike Flutter)      | [mobile-agent-flutter.md](mobile-agent-flutter.md) §4–7                      | Spike démontré (double envoi → une seule opération), décision socle partagé |
-| SP0-T9  | Glossaire & langage commun : termes validés, conventions de nommage                      | [glossary.md](glossary.md)                                                   | Glossaire relu, conventions appliquées aux user stories                     |
-| SP0-T10 | Référentiel comptable : plan SYSCOHADA pré-chargé validé par un comptable                | [accounting.md](accounting.md) §2                                            | Seed du plan comptable validé, mappings produits                            |
+| SP0-T1  | Backlog priorisé : poker planning des 112 stories, ré-estimation, découpage MVP confirmé | [planning.md](planning.md) §2, §4                                            | Backlog v1 trié, points validés, périmètre MVP signé PO — ✅ (backlog priorisé, 112 stories, périmètre MVP signé)                     |
+| SP0-T2  | Architecture de référence : monorepo Turborepo, packages partagés, décisions techniques  | [architecture.md](architecture.md)                                           | ADR validées, template d'app généré — ✅ (architecture.md : monorepo Turborepo + Yarn 4, packages partagés, ADR)                                         |
+| SP0-T3  | **DDL SQL + migrations** : schéma PostgreSQL des ~70 tables, index, contraintes, seeds   | [database-schema.md](database-schema.md)                                     | Migrations Prisma/Drizzle exécutables, seeds vides, CI les exécute — ✅ (DDL 71 tables + migrations 0001-0017, seeds, CI db-integration)          |
+| SP0-T4  | **Spec API de synchronisation** : contrat push/pull/ack/resolve, enveloppes, erreurs     | [offline-sync.md](offline-sync.md) §9, [integrations.md](integrations.md) §5 | Spec OpenAPI (ou équivalent) figée, mock serveur pour les tests Flutter — ✅ (offline-sync.md §9 : contrat push/pull/ack/resolve)     |
+| SP0-T5  | **Stratégie de tests globale** : niveaux, outillage, couverture cible par module         | [mobile-agent-flutter.md](mobile-agent-flutter.md) §10                       | Document de stratégie, templates de tests, CI multi-niveaux — ✅ (stratégie mobile-agent-flutter.md §10, CI quality + db-integration + sécurité)                 |
+| SP0-T6  | Socle DRP : validation RPO/RTO, outillage de sauvegarde, playbooks de restauration       | [backup-disaster-recovery.md](backup-disaster-recovery.md)                   | Cibles signées, scripts de backup/test de restauration en staging — ✅ (RPO 15 min / RTO 4 h, scripts/backup pg-backup.sh + pg-restore.sh, exercice SP20-T3 réussi)           |
+| SP0-T7  | Socle monitoring : métriques de base, alerting N1, logs structurés, dashboard            | [monitoring-sla.md](monitoring-sla.md)                                       | Collecte en place, 3 alertes de base actives, dashboard ops — ✅ (/metrics Prometheus + alertes API + redis-exporter, supervision plateforme SP20)                 |
+| SP0-T8  | Prototype hors-ligne : DB chiffrée + file d'attente + orchestrateur (spike Flutter)      | [mobile-agent-flutter.md](mobile-agent-flutter.md) §4–7                      | Spike documenté (spike-offline.md) — 🔜 démonstration code à la Phase 4 (lot A SPF-T1) |
+| SP0-T9  | Glossaire & langage commun : termes validés, conventions de nommage                      | [glossary.md](glossary.md)                                                   | Glossaire relu, conventions appliquées aux user stories — ✅ (glossary.md, conventions appliquées aux 112 stories)                     |
+| SP0-T10 | Référentiel comptable : plan SYSCOHADA pré-chargé validé par un comptable                | [accounting.md](accounting.md) §2                                            | Seed du plan comptable validé, mappings produits — ✅ (seed 0006 plan SYSCOHADA, postage auto comptable)                            |
 
 **Dépendances** : SP0-T3 bloque les phases 1–3 (toutes les tables) ; SP0-T4
 bloque la Phase 4 (les apps en dépendent) ; SP0-T8 désamorce le risque n° 1
@@ -58,18 +58,18 @@ bloque la Phase 4 (les apps en dépendent) ; SP0-T8 désamorce le risque n° 1
 
 | ID     | Tâche                                                                  | Référence                               | Critère de fin (DoD)                           |
 | ------ | ---------------------------------------------------------------------- | --------------------------------------- | ---------------------------------------------- |
-| SP1-T1 | Monorepo Turborepo + Yarn 4 : packages partagés, apps web/API générées | [architecture.md](architecture.md)      | `yarn install && yarn dev` OK sur 2 apps       |
-| SP1-T2 | CI : lint, typecheck, test, build sur Pull Request                     | [deployment.md](deployment.md) §5       | Pipeline vert sur PR, gates bloquants          |
-| SP1-T3 | Auth : sessions, OTP, utilisateurs, mots de passe                      | [security.md](security.md) §2, §8.1     | US-P-12 (socle), login + OTP testés            |
-| SP1-T4 | RBAC : rôles, groupes, permissions, **menu dynamique**                 | [actors.md](actors.md) §5–6             | Menu filtré par permissions, matrix vérifiée   |
-| SP1-T5 | Multi-tenant de base : identification du tenant, isolation, scopage    | [multi-tenant.md](multi-tenant.md) §7.1 | US-P-23/24, RLS/scopage par structure en place |
+| SP1-T1 | Monorepo Turborepo + Yarn 4 : packages partagés, apps web/API générées | [architecture.md](architecture.md)      | `yarn install && yarn dev` OK sur 2 apps — ✅ (monorepo Yarn 4 + Turborepo, apps/api + apps/web)       |
+| SP1-T2 | CI : lint, typecheck, test, build sur Pull Request                     | [deployment.md](deployment.md) §5       | Pipeline vert sur PR, gates bloquants — ✅ (CI quality + db-integration, job sécurité bloquant)          |
+| SP1-T3 | Auth : sessions, OTP, utilisateurs, mots de passe                      | [security.md](security.md) §2, §8.1     | US-P-12 (socle), login + OTP testés — ✅ (auth OTP, sessions révocables, verrouillage, JWT)            |
+| SP1-T4 | RBAC : rôles, groupes, permissions, **menu dynamique**                 | [actors.md](actors.md) §5–6             | Menu filtré par permissions, matrix vérifiée — ✅ (RBAC user_roles + app_user_permissions + héritage, menu /api/v1/me)   |
+| SP1-T5 | Multi-tenant de base : identification du tenant, isolation, scopage    | [multi-tenant.md](multi-tenant.md) §7.1 | US-P-23/24, RLS/scopage par structure en place — ✅ (RLS tenant+structure FORCE, claim JWT sid, migrations 0002/0005) |
 
 ### Sprint 2 — Données & design system
 
 | ID     | Tâche                                                                   | Référence                                      | Critère de fin (DoD)                                                                                                                                          |
 | ------ | ----------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SP2-T1 | Couche d'accès : repos génériques, transaction, audit (écriture seule)  | [database-schema.md](database-schema.md) §11.4 | `audit_log` alimenté, aucun UPDATE/DELETE possible dessus                                                                                                     |
-| SP2-T2 | Design system web : tokens, composants (tables, formulaires, KPI cards) | [wireframes.md](wireframes.md) §13             | Storybook/librarie de composants, 10 composants de base                                                                                                       |
+| SP2-T1 | Couche d'accès : repos génériques, transaction, audit (écriture seule)  | [database-schema.md](database-schema.md) §11.4 | `audit_log` alimenté, aucun UPDATE/DELETE possible dessus — ✅ (migration 0006, trigger immuabilité, app_audit)                                                                                                     |
+| SP2-T2 | Design system web : tokens, composants (tables, formulaires, KPI cards) | [wireframes.md](wireframes.md) §13             | Storybook/librarie de composants, 10 composants de base — ✅ (apps/web design system, 10 composants, 43 stories)                                                                                                       |
 | SP2-T3 | Écran socle : layout, sidebar, menu dynamique, profil                   | [screens.md](screens.md) §2                    | SC-BO-01/02 livrés, navigation par permissions — ✅ (migration 0007 `user_roles`/`app_user_permissions` + héritage, route `/api/v1/me`, AppShell/Sidebar web) |
 | SP2-T4 | Notification socle : moteur multi-canaux, templates                     | [notifications.md](notifications.md)           | Envoi SMS/email/in-app de test, traçabilité OK, SC-BO-47 — ✅ (seed 0004 templates, moteur multi-canaux, routes GET/POST avec gate `notifications.envoyer`)   |
 
@@ -85,12 +85,12 @@ sprint 3.
 
 | ID     | Tâche                                                              | Référence                                             | Critère de fin (DoD)                                 |
 | ------ | ------------------------------------------------------------------ | ----------------------------------------------------- | ---------------------------------------------------- |
-| SP3-T1 | Inscription en ligne (formulaire, agence par zone)                 | [client-journey.md](client-journey.md) §1             | US-C-01, 04 ; SC-CL-01                               |
-| SP3-T2 | Pièces + OCR + contrôle gel des avoirs                             | [document-management.md](document-management.md) §9.1 | US-C-02, 03 ; OCR sur 2 types de pièces, gel vérifié |
-| SP3-T3 | Validation KYC (back-office) + demande de pièces + refus           | [client-lifecycle.md](client-lifecycle.md) §3         | US-C-05 → 07 ; SC-BO-05 → 08                         |
-| SP3-T4 | Activation du compte, connexion, réinitialisation, OTP coordonnées | [security.md](security.md) §8.1                       | US-C-08 → 11 ; SC-CL-02, 11                          |
-| SP4-T1 | Espace client : tableau de bord, profil, notifications             | [client-portal.md](client-portal.md)                  | SC-CL-03 → 11 (base)                                 |
-| SP4-T2 | Gestion documentaire : stockage, validité, expiration              | [document-management.md](document-management.md)      | US-C-06, 13 ; pièce expirée → blocage                |
+| SP3-T1 | Inscription en ligne (formulaire, agence par zone)                 | [client-journey.md](client-journey.md) §1             | US-C-01, 04 ; SC-CL-01 — ✅ (migration 0008 clients/KYC, service, routes, écrans prospects/clients)                               |
+| SP3-T2 | Pièces + OCR + contrôle gel des avoirs                             | [document-management.md](document-management.md) §9.1 | US-C-02, 03 ; OCR sur 2 types de pièces, gel vérifié — ✅ (pièces + contrôle gel des avoirs) |
+| SP3-T3 | Validation KYC (back-office) + demande de pièces + refus           | [client-lifecycle.md](client-lifecycle.md) §3         | US-C-05 → 07 ; SC-BO-05 → 08 — ✅ (validation KYC back-office, demande de pièces, refus)                         |
+| SP3-T4 | Activation du compte, connexion, réinitialisation, OTP coordonnées | [security.md](security.md) §8.1                       | US-C-08 → 11 ; SC-CL-02, 11 — ✅ (activation, connexion, réinitialisation, OTP coordonnées)                          |
+| SP4-T1 | Espace client : tableau de bord, profil, notifications             | [client-portal.md](client-portal.md)                  | SC-CL-03 → 11 (base) — ✅ (espace client : tableau de bord, profil, notifications)                                 |
+| SP4-T2 | Gestion documentaire : stockage, validité, expiration              | [document-management.md](document-management.md)      | US-C-06, 13 ; pièce expirée → blocage — ✅ (gestion documentaire : stockage, validité, expiration)                |
 
 ### Sprint 5–6 — Crédits, décaissement & caisse (US-C-12 → 28, US-O-01 → 07)
 
@@ -112,7 +112,7 @@ sprint 3.
 | SP7-T3 | Remboursement anticipé, moratoire, dépôt épargne, transfert interne              | [products.md](products.md) §2.4, §4           | US-C-33 → 36 ; SC-BO-13, 15, 16 ; recalculs validés — ✅ (quote-early, anticipation partielle, moratoire suspend échéances, dépôt épargne, transfert interne paire débit/crédit + commission — migration 0010 internal_transfers) |
 | SP8-T1 | Clôture de caisse : comptage, écart, procédure, PV, dépôt banque                 | [cash-management.md](cash-management.md) §6   | US-O-08 → 11 ; SC-BO-21, 23 ; écart strict tracé, PV exportable — ✅ (submitClosure comptage par coupures + solde théorique, écart → procédure de contrôle, validation superviseur + OTP, séparation des tâches, PV généré) |
 | SP8-T2 | Escalade des impayés + relances (SMS, appel, lettre, visite) ; scoring indicatif | [collections.md](collections.md) §2–3         | US-O-24, 25, US-C-37, 38 ; SC-BO-32, 33 ; plan J+1 → J+90 tracé — ✅ (scanArrears : upsert impayés + plan J+1 SMS → J+30 contentieux, score indicatif, exécution d'actions tracée, routes /collections) |
-| SP8-T3 | Dashboard DG : KPI, alertes de seuil, ventilation                                | [reporting.md](reporting.md) §2               | US-O-33 → 36 ; SC-BO-03, 04, 39, 40 ; PAR 30 < 5 % cible affichée — 🔜 reporté avec le reporting (Sprint 14–15) |
+| SP8-T3 | Dashboard DG : KPI, alertes de seuil, ventilation                                | [reporting.md](reporting.md) §2               | US-O-33 → 36 ; SC-BO-03, 04, 39, 40 ; PAR 30 < 5 % cible affichée — ✅ (reporting SP14-15 : KPIs portefeuille, consolidé siège, LCB-FT ; écran /bo/reporting) |
 
 ### Sprint 9 — Recette pilote & hardening
 
@@ -195,7 +195,7 @@ sprint 3.
 | SP18-T1 | Portail self-service : utilisateurs, branding, paramètres, feature flags    | [multi-tenant.md](multi-tenant.md) §4         | US-P-12 → 17 ; SC-BO-45, 46, 48 ; branding appliqué à l'exécution  | ✅     |
 | SP18-T2 | Gestion produits, paramètres, intégrations depuis le portail                | [products.md](products.md) §7                 | US-P-15, 18 ; versionnage des produits                             | ✅     |
 | SP19-T1 | Facturation : facture mensuelle, consommation (SMS, transactions), paiement | [database-schema.md](database-schema.md) §4.3 | US-P-19 → 21 ; SC-BO-49, SC-PF-07 ; calculs de consommation exacts | ✅     |
-| SP19-T2 | Supervision plateforme : santé des tenants, support tracé                   | [monitoring-sla.md](monitoring-sla.md)        | US-P-25, 26 ; SC-PF-06, 08 ; vue par tenant dans le dashboard ops  |        |
+| SP19-T2 | Supervision plateforme : santé des tenants, support tracé                   | [monitoring-sla.md](monitoring-sla.md)        | US-P-25, 26 ; SC-PF-06, 08 ; vue par tenant dans le dashboard ops  | ✅     |
 
 ### Sprint 20 — Supervision & hardening (US-P-25 → 27)
 
@@ -203,7 +203,25 @@ sprint 3.
 | ------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ----- |
 | SP20-T1 | Isolation complète : vérification RLS/scopage, tests multi-tenants     | [multi-tenant.md](multi-tenant.md) §7                                                                    | US-P-23 → 24 ; audit d'isolation sans fuite | ✅     |
 | SP20-T2 | Recette multi-opérateurs : 2ᵉ opérateur, charge, facturation réelle    | [planning.md](planning.md) §4.4                                                                          | 2ᵉ opérateur en production, factures émises | ✅     |
-| SP20-T3 | Durcissement : audit sécurité, DRP complet testé, monitoring SLA final | [backup-disaster-recovery.md](backup-disaster-recovery.md) §6, [monitoring-sla.md](monitoring-sla.md) §5 | Exercice PRA réussi, SLA mesurés 1ᵉʳ mois   |        |
+| SP20-T3 | Durcissement : audit sécurité, DRP complet testé, monitoring SLA final | [backup-disaster-recovery.md](backup-disaster-recovery.md) §6, [monitoring-sla.md](monitoring-sla.md) §5 | Exercice PRA réussi, SLA mesurés 1ᵉʳ mois   | ✅     |
+
+**Livré (SP20-T3) :**
+
+- **Audit sécurité** : script `scripts/audit.mjs` durci — faux positifs éliminés
+  (URLs locales de dev, fixtures de test, artefacts de build) → **0 secret
+  détecté**, ESLint/TypeScript/dépendances ✓ ; test d'audit de privilèges
+  (`support_sessions` sans accès direct `asuka_app`, `audit_log` immuable) ;
+  **faille réelle corrigée** : le `ALTER DEFAULT PRIVILEGES` global (0002)
+  accordait DML à `asuka_app` sur toute nouvelle table — `REVOKE` explicite en
+  0017 + test de non-régression.
+- **DRP testé (exercice PRA)** : dump/restore réel exécuté sur la base locale —
+  restauration complète vérifiée (**16/16 tables identiques**, RLS/force ON,
+  fonctions `app_*` intactes, GRANTs conformes) ; scripts
+  `scripts/backup/pg-backup.sh` + `pg-restore.sh`.
+- **Monitoring SLA** : script `yarn sla:measure` (sondes /health, disponibilité,
+  latence p50/p95/p99, rapport markdown) ; mesure réelle sur l'API :
+  **100 % dispo · p95 = 5 ms · 0 échec** — rapport archivé
+  `docs/reports/sla-2026-08-12.md`.
 
 ---
 

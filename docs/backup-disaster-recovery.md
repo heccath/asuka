@@ -170,6 +170,15 @@ backup:
 > Chaque exercice produit un **rapport** (écarts, durées, actions) — archivé et
 > suivi dans le registre des risques ([planning.md](planning.md) §7).
 
+> **✅ Exercice SP20-T3 (12/08/2026) — réussi** : dump/restore réel exécuté sur
+> la base locale (pg_dump custom → pg_restore sur base de secours jetable).
+> Contrôles : **16/16 tables identiques** (comptes source = secours), RLS
+> active avec force (tenants, clients, contracts, cash_operations, audit_log),
+> 27 fonctions `app_*` intactes, GRANTs conformes (aucun accès direct à
+> `support_sessions`). L'exercice a **révélé et permis de corriger un écart de
+> sécurité** (default privileges global). Comptes de restauration : ~1 min pour
+> 510 Ko de dump (RTO cible 4 h très largement couvert).
+
 ## 7. Récupération hors-ligne après sinistre
 
 Après restauration du serveur, les appareils (mobile agent, desktop) doivent

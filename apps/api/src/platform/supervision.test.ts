@@ -311,3 +311,50 @@ describe('sessions support tracées (US-P-26)', () => {
     ).rejects.toThrow(/introuvable/i);
   });
 });
+
+describe('audit de sécurité des privilèges (SP20-T3)', () => {
+  // La table support_sessions doit rester HORS d'atteinte directe pour asuka_app
+  // (accès uniquement via les fonctions SECURITY DEFINER). Le test protège contre
+  // une régression du ALTER DEFAULT PRIVILEGES global (0002) qui accorderait
+  // automatiquement tous les droits à asuka_app sur les nouvelles tables.
+  it('support_sessions : aucun privilège direct pour asuka_app', async () => {
+    if (!reachable) return;
+    // Vérification ACV (authorization catalog view) : aucun GRANT direct ni
+    // par appartenance de rôle — couvre aussi le cas où asuka_app deviendrait
+    // owner ou membre d'un rôle possédant des droits sur la table.
+    const privs = await admin.query<{
+      sel: boolean;
+      ins: boolean;
+      upd: boolean;
+      del: boolean;
+    }>(
+      `SELECT
+         has_table_privilege('asuka_app', 'support_sessions', 'SELECT') AS sel,
+         has_table_privilege('asuka_app', 'support_sessions', 'INSERT') AS ins,
+         has_table_privilege('asuka_app', 'support_sessions', 'UPDATE') AS upd,
+         has_table_privilege('asuka_app', 'support_sessions', 'DELETE') AS del`
+    );
+    expect(privs.rows[0]).toEqual({ sel: false, ins: false, upd: false, del: false });
+
+    // Preuve fonctionnelle : un accès direct SELECT via le rôle applicatif échoue.
+    const app = new Client({ connectionString: APP_URL });
+    await app.connect();
+    await expect(app.query('SELECT count(*) FROM support_sessions')).rejects.toThrow(
+      /droit refusé|permission denied/i
+    );
+    await app.end();
+  });
+
+  it('audit_log : aucune écriture directe autorisée (immuabilité)', async () => {
+    if (!reachable) return;
+    const app = new Client({ connectionString: APP_URL });
+    await app.connect();
+    await expect(
+      app.query('DELETE FROM audit_log WHERE id = \'00000000-0000-0000-0000-000000000000\'')
+    ).rejects.toThrow();
+    await expect(
+      app.query('UPDATE audit_log SET action = \'tampered\' WHERE id = \'00000000-0000-0000-0000-000000000000\'')
+    ).rejects.toThrow();
+    await app.end();
+  });
+});

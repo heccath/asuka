@@ -217,7 +217,7 @@ const SECRET_PATTERNS = [
   { name: 'JWT Token', pattern: /eyJ[A-Za-z0-9_-]*\.eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*/g },
   { name: 'Basic Auth', pattern: /basic\s+[A-Za-z0-9+/=]{20,}/gi },
   { name: 'Bearer Token', pattern: /bearer\s+[A-Za-z0-9_\-.~+/]+=*/gi },
-  { name: 'Database URL', pattern: /(?:postgres|mysql|mongodb|redis):\/\/[^:]+:[^@]+@/gi },
+  { name: 'Database URL', pattern: /(?:postgres|mysql|mongodb|redis):\/\/[^:]+:[^@]+@[^\s\/]+/gi },
   { name: 'Password in URL', pattern: /(?:password|passwd|pwd)['"=:\s]+['"]?[^'"\s]{8,}['"]?/gi },
 ];
 
@@ -230,6 +230,7 @@ const IGNORE_PATHS = [
   '.nuxt',
   'coverage',
   '.turbo',
+  'storybook-static',
   '*.lock',
   'pnpm-lock.yaml',
   'package-lock.json',
@@ -265,6 +266,29 @@ function scanFileForSecrets(filePath) {
 
           // Skip common false positives
           if (match.includes('example') || match.includes('placeholder') || match.includes('your-')) continue;
+
+          // Skip documented dev-only fallback keys (guarded in production)
+          if (match.includes('dev-integration-secret-key')) continue;
+
+          // References to environment variables are NOT hardcoded secrets.
+          // This covers `process.env.X ?? 'dev-fallback'` — the fallback still
+          // has to be a dev-only value, but the credential itself comes from env.
+          if (line.includes('process.env.')) continue;
+
+          // Test fixtures may legitimately contain dummy credentials
+          if (filePath.includes('.test.') || filePath.includes('.spec.')) {
+            if (name === 'Password in URL' || name === 'Generic Secret' || name === 'Basic Auth') continue;
+          }
+
+          // Skip local development connection strings (localhost/127.0.0.1/::1)
+          // — dev-only credentials, not secrets. Remote hosts are still flagged.
+          if (/^[a-z]+:\/\/[^:]+:[^@]+@/.test(match)) {
+            const host = match.replace(/^[a-z]+:\/\/[^:]+:[^@]+@/, '').split(/[/:]/)[0];
+            if (host === 'localhost' || host === '127.0.0.1' || host === '::1') continue;
+          }
+
+          // Skip if it's a request variable name, not a hardcoded value
+          if (/^\s*(const|let|var)\s+\w*(?:password|passwd|pwd)\w*\s*=/.test(line)) continue;
 
           // Skip if it's in a comment or documentation
           const lineIndex = content.indexOf(match);

@@ -136,8 +136,17 @@ N1 (ops) ── non résolu 30 min ──► N2 (développeur on-call) ── 2 
 > `GET /api/v1/platform/supervision` (KPI par opérateur, jamais de données métier)
 > et `GET /api/v1/platform/tenants/:id/health` (activité 7 j, jobs d'import,
 > sync en attente, sessions support) — [multi-tenant.md](multi-tenant.md) §5.1 ;
-> endpoint `/health` + `/api/v1/health/db` déjà en place (SP9). La mesure SLA
-> continue (disponibilité/latence) et l'exercice PRA restent au programme.
+> endpoint `/health` + `/api/v1/health/db` déjà en place (SP9).
+>
+> **✅ Mesure SLA automatisée (SP20-T3)** : script `yarn sla:measure` (depuis
+> `apps/api`) — sondes `/health`, calcul disponibilité + latence p50/p95/p99 +
+> écart-type, comparaison aux cibles (dispo ≥ 99,5 %, p95 ≤ 1 s), rapport
+> markdown archivé dans `docs/reports/`.
+>
+> **Première mesure (12/08/2026, API locale)** : **disponibilité 100 % ·
+> latence p95 = 5,3 ms · 0 échec · SLA respecté** — rapport
+> [reports/sla-2026-08-12.md](reports/sla-2026-08-12.md). À relancer sur la
+> fenêtre mensuelle complète dès l'exploitation réelle (objectif 1ᵉʳ mois).
 
 ## 6. Tableaux de bord & revues
 

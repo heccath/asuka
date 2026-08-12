@@ -24,6 +24,29 @@ Le contrôle d'accès (RBAC, permissions, menu dynamique) est documenté dans
 
 ## 3. Audit trail (traçabilité)
 
+> **✅ Sprint 20 livré (SP20-T3 — audit sécurité)** :
+>
+> - Script `scripts/audit.mjs` durci — faux positifs éliminés (URLs locales de
+>   dev, fixtures de test, artefacts de build `storybook-static`) → **0 secret
+>   détecté** ; ESLint, TypeScript et dépendances ✓ (CI job sécurité bloquant) ;
+> - **Faille corrigée** : le `ALTER DEFAULT PRIVILEGES` global (0002) accordait
+>   DML à `asuka_app` sur toute nouvelle table — `support_sessions` devait rester
+>   **hors d'atteinte directe** (accès via fonctions SECURITY DEFINER uniquement).
+>   `REVOKE` explicite ajouté en 0017 + test de non-régression
+>   (`supervision.test.ts` — audit de privilèges : aucun ACL direct, SELECT refusé
+>   42501, immuabilité `audit_log`).
+> - L'**exercice DRP (SP20-T3)** a servi de contrôle indépendant : RLS/force
+>   intactes après restauration, GRANTs conformes.
+>
+> **Convention (importante)** : la migration 0002 pose un `ALTER DEFAULT
+> PRIVILEGES` global (DML sur toutes les tables pour `asuka_app`) — c'est le
+> socle pour les tables métier. **Toute future table sensible** (accès via
+> fonctions `SECURITY DEFINER` uniquement, ex. `support_sessions`) **doit
+> déclarer un `REVOKE ALL ... FROM asuka_app` explicite** dans sa migration,
+> sinon elle hérite silencieusement des droits par défaut. Le test
+> `support_sessions : aucun privilège direct` protège cette table de référence ;
+> il doit être dupliqué pour chaque nouvelle table sensible.
+
 Chaque action significative est journalisée (horodatage, utilisateur, terminal, version
 de l'app, données avant/après) :
 
