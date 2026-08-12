@@ -1,5 +1,13 @@
 # Cycle de vie client
 
+> **✅ Sprint 14–15 livré — fin de cycle** (US-C-43 → 45 — [backlog.md](backlog.md)
+> SP15-T1) : clôture du contrat (solde = 0 exigé, garanties libérées),
+> clôture de la relation (purge KYC programmée à 5 ans) et historique complet
+> du client (contrats, relances, radiations) — §9. Implémentation :
+> `apps/api/src/collections/litigation.ts` (`closeContract`,
+> `closeClientRelation`, `getClientHistory`), routes `/api/v1/collections/`
+> `contracts/:id/close`, `clients/:id/close`, `clients/:id/history`.
+
 Ce document décrit le **parcours complet du prospect au client**, puis du client au
 suivi et à la clôture : prospection, demande, identification (KYC), évaluation de la
 capacité de remboursement, comité de crédit, octroi, recouvrement et sortie.

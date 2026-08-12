@@ -14,9 +14,11 @@ import { collectionsRouter } from './routes/collections.js';
 import { creditsRouter } from './routes/credits.js';
 import { healthRouter } from './routes/health.js';
 import { kycRouter } from './routes/kyc.js';
+import { litigationRouter } from './routes/litigation.js';
 import { meRouter } from './routes/me.js';
 import { notificationsRouter } from './routes/notifications.js';
 import { repaymentsRouter } from './routes/repayments.js';
+import { reportingRouter } from './routes/reporting.js';
 
 const app = express();
 const port = Number(process.env.PORT) || 4000;
@@ -72,6 +74,12 @@ app.use(cashRouter);
 // Remboursements & recouvrement (Sprint 7–8)
 app.use(repaymentsRouter);
 app.use(collectionsRouter);
+
+// Contentieux & radiation (Sprint 14–15)
+app.use(litigationRouter);
+
+// Reporting (Sprint 14–15)
+app.use(reportingRouter);
 
 // Comptabilité (Sprint 10–11)
 app.use(accountingRouter);

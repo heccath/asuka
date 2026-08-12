@@ -863,6 +863,14 @@ export const collectionActionType = pgEnum('collection_action_type', [
   'mobilisation_caution',
   'mise_en_demeure',
 ]);
+export const litigationStatus = pgEnum('litigation_status', ['ouvert', 'avec_huissier', 'audience', 'clos']);
+export const writeOffStatus = pgEnum('write_off_status', ['proposee', 'validee', 'rejetee']);
+export const reportPeriodicity = pgEnum('report_periodicity', [
+  'quotidien',
+  'hebdomadaire',
+  'mensuel',
+  'a_la_demande',
+]);
 export const reschedulingStatus = pgEnum('rescheduling_status', [
   'demandee',
   'approuvee',
@@ -955,6 +963,121 @@ export const transitAccounts = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   },
   table => [index('idx_transit_accounts_tenant').on(table.tenantId)]
+);
+
+// --- Domaine 7bis — Contentieux, radiation & fin de cycle (Sprint 14-15) -----
+export const litigationCases = pgTable(
+  'litigation_cases',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    contractId: uuid('contract_id')
+      .notNull()
+      .references(() => contracts.id),
+    openedAt: date('opened_at', { mode: 'date' }).notNull().defaultNow(),
+    openedBy: uuid('opened_by')
+      .notNull()
+      .references(() => users.id),
+    status: litigationStatus('status').notNull().default('ouvert'),
+    totalCosts: numeric('total_costs', { precision: 19, scale: 2 }).notNull().default('0'),
+    recovered: numeric('recovered', { precision: 19, scale: 2 }).notNull().default('0'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [index('idx_litigation_cases_contract').on(table.contractId)]
+);
+
+export const litigationEvents = pgTable(
+  'litigation_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    caseId: uuid('case_id')
+      .notNull()
+      .references(() => litigationCases.id, { onDelete: 'cascade' }),
+    eventType: varchar('event_type', { length: 40 }).notNull(),
+    description: text('description'),
+    amount: numeric('amount', { precision: 19, scale: 2 }),
+    eventAt: timestamp('event_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [index('idx_litigation_events_case').on(table.caseId)]
+);
+
+export const litigationCosts = pgTable(
+  'litigation_costs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    caseId: uuid('case_id')
+      .notNull()
+      .references(() => litigationCases.id, { onDelete: 'cascade' }),
+    costType: varchar('cost_type', { length: 40 }).notNull(),
+    amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
+    imputation: varchar('imputation', { length: 20 }).notNull().default('client'),
+    invoiced: boolean('invoiced').notNull().default(false),
+  },
+  table => [index('idx_litigation_costs_case').on(table.caseId)]
+);
+
+export const writeOffs = pgTable(
+  'write_offs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    contractId: uuid('contract_id')
+      .notNull()
+      .references(() => contracts.id),
+    proposedBy: uuid('proposed_by')
+      .notNull()
+      .references(() => users.id),
+    approvedBy: uuid('approved_by').references(() => users.id),
+    approvedBy2: uuid('approved_by_2').references(() => users.id),
+    otpVerifiedAt: timestamp('otp_verified_at', { withTimezone: true, mode: 'date' }),
+    amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
+    status: writeOffStatus('status').notNull().default('proposee'),
+    reason: text('reason'),
+    rejectedBy: uuid('rejected_by').references(() => users.id),
+    rejectedAt: timestamp('rejected_at', { withTimezone: true, mode: 'date' }),
+    offBalanceSince: date('off_balance_since', { mode: 'date' }),
+    postWriteoffRecovered: numeric('post_writeoff_recovered', { precision: 19, scale: 2 })
+      .notNull()
+      .default('0'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [index('idx_write_offs_contract').on(table.contractId), index('idx_write_offs_status').on(table.status)]
+);
+
+export const reportDefinitions = pgTable(
+  'report_definitions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    name: varchar('name', { length: 120 }).notNull(),
+    type: varchar('type', { length: 20 }).notNull(),
+    config: jsonb('config').notNull().default({}),
+    recipients: text('recipients')
+      .array()
+      .notNull()
+      .default([]),
+    periodicity: reportPeriodicity('periodicity').notNull().default('mensuel'),
+    nextRunAt: timestamp('next_run_at', { withTimezone: true, mode: 'date' }),
+    enabled: boolean('enabled').notNull().default(true),
+    format: varchar('format', { length: 10 }).notNull().default('csv'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  }
+);
+
+export const reportRuns = pgTable(
+  'report_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    definitionId: uuid('definition_id')
+      .notNull()
+      .references(() => reportDefinitions.id, { onDelete: 'cascade' }),
+    runAt: timestamp('run_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    params: jsonb('params').notNull().default({}),
+    fileRef: varchar('file_ref', { length: 255 }),
+    createdBy: uuid('created_by').references(() => users.id),
+  },
+  table => [index('idx_report_runs_definition').on(table.definitionId, table.runAt)]
 );
 
 export const savingsTxnType = pgEnum('savings_txn_type', [

@@ -700,10 +700,14 @@ tenants ──┬── structures ──────┬── cash_registers �
 | `approved_by` / `approved_by_2` | UUID          | **Double validation** ([collections.md](collections.md) §7)      |
 | `otp_verified_at`               | timestamptz   |                                                                  |
 | `amount`                        | NUMERIC(19,2) | Montant radié                                                    |
+| `status`                        | ENUM          | `proposee` / `validee` / `rejetee` (migration 0013)               |
+| `reason`                        | TEXT          | Motif obligatoire (min. 3 caractères) — US-O-31                  |
+| `rejected_by` / `rejected_at`   | UUID / ts     | Traçabilité du rejet                                              |
 | `off_balance_since`             | DATE          | Suivi **hors bilan** (engagements hors bilan)                    |
 | `post_writeoff_recovered`       | NUMERIC(19,2) | Recouvrements après radiation (produits exceptionnels) — US-O-31 |
 
-> **Stories** : US-O-31, US-C-42 (solde résiduel hors bilan).
+> **Stories** : US-O-31, US-C-42 (solde résiduel hors bilan). Écriture comptable
+> D 651 | C 411 idempotente (`postEntry`), recouvrement post-radiation 531 | 771.
 
 ---
 
@@ -711,10 +715,10 @@ tenants ──┬── structures ──────┬── cash_registers �
 
 ### 11.1 `report_definitions` & `report_runs`
 
-| Table                | Colonnes clés                                                                                                                                   |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `report_definitions` | `id`, `tenant_id`, `name`, `type` (KPI, consolidé, réglementaire, social), `config` JSONB (filtres, périodicité), `recipients` TEXT[] — US-O-38 |
-| `report_runs`        | `definition_id` FK, `run_at`, `params` JSONB, `file_ref`, `created_by` — chaque génération **archivée** (US-O-38)                               |
+| Table                | Colonnes clés                                                                                                                                                                                                                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `report_definitions` | `id`, `tenant_id`, `name`, `type` (KPI, consolidé, réglementaire, social), `config` JSONB (filtres, périodicité), `recipients` TEXT[], `periodicity` ENUM (quotidien/hebdomadaire/mensuel/a_la_demande), `next_run_at`, `enabled`, `format` (csv) — migration 0013, US-O-38             |
+| `report_runs`        | `definition_id` FK, `run_at`, `params` JSONB, `file_ref`, `created_by` — chaque génération **archivée** (US-O-38) ; la génération exécute le rapport et archive le run (`POST /reporting/definitions/:id/run`)            |
 
 ### 11.2 `notifications`, `notification_templates`, `notification_deliveries`
 

@@ -1,5 +1,17 @@
 # Tableaux de bord & Reporting
 
+> **✅ Sprint 14–15 livré** (US-O-33 → 36 — [backlog.md](backlog.md) SP15-T2) :
+> KPIs portefeuille (encours, crédits actifs, décaissements, épargne, clients),
+> rapport consolidé siège avec ventilation par structure et détection des
+> écarts inter-agences, rapport réglementaire LCB-FT (alertes, déclarations,
+> gel des avoirs), performance sociale (portée, KYC, canaux) et rapports
+> programmés (définitions + runs archivés + export CSV). Implémentation :
+> `apps/api/src/reporting/service.ts`, routes `/api/v1/reporting/*` (gates
+> `reporting.lire` / `exporter` / `configurer`), écran `/bo/reporting`,
+> migration 0013 (colonnes `periodicity`, `next_run_at`, `enabled`, `format`
+> sur `report_definitions`). Les alertes de seuil (décision §9-3) restent à
+> brancher sur le moteur de notifications.
+>
 ## 1. Vue d'ensemble
 
 Le reporting est la « tour de contrôle » de chaque acteur : il transforme les données

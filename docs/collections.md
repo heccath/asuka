@@ -1,5 +1,17 @@
 # Recouvrement & Provisions
 
+> **✅ Sprint 14–15 livré** (US-O-26 → 32, US-C-39 → 45 — [backlog.md](backlog.md)
+> SP14-15) : contentieux (dossier à J+30, chronologie, frais imputés selon la
+> règle produit, réalisation de garanties avec répartition solde/surplus),
+> rééchelonnement (apport obligatoire, compteur max 1, nouvel échéancier),
+> radiation (double validation 2 approbateurs + OTP, écriture D 651 | C 411,
+> suivi hors bilan, recouvrement post-radiation), fin de cycle (clôture contrat
+> avec libération des garanties, clôture de relation, historique client) et
+> KPIs recouvrement (PAR 30/90, taux, âge moyen). Implémentation :
+> `apps/api/src/collections/litigation.ts`, routes `/api/v1/collections/*`,
+> migration 0013, écran `/bo/recouvrement` (onglets Contentieux / Radiations /
+> KPIs), tests `litigation.test.ts` (tenant TESTLIT, 13 cas).
+>
 ## 1. Vue d'ensemble
 
 Le **suivi quotidien** d'un crédit (échéancier, encaissements) est couvert par le
