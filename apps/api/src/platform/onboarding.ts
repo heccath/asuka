@@ -31,7 +31,7 @@ export class PlatformError extends Error {
 }
 
 /** Rejette avec une erreur métier propre à partir d'une erreur SQL drizzle. */
-function raiseSqlError(err: unknown): never {
+export function raiseSqlError(err: unknown): never {
   const cause = (err as { cause?: { code?: string; message?: string } }).cause;
   const sqlCode = cause?.code;
   const sqlMessage = cause?.message ?? (err as Error).message;
@@ -41,9 +41,12 @@ function raiseSqlError(err: unknown): never {
     case '42501': // permission_denied — super admin requis
       throw new PlatformError(sqlMessage, 403, 'forbidden');
     case 'P0002': // no_data_found — tenant introuvable
+    case '02000': // no_data_found (SQLSTATE) — session/tenant introuvable
       throw new PlatformError(sqlMessage, 404, 'not_found');
     case '22004':
     case '22023': // null/check — validation
+    case '22P02': // invalid_text_representation (uuid invalide)
+    case '22001': // string_too_long (motif > 240)
       throw new PlatformError(sqlMessage, 400, 'bad_request');
     default:
       throw new PlatformError(sqlMessage, 500, 'platform_error');
@@ -74,7 +77,7 @@ interface Row<T> {
   value: T;
 }
 
-function firstRow<T>(result: { rows: Row<T>[] }): T {
+export function firstRow<T>(result: { rows: Row<T>[] }): T {
   if (!result.rows[0]) throw new Error('Réponse vide du moteur SQL.');
   return result.rows[0].value;
 }

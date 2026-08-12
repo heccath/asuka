@@ -314,9 +314,11 @@ BEGIN
   RETURNING id INTO v_structure_id;
 
   -- 3. Profils pré-configurés clonés (US-P-05) : rôles + permissions.
+  --    Le rôle plateforme « support » (0017) n'est PAS cloné : c'est un rôle
+  --    de la plateforme, pas un profil d'opérateur.
   INSERT INTO roles (tenant_id, code, name, is_template)
   SELECT v_tenant_id, code, name, false
-  FROM roles WHERE tenant_id IS NULL AND is_template;
+  FROM roles WHERE tenant_id IS NULL AND is_template AND code <> 'support';
 
   INSERT INTO role_permissions (role_id, module, action)
   SELECT nr.id, rp.module, rp.action

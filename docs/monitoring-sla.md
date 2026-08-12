@@ -132,6 +132,13 @@ N1 (ops) ── non résolu 30 min ──► N2 (développeur on-call) ── 2 
 - **Pénalités** : à définir contractuellement (remise d'abonnement, crédits) —
   hors périmètre technique.
 
+> **✅ Sprint 20 livré (SP20-T3 — socle)** : supervision plateforme implémentée —
+> `GET /api/v1/platform/supervision` (KPI par opérateur, jamais de données métier)
+> et `GET /api/v1/platform/tenants/:id/health` (activité 7 j, jobs d'import,
+> sync en attente, sessions support) — [multi-tenant.md](multi-tenant.md) §5.1 ;
+> endpoint `/health` + `/api/v1/health/db` déjà en place (SP9). La mesure SLA
+> continue (disponibilité/latence) et l'exercice PRA restent au programme.
+
 ## 6. Tableaux de bord & revues
 
 | Vue                   | Audience          | Contenu                                                                                                                |

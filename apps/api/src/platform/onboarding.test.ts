@@ -167,7 +167,7 @@ describe('onboarding opérateur (SP16)', () => {
 
     expect(result.tenant_id).toBeTruthy();
     expect(result.code).toBe('TESTPF');
-    expect(result.roles).toBe(8); // 8 profils pré-configurés (US-P-05)
+    expect(result.roles).toBe(8); // 8 profils pré-configurés (le rôle plateforme « support » n'est pas cloné, US-P-05)
     expect(result.products).toBe(3); // MCI, EPN, TON (US-P-06)
 
     const tenant = await admin.query<{

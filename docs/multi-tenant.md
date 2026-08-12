@@ -127,6 +127,33 @@ Web : écrans `/bo/portail` (onglets Branding, Feature flags, Utilisateurs) et
 - les utilisateurs plateforme **ne voient pas** les données des opérateurs (séparation
   stricte, accès support tracé — voir [Sécurité](security.md)).
 
+### 5.1 Supervision & support tracé (implémenté — Sprint 20)
+
+> **✅ Sprint 20 livré** : US-P-23 → 26 (migration 0017, SP20-T1).
+
+**Supervision (US-P-25)** — `/api/v1/platform/supervision` : liste des opérateurs
+avec **KPI d'usage uniquement** (wizard, utilisateurs, produits, structures,
+contrats actifs, clients, impayé de facturation, dernière activité). La plateforme
+ne voit **jamais les données métier des clients** — compteurs seulement. Le rôle
+template plateforme **« support »** (lecture seule + module support) complète le
+super admin pour l'assistance.
+
+**Santé d'un tenant (SP20-T3)** — `/api/v1/platform/tenants/:id/health` : activité
+7 jours, jobs d'import récents, file de synchro en attente, sessions support
+actives — pour le monitoring opérationnel.
+
+**Support tracé (US-P-26)** — `/api/v1/platform/support-sessions` : chaque accès
+d'assistance est une **session temporaire** (5 à 240 min), limitée et **entièrement
+journalisée** dans l'audit (`support.session_opened` / `support.session_closed`).
+Jamais d'accès silencieux : la table `support_sessions` n'est accessible que via
+les fonctions SECURITY DEFINER (super admin ou support), qui re-vérifient
+l'autorisation à chaque appel.
+
+**Isolation (US-P-23/24)** : audit d'isolation automatisé (SP20-T1) — deux tenants
+de test, vérification que B ne voit ni lit ni écrit rien chez A (lecture scopée,
+`WITH CHECK` 42501, UPDATE 0 ligne) sur les tables clés. Test
+`apps/api/src/platform/isolation.test.ts`.
+
 ## 6. Évolution de l'échelle
 
 - **Base de données partagée avec scopage strict en v1** (décision actée — voir §7),

@@ -893,6 +893,38 @@ rapport — gate `clients.creer`/`clients.lire`).
   `/api/v1/portal/*` (branding, paramètres, flags, utilisateurs),
   `/api/v1/products/*` (catalogue versionné).
 
+## 11.9 Domaine 12 — Supervision & support (`support_sessions`, migration 0017)
+
+> **✅ Sprint 20 livré** (US-P-25/26, migration 0017) :
+
+`support_sessions` (accès d'assistance temporaire et tracé — US-P-26) :
+
+| Colonne    | Type        | Notes                                                      |
+| ---------- | ----------- | --------------------------------------------------------- |
+| id         | uuid PK     |                                                           |
+| tenant_id  | uuid FK     | tenants(id) ON DELETE CASCADE                             |
+| opened_by  | uuid FK     | users(id) — agent support                                 |
+| reason     | varchar(240)| motif / n° de ticket                                      |
+| opened_at  | timestamptz |                                                           |
+| expires_at | timestamptz | accès limité dans le temps (5 à 240 min)                  |
+| closed_at  | timestamptz |                                                           |
+| closed_by  | uuid FK     | users(id)                                                  |
+| status     | varchar(12) | active / cloturee / expiree                               |
+
+- **Aucun GRANT direct à asuka_app** : la table n'est accessible que via les
+  fonctions SECURITY DEFINER (super admin ou rôle « support ») qui re-vérifient
+  l'autorisation — jamais d'accès silencieux ;
+- Rôle template plateforme **« support »** ajouté (lecture seule + module
+  `support` lire/ouvrir/cloturer) ;
+- **Supervision (US-P-25)** : `app_platform_supervision` — KPI par opérateur
+  (compteurs uniquement, jamais les données métier des clients) ;
+- **Santé tenant (SP20-T3)** : `app_platform_tenant_health` — activité 7 j, jobs
+  d'import récents, sync en attente, sessions support actives ;
+- API : `/api/v1/platform/supervision`, `/tenants/:id/health`,
+  `/support-sessions` (POST, `:id/close`, GET) — console `/pf` onglets
+  Supervision + Support ;
+- Audit : `support.session_opened` / `support.session_closed` (before/after).
+
 ## 12. Matrice des stories ↔ tables
 
 | Domaine                | Tables principales                                                                                                                                                                           | Stories clés                       |

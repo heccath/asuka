@@ -199,11 +199,11 @@ sprint 3.
 
 ### Sprint 20 — Supervision & hardening (US-P-25 → 27)
 
-| ID      | Tâche                                                                  | Référence                                                                                                | Critère de fin (DoD)                        |
-| ------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| SP20-T1 | Isolation complète : vérification RLS/scopage, tests multi-tenants     | [multi-tenant.md](multi-tenant.md) §7                                                                    | US-P-23 → 24 ; audit d'isolation sans fuite |
-| SP20-T2 | Recette multi-opérateurs : 2ᵉ opérateur, charge, facturation réelle    | [planning.md](planning.md) §4.4                                                                          | 2ᵉ opérateur en production, factures émises |
-| SP20-T3 | Durcissement : audit sécurité, DRP complet testé, monitoring SLA final | [backup-disaster-recovery.md](backup-disaster-recovery.md) §6, [monitoring-sla.md](monitoring-sla.md) §5 | Exercice PRA réussi, SLA mesurés 1ᵉʳ mois   |
+| ID      | Tâche                                                                  | Référence                                                                                                | Critère de fin (DoD)                        | Livré |
+| ------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ----- |
+| SP20-T1 | Isolation complète : vérification RLS/scopage, tests multi-tenants     | [multi-tenant.md](multi-tenant.md) §7                                                                    | US-P-23 → 24 ; audit d'isolation sans fuite | ✅     |
+| SP20-T2 | Recette multi-opérateurs : 2ᵉ opérateur, charge, facturation réelle    | [planning.md](planning.md) §4.4                                                                          | 2ᵉ opérateur en production, factures émises |        |
+| SP20-T3 | Durcissement : audit sécurité, DRP complet testé, monitoring SLA final | [backup-disaster-recovery.md](backup-disaster-recovery.md) §6, [monitoring-sla.md](monitoring-sla.md) §5 | Exercice PRA réussi, SLA mesurés 1ᵉʳ mois   |        |
 
 ---
 

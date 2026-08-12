@@ -22,6 +22,13 @@ import {
   wizardUpsert,
   type WizardStepStatus,
 } from '../platform/onboarding.js';
+import {
+  closeSupportSession,
+  listSupportSessions,
+  openSupportSession,
+  supervision,
+  tenantHealth,
+} from '../platform/supervision.js';
 
 export const platformRouter = Router();
 
@@ -194,6 +201,71 @@ platformRouter.put('/api/v1/platform/tenants/:id/wizard/:stepKey', async (req, r
       data
     );
     res.json({ step });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Supervision & support (SP20 — US-P-25/26, SP20-T3)
+// ---------------------------------------------------------------------------
+
+// KPI par opérateur (compteurs — jamais les données métier des clients).
+platformRouter.get('/api/v1/platform/supervision', async (req, res, next) => {
+  try {
+    const userId = requirePlatform(req);
+    res.json({ tenants: await supervision(userId) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Santé détaillée d'un tenant (monitoring SP20-T3).
+platformRouter.get('/api/v1/platform/tenants/:id/health', async (req, res, next) => {
+  try {
+    const userId = requirePlatform(req);
+    res.json({ health: await tenantHealth(userId, req.params.id) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Ouverture d'une session support (US-P-26) — limitée, temporaire, tracée.
+platformRouter.post('/api/v1/platform/support-sessions', async (req, res, next) => {
+  try {
+    const userId = requirePlatform(req);
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const tenantId = typeof body.tenantId === 'string' ? body.tenantId : undefined;
+    const reason = typeof body.reason === 'string' ? body.reason : undefined;
+    const durationMinutes =
+      typeof body.durationMinutes === 'number' ? body.durationMinutes : undefined;
+    const session = await openSupportSession(userId, {
+      tenantId: tenantId ?? '',
+      reason: reason ?? '',
+      durationMinutes,
+    });
+    res.status(201).json({ session });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Clôture d'une session support active.
+platformRouter.post('/api/v1/platform/support-sessions/:id/close', async (req, res, next) => {
+  try {
+    const userId = requirePlatform(req);
+    res.json({ session: await closeSupportSession(userId, req.params.id) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Liste des sessions support (optionnellement par tenant).
+platformRouter.get('/api/v1/platform/support-sessions', async (req, res, next) => {
+  try {
+    const userId = requirePlatform(req);
+    const tenantId = typeof req.query.tenantId === 'string' ? req.query.tenantId : undefined;
+    res.json({ sessions: await listSupportSessions(userId, tenantId) });
   } catch (err) {
     next(err);
   }

@@ -246,6 +246,120 @@ const IMPORT_COLUMNS: Column<ImportRow>[] = [
   },
 ];
 
+// Supervision & support (SP20 — US-P-25/26) : compteurs d'usage par opérateur,
+// jamais les données métier des clients (isolation stricte).
+interface SupervisionRow {
+  id: string;
+  code: string;
+  status: string;
+  wizard: string;
+  users: number;
+  contracts: number;
+  impaye: string;
+  derniereActivite: string;
+}
+
+const DEMO_SUPERVISION: SupervisionRow[] = [
+  {
+    id: 'S1',
+    code: 'SOLEIL',
+    status: 'actif',
+    wizard: '10/10',
+    users: 14,
+    contracts: 847,
+    impaye: '0 FCFA',
+    derniereActivite: 'il y a 12 min',
+  },
+  {
+    id: 'S2',
+    code: 'KAFO',
+    status: 'essai',
+    wizard: '7/10',
+    users: 6,
+    contracts: 42,
+    impaye: '—',
+    derniereActivite: 'il y a 2 h',
+  },
+  {
+    id: 'S3',
+    code: 'BAOBAB',
+    status: 'actif',
+    wizard: '10/10',
+    users: 9,
+    contracts: 512,
+    impaye: '1 250 000 FCFA',
+    derniereActivite: 'il y a 3 j',
+  },
+  {
+    id: 'S4',
+    code: 'NILO',
+    status: 'suspendu',
+    wizard: '10/10',
+    users: 5,
+    contracts: 231,
+    impaye: '3 480 000 FCFA',
+    derniereActivite: 'il y a 12 j',
+  },
+];
+
+const SUPERVISION_COLUMNS: Column<SupervisionRow>[] = [
+  { key: 'code', header: 'Opérateur', render: r => <span className="font-medium text-slate-800">{r.code}</span> },
+  {
+    key: 'status',
+    header: 'État',
+    render: r => (
+      <Badge tone={r.status === 'actif' ? 'success' : r.status === 'essai' ? 'warning' : 'danger'}>
+        {r.status}
+      </Badge>
+    ),
+  },
+  { key: 'wizard', header: 'Wizard', render: r => r.wizard },
+  { key: 'users', header: 'Utilisateurs', render: r => r.users },
+  { key: 'contracts', header: 'Contrats actifs', render: r => r.contracts },
+  { key: 'impaye', header: 'Impayé facturation', render: r => r.impaye },
+  { key: 'derniereActivite', header: 'Dernière activité', render: r => <span className="text-slate-500">{r.derniereActivite}</span> },
+];
+
+interface SupportSessionRow {
+  id: string;
+  tenant: string;
+  agent: string;
+  motif: string;
+  fin: string;
+  status: 'active' | 'cloturee';
+}
+
+const DEMO_SUPPORT_SESSIONS: SupportSessionRow[] = [
+  {
+    id: 'P1',
+    tenant: 'KAFO',
+    agent: 'support@asuka.app',
+    motif: 'Assistance configuration caisse (ticket #42)',
+    fin: 'dans 22 min',
+    status: 'active',
+  },
+  {
+    id: 'P2',
+    tenant: 'SOLEIL',
+    agent: 'support@asuka.app',
+    motif: 'Diagnostic imports (ticket #37)',
+    fin: 'clôturée hier',
+    status: 'cloturee',
+  },
+];
+
+const SUPPORT_COLUMNS: Column<SupportSessionRow>[] = [
+  { key: 'tenant', header: 'Opérateur', render: r => <span className="font-medium text-slate-800">{r.tenant}</span> },
+  { key: 'agent', header: 'Agent', render: r => <span className="text-slate-500">{r.agent}</span> },
+  { key: 'motif', header: 'Motif', render: r => r.motif },
+  { key: 'fin', header: 'Fin / clôture', render: r => <span className="text-slate-500">{r.fin}</span> },
+  {
+    key: 'status',
+    header: 'Statut',
+    render: r => <Badge tone={r.status === 'active' ? 'brand' : 'neutral'}>{r.status}</Badge>,
+  },
+];
+
 // ---------------------------------------------------------------------------
 // Console plateforme
 // ---------------------------------------------------------------------------
@@ -260,6 +374,7 @@ export default function PlatformConsolePage() {
   const [created, setCreated] = useState(false);
   const [integrationsOpen, setIntegrationsOpen] = useState(false);
   const [importsOpen, setImportsOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
 
   const handleCreate = () => {
     if (code && name && adminEmail) setCreated(true);
@@ -580,6 +695,82 @@ export default function PlatformConsolePage() {
                     </tbody>
                   </table>
                 </Card>
+              ),
+            },
+            {
+              id: 'supervision',
+              label: 'Supervision',
+              content: (
+                <div className="space-y-4">
+                  <p className="text-sm text-slate-500">
+                    Santé des opérateurs (US-P-25) : compteurs d&apos;usage uniquement — les données
+                    métier des clients ne sont jamais exposées à la plateforme (isolation stricte).
+                  </p>
+                  <Card>
+                    <DataTable
+                      columns={SUPERVISION_COLUMNS}
+                      data={DEMO_SUPERVISION}
+                      rowKey={r => r.id}
+                    />
+                  </Card>
+                </div>
+              ),
+            },
+            {
+              id: 'support',
+              label: 'Support',
+              content: (
+                <div className="space-y-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <p className="text-sm text-slate-500">
+                      Assistance tracée (US-P-26) : chaque session est temporaire, limitée et journalisée
+                      dans l&apos;audit — jamais d&apos;accès silencieux.
+                    </p>
+                    <Button variant="secondary" onClick={() => setSupportOpen(v => !v)}>
+                      {supportOpen ? 'Fermer' : '+ Ouvrir une session'}
+                    </Button>
+                  </div>
+                  {supportOpen && (
+                    <Card title="Nouvelle session d&apos;assistance">
+                      <div className="grid gap-4 md:grid-cols-2">
+                        <Select
+                          label="Opérateur"
+                          value="SOLEIL"
+                          onChange={() => undefined}
+                          options={DEMO_TENANTS.map(t => ({ value: t.code, label: t.code }))}
+                        />
+                        <Select
+                          label="Durée"
+                          value="30"
+                          onChange={() => undefined}
+                          options={[
+                            { value: '30', label: '30 minutes' },
+                            { value: '60', label: '1 heure' },
+                            { value: '240', label: '4 heures (max)' },
+                          ]}
+                        />
+                      </div>
+                      <Input
+                        className="mt-4"
+                        label="Motif / n° de ticket"
+                        placeholder="Assistance configuration caisse (ticket #42)"
+                        value=""
+                        onChange={() => undefined}
+                      />
+                      <p className="mt-3 text-xs text-slate-400">
+                        L&apos;ouverture et la clôture sont tracées dans l&apos;audit (action
+                        support.session_opened / session_closed).
+                      </p>
+                    </Card>
+                  )}
+                  <Card>
+                    <DataTable
+                      columns={SUPPORT_COLUMNS}
+                      data={DEMO_SUPPORT_SESSIONS}
+                      rowKey={r => r.id}
+                    />
+                  </Card>
+                </div>
               ),
             },
           ]}

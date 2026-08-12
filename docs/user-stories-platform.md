@@ -42,7 +42,7 @@ Scénario : <cas nominal ou alternatif>
 
 > Références : [multi-tenant.md](multi-tenant.md) §3.
 
-> **✅ Sprints 16–19 livrés** : US-P-01 → 21 implémentées (migrations 0014/0015/0016
+> **✅ Sprints 16–20 livrés** : US-P-01 → 26 implémentées (migrations 0014 → 0017
 > — wizard + garde de mise en production US-P-11, intégrations sandbox → prod
 > avec secrets chiffrés, imports de migration avec contrôle qualité ; services
 > `apps/api/src/{platform,integrations,imports}/*`, routes `/api/v1/platform/*`,
@@ -54,6 +54,13 @@ Scénario : <cas nominal ou alternatif>
 > (US-P-15 — CRUD, versionnage, statut) et facturation (US-P-19 → 21 — facture
 > mensuelle idempotente, consommation SMS/transactions, règlements partiels) —
 > services `apps/api/src/{portal,products,billing}/*`, routes `/api/v1/portal/*`,
+>
+> **Sprint 20** : supervision (US-P-25 — KPI par opérateur sans données métier),
+> support tracé (US-P-26 — sessions temporaires 5 à 240 min journalisées dans
+> l'audit, rôle template « support ») et **audit d'isolation** (US-P-23/24 — test
+> multi-tenants `isolation.test.ts` : aucune fuite en lecture/écriture) —
+> migration 0017, service `apps/api/src/platform/supervision.ts`, console `/pf`
+> onglets Supervision + Support — voir [multi-tenant.md](multi-tenant.md) §5.1.
 > `/products/*`, `/billing/*`, écrans `/bo/portail` + `/bo/facturation` — voir
 > [multi-tenant.md](multi-tenant.md) §4.1 et [backlog.md](backlog.md) SP18-19.
 

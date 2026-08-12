@@ -35,6 +35,12 @@ de l'app, données avant/après) :
 L'audit trail est **inmodifiable** (écriture seule), consultable par les rôles autorisés,
 et exportable pour les auditeurs. Durée de conservation conforme à la réglementation.
 
+> **✅ Sprint 20 (US-P-26)** : les **accès support** sont des sessions temporaires
+> (5 à 240 min) ouvertes uniquement par super admin ou rôle « support », tracées
+> dans l'audit (`support.session_opened` / `support.session_closed`) — jamais
+> d'accès silencieux. La table `support_sessions` est hors d'atteinte directe de
+> l'application (fonctions SECURITY DEFINER uniquement) — [multi-tenant.md](multi-tenant.md) §5.1.
+
 ## 4. Protection des données personnelles
 
 - **Base légale** : consentement explicite pour les données personnelles ; finalité
