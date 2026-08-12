@@ -862,6 +862,37 @@ API : `/api/v1/integrations/*` (providers, configs, test, activate, suspend —
 gate `parametrage.configurer`) et `/api/v1/imports/*` (clients CSV, historique,
 rapport — gate `clients.creer`/`clients.lire`).
 
+## 11.8 Domaine 11 — Facturation & portail (`billing_*`, migration 0016)
+
+> **✅ Sprint 19 livré** (US-P-19 → 21, migration 0016) :
+
+`billing_payments` (règlements de facture, US-P-21) :
+
+| Colonne     | Type        | Notes                                                    |
+| ----------- | ----------- | ------------------------------------------------------- |
+| id          | uuid PK     |                                                          |
+| invoice_id  | uuid FK     | billing_invoices(id) ON DELETE CASCADE                   |
+| tenant_id   | uuid FK     | tenants(id) — dénormalisé pour la RLS                    |
+| amount      | numeric(19,2) | > 0 — sur-paiement refusé                                |
+| method      | varchar(30) | mobile_money / virement / especes / carte                |
+| reference   | varchar(120) | référence de rapprochement                               |
+| paid_at     | timestamptz |                                                          |
+| received_by | uuid FK     | users(id) — qui a enregistré le règlement                |
+
+- `billing_invoices` : **1 facture par tenant × période** (idempotence US-P-19),
+  statut `emise → partielle → payee` ; lignes dans `billing_line_items`
+  (abonnement, sms, transactions par structure) ;
+- **RLS corrigée (0016 §1bis)** : `billing_line_items` accepte désormais
+  `structure_id IS NULL` (lignes globales abonnement/SMS) en plus du scopage
+  structure de la migration 0005 ;
+- **Tarifs** : `tenants.config.billing` (abonnement, sms, transaction) avec
+  défauts socle (250 000 F / 25 F / 15 F) ;
+- **RBAC** : module `facturation` (lire/exporter/executer/configurer) pour
+  super_admin, dg, comptable — templates plateforme + tenant DEMO ;
+- API : `/api/v1/billing/*` (factures, consommation, règlements),
+  `/api/v1/portal/*` (branding, paramètres, flags, utilisateurs),
+  `/api/v1/products/*` (catalogue versionné).
+
 ## 12. Matrice des stories ↔ tables
 
 | Domaine                | Tables principales                                                                                                                                                                           | Stories clés                       |

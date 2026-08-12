@@ -190,12 +190,12 @@ sprint 3.
 
 ### Sprint 18–19 — Portail & facturation (US-P-12 → 22)
 
-| ID      | Tâche                                                                       | Référence                                     | Critère de fin (DoD)                                               |
-| ------- | --------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------ |
-| SP18-T1 | Portail self-service : utilisateurs, branding, paramètres, feature flags    | [multi-tenant.md](multi-tenant.md) §4         | US-P-12 → 17 ; SC-BO-45, 46, 48 ; branding appliqué à l'exécution  |
-| SP18-T2 | Gestion produits, paramètres, intégrations depuis le portail                | [products.md](products.md) §7                 | US-P-15, 18 ; versionnage des produits                             |
-| SP19-T1 | Facturation : facture mensuelle, consommation (SMS, transactions), paiement | [database-schema.md](database-schema.md) §4.3 | US-P-19 → 21 ; SC-BO-49, SC-PF-07 ; calculs de consommation exacts |
-| SP19-T2 | Supervision plateforme : santé des tenants, support tracé                   | [monitoring-sla.md](monitoring-sla.md)        | US-P-25, 26 ; SC-PF-06, 08 ; vue par tenant dans le dashboard ops  |
+| ID      | Tâche                                                                       | Référence                                     | Critère de fin (DoD)                                               | Livré |
+| ------- | --------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------ | ----- |
+| SP18-T1 | Portail self-service : utilisateurs, branding, paramètres, feature flags    | [multi-tenant.md](multi-tenant.md) §4         | US-P-12 → 17 ; SC-BO-45, 46, 48 ; branding appliqué à l'exécution  | ✅     |
+| SP18-T2 | Gestion produits, paramètres, intégrations depuis le portail                | [products.md](products.md) §7                 | US-P-15, 18 ; versionnage des produits                             | ✅     |
+| SP19-T1 | Facturation : facture mensuelle, consommation (SMS, transactions), paiement | [database-schema.md](database-schema.md) §4.3 | US-P-19 → 21 ; SC-BO-49, SC-PF-07 ; calculs de consommation exacts | ✅     |
+| SP19-T2 | Supervision plateforme : santé des tenants, support tracé                   | [monitoring-sla.md](monitoring-sla.md)        | US-P-25, 26 ; SC-PF-06, 08 ; vue par tenant dans le dashboard ops  |        |
 
 ### Sprint 20 — Supervision & hardening (US-P-25 → 27)
 

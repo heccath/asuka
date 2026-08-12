@@ -93,6 +93,29 @@ Ta vision initiale prévoit **plusieurs versions des apps selon l'opérateur**
   et une **architecture de plugins** (décision actée — voir §7) pour les extensions
   propres à un opérateur, avec éventuel sur-mesure contractualisé.
 
+### 4.1 Portail self-service opérateur (implémenté — Sprint 18)
+
+> **✅ Sprint 18 livré** : US-P-12 → 14, 17, 18 implémentées (migration 0016).
+
+Le portail `/api/v1/portal/*` (gate `parametrage.lire`/`configurer`) permet à
+l'opérateur de gérer lui-même, sans intervention plateforme :
+
+- **Vue opérateur** (US-P-18) : identité du tenant, KPI d'usage (utilisateurs,
+  produits, structures, contrats), feature flags — `GET /api/v1/portal` ;
+- **Branding** (US-P-13) : nom, couleurs, logo, devise — écrit dans
+  `tenants.config.branding`, tracé dans l'audit (`portal.branding_updated`) ;
+- **Paramètres** (US-P-14) : devises, langues, fuseau, canal OTP —
+  `tenants.config.settings` ;
+- **Feature flags** (US-P-17) : activation/désactivation par tenant — table
+  `tenant_feature_flags` (lister, activer, refus des clés inconnues) ;
+- **Utilisateurs** (US-P-12) : création avec rôles **du tenant courant** (les
+  templates plateforme, `tenant_id NULL`, sont visibles mais copiés via
+  US-P-05 — jamais assignés directement), désactivation, refus de
+  l'auto-désactivation.
+
+Web : écrans `/bo/portail` (onglets Branding, Feature flags, Utilisateurs) et
+`/bo/facturation` (Sprint 19) dans le back-office.
+
 ## 5. Administration de la plateforme
 
 - **Console plateforme** : liste des opérateurs, état (essai, actif, suspendu), KPI

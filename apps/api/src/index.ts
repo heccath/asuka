@@ -9,6 +9,7 @@ import { corsOptions, globalLimiter, httpLogger, logError, requestId, timeoutMid
 import { tenantMiddleware } from './middleware/tenant.js';
 import { accountingRouter } from './routes/accounting.js';
 import { authProtectedRouter, authRouter } from './routes/auth.js';
+import { billingRouter } from './routes/billing.js';
 import { cashRouter } from './routes/cash.js';
 import { collectionsRouter } from './routes/collections.js';
 import { creditsRouter } from './routes/credits.js';
@@ -20,6 +21,8 @@ import { litigationRouter } from './routes/litigation.js';
 import { meRouter } from './routes/me.js';
 import { notificationsRouter } from './routes/notifications.js';
 import { platformRouter } from './routes/platform.js';
+import { portalRouter } from './routes/portal.js';
+import { productsRouter } from './routes/products.js';
 import { repaymentsRouter } from './routes/repayments.js';
 import { reportingRouter } from './routes/reporting.js';
 
@@ -90,6 +93,9 @@ app.use(platformRouter);
 // Intégrations & imports de migration (Sprint 17)
 app.use(integrationsRouter);
 app.use(importsRouter);
+app.use(portalRouter);
+app.use(productsRouter);
+app.use(billingRouter);
 
 // Comptabilité (Sprint 10–11)
 app.use(accountingRouter);

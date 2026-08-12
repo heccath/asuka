@@ -1487,3 +1487,72 @@ export const importErrors = pgTable(
   },
   table => [index('idx_import_errors_job').on(table.importJobId)]
 );
+
+// --- Domaine 11 — Portail self-service & facturation (SP18-19, US-P-12 → 21)
+export const billingStatus = pgEnum('billing_status', ['emise', 'payee', 'partielle']);
+
+export const tenantFeatureFlags = pgTable(
+  'tenant_feature_flags',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    flagKey: varchar('flag_key', { length: 80 }).notNull(),
+    enabled: boolean('enabled').notNull().default(false),
+    updatedBy: uuid('updated_by').references(() => users.id),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [unique('uq_feature_flag').on(table.tenantId, table.flagKey)]
+);
+
+export const billingInvoices = pgTable('billing_invoices', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => tenants.id),
+  period: date('period', { mode: 'date' }).notNull(),
+  status: billingStatus('status').notNull().default('emise'),
+  amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
+  amountPaid: numeric('amount_paid', { precision: 19, scale: 2 }).notNull().default('0'),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
+
+export const billingLineItems = pgTable(
+  'billing_line_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    invoiceId: uuid('invoice_id')
+      .notNull()
+      .references(() => billingInvoices.id, { onDelete: 'cascade' }),
+    type: varchar('type', { length: 40 }).notNull(),
+    structureId: uuid('structure_id').references(() => structures.id),
+    qty: integer('qty').notNull().default(1),
+    unitPrice: numeric('unit_price', { precision: 19, scale: 2 }).notNull(),
+    amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
+  },
+  table => [index('idx_billing_items_invoice').on(table.invoiceId)]
+);
+
+export const billingPayments = pgTable(
+  'billing_payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    invoiceId: uuid('invoice_id')
+      .notNull()
+      .references(() => billingInvoices.id, { onDelete: 'cascade' }),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
+    method: varchar('method', { length: 30 }).notNull(),
+    reference: varchar('reference', { length: 120 }),
+    paidAt: timestamp('paid_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    receivedBy: uuid('received_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [index('idx_billing_payments_invoice').on(table.invoiceId)]
+);

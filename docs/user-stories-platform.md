@@ -42,12 +42,20 @@ Scénario : <cas nominal ou alternatif>
 
 > Références : [multi-tenant.md](multi-tenant.md) §3.
 
-> **✅ Sprints 16–17 livrés** : US-P-01 → 11 implémentées (migrations 0014/0015
+> **✅ Sprints 16–19 livrés** : US-P-01 → 21 implémentées (migrations 0014/0015/0016
 > — wizard + garde de mise en production US-P-11, intégrations sandbox → prod
 > avec secrets chiffrés, imports de migration avec contrôle qualité ; services
 > `apps/api/src/{platform,integrations,imports}/*`, routes `/api/v1/platform/*`,
 > `/integrations/*`, `/imports/*`, console `/pf` — voir [backlog.md](backlog.md)
 > SP16-17 et [multi-tenant.md](multi-tenant.md) §3.2).
+>
+> **Sprints 18–19** : portail self-service (US-P-12 → 14, 17, 18 — branding,
+> paramètres, feature flags, utilisateurs avec rôles du tenant), produits
+> (US-P-15 — CRUD, versionnage, statut) et facturation (US-P-19 → 21 — facture
+> mensuelle idempotente, consommation SMS/transactions, règlements partiels) —
+> services `apps/api/src/{portal,products,billing}/*`, routes `/api/v1/portal/*`,
+> `/products/*`, `/billing/*`, écrans `/bo/portail` + `/bo/facturation` — voir
+> [multi-tenant.md](multi-tenant.md) §4.1 et [backlog.md](backlog.md) SP18-19.
 
 ### US-P-01 — Créer un tenant (demande & validation)
 

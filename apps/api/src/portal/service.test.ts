@@ -1,0 +1,242 @@
+// Tests d'intégration Portail self-service opérateur (SP18 — US-P-12 → 14, 17, 18).
+// S'exécutent sur la base locale asuka.
+// Scénario : tenant TESTPT, structure siège, opérateur DG.
+// Vérifie :
+//  1. getPortal : vue opérateur — identité tenant + KPI (US-P-18) ;
+//  2. updateBranding : config.branding persistée + tracée (US-P-13) ;
+//  3. updateSettings : config.settings persistée (US-P-14) ;
+//  4. setFeatureFlag : activation persistée, flag inconnu refusé (US-P-17) ;
+//  5. createUser : compte + rôles rattachés, rôle inconnu refusé (US-P-12) ;
+//  6. setUserStatus : désactivation, auto-désactivation refusée (US-P-12).
+import { Client, Pool } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { requestContext } from '../db/context.js';
+
+import {
+  createUser,
+  getPortal,
+  listFeatureFlags,
+  setFeatureFlag,
+  setUserStatus,
+  updateBranding,
+  updateSettings,
+} from './service.js';
+
+const ADMIN_URL = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/asuka';
+const APP_URL =
+  process.env.APP_DATABASE_URL ?? 'postgres://asuka_app:asuka_dev_app@localhost:5432/asuka';
+
+let admin: Client;
+let appPool: Pool;
+let reachable = true;
+
+let tenantId: string;
+let structureId: string;
+let userId: string;
+
+async function asRequest(
+  ctx: { tenantId: string; structureId: string; userId: string },
+  fn: () => Promise<void>
+): Promise<void> {
+  const client = await appPool.connect();
+  await client.query('BEGIN');
+  await client.query('SELECT app_set_current_tenant($1)', [ctx.tenantId]);
+  await client.query('SELECT app_set_current_structure($1)', [ctx.structureId]);
+  await client.query('SELECT app_set_current_user($1)', [ctx.userId]);
+  try {
+    await requestContext.run(client, fn);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function cleanupTenant(id: string): Promise<void> {
+  await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
+  await admin.query(`DELETE FROM audit_log WHERE tenant_id = $1::uuid`, [id]);
+  await admin.query(`DELETE FROM tenant_feature_flags WHERE tenant_id = $1::uuid`, [id]);
+  await admin.query(`DELETE FROM user_roles WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1::uuid)`, [id]);
+  await admin.query(`DELETE FROM users WHERE tenant_id = $1::uuid`, [id]);
+  await admin.query(`DELETE FROM roles WHERE tenant_id = $1::uuid`, [id]);
+  await admin.query(`DELETE FROM structures WHERE tenant_id = $1::uuid`, [id]);
+  await admin.query(`DELETE FROM tenants WHERE id = $1::uuid`, [id]);
+}
+
+beforeAll(async () => {
+  try {
+    admin = new Client({ connectionString: ADMIN_URL });
+    await admin.connect();
+  } catch {
+    reachable = false;
+    return;
+  }
+  appPool = new Pool({ connectionString: APP_URL, max: 2 });
+
+  const stale = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTPT'");
+  if (stale.rows[0]) {
+    await cleanupTenant(stale.rows[0].id);
+  }
+
+  const t = await admin.query<{ id: string }>(
+    `INSERT INTO tenants (code, name, country, base_currency, status)
+     VALUES ('TESTPT', 'Tenant Portail', 'SN', 'XOF', 'essai') RETURNING id`
+  );
+  tenantId = t.rows[0].id;
+  const s = await admin.query<{ id: string }>(
+    `INSERT INTO structures (tenant_id, type, name, zone)
+     VALUES ($1, 'siege', 'Siège Portail', 'Dakar') RETURNING id`,
+    [tenantId]
+  );
+  structureId = s.rows[0].id;
+  const u = await admin.query<{ id: string }>(
+    `INSERT INTO users (tenant_id, structure_id, level, email, password_hash, status)
+     VALUES ($1, $2, 'operateur', 'portail@test.test', 'hash', 'actif') RETURNING id`,
+    [tenantId, structureId]
+  );
+  userId = u.rows[0].id;
+  await admin.query(
+    `INSERT INTO roles (tenant_id, code, name) VALUES ($1, 'caissier', 'Caissier')`,
+    [tenantId]
+  );
+});
+
+afterAll(async () => {
+  if (!reachable) return;
+  try {
+    await cleanupTenant(tenantId);
+  } finally {
+    await admin.end();
+    await appPool.end();
+  }
+});
+
+describe('portail self-service (SP18)', () => {
+  it.skipIf(!reachable)('fournit la vue opérateur (US-P-18)', async () => {
+    let view!: Awaited<ReturnType<typeof getPortal>>;
+    await asRequest({ tenantId, structureId, userId }, async () => {
+      view = await getPortal();
+    });
+    expect(view.tenant.code).toBe('TESTPT');
+    expect(view.tenant.status).toBe('essai');
+    expect(view.kpis.users).toBe(1);
+    expect(view.kpis.structures).toBe(1);
+    expect(Array.isArray(view.features)).toBe(true);
+  });
+
+  it.skipIf(!reachable)('met à jour le branding (US-P-13)', async () => {
+    let config!: Record<string, unknown>;
+    await asRequest({ tenantId, structureId, userId }, async () => {
+      config = await updateBranding(userId, {
+        displayName: 'IMF Portail',
+        primaryColor: '#0f766e',
+      });
+    });
+    expect((config.branding as Record<string, unknown>).displayName).toBe('IMF Portail');
+
+    const db = await admin.query<{ branding: Record<string, unknown> }>(
+      `SELECT config->>'branding' AS branding FROM tenants WHERE id = $1`,
+      [tenantId]
+    );
+    const branding = JSON.parse(db.rows[0].branding as unknown as string) as Record<string, unknown>;
+    expect(branding.primaryColor).toBe('#0f766e');
+  });
+
+  it.skipIf(!reachable)('met à jour les paramètres (US-P-14)', async () => {
+    let config!: Record<string, unknown>;
+    await asRequest({ tenantId, structureId, userId }, async () => {
+      config = await updateSettings(userId, {
+        currencies: ['XOF', 'XAF'],
+        languages: ['fr', 'wo'],
+      });
+    });
+    const settings = config.settings as Record<string, unknown>;
+    expect(settings.currencies).toEqual(['XOF', 'XAF']);
+    expect(settings.languages).toEqual(['fr', 'wo']);
+  });
+
+  it.skipIf(!reachable)('active un feature flag (US-P-17)', async () => {
+    let flag!: { flagKey: string; enabled: boolean };
+    await asRequest({ tenantId, structureId, userId }, async () => {
+      flag = await setFeatureFlag(userId, 'tontine', true);
+    });
+    expect(flag).toEqual({ flagKey: 'tontine', enabled: true });
+
+    const db = await admin.query<{ enabled: boolean }>(
+      `SELECT enabled FROM tenant_feature_flags WHERE tenant_id = $1 AND flag_key = 'tontine'`,
+      [tenantId]
+    );
+    expect(db.rows[0].enabled).toBe(true);
+
+    let flags!: Awaited<ReturnType<typeof listFeatureFlags>>;
+    await asRequest({ tenantId, structureId, userId }, async () => {
+      flags = await listFeatureFlags();
+    });
+    expect(flags.some(f => f.flagKey === 'tontine' && f.enabled)).toBe(true);
+  });
+
+  it.skipIf(!reachable)('refuse un feature flag inconnu (US-P-17)', async () => {
+    await expect(
+      asRequest({ tenantId, structureId, userId }, async () => {
+        await setFeatureFlag(userId, 'flag_inexistant', true);
+      })
+    ).rejects.toThrow(/inconnu/);
+  });
+
+  it.skipIf(!reachable)('crée un utilisateur avec rôles (US-P-12)', async () => {
+    let created!: Awaited<ReturnType<typeof createUser>>;
+    await asRequest({ tenantId, structureId, userId }, async () => {
+      created = await createUser(userId, {
+        email: 'caisse2@test.test',
+        phone: '+221770000111',
+        password: 'MotDePasse123!',
+        structureId,
+        roleCodes: ['caissier'],
+      });
+    });
+    expect(created.status).toBe('actif');
+    expect(created.roles).toEqual(['caissier']);
+
+    const link = await admin.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM user_roles ur
+       JOIN users u ON u.id = ur.user_id
+       WHERE u.email = 'caisse2@test.test'`
+    );
+    expect(Number(link.rows[0].count)).toBe(1);
+  });
+
+  it.skipIf(!reachable)('refuse un rôle inconnu (US-P-12)', async () => {
+    await expect(
+      asRequest({ tenantId, structureId, userId }, async () => {
+        await createUser(userId, {
+          phone: '+221770000112',
+          password: 'MotDePasse123!',
+          structureId,
+          roleCodes: ['role_inexistant'],
+        });
+      })
+    ).rejects.toThrow(/Rôle/);
+  });
+
+  it.skipIf(!reachable)('désactive un utilisateur mais refuse l’auto-désactivation (US-P-12)', async () => {
+    const db = await admin.query<{ id: string }>(
+      `SELECT id FROM users WHERE email = 'caisse2@test.test'`
+    );
+    const targetId = db.rows[0].id;
+
+    let status!: string;
+    await asRequest({ tenantId, structureId, userId }, async () => {
+      status = (await setUserStatus(userId, targetId, 'desactive')).status;
+    });
+    expect(status).toBe('desactive');
+
+    await expect(
+      asRequest({ tenantId, structureId, userId }, async () => {
+        await setUserStatus(userId, userId, 'desactive');
+      })
+    ).rejects.toThrow(/propre compte/);
+  });
+});

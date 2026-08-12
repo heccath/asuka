@@ -47,6 +47,8 @@ export const MENU_DEFINITION: MenuEntry[] = [
     group: 'Administration',
   },
   { module: 'parametrage', label: 'Paramètres', route: '/bo/parametrage', group: 'Administration' },
+  { module: 'parametrage', label: 'Portail', route: '/bo/portail', group: 'Administration' },
+  { module: 'facturation', label: 'Facturation', route: '/bo/facturation', group: 'Finances' },
 ];
 
 /** Filtre le menu par les permissions (module → action 'lire' requis). */

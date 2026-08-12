@@ -226,6 +226,14 @@ validation de l'IMF (option dans les paramètres).
 - Les produits sont **versionnables** : modifier un produit n'altère pas les contrats
   en cours (les contrats conservent les règles de leur date de souscription).
 
+> **✅ Sprint 18 livré** (US-P-15) : API `/api/v1/products/*` (gate
+> `parametrage.lire`/`configurer`) — liste, création, mise à jour **versionnée**
+> (une nouvelle version est créée, les contrats en cours conservent la leur),
+> changement de statut `actif → suspendu` (plus de nouveaux contrats) ;
+> paramètres et frais gérés en cascade avec le produit ; historique des versions
+> consultable. Voir [database-schema.md](database-schema.md) §11.8 et
+> [backlog.md](backlog.md) SP18-T2.
+
 ## 8. Règles transverses
 
 - **Arrondis** : règles d'arrondi des intérêts et pénalités (configurables) ;
