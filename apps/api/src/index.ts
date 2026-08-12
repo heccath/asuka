@@ -7,11 +7,13 @@ import { authenticate } from './middleware/auth.js';
 import { tenantMiddleware } from './middleware/tenant.js';
 import { authProtectedRouter, authRouter } from './routes/auth.js';
 import { cashRouter } from './routes/cash.js';
+import { collectionsRouter } from './routes/collections.js';
 import { creditsRouter } from './routes/credits.js';
 import { healthRouter } from './routes/health.js';
 import { kycRouter } from './routes/kyc.js';
 import { meRouter } from './routes/me.js';
 import { notificationsRouter } from './routes/notifications.js';
+import { repaymentsRouter } from './routes/repayments.js';
 
 const app = express();
 const port = Number(process.env.PORT) || 4000;
@@ -47,6 +49,10 @@ app.use(creditsRouter);
 
 // Caisse & trésorerie (Sprint 5–6)
 app.use(cashRouter);
+
+// Remboursements & recouvrement (Sprint 7–8)
+app.use(repaymentsRouter);
+app.use(collectionsRouter);
 
 // Erreurs JSON (AuthError → code + statut, sinon 500)
 const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {

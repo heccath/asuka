@@ -809,3 +809,204 @@ export const cashClosures = pgTable(
   },
   table => [unique('uq_cash_closures_register_date').on(table.registerId, table.closureDate)]
 );
+
+export const cashCounts = pgTable(
+  'cash_counts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    closureId: uuid('closure_id')
+      .notNull()
+      .references(() => cashClosures.id, { onDelete: 'cascade' }),
+    denomination: numeric('denomination', { precision: 19, scale: 2 }).notNull(),
+    quantity: integer('quantity').notNull(),
+    amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
+  },
+  table => [index('idx_cash_counts_closure').on(table.closureId)]
+);
+
+export const discrepancyType = pgEnum('discrepancy_type', ['excedent', 'deficit']);
+export const discrepancyStatus = pgEnum('discrepancy_status', [
+  'ouverte',
+  'en_entretien',
+  'regularisee',
+]);
+
+export const discrepancyProcedures = pgTable(
+  'discrepancy_procedures',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    closureId: uuid('closure_id')
+      .notNull()
+      .references(() => cashClosures.id, { onDelete: 'cascade' }),
+    type: discrepancyType('type').notNull(),
+    procedureStatus: discrepancyStatus('procedure_status').notNull().default('ouverte'),
+    pvRef: varchar('pv_ref', { length: 80 }),
+    otpVerifiedAt: timestamp('otp_verified_at', { withTimezone: true, mode: 'date' }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    createdBy: uuid('created_by').references(() => users.id),
+  },
+  table => [index('idx_discrepancy_procedures_closure').on(table.closureId)]
+);
+
+// --- Domaine 6 bis — Recouvrement & difficultés (Sprint 7-8) -----------------
+export const arrearStatus = pgEnum('arrear_status', [
+  'sous_surveillance',
+  'douteuse',
+  'compromise',
+  'regularise',
+]);
+export const collectionActionType = pgEnum('collection_action_type', [
+  'sms',
+  'appel',
+  'lettre',
+  'visite',
+  'mobilisation_caution',
+  'mise_en_demeure',
+]);
+export const reschedulingStatus = pgEnum('rescheduling_status', [
+  'demandee',
+  'approuvee',
+  'refusee',
+]);
+export const internalTransferStatus = pgEnum('internal_transfer_status', [
+  'initie',
+  'execute',
+  'echoue',
+  'annule',
+]);
+
+export const arrears = pgTable(
+  'arrears',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    contractId: uuid('contract_id')
+      .notNull()
+      .references(() => contracts.id),
+    installmentId: uuid('installment_id')
+      .notNull()
+      .references(() => installments.id),
+    dueDate: date('due_date', { mode: 'date' }).notNull(),
+    daysOverdue: smallint('days_overdue').notNull().default(0),
+    status: arrearStatus('status').notNull().default('sous_surveillance'),
+    collectionScore: smallint('collection_score'),
+    nextAction: varchar('next_action', { length: 40 }),
+    nextActionAt: date('next_action_at', { mode: 'date' }),
+    nextActionDue: date('next_action_due', { mode: 'date' }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [unique('uq_arrears_installment').on(table.installmentId)]
+);
+
+export const collectionActions = pgTable(
+  'collection_actions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    arrearId: uuid('arrear_id')
+      .notNull()
+      .references(() => arrears.id, { onDelete: 'cascade' }),
+    actionType: collectionActionType('action_type').notNull(),
+    executedBy: uuid('executed_by')
+      .notNull()
+      .references(() => users.id),
+    result: text('result'),
+    executedAt: timestamp('executed_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    channelRef: varchar('channel_ref', { length: 80 }),
+  },
+  table => [index('idx_collection_actions_arrear').on(table.arrearId)]
+);
+
+export const reschedulings = pgTable(
+  'reschedulings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    contractId: uuid('contract_id')
+      .notNull()
+      .references(() => contracts.id),
+    requestedBy: uuid('requested_by')
+      .notNull()
+      .references(() => users.id),
+    downPayment: numeric('down_payment', { precision: 19, scale: 2 }).notNull().default('0'),
+    newScheduleId: uuid('new_schedule_id').references(() => loanSchedules.id),
+    counter: smallint('counter').notNull().default(0),
+    status: reschedulingStatus('status').notNull().default('demandee'),
+    approvedBy: uuid('approved_by').references(() => users.id),
+    otpVerifiedAt: timestamp('otp_verified_at', { withTimezone: true, mode: 'date' }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [index('idx_reschedulings_contract').on(table.contractId)]
+);
+
+export const transitStatus = pgEnum('transit_status', ['en_attente', 'solde', 'anormal']);
+
+export const transitAccounts = pgTable(
+  'transit_accounts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    name: varchar('name', { length: 80 }).notNull(),
+    balance: numeric('balance', { precision: 19, scale: 2 }).notNull().default('0'),
+    status: transitStatus('status').notNull().default('en_attente'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [index('idx_transit_accounts_tenant').on(table.tenantId)]
+);
+
+export const savingsTxnType = pgEnum('savings_txn_type', [
+  'depot',
+  'retrait',
+  'interets_crediteurs',
+  'transfert',
+]);
+
+export const savingsTransactions = pgTable(
+  'savings_transactions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => savingsAccounts.id),
+    type: savingsTxnType('type').notNull(),
+    amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
+    channel: repaymentChannel('channel').notNull().default('guichet'),
+    receiptRef: varchar('receipt_ref', { length: 40 }),
+    preavisOk: boolean('preavis_ok').notNull().default(false),
+    clientUuid: uuid('client_uuid'),
+    syncStatus: syncStatus('sync_status').notNull().default('confirme'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    createdBy: uuid('created_by').references(() => users.id),
+  },
+  table => [index('idx_savings_txn_account').on(table.accountId)]
+);
+
+export const internalTransfers = pgTable(
+  'internal_transfers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    fromAccountId: uuid('from_account_id')
+      .notNull()
+      .references(() => savingsAccounts.id),
+    toAccountId: uuid('to_account_id')
+      .notNull()
+      .references(() => savingsAccounts.id),
+    amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
+    fee: numeric('fee', { precision: 19, scale: 2 }).notNull().default('0'),
+    status: internalTransferStatus('status').notNull().default('initie'),
+    debitTxnId: uuid('debit_txn_id').references(() => savingsTransactions.id),
+    creditTxnId: uuid('credit_txn_id').references(() => savingsTransactions.id),
+    clientUuid: uuid('client_uuid'),
+    syncStatus: syncStatus('sync_status').notNull().default('confirme'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    createdBy: uuid('created_by').references(() => users.id),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [index('idx_internal_transfers_tenant').on(table.tenantId)]
+);

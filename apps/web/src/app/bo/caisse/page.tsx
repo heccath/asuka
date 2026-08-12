@@ -75,13 +75,26 @@ const columns: Column<CashOp>[] = [
   },
 ];
 
+const DEMO_COUNTS = [
+  { denomination: '10 000', quantity: 120, montant: '1 200 000' },
+  { denomination: '5 000', quantity: 90, montant: '450 000' },
+  { denomination: '1 000', quantity: 200, montant: '200 000' },
+  { denomination: '500', quantity: 150, montant: '75 000' },
+];
+
+const countColumns: Column<(typeof DEMO_COUNTS)[number]>[] = [
+  { key: 'denomination', header: 'Coupure', render: row => row.denomination + ' FCFA' },
+  { key: 'quantity', header: 'Quantité', render: row => row.quantity },
+  { key: 'montant', header: 'Montant', render: row => row.montant + ' FCFA' },
+];
+
 export default function CaissePage() {
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">Caisse</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Journal de caisse — opérations du jour, fonds et clôture (US-O-01 → 07).
+          Journal de caisse — opérations du jour, fonds, comptage et clôture (US-O-01 → 11).
         </p>
       </div>
 
@@ -95,6 +108,46 @@ export default function CaissePage() {
       <Card title="Opérations du jour — Caisse principale">
         <DataTable columns={columns} data={DEMO_OPS} rowKey={r => r.id} />
       </Card>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card title="Clôture de journée (US-O-08)">
+          <DataTable columns={countColumns} data={DEMO_COUNTS} rowKey={r => r.denomination} />
+          <div className="mt-4 flex items-center justify-between rounded-lg bg-slate-50 px-4 py-3">
+            <div>
+              <p className="text-sm text-slate-500">Solde théorique</p>
+              <p className="text-lg font-semibold text-slate-900">1 925 000 FCFA</p>
+            </div>
+            <div className="text-right">
+              <p className="text-sm text-slate-500">Écart</p>
+              <p className="text-lg font-semibold text-emerald-600">0 FCFA</p>
+            </div>
+          </div>
+        </Card>
+        <Card title="Récapitulatif du jour">
+          <div className="space-y-3 text-sm">
+            <div className="flex justify-between">
+              <span className="text-slate-500">Fonds de départ</span>
+              <span className="font-medium text-slate-800">1 500 000 FCFA</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Total encaissé</span>
+              <span className="font-medium text-slate-800">845 000 FCFA</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Total décaissé</span>
+              <span className="font-medium text-slate-800">− 620 000 FCFA</span>
+            </div>
+            <div className="flex justify-between border-t border-slate-200 pt-3">
+              <span className="font-medium text-slate-700">Solde théorique</span>
+              <span className="font-semibold text-slate-900">1 925 000 FCFA</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">À déposer en banque (excédent)</span>
+              <span className="font-medium text-amber-600">0 FCFA</span>
+            </div>
+          </div>
+        </Card>
+      </div>
     </div>
   );
 }

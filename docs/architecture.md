@@ -210,6 +210,43 @@ entityId, before, after, terminal })` — acteur/tenant/structure **dérivés du
   parcours complet (demande → évaluation → vote → décision OTP → octroi →
   décaissement), caisse (ouverture, plafond → double validation) — 5 tests.
 
+### 3.9 Remboursements, recouvrement & clôture (`apps/api/src/repayments`,
+`apps/api/src/collections`, `apps/api/src/cash`, Sprint 7–8)
+
+- **Migration 0010** : table **`internal_transfers`** (transfert interne
+  US-C-36 : paire débit/crédit tracée via `savings_transactions`, commission
+  configurable, idempotence client_uuid, RLS tenant) + `arrears.next_action_due`
+  (plan d'escalade daté US-C-37).
+- **Service remboursements** (`src/repayments/service.ts`) :
+  `recordRepayment` (**imputation exacte** : échéances impayées par ordre
+  chronologique avec intérêts de retard %/jour, puis échéances à venir, puis
+  trop-perçu → échéances suivantes ou compte d'attente ; guichet → opération de
+  caisse — US-C-30 → 32), `quoteEarlyRepayment`/`partialEarlyRepayment`
+  (anticipation US-C-33), `requestMoratorium` (suspend les échéances +
+  `grace_until` — US-C-34), `depositSavings` (US-C-35), `internalTransfer`
+  (US-C-36), `requestRescheduling` (max 1 par défaut — US-C-39).
+- **Service recouvrement** (`src/collections/service.ts`) : `scanArrears`
+  (upsert des échéances impayées + **plan d'escalade J+1 SMS, J+3 appel,
+  J+7 lettre, J+14 visite, J+21 caution, J+30 contentieux** — US-C-37),
+  `listArrears` (file avec **score indicatif** 100 − 3×jours — US-O-24,
+  US-C-38, jamais bloquant), `executeCollectionAction` (relance tracée +
+  avance du plan — US-O-25).
+- **Clôture de caisse** (`src/cash/service.ts`) : `submitClosure` (comptage
+  par coupures vs solde théorique, **écart strict → procédure de contrôle**
+  US-O-09), `validateClosure` (**séparation des tâches** : jamais l'auteur,
+  OTP `cloture_caisse` si écart, PV généré — US-O-10/11).
+- **Routes API** : `/api/v1/repayments` (+ quote-early, early, moratorium,
+  rescheduling), `/api/v1/savings/deposit` et `/transfer`,
+  `/api/v1/collections/*` (scan, arrears, actions),
+  `/api/v1/cash/closures` (+ validate) — gates `caisse.encaisser/cloturer`,
+  `credits.octroyer/decider`, `epargne.creer/executer`, `recouvrement.lire/executer`
+  (seed 0003 enrichi).
+- **Écrans web** : `/bo/remboursements` (SC-BO-22), `/bo/recouvrement`
+  (SC-BO-32/33 : file + score), clôture dans `/bo/caisse` (comptage US-O-08).
+- **Tests** : `src/db/repayments.test.ts` — imputation exacte, trop-perçu,
+  solde d'anticipation, clôture écart + OTP superviseur, scan + relance —
+  6 tests.
+
 ### 3.7 Parcours Clients & KYC (`apps/api/src/kyc`, Sprint 3–4)
 
 - **Migration 0008** : `kyc_status 'refuse'` (US-C-07), `clients.aml_status`

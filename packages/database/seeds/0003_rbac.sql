@@ -21,7 +21,7 @@ CROSS JOIN (VALUES
 CROSS JOIN (VALUES
   ('lire'), ('creer'), ('modifier'), ('supprimer'), ('approuver'),
   ('executer'), ('exporter'), ('configurer'), ('evaluer'), ('decider'),
-  ('octroyer'), ('ouvrir'), ('encaisser'), ('transferer')
+  ('octroyer'), ('ouvrir'), ('encaisser'), ('transferer'), ('cloturer')
 ) AS a(action)
 WHERE t.code = 'DEMO' AND r.code = 'super_admin'
 ON CONFLICT (role_id, module, action) DO NOTHING;
@@ -38,7 +38,8 @@ CROSS JOIN (VALUES
   ('demandes','lire'), ('demandes','approuver'),
   ('credits','lire'), ('credits','approuver'), ('credits','exporter'),
   ('groupes','lire'), ('tontines','lire'), ('epargne','lire'),
-  ('caisse','lire'),
+  ('caisse','lire'), ('caisse','cloturer'),
+  ('recouvrement','lire'), ('recouvrement','exporter'),
   ('comptabilite','lire'), ('comptabilite','exporter'),
   ('reporting','lire'), ('reporting','exporter'), ('reporting','configurer'),
   ('parametrage','lire'), ('parametrage','configurer'),
@@ -100,7 +101,7 @@ CROSS JOIN (VALUES
   ('tontines','lire'), ('tontines','creer'),
   ('epargne','lire'), ('epargne','creer'),
   ('caisse','lire'), ('caisse','creer'), ('caisse','executer'), ('caisse','exporter'),
-  ('caisse','ouvrir'), ('caisse','encaisser'), ('caisse','transferer'),
+  ('caisse','ouvrir'), ('caisse','encaisser'), ('caisse','transferer'), ('caisse','cloturer'),
   ('notifications','lire'), ('notifications','envoyer')
 ) AS p(module, action)
 WHERE t.code = 'DEMO' AND r.code = 'caissier'
@@ -133,6 +134,7 @@ CROSS JOIN (VALUES
   ('clients','lire'), ('clients','creer'), ('clients','modifier'), ('clients','approuver'),
   ('demandes','lire'), ('demandes','creer'),
   ('credits','lire'), ('credits','creer'), ('credits','evaluer'), ('credits','decider'), ('credits','octroyer'),
+  ('recouvrement','lire'), ('recouvrement','executer'),
   ('groupes','lire'), ('groupes','creer'), ('groupes','modifier'),
   ('tontines','lire'), ('tontines','creer'), ('tontines','executer'),
   ('epargne','lire'), ('epargne','creer'), ('epargne','executer'),
@@ -154,6 +156,7 @@ CROSS JOIN (VALUES
   ('demandes','lire'),
   ('credits','lire'), ('credits','creer'), ('credits','modifier'), ('credits','exporter'),
   ('caisse','lire'),
+  ('recouvrement','lire'), ('recouvrement','executer'), ('recouvrement','exporter'),
   ('reporting','lire')
 ) AS p(module, action)
 WHERE t.code = 'DEMO' AND r.code = 'recouvrement'

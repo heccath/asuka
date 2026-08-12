@@ -25,6 +25,12 @@ export const MENU_DEFINITION: MenuEntry[] = [
   { module: 'tontines', label: 'Tontines', route: '/bo/tontines', group: 'Épargne' },
   { module: 'epargne', label: 'Épargne', route: '/bo/epargne', group: 'Épargne' },
   { module: 'caisse', label: 'Caisse', route: '/bo/caisse', group: 'Caisse' },
+  {
+    module: 'remboursements',
+    label: 'Remboursements',
+    route: '/bo/remboursements',
+    group: 'Crédits',
+  },
   { module: 'recouvrement', label: 'Recouvrement', route: '/bo/recouvrement', group: 'Caisse' },
   { module: 'comptabilite', label: 'Comptabilité', route: '/bo/comptabilite', group: 'Finances' },
   { module: 'reporting', label: 'Reporting', route: '/bo/reporting', group: 'Finances' },

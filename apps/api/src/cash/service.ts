@@ -9,7 +9,18 @@ import { and, eq, sql } from 'drizzle-orm';
 
 import { auditWrite } from '../db/audit.js';
 import { getDb } from '../db/context.js';
-import { cashOperations, cashRegisters, cashTransfers } from '../db/schema.js';
+import {
+  cashClosures,
+  cashCounts,
+  cashOperations,
+  cashRegisters,
+  cashTransfers,
+  discrepancyProcedures,
+} from '../db/schema.js';
+
+function roundMoney(v: number): number {
+  return Math.round((v + Number.EPSILON) * 100) / 100;
+}
 
 // ---------------------------------------------------------------------------
 // US-O-01 — Ouvrir la journée de caisse
@@ -298,6 +309,175 @@ export async function transferBetweenRegisters(
     action: 'cash.transfer.created',
   });
   return { id: rows[0].id, status: rows[0].status };
+}
+
+// ---------------------------------------------------------------------------
+// SP8-T1 — Clôture de caisse (US-O-08 → 11, cash-management.md §6)
+// ---------------------------------------------------------------------------
+export interface CashCountLine {
+  denomination: number;
+  quantity: number;
+}
+
+export interface SubmitClosureInput {
+  registerId: string;
+  counts: CashCountLine[];
+  requestedBy: string;
+}
+
+export interface ClosureResult {
+  id: string;
+  theoreticalBalance: number;
+  countedBalance: number;
+  discrepancy: number;
+  status: string;
+  requiresSupervisor: boolean;
+}
+
+/**
+ * Clôture de journée (US-O-08) : comptage par coupures → solde théorique
+ * (opérations du jour) → écart. Tout écart (même minime) déclenche une
+ * procédure de contrôle et exige la validation d'un superviseur (US-O-09).
+ */
+export async function submitClosure(input: SubmitClosureInput): Promise<ClosureResult> {
+  const db = getDb();
+  const reg = await db
+    .select()
+    .from(cashRegisters)
+    .where(eq(cashRegisters.id, input.registerId))
+    .limit(1)
+    .then(r => r[0]);
+  if (!reg) throw new Error('Caisse inconnue.');
+  if (reg.status !== 'ouverte') throw new Error('Caisse fermée : aucune clôture à soumettre.');
+
+  const countedBalance = roundMoney(
+    input.counts.reduce((s, c) => s + c.denomination * c.quantity, 0)
+  );
+  const theoretical = await db
+    .execute<{ total: string }>(sql`
+      SELECT COALESCE(SUM(
+        CASE WHEN type = 'encaissement' THEN amount
+             WHEN type = 'decaissement' THEN -amount
+             WHEN type = 'retrait_banque' THEN amount
+             WHEN type = 'depot_banque' THEN -amount
+             ELSE 0 END), 0)::text AS total
+      FROM cash_operations
+      WHERE register_id = ${input.registerId}
+        AND operation_date = CURRENT_DATE
+        AND status = 'validee'
+    `)
+    .then(r => r.rows[0]?.total ?? '0');
+  const theoreticalBalance = roundMoney(Number(theoretical));
+  const discrepancy = roundMoney(countedBalance - theoreticalBalance);
+
+  // Journal du jour : MAX(journal_no)+1 (par caisse).
+  const jn = await db
+    .execute<{ n: string }>(sql`
+      SELECT COALESCE(MAX(journal_no), 0) + 1 AS n
+      FROM cash_closures WHERE register_id = ${input.registerId}
+    `)
+    .then(r => r.rows[0]?.n ?? '1');
+
+  const rows = await db
+    .insert(cashClosures)
+    .values({
+      registerId: input.registerId,
+      closureDate: new Date(),
+      journalNo: Number(jn),
+      theoreticalBalance: String(theoreticalBalance),
+      countedBalance: String(countedBalance),
+      discrepancy: String(discrepancy),
+      status: 'soumise',
+      createdBy: input.requestedBy,
+    })
+    .onConflictDoNothing({
+      target: [cashClosures.registerId, cashClosures.closureDate],
+    })
+    .returning({ id: cashClosures.id, status: cashClosures.status });
+  if (!rows[0]) {
+    throw new Error('Une clôture existe déjà pour cette caisse aujourd’hui (US-O-08).');
+  }
+
+  if (input.counts.length > 0) {
+    for (const c of input.counts) {
+      await db.insert(cashCounts).values({
+        closureId: rows[0].id,
+        denomination: String(c.denomination),
+        quantity: c.quantity,
+        amount: String(c.denomination * c.quantity),
+      });
+    }
+  }
+
+  const hasDiscrepancy = Math.abs(discrepancy) > 0.001;
+  if (hasDiscrepancy) {
+    // Procédure de contrôle ouverte obligatoirement (US-O-09 — règle stricte).
+    await db.insert(discrepancyProcedures).values({
+      closureId: rows[0].id,
+      type: discrepancy > 0 ? 'excedent' : 'deficit',
+      createdBy: input.requestedBy,
+    });
+  }
+  await auditWrite({ entityType: 'cash_closures', entityId: rows[0].id, action: 'submitted' });
+  return {
+    id: rows[0].id,
+    theoreticalBalance,
+    countedBalance,
+    discrepancy,
+    status: rows[0].status,
+    requiresSupervisor: hasDiscrepancy,
+  };
+
+}
+
+/**
+ * Validation de la clôture par le superviseur (US-O-10) : séparation des
+ * tâches (jamais l'auteur) + OTP si écart. Le PV (pv_no) est généré (US-O-11).
+ */
+export async function validateClosure(
+  closureId: string,
+  validatedBy: string,
+  otpCode: string
+): Promise<{ id: string; status: string; pvNo: string }> {
+  const db = getDb();
+  const closure = await db
+    .select()
+    .from(cashClosures)
+    .where(eq(cashClosures.id, closureId))
+    .limit(1)
+    .then(r => r[0]);
+  if (!closure) throw new Error('Clôture inconnue.');
+  if (closure.status === 'validee') throw new Error('Clôture déjà validée.');
+  if (closure.createdBy === validatedBy) {
+    throw new Error('Séparation des tâches : le caissier ne peut pas valider sa clôture (US-O-10).');
+  }
+  const hasDiscrepancy = Math.abs(Number(closure.discrepancy)) > 0.001;
+  if (hasDiscrepancy) {
+    const { verifyOtp } = await import('../auth/service.js');
+    await verifyOtp(validatedBy, 'cloture_caisse', otpCode);
+    await db
+      .update(discrepancyProcedures)
+      .set({ procedureStatus: 'regularisee', otpVerifiedAt: new Date() })
+      .where(eq(discrepancyProcedures.closureId, closureId));
+  }
+  const pvNo = `PV-${String(closure.journalNo).padStart(6, '0')}`;
+  const rows = await db
+    .update(cashClosures)
+    .set({
+      status: 'validee',
+      validatedBy,
+      otpVerifiedAt: hasDiscrepancy ? new Date() : null,
+      pvNo,
+    })
+    .where(eq(cashClosures.id, closureId))
+    .returning({ id: cashClosures.id, status: cashClosures.status, pvNo: cashClosures.pvNo });
+  // Ferme la caisse pour la journée
+  await db
+    .update(cashRegisters)
+    .set({ status: 'fermee', updatedAt: new Date() })
+    .where(eq(cashRegisters.id, closure.registerId));
+  await auditWrite({ entityType: 'cash_closures', entityId: closureId, action: 'validated' });
+  return { id: rows[0].id, status: rows[0].status, pvNo: rows[0].pvNo ?? pvNo };
 }
 
 // ---------------------------------------------------------------------------
