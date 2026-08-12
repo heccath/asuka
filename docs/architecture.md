@@ -176,6 +176,40 @@ entityId, before, after, terminal })` — acteur/tenant/structure **dérivés du
 - **Tests** : `src/db/access2.test.ts` — user_roles/permissions (dont héritage),
   moteur de notifications (template, envoi tracé, template inconnu) — 7 tests.
 
+### 3.8 Crédits, décaissement & caisse (`apps/api/src/credits`, `apps/api/src/cash`, Sprint 5–6)
+
+- **Migration 0009** : table **`loan_evaluations`** (évaluation versionnée :
+  compte d'exploitation, RND, endettement, capacité, grille 5 C, recommandation
+  **indicative** jamais bloquante — US-C-19) et table **`disbursements`**
+  (décaissement tracé : canal guichet/mobile money, montant brut, frais + prime
+  assurance prélevés, net versé, statut, idempotence client_uuid). RLS :
+  loan_evaluations → enfant de `loan_applications` (niveau 2), disbursements →
+  tenant + EXISTS sur `contracts` (hérite du scopage structure).
+- **Service crédits** (`src/credits/service.ts`) : `simulateCredit` (échéancier
+  amortissement constant / in fine depuis `product_parameters`, frais
+  `product_fees`, TEG indicatif — US-C-12), `submitApplication` (KYC validé +
+  pièce à jour obligatoires — US-C-13), `evaluateApplication` (RND, capacité,
+  5 C, recommandation indicative — US-C-19), `voteInCommittee` (votes tracés —
+  US-C-21), `decideApplication` (double validation : 2 personnes distinctes +
+  OTP `decision_credit` — US-C-20), `createContractAndSchedule` (contrat +
+  échéancier + installments — US-C-25), `disburseCredit` (guichet → opération
+  de caisse + reçu, mobile money → en_attente webhook, prime assurance prélevée
+  — US-C-26 → 28).
+- **Service caisse** (`src/cash/service.ts`) : `openRegister` (fonds initial
+  tracé — US-O-01), `recordCashOperation` (encaissement/décaissement, reçus
+  numérotés par caisse/jour, **plafond d'opération → double validation : 2ᵉ
+  personne distincte + OTP `operation_caisse`** — US-O-02/03), dépôt/retrait
+  banque (US-O-04/05), `transferBetweenRegisters` (US-O-06).
+- **Routes API** : `/api/v1/credits/*` (simulate, applications, evaluate, vote,
+  decide, grant, disburse) et `/api/v1/cash/*` (registers, open, operations,
+  transfer, ops) — gates de permission `credits.*` / `caisse.*` (seed 0003
+  enrichi : évaluer/décider/octroyer/ouvrir/encaisser/transferer).
+- **Écrans web** : `/bo/demandes` (file SC-BO-09), `/bo/credits` (contrats
+  SC-BO-10/13), `/bo/caisse` (SC-BO-17 → 20).
+- **Tests** : `src/db/credits.test.ts` — simulation conforme, blocage KYC,
+  parcours complet (demande → évaluation → vote → décision OTP → octroi →
+  décaissement), caisse (ouverture, plafond → double validation) — 5 tests.
+
 ### 3.7 Parcours Clients & KYC (`apps/api/src/kyc`, Sprint 3–4)
 
 - **Migration 0008** : `kyc_status 'refuse'` (US-C-07), `clients.aml_status`

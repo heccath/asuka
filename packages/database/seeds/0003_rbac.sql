@@ -20,7 +20,8 @@ CROSS JOIN (VALUES
 ) AS m(module)
 CROSS JOIN (VALUES
   ('lire'), ('creer'), ('modifier'), ('supprimer'), ('approuver'),
-  ('executer'), ('exporter'), ('configurer')
+  ('executer'), ('exporter'), ('configurer'), ('evaluer'), ('decider'),
+  ('octroyer'), ('ouvrir'), ('encaisser'), ('transferer')
 ) AS a(action)
 WHERE t.code = 'DEMO' AND r.code = 'super_admin'
 ON CONFLICT (role_id, module, action) DO NOTHING;
@@ -99,6 +100,7 @@ CROSS JOIN (VALUES
   ('tontines','lire'), ('tontines','creer'),
   ('epargne','lire'), ('epargne','creer'),
   ('caisse','lire'), ('caisse','creer'), ('caisse','executer'), ('caisse','exporter'),
+  ('caisse','ouvrir'), ('caisse','encaisser'), ('caisse','transferer'),
   ('notifications','lire'), ('notifications','envoyer')
 ) AS p(module, action)
 WHERE t.code = 'DEMO' AND r.code = 'caissier'
@@ -114,7 +116,7 @@ CROSS JOIN (VALUES
   ('prospects','lire'),
   ('clients','lire'),
   ('demandes','lire'), ('demandes','approuver'),
-  ('credits','lire'),
+  ('credits','lire'), ('credits','evaluer'), ('credits','decider'),
   ('reporting','lire')
 ) AS p(module, action)
 WHERE t.code = 'DEMO' AND r.code = 'comite'
@@ -130,7 +132,7 @@ CROSS JOIN (VALUES
   ('prospects','lire'), ('prospects','creer'), ('prospects','modifier'), ('prospects','exporter'),
   ('clients','lire'), ('clients','creer'), ('clients','modifier'), ('clients','approuver'),
   ('demandes','lire'), ('demandes','creer'),
-  ('credits','lire'),
+  ('credits','lire'), ('credits','creer'), ('credits','evaluer'), ('credits','decider'), ('credits','octroyer'),
   ('groupes','lire'), ('groupes','creer'), ('groupes','modifier'),
   ('tontines','lire'), ('tontines','creer'), ('tontines','executer'),
   ('epargne','lire'), ('epargne','creer'), ('epargne','executer'),

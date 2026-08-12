@@ -6,6 +6,8 @@ import { pool } from './db/client.js';
 import { authenticate } from './middleware/auth.js';
 import { tenantMiddleware } from './middleware/tenant.js';
 import { authProtectedRouter, authRouter } from './routes/auth.js';
+import { cashRouter } from './routes/cash.js';
+import { creditsRouter } from './routes/credits.js';
 import { healthRouter } from './routes/health.js';
 import { kycRouter } from './routes/kyc.js';
 import { meRouter } from './routes/me.js';
@@ -39,6 +41,12 @@ app.use(notificationsRouter);
 
 // Parcours Clients & KYC (Sprint 3–4) — inscription publique + décisions
 app.use(kycRouter);
+
+// Crédits & décaissement (Sprint 5–6)
+app.use(creditsRouter);
+
+// Caisse & trésorerie (Sprint 5–6)
+app.use(cashRouter);
 
 // Erreurs JSON (AuthError → code + statut, sinon 500)
 const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {

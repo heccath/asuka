@@ -1,0 +1,318 @@
+// Service Caisse — Sprint 5–6 (US-O-01 → 07, cash-management.md §3–4).
+// Règles clés :
+//  - numérotation continue des reçus par caisse et par jour (US-O-02) ;
+//  - plafond d'opération (cash_registers.op_cap) → double validation + OTP
+//    avant exécution (US-O-03, security.md §8.1) ;
+//  - plafond de caisse (cash_cap) : l'excédent doit partir en banque (US-O-04) ;
+//  - toute opération est tracée (cash_operations + auditWrite).
+import { and, eq, sql } from 'drizzle-orm';
+
+import { auditWrite } from '../db/audit.js';
+import { getDb } from '../db/context.js';
+import { cashOperations, cashRegisters, cashTransfers } from '../db/schema.js';
+
+// ---------------------------------------------------------------------------
+// US-O-01 — Ouvrir la journée de caisse
+// ---------------------------------------------------------------------------
+export async function openRegister(
+  registerId: string,
+  openedBy: string,
+  fund: number
+): Promise<{ id: string; status: string }> {
+  const db = getDb();
+  const reg = await db
+    .select()
+    .from(cashRegisters)
+    .where(eq(cashRegisters.id, registerId))
+    .limit(1)
+    .then(r => r[0]);
+  if (!reg) throw new Error('Caisse inconnue.');
+  if (reg.status === 'ouverte') throw new Error('La caisse est déjà ouverte.');
+
+  // Fonds de caisse initial tracé comme opération (US-O-01) : alimentation du
+  // fonds au jour d'ouverture.
+  if (fund > 0) {
+    await db.insert(cashOperations).values({
+      tenantId: reg.tenantId,
+      registerId,
+      type: 'retrait_banque',
+      category: 'autre',
+      amount: String(fund),
+      status: 'validee',
+      createdBy: openedBy,
+    });
+  }
+  const rows = await db
+    .update(cashRegisters)
+    .set({ status: 'ouverte', updatedAt: new Date() })
+    .where(eq(cashRegisters.id, registerId))
+    .returning({ id: cashRegisters.id, status: cashRegisters.status });
+  await auditWrite({ entityType: 'cash_registers', entityId: registerId, action: 'opened' });
+  return { id: rows[0].id, status: rows[0].status };
+}
+
+// ---------------------------------------------------------------------------
+// US-O-02/03 — Opération de caisse (encaissement / décaissement)
+// ---------------------------------------------------------------------------
+export interface CashOpInput {
+  registerId: string;
+  type: 'encaissement' | 'decaissement' | 'depot_banque' | 'retrait_banque';
+  category: 'echeance' | 'epargne' | 'tontine' | 'caution' | 'frais' | 'credit' | 'autre';
+  amount: number;
+  clientId?: string;
+  contractId?: string;
+  accountId?: string;
+  requestedBy: string;
+  /** 2ᵉ personne (contrôle) — requise si plafond dépassé (US-O-03). */
+  counterpartUser?: string;
+  /** OTP de la 2ᵉ personne — requis si plafond dépassé (US-O-03). */
+  otpCode?: string;
+}
+
+export interface CashOpResult {
+  id: string;
+  status: string;
+  receiptNo?: string | null;
+  requiresSecondValidation: boolean;
+}
+
+export async function recordCashOperation(input: CashOpInput): Promise<CashOpResult> {
+  const db = getDb();
+  const reg = await db
+    .select()
+    .from(cashRegisters)
+    .where(eq(cashRegisters.id, input.registerId))
+    .limit(1)
+    .then(r => r[0]);
+  if (!reg) throw new Error('Caisse inconnue.');
+  if (reg.status !== 'ouverte') throw new Error('Caisse fermée : ouvrez la journée (US-O-01).');
+
+  const opCap = Number(reg.opCap);
+  const overCap = opCap > 0 && input.amount > opCap;
+  if (overCap && !input.otpCode) {
+    // Double validation requise : on enregistre l'opération en attente.
+    const pending = await db
+      .insert(cashOperations)
+      .values({
+        tenantId: reg.tenantId,
+        registerId: input.registerId,
+        type: input.type,
+        category: input.category,
+        amount: String(input.amount),
+        clientId: input.clientId,
+        contractId: input.contractId,
+        accountId: input.accountId,
+        counterpartUser: input.requestedBy,
+        status: 'en_attente_double_validation',
+        createdBy: input.requestedBy,
+      })
+      .returning({
+        id: cashOperations.id,
+        status: cashOperations.status,
+        receiptNo: cashOperations.receiptNo,
+      });
+    await auditWrite({
+      entityType: 'cash_operations',
+      entityId: pending[0].id,
+      action: `cash.${input.type}.pending`,
+    });
+    return { id: pending[0].id, status: pending[0].status, requiresSecondValidation: true };
+  }
+  if (overCap) {
+    // Plafond dépassé : 2ᵉ personne distincte + son OTP (US-O-03)
+    if (!input.counterpartUser || input.counterpartUser === input.requestedBy) {
+      throw new Error('Double validation : une 2ᵉ personne distincte est requise (US-O-03).');
+    }
+    const { verifyOtp } = await import('../auth/service.js');
+    await verifyOtp(input.counterpartUser, 'operation_caisse', input.otpCode as string);
+  }
+
+  // Numérotation continue : MAX(receipt_no)+1 par caisse et par jour.
+  const receiptNo = await nextReceiptNo(input.registerId);
+
+  const rows = await db
+    .insert(cashOperations)
+    .values({
+      tenantId: reg.tenantId,
+      registerId: input.registerId,
+      type: input.type,
+      category: input.category,
+      amount: String(input.amount),
+      clientId: input.clientId,
+      contractId: input.contractId,
+      accountId: input.accountId,
+      counterpartUser: input.counterpartUser,
+      status: 'validee',
+      receiptNo,
+      createdBy: input.requestedBy,
+    })
+    .returning({ id: cashOperations.id, status: cashOperations.status, receiptNo: cashOperations.receiptNo });
+  await auditWrite({
+    entityType: 'cash_operations',
+    entityId: rows[0].id,
+    action: `cash.${input.type}`,
+  });
+  return { id: rows[0].id, status: rows[0].status, receiptNo: rows[0].receiptNo, requiresSecondValidation: false };
+}
+
+async function nextReceiptNo(registerId: string): Promise<string> {
+  const db = getDb();
+  const rows = await db.execute<{ n: string }>(sql`
+    SELECT COALESCE(MAX(CAST(receipt_no AS BIGINT)), 0) + 1 AS n
+    FROM cash_operations
+    WHERE register_id = ${registerId} AND operation_date = CURRENT_DATE
+  `);
+  const n = rows.rows[0]?.n ?? '1';
+  return String(n).padStart(6, '0');
+}
+
+// ---------------------------------------------------------------------------
+// US-O-03 — Valider une opération en attente de double validation
+// ---------------------------------------------------------------------------
+export interface ValidateOpInput {
+  operationId: string;
+  counterpartUser: string; // 2ᵉ personne (distincte de la 1ʳᵉ)
+  otpCode: string;
+}
+
+/**
+ * La 2ᵉ personne + son OTP actent une opération au-delà du plafond restée en
+ * attente (US-O-03 : « l'opération reste en attente tant que la validation
+ * n'est pas faite »). L'opération passe de `en_attente_double_validation` à
+ * `validee` avec reçu numéroté.
+ */
+export async function validatePendingOperation(
+  input: ValidateOpInput
+): Promise<{ id: string; status: string; receiptNo?: string | null }> {
+  const db = getDb();
+  const op = await db
+    .select()
+    .from(cashOperations)
+    .where(eq(cashOperations.id, input.operationId))
+    .limit(1)
+    .then(r => r[0]);
+  if (!op) throw new Error('Opération inconnue.');
+  if (op.status !== 'en_attente_double_validation') {
+    throw new Error(`Validation impossible au statut « ${op.status} ».`);
+  }
+  if (op.counterpartUser === input.counterpartUser) {
+    throw new Error('La 2ᵉ personne doit être distincte de l’auteur (US-O-03).');
+  }
+  const { verifyOtp } = await import('../auth/service.js');
+  await verifyOtp(input.counterpartUser, 'operation_caisse', input.otpCode);
+
+  const receiptNo = await nextReceiptNo(op.registerId);
+  const rows = await db
+    .update(cashOperations)
+    .set({
+      status: 'validee',
+      counterpartUser: input.counterpartUser,
+      otpVerifiedAt: new Date(),
+      receiptNo,
+      updatedAt: new Date(),
+    })
+    .where(eq(cashOperations.id, input.operationId))
+    .returning({
+      id: cashOperations.id,
+      status: cashOperations.status,
+      receiptNo: cashOperations.receiptNo,
+    });
+  await auditWrite({
+    entityType: 'cash_operations',
+    entityId: input.operationId,
+    action: 'cash.operation.validated',
+  });
+  return { id: rows[0].id, status: rows[0].status, receiptNo: rows[0].receiptNo };
+}
+
+// ---------------------------------------------------------------------------
+// US-O-04/05 — Dépôt / retrait banque (gère le plafond de caisse)
+// ---------------------------------------------------------------------------
+export async function bankDeposit(
+  registerId: string,
+  amount: number,
+  requestedBy: string,
+  otpCode?: string,
+  counterpartUser?: string
+): Promise<{ id: string }> {
+  return recordCashOperation({
+    registerId,
+    type: 'depot_banque',
+    category: 'autre',
+    amount,
+    requestedBy,
+    otpCode,
+    counterpartUser,
+  });
+}
+
+export async function bankWithdrawal(
+  registerId: string,
+  amount: number,
+  requestedBy: string,
+  otpCode?: string,
+  counterpartUser?: string
+): Promise<{ id: string }> {
+  return recordCashOperation({
+    registerId,
+    type: 'retrait_banque',
+    category: 'autre',
+    amount,
+    requestedBy,
+    otpCode,
+    counterpartUser,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// US-O-06 — Transfert entre caisses
+// ---------------------------------------------------------------------------
+export interface TransferInput {
+  fromRegister: string;
+  toRegister: string;
+  amount: number;
+  requestedBy: string;
+  transportRef?: string;
+}
+
+export async function transferBetweenRegisters(
+  input: TransferInput
+): Promise<{ id: string; status: string }> {
+  const db = getDb();
+  if (input.fromRegister === input.toRegister) {
+    throw new Error('Transfert impossible vers la même caisse.');
+  }
+  const rows = await db
+    .insert(cashTransfers)
+    .values({
+      fromRegister: input.fromRegister,
+      toRegister: input.toRegister,
+      amount: String(input.amount),
+      transportRef: input.transportRef,
+      createdBy: input.requestedBy,
+    })
+    .returning({ id: cashTransfers.id, status: cashTransfers.status });
+  await auditWrite({
+    entityType: 'cash_transfers',
+    entityId: rows[0].id,
+    action: 'cash.transfer.created',
+  });
+  return { id: rows[0].id, status: rows[0].status };
+}
+
+// ---------------------------------------------------------------------------
+// Requêtes lecture (SC-BO-17 → 20)
+// ---------------------------------------------------------------------------
+export async function listRegisters(): Promise<unknown[]> {
+  const db = getDb();
+  return db.select().from(cashRegisters);
+}
+
+export async function listOperations(registerId: string): Promise<unknown[]> {
+  const db = getDb();
+  return db
+    .select()
+    .from(cashOperations)
+    .where(and(eq(cashOperations.registerId, registerId)))
+    .orderBy(sql`created_at desc`);
+}

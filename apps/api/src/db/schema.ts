@@ -13,8 +13,9 @@ import {
   primaryKey,
   smallint,
   text,
-  uniqueIndex,
   timestamp,
+  unique,
+  uniqueIndex,
   uuid,
   varchar,
   type AnyPgColumn,
@@ -323,4 +324,488 @@ export const notificationDeliveries = pgTable(
     cost: numeric('cost', { precision: 19, scale: 2 }).notNull().default('0'),
   },
   table => [index('idx_notification_deliveries_notif').on(table.notificationId)]
+);
+
+// --- Domaine 4 — Crédits & contrats (Sprint 5-6) ----------------------------
+export const applicationStatus = pgEnum('application_status', [
+  'brouillon',
+  'soumise',
+  'en_evaluation',
+  'en_comite',
+  'approuvee',
+  'refusee',
+  'complements',
+  'annulee',
+]);
+export const voteType = pgEnum('vote_type', ['pour', 'contre', 'abstention']);
+export const contractType = pgEnum('contract_type', ['credit', 'epargne', 'credit_epargne']);
+export const contractStatus = pgEnum('contract_status', [
+  'actif',
+  'solde',
+  'impaye',
+  'contentieux',
+  'radie',
+  'cloture',
+]);
+export const scheduleType = pgEnum('schedule_type', ['initial', 'reechelonne', 'moratoire']);
+export const installmentStatus = pgEnum('installment_status', [
+  'a_venir',
+  'payee',
+  'partielle',
+  'impayee',
+  'suspendue',
+]);
+export const repaymentChannel = pgEnum('repayment_channel', [
+  'guichet',
+  'mobile_money',
+  'carte',
+  'virement',
+  'hors_ligne',
+]);
+export const excessAllocation = pgEnum('excess_allocation', [
+  'echeances_suivantes',
+  'compte_attente',
+]);
+export const guaranteeType = pgEnum('guarantee_type', [
+  'caution',
+  'nantissement',
+  'hypotheque',
+  'epargne_garantie',
+]);
+export const guaranteeStatus = pgEnum('guarantee_status', [
+  'constituee',
+  'en_mise_en_demeure',
+  'evaluee',
+  'realisee',
+  'liberee',
+]);
+export const disbursementStatus = pgEnum('disbursement_status', [
+  'planifie',
+  'en_attente',
+  'execute',
+  'echec',
+  'annule',
+]);
+export const syncStatus = pgEnum('sync_status', ['en_attente', 'confirme']);
+
+export const loanApplications = pgTable(
+  'loan_applications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => clients.id),
+    productId: uuid('product_id').notNull().references(() => products.id),
+    amountRequested: numeric('amount_requested', { precision: 19, scale: 2 }).notNull(),
+    duration: smallint('duration').notNull(),
+    status: applicationStatus('status').notNull().default('brouillon'),
+    preQualification: jsonb('pre_qualification'),
+    consentVersion: varchar('consent_version', { length: 20 }),
+    consentAt: timestamp('consent_at', { withTimezone: true, mode: 'date' }),
+    submittedAt: timestamp('submitted_at', { withTimezone: true, mode: 'date' }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    createdBy: uuid('created_by').references(() => users.id),
+    updatedBy: uuid('updated_by').references(() => users.id),
+  },
+  table => [index('idx_loan_apps_client').on(table.clientId, table.status)]
+);
+
+export const committeeVotes = pgTable(
+  'committee_votes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    applicationId: uuid('application_id')
+      .notNull()
+      .references(() => loanApplications.id, { onDelete: 'cascade' }),
+    voterId: uuid('voter_id')
+      .notNull()
+      .references(() => users.id),
+    vote: voteType('vote').notNull(),
+    comment: text('comment'),
+    votedAt: timestamp('voted_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [unique('uq_committee_votes_app_voter').on(table.applicationId, table.voterId)]
+);
+
+export const applicationDecisions = pgTable(
+  'application_decisions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    applicationId: uuid('application_id')
+      .notNull()
+      .references(() => loanApplications.id, { onDelete: 'cascade' }),
+    decidedBy: uuid('decided_by')
+      .notNull()
+      .references(() => users.id),
+    approvedBy: uuid('approved_by').references(() => users.id),
+    otpVerifiedAt: timestamp('otp_verified_at', { withTimezone: true, mode: 'date' }),
+    decision: varchar('decision', { length: 20 }).notNull(),
+    decidedAt: timestamp('decided_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [index('idx_app_decisions_application').on(table.applicationId)]
+);
+
+export const productParameters = pgTable(
+  'product_parameters',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    key: varchar('key', { length: 60 }).notNull(),
+    value: jsonb('value').notNull(),
+  },
+  table => [unique('uq_product_parameters_key').on(table.productId, table.key)]
+);
+
+export const productFees = pgTable(
+  'product_fees',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    feeType: varchar('fee_type', { length: 40 }).notNull(),
+    mode: varchar('mode', { length: 20 }).notNull().default('forfait'),
+    value: numeric('value', { precision: 19, scale: 2 }).notNull(),
+    imputation: varchar('imputation', { length: 20 }).notNull().default('client'),
+  },
+  table => [unique('uq_product_fees_type').on(table.productId, table.feeType)]
+);
+
+export const contracts = pgTable(
+  'contracts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => clients.id),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.id),
+    structureId: uuid('structure_id')
+      .notNull()
+      .references(() => structures.id),
+    contractNo: varchar('contract_no', { length: 40 }).notNull(),
+    type: contractType('type').notNull(),
+    status: contractStatus('status').notNull().default('actif'),
+    amount: numeric('amount', { precision: 19, scale: 2 }),
+    currency: char('currency', { length: 3 }).notNull().default('XOF'),
+    interestRate: numeric('interest_rate', { precision: 7, scale: 4 }),
+    paramsSnapshot: jsonb('params_snapshot').notNull().default({}),
+    issuedAt: date('issued_at', { mode: 'date' }),
+    maturityDate: date('maturity_date', { mode: 'date' }),
+    approvedBy: uuid('approved_by').references(() => users.id),
+    otpVerifiedAt: timestamp('otp_verified_at', { withTimezone: true, mode: 'date' }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    createdBy: uuid('created_by').references(() => users.id),
+    updatedBy: uuid('updated_by').references(() => users.id),
+    deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
+  },
+  table => [unique('uq_contracts_tenant_no').on(table.tenantId, table.contractNo)]
+);
+
+export const loanSchedules = pgTable(
+  'loan_schedules',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    contractId: uuid('contract_id')
+      .notNull()
+      .references(() => contracts.id, { onDelete: 'cascade' }),
+    type: scheduleType('type').notNull().default('initial'),
+    generatedAt: timestamp('generated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    generatedBy: uuid('generated_by').references(() => users.id),
+  },
+  table => [index('idx_loan_schedules_contract').on(table.contractId)]
+);
+
+export const installments = pgTable(
+  'installments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    scheduleId: uuid('schedule_id')
+      .notNull()
+      .references(() => loanSchedules.id, { onDelete: 'cascade' }),
+    dueDate: date('due_date', { mode: 'date' }).notNull(),
+    principal: numeric('principal', { precision: 19, scale: 2 }).notNull().default('0'),
+    interest: numeric('interest', { precision: 19, scale: 2 }).notNull().default('0'),
+    fees: numeric('fees', { precision: 19, scale: 2 }).notNull().default('0'),
+    total: numeric('total', { precision: 19, scale: 2 }).notNull(),
+    status: installmentStatus('status').notNull().default('a_venir'),
+    paidAmount: numeric('paid_amount', { precision: 19, scale: 2 }).notNull().default('0'),
+    paidAt: timestamp('paid_at', { withTimezone: true, mode: 'date' }),
+    graceUntil: date('grace_until', { mode: 'date' }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [index('idx_installments_schedule').on(table.scheduleId)]
+);
+
+export const repayments = pgTable(
+  'repayments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    contractId: uuid('contract_id')
+      .notNull()
+      .references(() => contracts.id),
+    installmentId: uuid('installment_id').references(() => installments.id),
+    amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
+    currency: char('currency', { length: 3 }).notNull().default('XOF'),
+    channel: repaymentChannel('channel').notNull(),
+    excessAllocation: excessAllocation('excess_allocation').notNull().default('echeances_suivantes'),
+    lateInterest: numeric('late_interest', { precision: 19, scale: 2 }).notNull().default('0'),
+    receiptRef: varchar('receipt_ref', { length: 40 }),
+    clientUuid: uuid('client_uuid'),
+    syncStatus: syncStatus('sync_status').notNull().default('confirme'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    createdBy: uuid('created_by').references(() => users.id),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [index('idx_repayments_contract').on(table.contractId)]
+);
+
+export const guarantees = pgTable(
+  'guarantees',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    contractId: uuid('contract_id')
+      .notNull()
+      .references(() => contracts.id),
+    type: guaranteeType('type').notNull(),
+    description: varchar('description', { length: 255 }),
+    valuation: numeric('valuation', { precision: 19, scale: 2 }),
+    status: guaranteeStatus('status').notNull().default('constituee'),
+    realization: jsonb('realization'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [index('idx_guarantees_contract').on(table.contractId)]
+);
+
+export const loanEvaluations = pgTable(
+  'loan_evaluations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    applicationId: uuid('application_id')
+      .notNull()
+      .references(() => loanApplications.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull().default(1),
+    evaluatorId: uuid('evaluator_id').references(() => users.id),
+    monthlyIncome: numeric('monthly_income', { precision: 19, scale: 2 }).notNull().default('0'),
+    monthlyExpenses: numeric('monthly_expenses', { precision: 19, scale: 2 }).notNull().default('0'),
+    rnd: numeric('rnd', { precision: 19, scale: 2 }).notNull().default('0'),
+    debtRatio: numeric('debt_ratio', { precision: 7, scale: 4 }).notNull().default('0'),
+    capacity: numeric('capacity', { precision: 19, scale: 2 }).notNull().default('0'),
+    fiveC: jsonb('five_c').notNull().default({}),
+    recommendation: varchar('recommendation', { length: 20 }).notNull().default('reserve'),
+    justification: text('justification'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [unique('uq_loan_eval_application').on(table.applicationId, table.version)]
+);
+
+export const disbursements = pgTable(
+  'disbursements',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    contractId: uuid('contract_id')
+      .notNull()
+      .references(() => contracts.id),
+    applicationId: uuid('application_id').references(() => loanApplications.id),
+    registerId: uuid('register_id').references(() => cashRegisters.id),
+    channel: repaymentChannel('channel').notNull().default('guichet'),
+    grossAmount: numeric('gross_amount', { precision: 19, scale: 2 }).notNull(),
+    feesTotal: numeric('fees_total', { precision: 19, scale: 2 }).notNull().default('0'),
+    insurancePremium: numeric('insurance_premium', { precision: 19, scale: 2 }).notNull().default('0'),
+    savingsBlocked: numeric('savings_blocked', { precision: 19, scale: 2 }).notNull().default('0'),
+    netAmount: numeric('net_amount', { precision: 19, scale: 2 }).notNull().default('0'),
+    status: disbursementStatus('status').notNull().default('planifie'),
+    providerRef: varchar('provider_ref', { length: 120 }),
+    receiptNo: varchar('receipt_no', { length: 40 }),
+    otpVerifiedAt: timestamp('otp_verified_at', { withTimezone: true, mode: 'date' }),
+    syncStatus: syncStatus('sync_status').notNull().default('confirme'),
+    clientUuid: uuid('client_uuid'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    createdBy: uuid('created_by').references(() => users.id),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [
+    unique('uq_disbursements_contract_status').on(table.tenantId, table.contractId, table.status),
+    index('idx_disbursements_contract').on(table.contractId),
+  ]
+);
+
+// --- Domaine 5 — Caisse & trésorerie (Sprint 5-6) ----------------------------
+export const cashRegisterType = pgEnum('cash_register_type', [
+  'principale',
+  'agence',
+  'point_service',
+  'mobile',
+]);
+export const cashRegisterStatus = pgEnum('cash_register_status', ['fermee', 'ouverte']);
+export const cashOpType = pgEnum('cash_op_type', [
+  'encaissement',
+  'decaissement',
+  'depot_banque',
+  'retrait_banque',
+  'transfert',
+]);
+export const cashOpCategory = pgEnum('cash_op_category', [
+  'echeance',
+  'epargne',
+  'tontine',
+  'caution',
+  'frais',
+  'credit',
+  'autre',
+]);
+export const cashOpStatus = pgEnum('cash_op_status', [
+  'enregistree',
+  'en_attente_double_validation',
+  'validee',
+  'resaisie',
+  'annulee',
+]);
+export const transferStatus = pgEnum('transfer_status', [
+  'emis',
+  'en_transit',
+  'receptionne',
+  'cloture',
+]);
+export const closureStatus = pgEnum('closure_status', ['brouillon', 'soumise', 'validee']);
+
+export const savingsAccounts = pgTable(
+  'savings_accounts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => clients.id),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.id),
+    accountNo: varchar('account_no', { length: 40 }).notNull(),
+    balance: numeric('balance', { precision: 19, scale: 2 }).notNull().default('0'),
+    blockedAmount: numeric('blocked_amount', { precision: 19, scale: 2 }).notNull().default('0'),
+    interestRate: numeric('interest_rate', { precision: 7, scale: 4 }),
+    status: varchar('status', { length: 20 }).notNull().default('actif'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [unique('uq_savings_accounts_tenant_no').on(table.tenantId, table.accountNo)]
+);
+
+export const cashRegisters = pgTable(
+  'cash_registers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    structureId: uuid('structure_id')
+      .notNull()
+      .references(() => structures.id),
+    type: cashRegisterType('type').notNull(),
+    name: varchar('name', { length: 80 }).notNull(),
+    currencies: text('currencies').array().notNull().default(['XOF']),
+    fundFloor: numeric('fund_floor', { precision: 19, scale: 2 }).notNull().default('0'),
+    cashCap: numeric('cash_cap', { precision: 19, scale: 2 }).notNull().default('0'),
+    opCap: numeric('op_cap', { precision: 19, scale: 2 }).notNull().default('0'),
+    responsibleId: uuid('responsible_id').references(() => users.id),
+    status: cashRegisterStatus('status').notNull().default('fermee'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [index('idx_cash_registers_structure').on(table.structureId)]
+);
+
+export const cashOperations = pgTable(
+  'cash_operations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    registerId: uuid('register_id')
+      .notNull()
+      .references(() => cashRegisters.id),
+    operationDate: date('operation_date', { mode: 'date' }).notNull().defaultNow(),
+    type: cashOpType('type').notNull(),
+    category: cashOpCategory('category').notNull().default('autre'),
+    amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
+    currency: char('currency', { length: 3 }).notNull().default('XOF'),
+    exchangeRate: numeric('exchange_rate', { precision: 19, scale: 6 }).notNull().default('1'),
+    clientId: uuid('client_id').references(() => clients.id),
+    contractId: uuid('contract_id').references(() => contracts.id),
+    accountId: uuid('account_id').references(() => savingsAccounts.id),
+    counterpartUser: uuid('counterpart_user').references(() => users.id),
+    otpVerifiedAt: timestamp('otp_verified_at', { withTimezone: true, mode: 'date' }),
+    status: cashOpStatus('status').notNull().default('enregistree'),
+    receiptNo: varchar('receipt_no', { length: 40 }),
+    clientUuid: uuid('client_uuid'),
+    syncStatus: syncStatus('sync_status').notNull().default('confirme'),
+    resaisieFlag: boolean('resaisie_flag').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    createdBy: uuid('created_by').references(() => users.id),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [index('idx_cash_ops_register_date').on(table.registerId, table.operationDate)]
+);
+
+export const cashTransfers = pgTable(
+  'cash_transfers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    fromRegister: uuid('from_register')
+      .notNull()
+      .references(() => cashRegisters.id),
+    toRegister: uuid('to_register')
+      .notNull()
+      .references(() => cashRegisters.id),
+    amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
+    currency: char('currency', { length: 3 }).notNull().default('XOF'),
+    transportRef: varchar('transport_ref', { length: 80 }),
+    status: transferStatus('status').notNull().default('emis'),
+    receivedBy: uuid('received_by').references(() => users.id),
+    receivedAt: timestamp('received_at', { withTimezone: true, mode: 'date' }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    createdBy: uuid('created_by').references(() => users.id),
+  },
+  table => [index('idx_cash_transfers_from').on(table.fromRegister)]
+);
+
+export const cashClosures = pgTable(
+  'cash_closures',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    registerId: uuid('register_id')
+      .notNull()
+      .references(() => cashRegisters.id),
+    closureDate: date('closure_date', { mode: 'date' }).notNull().defaultNow(),
+    journalNo: integer('journal_no').notNull(),
+    theoreticalBalance: numeric('theoretical_balance', { precision: 19, scale: 2 }).notNull().default('0'),
+    countedBalance: numeric('counted_balance', { precision: 19, scale: 2 }).notNull().default('0'),
+    discrepancy: numeric('discrepancy', { precision: 19, scale: 2 }).notNull().default('0'),
+    status: closureStatus('status').notNull().default('brouillon'),
+    validatedBy: uuid('validated_by').references(() => users.id),
+    otpVerifiedAt: timestamp('otp_verified_at', { withTimezone: true, mode: 'date' }),
+    pvNo: varchar('pv_no', { length: 40 }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    createdBy: uuid('created_by').references(() => users.id),
+  },
+  table => [unique('uq_cash_closures_register_date').on(table.registerId, table.closureDate)]
 );
