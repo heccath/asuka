@@ -215,3 +215,33 @@ import {
 4. Champ `packageManager` dans `package.json` ;
 5. Variable `npm_config_user_agent` ;
 6. Défaut → npm.
+
+## 7. Recette multi-opérateurs (SP20-T2)
+
+> **✅ Sprint 20 livré** — [planning.md](planning.md) §4.4.
+
+`apps/api/src/scripts/recette-multi-operateurs.ts` — script de recette qui
+simule un **2ᵉ opérateur de bout en bout** sur la base locale puis facture les
+deux opérateurs :
+
+| Étape | Contenu                                                                                                                       |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Crée un super admin plateforme de recette (idempotent)                                                                        |
+| 2     | `createTenant` → tenant `RECIT2` (structure siège, 8 profils, produits MCI/EPN/TON, 10 étapes wizard)                         |
+| 3     | Wizard **10/10 fait** puis activation `essai → actif` (garde US-P-11 respectée)                                               |
+| 4     | Activité simulée sur le mois courant : caisse ouverte, 120 transactions, 60 SMS livrés                                        |
+| 5     | Facturation réelle : `generateInvoice` RECIT2 (abonnement + SMS + transactions) et DEMO (abonnement seul), règlement partiel → solde → `payee` |
+| 6     | Rapport : supervision (KPI), santé du tenant, factures et règlements                                                           |
+
+**Usage** (depuis `apps/api`) :
+
+```bash
+yarn recette:multi            # exécution complète
+# ou
+yarn recette:multi --cleanup  # supprime le tenant RECIT2 en fin de run
+```
+
+- **Rejouable** : le tenant `RECIT2` est purgé puis recréé à chaque run (code unique) ;
+- **Vérification des calculs** : facture RECIT2 = abonnement + `SMS × 25 F` +
+  `transactions × 15 F` (défauts socle, configurables via `tenants.config.billing`) ;
+- la facture du 1ᵉʳ opérateur (tenant `DEMO` existant) est émise en abonnement seul.

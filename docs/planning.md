@@ -161,6 +161,14 @@ avec les 2 développeurs mobile/desktop.
 | 18–19   | Portail & facturation   | Portail self-service (utilisateurs, branding, paramètres, produits, intégrations, feature flags), facturation (facture, consommation, paiement) | US-P-12 → 22     | SC-BO-45 → 49, SC-PF-07 |
 | 20      | Supervision & hardening | Console (supervision, support tracé), isolation complète, recette multi-opérateurs                                                              | US-P-25, US-P-26 | SC-PF-06, 08            |
 
+> **✅ SP20-T2 livré — recette multi-opérateurs** : `apps/api/src/scripts/recette-multi-operateurs.ts`
+> (`yarn recette:multi` depuis apps/api). Simule un **2ᵉ opérateur complet**
+> (createTenant → wizard 10/10 → activation), injecte de l'activité (caisse
+> ouverte, transactions, SMS livrés sur le mois courant) puis **facture les deux
+> opérateurs** (RECIT2 avec consommation, DEMO en abonnement seul) et règle la
+> facture (partiel → solde → payee). Rejouable : purge + recréation à chaque
+> run ; option `--cleanup` pour supprimer le tenant en fin de run.
+
 ### 4.5 Phase 4 — Mobile & desktop Flutter (parallèle, 12–16 semaines · ~100 pts)
 
 Démarrée dès la Phase 2 (les 2 développeurs Flutter ne bloquent pas le web) :
