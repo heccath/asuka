@@ -19,6 +19,20 @@
 import { Router } from 'express';
 
 import {
+  adjustProvision,
+  closePeriod,
+  closeYear,
+  computeDepreciation,
+  computeProvisions,
+  createFixedAsset,
+  disposeFixedAsset,
+  listFixedAssets,
+  listPeriods,
+  listProvisions,
+  reopenPeriod,
+  validateProvisions,
+} from '../accounting/closing.js';
+import {
   createBankAccount,
   createManualEntry,
   exportFec,
@@ -388,6 +402,263 @@ accountingRouter.post('/api/v1/accounting/bank-statements/:id/validate', async (
       return;
     }
     res.json({ status: await validateBankStatement(req.params.id, userId) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// =============================================================================
+// Sprint 12–13 — Clôtures, immobilisations, provisions (US-O-19/20/22/23)
+// =============================================================================
+
+// Périodes — comptabilite.lire (US-O-19/20, SC-BO-28).
+accountingRouter.get('/api/v1/accounting/periods', async (req, res, next) => {
+  try {
+    const userId = mustAuth(req);
+    if (!(await requirePermission(userId, 'comptabilite', 'lire'))) {
+      res.status(403).json({ error: 'forbidden', message: 'Permission comptabilite.lire requise.' });
+      return;
+    }
+    res.json({ periods: await listPeriods() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Clôture mensuelle — comptabilite.modifier (US-O-19).
+accountingRouter.post('/api/v1/accounting/periods/close', async (req, res, next) => {
+  try {
+    const userId = mustAuth(req);
+    if (!(await requirePermission(userId, 'comptabilite', 'modifier'))) {
+      res.status(403).json({ error: 'forbidden', message: 'Permission comptabilite.modifier requise.' });
+      return;
+    }
+    const body = (req.body ?? {}) as { year?: unknown; month?: unknown };
+    const year = Number(body.year);
+    const month = Number(body.month);
+    if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
+      res.status(400).json({ error: 'bad_request', message: 'year et month (1-12) requis.' });
+      return;
+    }
+    res.json({ period: await closePeriod(year, month, userId) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Réouverture contrôlée — comptabilite.modifier (US-O-19, motif obligatoire).
+accountingRouter.post('/api/v1/accounting/periods/:id/reopen', async (req, res, next) => {
+  try {
+    const userId = mustAuth(req);
+    if (!(await requirePermission(userId, 'comptabilite', 'modifier'))) {
+      res.status(403).json({ error: 'forbidden', message: 'Permission comptabilite.modifier requise.' });
+      return;
+    }
+    const body = (req.body ?? {}) as { reason?: unknown };
+    if (typeof body.reason !== 'string') {
+      res.status(400).json({ error: 'bad_request', message: 'reason (motif) est requis.' });
+      return;
+    }
+    res.json({ period: await reopenPeriod(req.params.id, body.reason, userId) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Clôture annuelle + à-nouveaux — comptabilite.modifier (US-O-20).
+accountingRouter.post('/api/v1/accounting/year/:year/close', async (req, res, next) => {
+  try {
+    const userId = mustAuth(req);
+    if (!(await requirePermission(userId, 'comptabilite', 'modifier'))) {
+      res.status(403).json({ error: 'forbidden', message: 'Permission comptabilite.modifier requise.' });
+      return;
+    }
+    const year = Number(req.params.year);
+    if (!Number.isInteger(year)) {
+      res.status(400).json({ error: 'bad_request', message: 'year requis.' });
+      return;
+    }
+    res.json({ status: await closeYear(year, userId) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Immobilisations — liste (US-O-22, SC-BO-30).
+accountingRouter.get('/api/v1/accounting/assets', async (req, res, next) => {
+  try {
+    const userId = mustAuth(req);
+    if (!(await requirePermission(userId, 'comptabilite', 'lire'))) {
+      res.status(403).json({ error: 'forbidden', message: 'Permission comptabilite.lire requise.' });
+      return;
+    }
+    res.json({ assets: await listFixedAssets() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Création d'immobilisation — comptabilite.creer (US-O-22).
+accountingRouter.post('/api/v1/accounting/assets', async (req, res, next) => {
+  try {
+    const userId = mustAuth(req);
+    if (!(await requirePermission(userId, 'comptabilite', 'creer'))) {
+      res.status(403).json({ error: 'forbidden', message: 'Permission comptabilite.creer requise.' });
+      return;
+    }
+    const body = (req.body ?? {}) as {
+      name?: unknown;
+      acquisitionValue?: unknown;
+      acquisitionDate?: unknown;
+      depreciationMode?: unknown;
+      usefulLifeMonths?: unknown;
+      chartAccountCode?: unknown;
+      depreciationAccountCode?: unknown;
+    };
+    if (typeof body.name !== 'string' || typeof body.acquisitionValue !== 'number' || typeof body.usefulLifeMonths !== 'number') {
+      res.status(400).json({
+        error: 'bad_request',
+        message: 'name, acquisitionValue et usefulLifeMonths (mois) requis.',
+      });
+      return;
+    }
+    res.json({
+      asset: await createFixedAsset({
+        name: body.name,
+        acquisitionValue: body.acquisitionValue,
+        acquisitionDate: typeof body.acquisitionDate === 'string' ? body.acquisitionDate : undefined,
+        depreciationMode: body.depreciationMode === 'degressif' ? 'degressif' : 'lineaire',
+        usefulLifeMonths: body.usefulLifeMonths,
+        chartAccountCode: typeof body.chartAccountCode === 'string' ? body.chartAccountCode : undefined,
+        depreciationAccountCode:
+          typeof body.depreciationAccountCode === 'string' ? body.depreciationAccountCode : undefined,
+      }),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Amortissement du mois — comptabilite.modifier (US-O-22).
+accountingRouter.post('/api/v1/accounting/assets/depreciate', async (req, res, next) => {
+  try {
+    const userId = mustAuth(req);
+    if (!(await requirePermission(userId, 'comptabilite', 'modifier'))) {
+      res.status(403).json({ error: 'forbidden', message: 'Permission comptabilite.modifier requise.' });
+      return;
+    }
+    const body = (req.body ?? {}) as { period?: unknown };
+    if (typeof body.period !== 'string') {
+      res.status(400).json({ error: 'bad_request', message: 'period (AAAA-MM-01) requis.' });
+      return;
+    }
+    res.json({ result: await computeDepreciation(body.period, userId) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Cession d'immobilisation — comptabilite.modifier (US-O-22).
+accountingRouter.post('/api/v1/accounting/assets/:id/dispose', async (req, res, next) => {
+  try {
+    const userId = mustAuth(req);
+    if (!(await requirePermission(userId, 'comptabilite', 'modifier'))) {
+      res.status(403).json({ error: 'forbidden', message: 'Permission comptabilite.modifier requise.' });
+      return;
+    }
+    const body = (req.body ?? {}) as {
+      disposalDate?: unknown;
+      disposalValue?: unknown;
+      soldTo?: unknown;
+    };
+    if (typeof body.disposalDate !== 'string' || typeof body.disposalValue !== 'number') {
+      res.status(400).json({ error: 'bad_request', message: 'disposalDate et disposalValue requis.' });
+      return;
+    }
+    res.json({
+      asset: await disposeFixedAsset(
+        req.params.id,
+        {
+          disposalDate: body.disposalDate,
+          disposalValue: body.disposalValue,
+          soldTo: typeof body.soldTo === 'string' ? body.soldTo : undefined,
+        },
+        userId
+      ),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Provisions — liste (US-O-23, SC-BO-31).
+accountingRouter.get('/api/v1/accounting/provisions', async (req, res, next) => {
+  try {
+    const userId = mustAuth(req);
+    if (!(await requirePermission(userId, 'comptabilite', 'lire'))) {
+      res.status(403).json({ error: 'forbidden', message: 'Permission comptabilite.lire requise.' });
+      return;
+    }
+    const q = req.query as Record<string, string | undefined>;
+    res.json({ provisions: await listProvisions(str(q.period)) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Calcul des provisions du mois — comptabilite.modifier (US-O-23).
+accountingRouter.post('/api/v1/accounting/provisions/compute', async (req, res, next) => {
+  try {
+    const userId = mustAuth(req);
+    if (!(await requirePermission(userId, 'comptabilite', 'modifier'))) {
+      res.status(403).json({ error: 'forbidden', message: 'Permission comptabilite.modifier requise.' });
+      return;
+    }
+    const body = (req.body ?? {}) as { period?: unknown };
+    if (typeof body.period !== 'string') {
+      res.status(400).json({ error: 'bad_request', message: 'period (AAAA-MM-01) requis.' });
+      return;
+    }
+    res.json({ result: await computeProvisions(body.period, userId) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Validation des provisions — comptabilite.modifier (US-O-23, dotation/reprise).
+// Validées pour TOUTE la période (period dans le corps) — pas d'id de ligne.
+accountingRouter.post('/api/v1/accounting/provisions/validate', async (req, res, next) => {
+  try {
+    const userId = mustAuth(req);
+    if (!(await requirePermission(userId, 'comptabilite', 'modifier'))) {
+      res.status(403).json({ error: 'forbidden', message: 'Permission comptabilite.modifier requise.' });
+      return;
+    }
+    const body = (req.body ?? {}) as { period?: unknown };
+    if (typeof body.period !== 'string') {
+      res.status(400).json({ error: 'bad_request', message: 'period (AAAA-MM-01) requis.' });
+      return;
+    }
+    res.json({ result: await validateProvisions(body.period, userId) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Ajustement justifié d'une provision — comptabilite.modifier (US-O-23).
+accountingRouter.post('/api/v1/accounting/provisions/:id/adjust', async (req, res, next) => {
+  try {
+    const userId = mustAuth(req);
+    if (!(await requirePermission(userId, 'comptabilite', 'modifier'))) {
+      res.status(403).json({ error: 'forbidden', message: 'Permission comptabilite.modifier requise.' });
+      return;
+    }
+    const body = (req.body ?? {}) as { rate?: unknown; justification?: unknown };
+    if (typeof body.rate !== 'number' || typeof body.justification !== 'string') {
+      res.status(400).json({ error: 'bad_request', message: 'rate et justification requis.' });
+      return;
+    }
+    res.json({ provision: await adjustProvision(req.params.id, body.rate, body.justification, userId) });
   } catch (err) {
     next(err);
   }

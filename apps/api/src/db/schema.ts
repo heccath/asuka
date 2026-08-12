@@ -1021,6 +1021,15 @@ export const accountClassType = pgEnum('account_class_type', [
 ]);
 export const journalStatus = pgEnum('journal_status', ['brouillon', 'validee', 'contre_passee']);
 export const periodStatus = pgEnum('period_status', ['ouverte', 'cloturee', 'rouverte', 'verrouillee']);
+export const depreciationMode = pgEnum('depreciation_mode', ['lineaire', 'degressif']);
+export const assetStatus = pgEnum('asset_status', ['en_service', 'cede', 'sorti']);
+export const provisionCategory = pgEnum('provision_category', [
+  'saine',
+  'sous_surveillance',
+  'douteuse',
+  'compromise',
+]);
+export const provisionStatus = pgEnum('provision_status', ['calculee', 'validee', 'ajustee']);
 export const bankStatementStatus = pgEnum('bank_statement_status', [
   'importe',
   'en_rapprochement',
@@ -1191,4 +1200,74 @@ export const reconciliationItems = pgTable(
     matchedAt: timestamp('matched_at', { withTimezone: true, mode: 'date' }),
   },
   table => [unique('uq_reconciliation_items_line').on(table.statementLineId)]
+);
+
+// --- Domaine 10bis — Immobilisations & provisions (Sprint 12-13, migration 0012) --
+export const fixedAssets = pgTable(
+  'fixed_assets',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    name: varchar('name', { length: 120 }).notNull(),
+    acquisitionValue: numeric('acquisition_value', { precision: 19, scale: 2 }).notNull(),
+    acquisitionDate: date('acquisition_date', { mode: 'string' }),
+    depreciationMode: depreciationMode('depreciation_mode').notNull().default('lineaire'),
+    usefulLife: smallint('useful_life').notNull(),
+    netBookValue: numeric('net_book_value', { precision: 19, scale: 2 }).notNull(),
+    chartAccountId: uuid('chart_account_id').references(() => chartAccounts.id),
+    depreciationAccountId: uuid('depreciation_account_id').references(() => chartAccounts.id),
+    status: assetStatus('status').notNull().default('en_service'),
+    disposalDate: date('disposal_date', { mode: 'string' }),
+    disposalValue: numeric('disposal_value', { precision: 19, scale: 2 }),
+    soldTo: varchar('sold_to', { length: 120 }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [index('idx_fixed_assets_tenant').on(table.tenantId)]
+);
+
+export const assetDepreciations = pgTable(
+  'asset_depreciations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    assetId: uuid('asset_id')
+      .notNull()
+      .references(() => fixedAssets.id, { onDelete: 'cascade' }),
+    period: date('period', { mode: 'string' }).notNull(),
+    amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
+    cumulative: numeric('cumulative', { precision: 19, scale: 2 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [
+    unique('uq_asset_depreciations_period').on(table.assetId, table.period),
+    index('idx_asset_depreciations_tenant').on(table.tenantId, table.period),
+  ]
+);
+
+export const provisions = pgTable(
+  'provisions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    period: date('period', { mode: 'string' }).notNull(),
+    category: provisionCategory('category').notNull(),
+    rate: numeric('rate', { precision: 7, scale: 4 }).notNull(),
+    baseAmount: numeric('base_amount', { precision: 19, scale: 2 }).notNull().default('0'),
+    provisionAmount: numeric('provision_amount', { precision: 19, scale: 2 }).notNull().default('0'),
+    status: provisionStatus('status').notNull().default('calculee'),
+    justification: text('justification'),
+    validatedBy: uuid('validated_by').references(() => users.id),
+    adjustedBy: uuid('adjusted_by').references(() => users.id),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [
+    unique('uq_provisions_period_cat').on(table.tenantId, table.period, table.category),
+    index('idx_provisions_period').on(table.tenantId, table.period),
+  ]
 );

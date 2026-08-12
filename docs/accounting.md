@@ -8,11 +8,20 @@
 > `/api/v1/accounting/*`, écran `/bo/comptabilite`, migration 0011 + seed 0006
 > (plan comptable provisionné pour tous les tenants).
 >
-> **Socle vs cible** : le détail du postage couvre les opérations du MVP
-> (remboursement, épargne, décaissement, transferts, banque) ; la **clôture
-> mensuelle/annuelle** (US-O-19/20), les **provisions** (US-O-23) et les
-> **immobilisations** (US-O-22) restent à livrer (Sprints 12-13) ; les comptes
-> par défaut par produit (analytique §8.2) seront paramétrés à cette étape.
+> **✅ Sprint 12–13 livré** (US-O-19/20/22/23 — [backlog.md](backlog.md) SP12-13) :
+> clôture mensuelle souple + réouverture contrôlée, clôture annuelle avec
+> à-nouveaux (journal `a_nouveaux`, exercice verrouillé), immobilisations avec
+> amortissement automatique (linéaire / dégressif UEMOA) et cessions, provisions
+> mensuelles (1 % sain + catégories de risque) avec dotation/reprise
+> comptabilisée et ajustements justifiés. Implémentation :
+> `apps/api/src/accounting/closing.ts`, routes `/api/v1/accounting/periods`,
+> `/assets`, `/provisions`, migration 0012, onglets Clôtures / Immobilisations /
+> Provisions de l'écran `/bo/comptabilite`.
+>
+> **Socle vs cible** : les comptes par défaut par produit (analytique §8.2)
+> seront paramétrés avec le plan comptable analytique ; le rapprochement
+> automatique des relevés mobile money / banque en temps réel reste à brancher
+> avec les intégrations de paiement (US-C-31).
 
 ## 1. Vue d'ensemble
 

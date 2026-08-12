@@ -583,18 +583,37 @@ tenants ──┬── structures ──────┬── cash_registers �
 
 ### 9.4 `fixed_assets` (immobilisations)
 
-| Colonne             | Type          | Notes                                               |
-| ------------------- | ------------- | --------------------------------------------------- |
-| `id`                | UUID          | PK                                                  |
-| `tenant_id`         | UUID          | FK → `tenants`                                      |
-| `name`              | VARCHAR(120)  |                                                     |
-| `acquisition_value` | NUMERIC(19,2) |                                                     |
-| `depreciation_mode` | ENUM          | `linéaire` / `dégressif`                            |
-| `useful_life`       | SMALLINT      | Durée (mois)                                        |
-| `net_book_value`    | NUMERIC(19,2) | Valeur nette comptable                              |
-| `status`            | ENUM          | `en_service` / `cédé` / `sorti` (cession — US-O-22) |
+| Colonne                   | Type          | Notes                                                                                 |
+| ------------------------- | ------------- | ------------------------------------------------------------------------------------- |
+| `id`                      | UUID          | PK                                                                                    |
+| `tenant_id`               | UUID          | FK → `tenants`                                                                        |
+| `name`                    | VARCHAR(120)  |                                                                                       |
+| `acquisition_value`       | NUMERIC(19,2) |                                                                                       |
+| `acquisition_date`        | DATE          | Migration 0012 (US-O-22)                                                              |
+| `depreciation_mode`       | ENUM          | `linéaire` / `dégressif` (UEMOA : ×1,5 ≤ 4 ans · ×2 5-6 ans · ×2,5 > 6 ans)          |
+| `useful_life`             | SMALLINT      | Durée (mois)                                                                          |
+| `net_book_value`          | NUMERIC(19,2) | Valeur nette comptable (mise à jour à chaque dotation)                                |
+| `chart_account_id`        | UUID          | FK → `chart_accounts` — compte 2xxx (migration 0012)                                  |
+| `depreciation_account_id` | UUID          | FK → `chart_accounts` — compte 281/283 (migration 0012)                               |
+| `status`                  | ENUM          | `en_service` / `cede` / `sorti`                                                       |
+| `disposal_date`           | DATE          | Cession (migration 0012)                                                              |
+| `disposal_value`          | NUMERIC(19,2) | Produit de cession                                                                    |
+| `sold_to`                 | VARCHAR(120)  | Acquéreur                                                                            |
 
-> **Stories** : US-O-22 (amortissement automatique).
+> **Stories** : US-O-22 (amortissement automatique). Journal mensuel :
+> `asset_depreciations` (idempotent par `(asset_id, period)` — migration 0012),
+> dotation postée D 681 | C 281/283, cession D 281/283 + D 471 ± résultat | C 2xxx.
+
+### 9.4 bis `asset_depreciations` (journal des amortissements — migration 0012)
+
+| Colonne      | Type          | Notes                                        |
+| ------------ | ------------- | -------------------------------------------- |
+| `id`         | UUID          | PK                                           |
+| `tenant_id`  | UUID          | FK → `tenants` (RLS tenant)                  |
+| `asset_id`   | UUID          | FK → `fixed_assets` (CASCADE)                |
+| `period`     | DATE          | 1er du mois doté — UNIQUE `(asset_id, period)` |
+| `amount`     | NUMERIC(19,2) | Dotation du mois                              |
+| `cumulative` | NUMERIC(19,2) | Cumul des amortissements                     |
 
 ### 9.5 `provisions` (dépréciation des créances)
 
@@ -607,10 +626,14 @@ tenants ──┬── structures ──────┬── cash_registers �
 | `rate`             | NUMERIC(7,4)  | Taux appliqué (1 % sain + catégories — [collections.md](collections.md) §5) |
 | `base_amount`      | NUMERIC(19,2) | Capital restant dû de la catégorie                                          |
 | `provision_amount` | NUMERIC(19,2) | Montant de la dotation                                                      |
-| `status`           | ENUM          | `calculée` / `validée` / `ajustée` — ajustement justifié (US-O-23)          |
+| `status`           | ENUM          | `calculee` / `validee` / `ajustee` — ajustement justifié (US-O-23)          |
+| `justification`    | TEXT          | Migration 0012 — obligatoire pour ajuster                                   |
 | `validated_by`     | UUID          | FK → `users`                                                                |
+| `adjusted_by`      | UUID          | FK → `users` (migration 0012)                                               |
 
 > **Stories** : US-O-23, [accounting.md](accounting.md) §5 (annexe créances).
+> Dotation/reprise comptabilisée à la validation : D 691 | C 491 (dotation),
+> D 491 | C 791 (reprise) — migration 0012.
 
 ---
 

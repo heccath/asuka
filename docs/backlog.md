@@ -161,10 +161,10 @@ sprint 3.
 
 | ID      | Tâche                                                     | Référence                           | Critère de fin (DoD)                                    |
 | ------- | --------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------- |
-| SP12-T1 | Clôture mensuelle souple + réouverture contrôlée          | [accounting.md](accounting.md) §8.5 | US-O-19 ; SC-BO-28 ; réouverture tracée (qui, pourquoi) |
-| SP12-T2 | Clôture annuelle verrouillante + à-nouveaux               | [accounting.md](accounting.md) §8.5 | US-O-20 ; à-nouveaux générés                            |
-| SP13-T1 | Immobilisations : amortissement automatique               | [accounting.md](accounting.md) §7   | US-O-22 ; SC-BO-30 ; plan d'amortissement testé         |
-| SP13-T2 | Provisions : 1 % sain + catégories, ajustements justifiés | [collections.md](collections.md) §5 | US-O-23 ; SC-BO-31 ; annexe créances conforme           |
+| SP12-T1 | Clôture mensuelle souple + réouverture contrôlée          | [accounting.md](accounting.md) §8.5 | US-O-19 ; SC-BO-28 ; réouverture tracée (qui, pourquoi) — ✅ (migration 0012, service `closing.ts` : `closePeriod` refus sans provisions validées, `reopenPeriod` motif obligatoire + traçage, re-clôture) |
+| SP12-T2 | Clôture annuelle verrouillante + à-nouveaux               | [accounting.md](accounting.md) §8.5 | US-O-20 ; à-nouveaux générés — ✅ (`closeYear` : 12 mois exigés, pièce `a_nouveaux` idempotente avec détermination du résultat → 108/107, période annuelle `verrouillee`, exercice suivant ouvert) |
+| SP13-T1 | Immobilisations : amortissement automatique               | [accounting.md](accounting.md) §7   | US-O-22 ; SC-BO-30 ; plan d'amortissement testé — ✅ (registre `fixed_assets` enrichi, `asset_depreciations` par mois idempotent, linéaire/dégressif UEMOA, dotation D 681 \| C 281/283, cessions avec résultat — tests 8/8) |
+| SP13-T2 | Provisions : 1 % sain + catégories, ajustements justifiés | [collections.md](collections.md) §5 | US-O-23 ; SC-BO-31 ; annexe créances conforme — ✅ (calcul mensuel par ancienneté, forfait sain 1 %, validation avec dotation/reprise comptabilisée D 691 \| C 491 / D 491 \| C 791, ajustement justifié obligatoire) |
 
 ### Sprint 14–15 — Recouvrement, fin de cycle & reporting (US-C-37 → 45, US-O-26 → 32, 37 → 40)
 

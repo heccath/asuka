@@ -73,7 +73,7 @@ export interface PostEntryInput {
 const accountIdCache = new Map<string, string>();
 
 /** Résout l'id du compte par code SYSCOHADA dans le plan du tenant courant. */
-async function resolveAccountId(code: string): Promise<string> {
+export async function resolveAccountId(code: string): Promise<string> {
   const tenantId = await currentTenantId();
   const key = `${tenantId}|${code}`;
   const cached = accountIdCache.get(key);
@@ -93,7 +93,7 @@ async function resolveAccountId(code: string): Promise<string> {
   return rows[0].id;
 }
 
-async function currentTenantId(): Promise<string> {
+export async function currentTenantId(): Promise<string> {
   const db = getDb();
   const rows = await db
     .execute<{ id: string }>(sql`SELECT app_current_tenant()::text AS id`)

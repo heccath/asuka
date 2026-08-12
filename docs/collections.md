@@ -82,6 +82,12 @@ client par défaut, décision actée — voir §9).
 
 ## 5. Provisions pour créances douteuses
 
+> **✅ Sprint 13 livré** (US-O-23 — [backlog.md](backlog.md) SP13-T2) : calcul mensuel
+> automatique par catégorie (`computeProvisions`), validation avec dotation/reprise
+> comptabilisée (D 691 | C 491 / D 491 | C 791), ajustement justifié obligatoire
+> (`adjustProvision`). Implémentation : `apps/api/src/accounting/closing.ts`,
+> routes `/api/v1/accounting/provisions`, migration 0012.
+
 Chaque fin de mois, le système calcule la **provision** sur les créances en impayé selon des
 taux par catégorie de risque (paramétrables, exemples indicatifs de pratiques courantes) :
 

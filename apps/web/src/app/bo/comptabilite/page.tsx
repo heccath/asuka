@@ -191,6 +191,110 @@ const reconColumns: Column<ReconRow>[] = [
 ];
 
 // ---------------------------------------------------------------------------
+// Clôtures (SC-BO-28 — US-O-19/20)
+// ---------------------------------------------------------------------------
+interface PeriodRow {
+  year: number;
+  month: string;
+  status: string;
+  detail: string;
+}
+
+const DEMO_PERIODS: PeriodRow[] = [
+  { year: 2026, month: 'Août', status: 'ouverte', detail: 'Période courante' },
+  { year: 2026, month: 'Juillet', status: 'cloturee', detail: 'Clôturée le 31/07' },
+  { year: 2026, month: 'Juin', status: 'cloturee', detail: 'Clôturée le 30/06' },
+  { year: 2025, month: 'Annuel', status: 'verrouillee', detail: 'Exercice 2025 — à-nouveaux générés' },
+];
+
+const periodColumns: Column<PeriodRow>[] = [
+  { key: 'year', header: 'Exercice', render: row => row.year },
+  { key: 'month', header: 'Période', render: row => row.month },
+  {
+    key: 'status',
+    header: 'Statut',
+    render: row =>
+      row.status === 'cloturee' ? (
+        <Badge tone="success">Clôturée</Badge>
+      ) : row.status === 'verrouillee' ? (
+        <Badge tone="danger">Verrouillée</Badge>
+      ) : (
+        <Badge tone="warning">Ouverte</Badge>
+      ),
+  },
+  { key: 'detail', header: 'Détail', render: row => row.detail },
+];
+
+// ---------------------------------------------------------------------------
+// Immobilisations (SC-BO-30 — US-O-22)
+// ---------------------------------------------------------------------------
+interface AssetRow {
+  name: string;
+  value: number;
+  mode: string;
+  usefulLife: string;
+  vnc: number;
+  status: string;
+}
+
+const DEMO_ASSETS: AssetRow[] = [
+  { name: 'Camion livraison', value: 12_000_000, mode: 'Linéaire', usefulLife: '60 mois', vnc: 10_200_000, status: 'en_service' },
+  { name: 'Ordinateurs agence', value: 2_400_000, mode: 'Linéaire', usefulLife: '36 mois', vnc: 1_600_000, status: 'en_service' },
+  { name: 'Moto agent mobile', value: 1_800_000, mode: 'Dégressif', usefulLife: '48 mois', vnc: 1_050_000, status: 'en_service' },
+  { name: 'Scanner KYC', value: 350_000, mode: 'Linéaire', usefulLife: '24 mois', vnc: 0, status: 'cede' },
+];
+
+const assetColumns: Column<AssetRow>[] = [
+  { key: 'name', header: 'Immobilisation', render: row => row.name },
+  { key: 'value', header: 'Valeur brute', render: row => row.value.toLocaleString('fr-FR') + ' FCFA' },
+  { key: 'mode', header: 'Mode', render: row => row.mode },
+  { key: 'usefulLife', header: 'Durée', render: row => row.usefulLife },
+  { key: 'vnc', header: 'VNC', render: row => row.vnc.toLocaleString('fr-FR') + ' FCFA' },
+  {
+    key: 'status',
+    header: 'Statut',
+    render: row => (row.status === 'cede' ? <Badge tone="danger">Cédé</Badge> : <Badge tone="success">En service</Badge>),
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Provisions (SC-BO-31 — US-O-23)
+// ---------------------------------------------------------------------------
+interface ProvisionRow {
+  category: string;
+  base: number;
+  rate: string;
+  amount: number;
+  status: string;
+}
+
+const DEMO_PROVISIONS: ProvisionRow[] = [
+  { category: 'Saine (1 % forfaitaire)', base: 48_000_000, rate: '1 %', amount: 480_000, status: 'validee' },
+  { category: 'Sous surveillance (J+1 → 30)', base: 3_200_000, rate: '10 %', amount: 320_000, status: 'validee' },
+  { category: 'Douteuse (J+30 → 90)', base: 1_100_000, rate: '50 %', amount: 550_000, status: 'ajustee' },
+  { category: 'Compromise (J+90 et +)', base: 420_000, rate: '100 %', amount: 420_000, status: 'calculee' },
+];
+
+const provisionColumns: Column<ProvisionRow>[] = [
+  { key: 'category', header: 'Catégorie', render: row => row.category },
+  { key: 'base', header: 'Capital restant dû', render: row => row.base.toLocaleString('fr-FR') + ' FCFA' },
+  { key: 'rate', header: 'Taux', render: row => row.rate },
+  { key: 'amount', header: 'Provision', render: row => row.amount.toLocaleString('fr-FR') + ' FCFA' },
+  {
+    key: 'status',
+    header: 'Statut',
+    render: row =>
+      row.status === 'validee' ? (
+        <Badge tone="success">Validée</Badge>
+      ) : row.status === 'ajustee' ? (
+        <Badge tone="warning">Ajustée</Badge>
+      ) : (
+        <Badge tone="danger">À valider</Badge>
+      ),
+  },
+];
+
+// ---------------------------------------------------------------------------
 // États financiers (SC-BO-29 — US-O-21)
 // ---------------------------------------------------------------------------
 export default function ComptabilitePage() {
@@ -199,7 +303,8 @@ export default function ComptabilitePage() {
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">Comptabilité</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Écritures automatiques, journaux, balance et rapprochement bancaire (US-O-14 → 18, 21).
+          Écritures automatiques, journaux, balance, rapprochement, clôtures, immobilisations et
+          provisions (US-O-14 → 23).
         </p>
       </div>
 
@@ -307,6 +412,91 @@ export default function ComptabilitePage() {
                     </button>
                   </div>
                   <DataTable columns={reconColumns} data={DEMO_RECON} rowKey={r => r.date + r.label} />
+                </div>
+              ),
+            },
+            {
+              id: 'clotures',
+              label: 'Clôtures',
+              content: (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                    <StatCard label="Mois clôturés (2026)" value="7 / 12" />
+                    <StatCard label="Dernière clôture" value="31/07/2026" tone="success" />
+                    <StatCard label="Exercice verrouillé" value="2025" tone="danger" />
+                    <StatCard label="Réouvertures" value="0" />
+                  </div>
+                  <div className="flex items-center justify-between rounded-lg border border-slate-200 px-4 py-3">
+                    <div>
+                      <p className="text-sm font-medium text-slate-800">Clôture du mois d&apos;août 2026</p>
+                      <p className="text-sm text-slate-500">
+                        Préalables : provisions du mois validées · contrôles des comptes de transit
+                      </p>
+                    </div>
+                    <button className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700">
+                      Clôturer août
+                    </button>
+                  </div>
+                  <DataTable columns={periodColumns} data={DEMO_PERIODS} rowKey={r => r.year + r.month} />
+                  <div className="rounded-lg bg-amber-50 px-4 py-3">
+                    <p className="text-sm text-amber-800">
+                      ℹ️ Régime souple (US-O-19) : toute réouverture exige un motif (traçabilité) et
+                      une re-clôture. La clôture annuelle est irréversible (à-nouveaux générés).
+                    </p>
+                  </div>
+                </div>
+              ),
+            },
+            {
+              id: 'immobilisations',
+              label: 'Immobilisations',
+              content: (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between rounded-lg border border-slate-200 px-4 py-3">
+                    <div>
+                      <p className="text-sm font-medium text-slate-800">Amortissement mensuel automatique</p>
+                      <p className="text-sm text-slate-500">
+                        Linéaire ou dégressif UEMOA (×1,5 ≤ 4 ans · ×2 5-6 ans · ×2,5 &gt; 6 ans) —
+                        dotation D 681 | C 281/283 (US-O-22)
+                      </p>
+                    </div>
+                    <button className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50">
+                      + Nouvelle immobilisation
+                    </button>
+                  </div>
+                  <DataTable columns={assetColumns} data={DEMO_ASSETS} rowKey={r => r.name} />
+                </div>
+              ),
+            },
+            {
+              id: 'provisions',
+              label: 'Provisions',
+              content: (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                    <StatCard label="Provision totale (août)" value="1 770 000 FCFA" />
+                    <StatCard label="Portefeuille sain 1 %" value="480 000 FCFA" tone="success" />
+                    <StatCard label="Créances compromises" value="420 000 FCFA" tone="danger" />
+                    <StatCard label="Dotation du mois" value="+ 215 000 FCFA" tone="warning" />
+                  </div>
+                  <div className="flex items-center justify-between rounded-lg border border-slate-200 px-4 py-3">
+                    <div>
+                      <p className="text-sm font-medium text-slate-800">Calcul du mois — août 2026</p>
+                      <p className="text-sm text-slate-500">
+                        Classement par ancienneté (capital restant dû) · taux ajustables avec
+                        justification (US-O-23)
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      <button className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50">
+                        Calculer
+                      </button>
+                      <button className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700">
+                        Valider (dotation comptabilisée)
+                      </button>
+                    </div>
+                  </div>
+                  <DataTable columns={provisionColumns} data={DEMO_PROVISIONS} rowKey={r => r.category} />
                 </div>
               ),
             },
