@@ -1,5 +1,13 @@
 # Multi-tenant & Onboarding des opérateurs
 
+> **✅ Sprint 16 livré** (US-P-01 → 06 — [backlog.md](backlog.md) SP16) :
+> création de tenant guidée (wizard 10 étapes sauvegardable), profils
+> pré-configurés clonés par tenant, produits standards (MCI/EPN/TON), admin
+> opérateur provisionné. Implémentation : migration 0014 (fonctions SQL
+> `SECURITY DEFINER` `app_platform_*` — le super admin plateforme n'a pas de
+> tenant, la RLS FORCE le bloquerait), service `apps/api/src/platform/`,
+> routes `/api/v1/platform/*` (gate niveau plateforme), console `/pf`.
+
 ## 1. Vue d'ensemble
 
 La plateforme héberge **plusieurs opérateurs (IMF)** : décision actée **2 à 10 opérateurs,
@@ -59,6 +67,14 @@ Demande (formulaire : pays, langue, devise, taille prévue)
     [Intégrations](integrations.md) §6).
 
 Chaque étape est **sauvegardable et reprenable** (le wizard n'est pas bloquant).
+
+> **✅ Implémentation (SP16)** : les 10 étapes sont persistées dans
+> `tenant_wizard_steps` (migration 0014, RLS tenant) avec les états
+> `a_faire / en_cours / fait` + données JSONB par étape. La progression est
+> lisible/écrite via `/api/v1/platform/tenants/:id/wizard` (super admin
+> plateforme ou opérateur avec `parametrage.configurer` — self-service).
+> À la création, le tenant démarre avec le siège, les 8 profils clonés et les
+> produits MCI/EPN/TON déjà provisionnés (étapes 3 → 6 pré-remplies).
 
 ## 4. Branding & versions par opérateur
 

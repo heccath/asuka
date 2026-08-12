@@ -17,6 +17,7 @@ import { kycRouter } from './routes/kyc.js';
 import { litigationRouter } from './routes/litigation.js';
 import { meRouter } from './routes/me.js';
 import { notificationsRouter } from './routes/notifications.js';
+import { platformRouter } from './routes/platform.js';
 import { repaymentsRouter } from './routes/repayments.js';
 import { reportingRouter } from './routes/reporting.js';
 
@@ -80,6 +81,9 @@ app.use(litigationRouter);
 
 // Reporting (Sprint 14–15)
 app.use(reportingRouter);
+
+// Console plateforme — onboarding opérateur (Sprint 16)
+app.use(platformRouter);
 
 // Comptabilité (Sprint 10–11)
 app.use(accountingRouter);

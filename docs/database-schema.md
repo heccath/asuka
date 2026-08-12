@@ -783,6 +783,41 @@ Index : `(tenant_id, created_at DESC)` et `(structure_id, created_at DESC)`.
 
 ---
 
+## 11.6 Domaine 9 — Plateforme & onboarding (`tenant_wizard_steps`, fonctions `app_platform_*`)
+
+> **✅ Sprint 16** (US-P-01 → 06, migration 0014) :
+
+`tenant_wizard_steps` (progression du wizard 10 étapes, sauvegardable) :
+
+| Colonne        | Type        | Notes                                                    |
+| -------------- | ----------- | -------------------------------------------------------- |
+| id             | uuid PK     |                                                          |
+| tenant_id      | uuid FK     | tenants(id), ON DELETE CASCADE, RLS tenant              |
+| step_key       | varchar(40) | une des 10 étapes (multi-tenant.md §3.2)                 |
+| status         | varchar(12) | a_faire / en_cours / fait                                |
+| data           | jsonb       | contenu de l'étape (devises, structures, produits…)      |
+| completed_at   | timestamptz | posé quand status = fait                                 |
+| updated_at     | timestamptz |                                                          |
+| UNIQUE         | (tenant_id, step_key) | idempotence des upserts                          |
+
+Rôles templates plateforme (`roles.tenant_id IS NULL, is_template = true`) :
+référentiel des 8 profils pré-configurés (US-P-05) — cloné dans chaque tenant
+par la création, avec la matrice de permissions du seed 0003.
+
+Fonctions SQL `SECURITY DEFINER` (le super admin plateforme n'a pas de tenant —
+la RLS FORCE rend les tables invisibles, pattern `app_audit`/`app_user_permissions`) :
+
+| Fonction                          | Rôle                                                    |
+| --------------------------------- | ------------------------------------------------------- |
+| `app_platform_is_superadmin`      | compte plateforme + rôle plateforme super_admin         |
+| `app_platform_has_permission`     | permission (module, action) via `app_user_permissions`  |
+| `app_platform_create_tenant`      | tenant essai + siège + rôles clonés + produits + admin  |
+| `app_platform_list_tenants`       | liste des tenants (console plateforme)                  |
+| `app_platform_get_tenant`         | détail tenant (structures, wizard, produits)            |
+| `app_platform_update_tenant_status` | essai → actif/suspendu/sortie                         |
+| `app_platform_wizard_list`        | étapes du wizard (admin plateforme ou opérateur)        |
+| `app_platform_wizard_upsert`      | progression d'une étape (upsert, reprenable)             |
+
 ## 12. Matrice des stories ↔ tables
 
 | Domaine                | Tables principales                                                                                                                                                                           | Stories clés                       |

@@ -42,6 +42,11 @@ Scénario : <cas nominal ou alternatif>
 
 > Références : [multi-tenant.md](multi-tenant.md) §3.
 
+> **✅ Sprint 16 livré** : US-P-01 → 06 implémentées (migration 0014,
+> `apps/api/src/platform/onboarding.ts`, routes `/api/v1/platform/*`, console
+> `/pf` — voir [backlog.md](backlog.md) SP16 et [multi-tenant.md](multi-tenant.md)
+> §3.2). US-P-07 → 11 : Sprint 17.
+
 ### US-P-01 — Créer un tenant (demande & validation)
 
 **En tant que** super admin plateforme, **je veux** créer le tenant d'un opérateur **afin

@@ -1388,9 +1388,26 @@ export const provisions = pgTable(
     validatedBy: uuid('validated_by').references(() => users.id),
     adjustedBy: uuid('adjusted_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-  },
-  table => [
+  },    table => [
     unique('uq_provisions_period_cat').on(table.tenantId, table.period, table.category),
     index('idx_provisions_period').on(table.tenantId, table.period),
   ]
+);
+
+// --- Domaine 9 — Plateforme & onboarding (SP16, US-P-01 → 06) ---------------
+// (statut d'étape : VARCHAR en base — a_faire / en_cours / fait, migration 0014)
+export const tenantWizardSteps = pgTable(
+  'tenant_wizard_steps',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    stepKey: varchar('step_key', { length: 40 }).notNull(),
+    status: varchar('status', { length: 12 }).notNull().default('a_faire'),
+    data: jsonb('data').notNull().default({}),
+    completedAt: timestamp('completed_at', { withTimezone: true, mode: 'date' }),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [unique('uq_tenant_wizard_step').on(table.tenantId, table.stepKey)]
 );
