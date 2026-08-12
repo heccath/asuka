@@ -7,6 +7,11 @@
 //  - toute opération est tracée (cash_operations + auditWrite).
 import { and, eq, sql } from 'drizzle-orm';
 
+import {
+  postBankMovementEntry,
+  postCashTransferEntry,
+  postGenericCashOpEntry,
+} from '../accounting/service.js';
 import { auditWrite } from '../db/audit.js';
 import { getDb } from '../db/context.js';
 import {
@@ -41,16 +46,28 @@ export async function openRegister(
   if (reg.status === 'ouverte') throw new Error('La caisse est déjà ouverte.');
 
   // Fonds de caisse initial tracé comme opération (US-O-01) : alimentation du
-  // fonds au jour d'ouverture.
+  // fonds au jour d'ouverture — posté en banque (D Caisse | C Banque, SP10-T1).
   if (fund > 0) {
-    await db.insert(cashOperations).values({
-      tenantId: reg.tenantId,
-      registerId,
+    const fundOp = await db
+      .insert(cashOperations)
+      .values({
+        tenantId: reg.tenantId,
+        registerId,
+        type: 'retrait_banque',
+        category: 'autre',
+        amount: String(fund),
+        status: 'validee',
+        createdBy: openedBy,
+      })
+      .returning({ id: cashOperations.id });
+    await postBankMovementEntry({
+      opId: fundOp[0].id,
       type: 'retrait_banque',
-      category: 'autre',
-      amount: String(fund),
-      status: 'validee',
+      amount: fund,
+      registerType: reg.type,
+      structureId: reg.structureId,
       createdBy: openedBy,
+      entryDate: new Date(),
     });
   }
   const rows = await db
@@ -78,6 +95,12 @@ export interface CashOpInput {
   counterpartUser?: string;
   /** OTP de la 2ᵉ personne — requis si plafond dépassé (US-O-03). */
   otpCode?: string;
+  /**
+   * Postage comptable (SP10-T1) : true par défaut. Les services métier qui
+   * postent leur propre écriture DÉTAILLÉE (recordRepayment, depositSavings)
+   * passent false pour éviter le double comptage (une opération = une pièce).
+   */
+  postAccounting?: boolean;
 }
 
 export interface CashOpResult {
@@ -163,7 +186,56 @@ export async function recordCashOperation(input: CashOpInput): Promise<CashOpRes
     entityId: rows[0].id,
     action: `cash.${input.type}`,
   });
+  // SP10-T1 : postage automatique de l'opération validée (sauf si le service
+  // métier poste lui-même une écriture détaillée — postAccounting: false).
+  if (input.postAccounting !== false) {
+    await postValidatedOperation({
+      type: input.type,
+      category: input.category,
+      amount: input.amount,
+      registerType: reg.type,
+      structureId: reg.structureId,
+      opId: rows[0].id,
+      createdBy: input.requestedBy,
+      entryDate: new Date(),
+    });
+  }
   return { id: rows[0].id, status: rows[0].status, receiptNo: rows[0].receiptNo, requiresSecondValidation: false };
+}
+
+/** Postage comptable d'une opération validée (SP10-T1 — accounting.md §3). */
+async function postValidatedOperation(input: {
+  type: 'encaissement' | 'decaissement' | 'depot_banque' | 'retrait_banque';
+  category: string;
+  amount: number;
+  registerType: string;
+  structureId: string | null;
+  opId: string;
+  createdBy: string;
+  entryDate: Date;
+}): Promise<void> {
+  if (input.type === 'depot_banque' || input.type === 'retrait_banque') {
+    await postBankMovementEntry({
+      opId: input.opId,
+      type: input.type,
+      amount: input.amount,
+      registerType: input.registerType,
+      structureId: input.structureId,
+      createdBy: input.createdBy,
+      entryDate: input.entryDate,
+    });
+    return;
+  }
+  await postGenericCashOpEntry({
+    opId: input.opId,
+    type: input.type,
+    category: input.category,
+    amount: input.amount,
+    registerType: input.registerType,
+    structureId: input.structureId,
+    createdBy: input.createdBy,
+    entryDate: input.entryDate,
+  });
 }
 
 async function nextReceiptNo(registerId: string): Promise<string> {
@@ -228,6 +300,28 @@ export async function validatePendingOperation(
       status: cashOperations.status,
       receiptNo: cashOperations.receiptNo,
     });
+  // SP10-T1 : l'opération devient comptable au moment de la validation. Les
+  // catégories 'echeance'/'epargne' sont POSTÉES par les services métier qui les
+  // ont créées (recordRepayment / depositSavings → écriture détaillée) : on ne
+  // reposte pas de pièce générique ici pour éviter le double comptage.
+  const register = await db
+    .select({ type: cashRegisters.type, structureId: cashRegisters.structureId })
+    .from(cashRegisters)
+    .where(eq(cashRegisters.id, op.registerId))
+    .limit(1)
+    .then(r => r[0]);
+  if (op.category !== 'echeance' && op.category !== 'epargne') {
+    await postValidatedOperation({
+      type: op.type as 'encaissement' | 'decaissement' | 'depot_banque' | 'retrait_banque',
+      category: op.category,
+      amount: Number(op.amount),
+      registerType: register?.type ?? 'principale',
+      structureId: register?.structureId ?? null,
+      opId: rows[0].id,
+      createdBy: input.counterpartUser,
+      entryDate: new Date(),
+    });
+  }
   await auditWrite({
     entityType: 'cash_operations',
     entityId: input.operationId,
@@ -303,6 +397,21 @@ export async function transferBetweenRegisters(
       createdBy: input.requestedBy,
     })
     .returning({ id: cashTransfers.id, status: cashTransfers.status });
+  // SP10-T1 : transfert entre caisses → D Caisse B | C Caisse A (accounting.md §3).
+  const regs = await db
+    .select({ id: cashRegisters.id, type: cashRegisters.type, structureId: cashRegisters.structureId })
+    .from(cashRegisters)
+    .where(sql`id IN (${input.fromRegister}, ${input.toRegister})`);
+  const byId = new Map(regs.map(r => [r.id, r]));
+  await postCashTransferEntry({
+    transferId: rows[0].id,
+    amount: input.amount,
+    fromRegisterType: byId.get(input.fromRegister)?.type,
+    toRegisterType: byId.get(input.toRegister)?.type,
+    structureId: byId.get(input.toRegister)?.structureId ?? null,
+    createdBy: input.requestedBy,
+    entryDate: new Date(),
+  });
   await auditWrite({
     entityType: 'cash_transfers',
     entityId: rows[0].id,

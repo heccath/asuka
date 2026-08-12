@@ -7,6 +7,7 @@ import { metricsAuth, metricsHandler, metricsMiddleware } from './metrics/metric
 import { authenticate } from './middleware/auth.js';
 import { corsOptions, globalLimiter, httpLogger, logError, requestId, timeoutMiddleware } from './middleware/hardening.js';
 import { tenantMiddleware } from './middleware/tenant.js';
+import { accountingRouter } from './routes/accounting.js';
 import { authProtectedRouter, authRouter } from './routes/auth.js';
 import { cashRouter } from './routes/cash.js';
 import { collectionsRouter } from './routes/collections.js';
@@ -71,6 +72,9 @@ app.use(cashRouter);
 // Remboursements & recouvrement (Sprint 7–8)
 app.use(repaymentsRouter);
 app.use(collectionsRouter);
+
+// Comptabilité (Sprint 10–11)
+app.use(accountingRouter);
 
 // 404 JSON pour les routes inconnues (cohérence API — hardening SP9-T1)
 app.use((_req, res) => {

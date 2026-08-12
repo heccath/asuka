@@ -549,6 +549,23 @@ tenants ──┬── structures ──────┬── cash_registers �
 > **Stories** : US-O-14 (écritures auto), US-O-15 (contre-passation), US-O-16 (saisie
 > manuelle), US-O-17 (balance), US-O-21 (états + FEC).
 
+> **Migration 0011 (SP10-T1)** : index unique partiel `uq_journal_entries_source`
+> sur `(tenant_id, source_type, source_id)` — garantit en base **une opération =
+> une pièce** (retry / double exécution) ; les pièces manuelles (source NULL) ne
+> sont pas concernées.
+
+### 9.3 bis Rapprochement bancaire — `bank_accounts`, `bank_statements`, `bank_statement_lines`, `reconciliation_items` (migration 0011, US-O-18)
+
+| Table                   | Colonnes clés                                                                                                                            | RLS                                          |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `bank_accounts`         | `account_no` (UNIQUE tenant), `bank_name`, `label`, `chart_account_id` FK → classe 5 (521000), `is_active`                                 | tenant                                       |
+| `bank_statements`       | `bank_account_id` FK, `period_start/end`, `opening_balance`, `closing_balance`, `status` (`importe`/`en_rapprochement`/`valide`), `imported_by`, `validated_by` | tenant                     |
+| `bank_statement_lines`  | `statement_id` FK (CASCADE), `line_date`, `label`, `amount` (± sens), `ref`, `balance_after` ; index unique `(statement_id, line_date, amount, COALESCE(ref,''))` | enfant scopé par le parent (statement) |
+| `reconciliation_items` | `statement_line_id` (UNIQUE), `entry_id` FK → `journal_entries` (NULL = écart), `status` (`lettre`/`en_attente`/`ecart`/`justifie`), `justification` (obligatoire pour écart), `matched_by/at` | tenant |
+
+> Import CSV `date;libellé;montant;réf` → auto-lettrage (montant + fenêtre J±7)
+> → écarts justifiés → validation du relevé (tous écarts traités).
+
 ### 9.3 `accounting_periods` (exercice & mois)
 
 | Colonne                         | Type        | Notes                                                                                     |

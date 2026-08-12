@@ -64,7 +64,7 @@ WHERE t.code = 'PILOT1'
 ON CONFLICT (tenant_id, code) DO NOTHING;
 
 INSERT INTO role_permissions (role_id, module, action)
-SELECT p.id, d.module, d.action
+SELECT p.id, rp.module, rp.action
 FROM roles p
 JOIN tenants pt ON pt.id = p.tenant_id
 JOIN tenants dt ON dt.code = 'DEMO'
@@ -377,7 +377,7 @@ WHERE t.code = 'PILOT1' AND c.contract_no IN ('PILOT1-000001','PILOT1-000002','P
 
 -- Échéances du contrat 1 (m1→m7 payées, m8→m12 à venir)
 INSERT INTO installments (tenant_id, schedule_id, due_date, principal, interest, fees, total, status, paid_amount, paid_at)
-SELECT t.id, s.id, v.due_date, v.principal, v.interest, 0, v.total, v.status::installment_status, v.paid_amount, v.paid_at::timestamptz
+SELECT t.id, s.id, v.due_date::date, v.principal, v.interest, 0, v.total, v.status::installment_status, v.paid_amount, v.paid_at::timestamptz
 FROM tenants t
 JOIN contracts c ON c.tenant_id = t.id
 JOIN loan_schedules s ON s.contract_id = c.id AND s.type = 'initial'
@@ -400,12 +400,12 @@ WHERE t.code = 'PILOT1' AND c.contract_no = 'PILOT1-000001'
     SELECT 1 FROM installments i
     JOIN loan_schedules s2 ON s2.id = i.schedule_id
     JOIN contracts c2 ON c2.id = s2.contract_id
-    WHERE c2.contract_no = c.contract_no AND i.due_date = v.due_date
+    WHERE c2.contract_no = c.contract_no AND i.due_date = v.due_date::date
   );
 
 -- Échéances du contrat 2 (m1→m3 payées, m4 impayée, m5→m6 à venir)
 INSERT INTO installments (tenant_id, schedule_id, due_date, principal, interest, fees, total, status, paid_amount, paid_at)
-SELECT t.id, s.id, v.due_date, v.principal, v.interest, 0, v.total, v.status::installment_status, v.paid_amount, v.paid_at::timestamptz
+SELECT t.id, s.id, v.due_date::date, v.principal, v.interest, 0, v.total, v.status::installment_status, v.paid_amount, v.paid_at::timestamptz
 FROM tenants t
 JOIN contracts c ON c.tenant_id = t.id
 JOIN loan_schedules s ON s.contract_id = c.id AND s.type = 'initial'
@@ -422,12 +422,12 @@ WHERE t.code = 'PILOT1' AND c.contract_no = 'PILOT1-000002'
     SELECT 1 FROM installments i
     JOIN loan_schedules s2 ON s2.id = i.schedule_id
     JOIN contracts c2 ON c2.id = s2.contract_id
-    WHERE c2.contract_no = c.contract_no AND i.due_date = v.due_date
+    WHERE c2.contract_no = c.contract_no AND i.due_date = v.due_date::date
   );
 
 -- Échéances du contrat 3 (soldé)
 INSERT INTO installments (tenant_id, schedule_id, due_date, principal, interest, fees, total, status, paid_amount, paid_at)
-SELECT t.id, s.id, v.due_date, v.principal, v.interest, 0, v.total, v.status::installment_status, v.paid_amount, v.paid_at::timestamptz
+SELECT t.id, s.id, v.due_date::date, v.principal, v.interest, 0, v.total, v.status::installment_status, v.paid_amount, v.paid_at::timestamptz
 FROM tenants t
 JOIN contracts c ON c.tenant_id = t.id
 JOIN loan_schedules s ON s.contract_id = c.id AND s.type = 'initial'
@@ -442,7 +442,7 @@ WHERE t.code = 'PILOT1' AND c.contract_no = 'PILOT1-000003'
     SELECT 1 FROM installments i
     JOIN loan_schedules s2 ON s2.id = i.schedule_id
     JOIN contracts c2 ON c2.id = s2.contract_id
-    WHERE c2.contract_no = c.contract_no AND i.due_date = v.due_date
+    WHERE c2.contract_no = c.contract_no AND i.due_date = v.due_date::date
   );
 
 -- ---------------------------------------------------------------------------
@@ -460,7 +460,7 @@ CROSS JOIN (VALUES
   ('2026-07-06', 50416.67, 'guichet', 'R-2026-0002'),
   ('2026-08-05', 49166.67, 'mobile_money', 'R-2026-0003')
 ) AS v(due_date, amount, channel, receipt_ref)
-WHERE t.code = 'PILOT1' AND c.contract_no = 'PILOT1-000001' AND i.due_date = v.due_date
+WHERE t.code = 'PILOT1' AND c.contract_no = 'PILOT1-000001' AND i.due_date = v.due_date::date
   AND NOT EXISTS (SELECT 1 FROM repayments r WHERE r.receipt_ref = v.receipt_ref);
 
 INSERT INTO repayments (contract_id, installment_id, amount, currency, channel, excess_allocation, late_interest, receipt_ref, created_by)
@@ -606,7 +606,7 @@ ON CONFLICT (tenant_id, register_id, operation_date, receipt_no) DO NOTHING;
 -- 14. Templates de notifications (copiés depuis le tenant DEMO)
 -- ---------------------------------------------------------------------------
 INSERT INTO notification_templates (tenant_id, code, channel, body, variables)
-SELECT p.id, d.code, d.channel, d.body, d.variables
+SELECT p.id, nt.code, nt.channel, nt.body, nt.variables
 FROM tenants p
 JOIN tenants d ON d.code = 'DEMO'
 JOIN notification_templates nt ON nt.tenant_id = d.id

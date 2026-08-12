@@ -5,12 +5,14 @@
 // calculs (RND, capacité, endettement) sont indicatifs, jamais bloquants.
 import { and, eq, sql } from 'drizzle-orm';
 
+import { postDisbursementEntry } from '../accounting/service.js';
 import { verifyOtp } from '../auth/service.js';
 import { auditWrite } from '../db/audit.js';
 import { getDb } from '../db/context.js';
 import {
   applicationDecisions,
   cashOperations,
+  cashRegisters,
   clients,
   committeeVotes,
   contracts,
@@ -653,6 +655,32 @@ export async function disburseCredit(input: DisburseInput): Promise<{ id: string
       otpVerifiedAt: new Date(),
       status: 'validee',
       createdBy: input.requestedBy,
+    });
+  }
+  // SP10-T1 — écriture automatique décaissement (accounting.md §3) :
+  //   D 411 (gross) | C Caisse (net) + C 763 frais + C 416 épargne bloquée
+  //   + C 471 assurance (transit).
+  if (disb[0]) {
+    const registerType = input.registerId
+      ? await db
+          .select({ type: cashRegisters.type })
+          .from(cashRegisters)
+          .where(eq(cashRegisters.id, input.registerId))
+          .limit(1)
+          .then(r => r[0]?.type)
+      : undefined;
+    await postDisbursementEntry({
+      disbursementId: disb[0].id,
+      grossAmount: amount,
+      feesTotal: roundMoney(feesTotal),
+      insurancePremium: roundMoney(insurancePremium),
+      savingsBlocked: 0,
+      netAmount,
+      channel: input.channel,
+      registerType: registerType ?? null,
+      structureId: contract.structureId,
+      createdBy: input.requestedBy,
+      entryDate: new Date(),
     });
   }
   await auditWrite({

@@ -1010,3 +1010,185 @@ export const internalTransfers = pgTable(
   },
   table => [index('idx_internal_transfers_tenant').on(table.tenantId)]
 );
+
+// --- Domaine 10 — Comptabilité (Sprint 10-11, migrations 0001 + 0011) --------
+export const accountClassType = pgEnum('account_class_type', [
+  'actif',
+  'passif',
+  'charge',
+  'produit',
+  'hors_bilan',
+]);
+export const journalStatus = pgEnum('journal_status', ['brouillon', 'validee', 'contre_passee']);
+export const periodStatus = pgEnum('period_status', ['ouverte', 'cloturee', 'rouverte', 'verrouillee']);
+export const bankStatementStatus = pgEnum('bank_statement_status', [
+  'importe',
+  'en_rapprochement',
+  'valide',
+]);
+export const reconciliationStatus = pgEnum('reconciliation_status', [
+  'lettre',
+  'en_attente',
+  'ecart',
+  'justifie',
+]);
+
+export const chartAccounts = pgTable(
+  'chart_accounts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    code: varchar('code', { length: 20 }).notNull(),
+    label: varchar('label', { length: 160 }).notNull(),
+    class: smallint('class').notNull(),
+    type: accountClassType('type').notNull(),
+    isSystem: boolean('is_system').notNull().default(false),
+    isHidden: boolean('is_hidden').notNull().default(false),
+    analytics: jsonb('analytics').notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [unique('uq_chart_accounts_tenant_code').on(table.tenantId, table.code)]
+);
+
+export const journalEntries = pgTable(
+  'journal_entries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    journal: varchar('journal', { length: 40 }).notNull(),
+    entryNo: varchar('entry_no', { length: 40 }).notNull(),
+    entryDate: date('entry_date', { mode: 'date' }).notNull().defaultNow(),
+    sourceType: varchar('source_type', { length: 40 }),
+    sourceId: uuid('source_id'),
+    status: journalStatus('status').notNull().default('brouillon'),
+    createdBy: uuid('created_by').references(() => users.id),
+    validatedBy: uuid('validated_by').references(() => users.id),
+    validatedAt: timestamp('validated_at', { withTimezone: true, mode: 'date' }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [unique('uq_journal_entries_tenant_no').on(table.tenantId, table.journal, table.entryNo)]
+);
+
+export const journalLines = pgTable(
+  'journal_lines',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    entryId: uuid('entry_id')
+      .notNull()
+      .references(() => journalEntries.id, { onDelete: 'cascade' }),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => chartAccounts.id),
+    debit: numeric('debit', { precision: 19, scale: 2 }).notNull().default('0'),
+    credit: numeric('credit', { precision: 19, scale: 2 }).notNull().default('0'),
+    amountCurrency: char('amount_currency', { length: 3 }).notNull().default('XOF'),
+    structureId: uuid('structure_id').references(() => structures.id),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [index('idx_journal_lines_entry').on(table.entryId)]
+);
+
+export const accountingPeriods = pgTable(
+  'accounting_periods',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    year: smallint('year').notNull(),
+    month: smallint('month'),
+    status: periodStatus('status').notNull().default('ouverte'),
+    reopenedBy: uuid('reopened_by').references(() => users.id),
+    reopenReason: text('reopen_reason'),
+    closedBy: uuid('closed_by').references(() => users.id),
+    closedAt: timestamp('closed_at', { withTimezone: true, mode: 'date' }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [unique('uq_accounting_periods_tenant').on(table.tenantId, table.year, table.month)]
+);
+
+export const bankAccounts = pgTable(
+  'bank_accounts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    accountNo: varchar('account_no', { length: 40 }).notNull(),
+    bankName: varchar('bank_name', { length: 120 }).notNull(),
+    label: varchar('label', { length: 120 }).notNull(),
+    currency: char('currency', { length: 3 }).notNull().default('XOF'),
+    chartAccountId: uuid('chart_account_id')
+      .notNull()
+      .references(() => chartAccounts.id),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [unique('uq_bank_accounts_tenant_no').on(table.tenantId, table.accountNo)]
+);
+
+export const bankStatements = pgTable(
+  'bank_statements',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    bankAccountId: uuid('bank_account_id')
+      .notNull()
+      .references(() => bankAccounts.id),
+    periodStart: date('period_start', { mode: 'date' }).notNull(),
+    periodEnd: date('period_end', { mode: 'date' }).notNull(),
+    openingBalance: numeric('opening_balance', { precision: 19, scale: 2 }).notNull().default('0'),
+    closingBalance: numeric('closing_balance', { precision: 19, scale: 2 }).notNull().default('0'),
+    status: bankStatementStatus('status').notNull().default('importe'),
+    fileName: varchar('file_name', { length: 255 }),
+    importedBy: uuid('imported_by').references(() => users.id),
+    importedAt: timestamp('imported_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    validatedBy: uuid('validated_by').references(() => users.id),
+    validatedAt: timestamp('validated_at', { withTimezone: true, mode: 'date' }),
+  },
+  table => [index('idx_bank_statements_account').on(table.bankAccountId, table.periodStart)]
+);
+
+export const bankStatementLines = pgTable(
+  'bank_statement_lines',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    statementId: uuid('statement_id')
+      .notNull()
+      .references(() => bankStatements.id, { onDelete: 'cascade' }),
+    lineDate: date('line_date', { mode: 'date' }).notNull(),
+    label: varchar('label', { length: 255 }).notNull(),
+    amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
+    ref: varchar('ref', { length: 80 }),
+    balanceAfter: numeric('balance_after', { precision: 19, scale: 2 }),
+  },
+  table => [index('idx_bank_statement_lines_stmt').on(table.statementId)]
+);
+
+export const reconciliationItems = pgTable(
+  'reconciliation_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    statementLineId: uuid('statement_line_id')
+      .notNull()
+      .references(() => bankStatementLines.id, { onDelete: 'cascade' }),
+    entryId: uuid('entry_id').references(() => journalEntries.id),
+    status: reconciliationStatus('status').notNull().default('en_attente'),
+    justification: text('justification'),
+    matchedBy: uuid('matched_by').references(() => users.id),
+    matchedAt: timestamp('matched_at', { withTimezone: true, mode: 'date' }),
+  },
+  table => [unique('uq_reconciliation_items_line').on(table.statementLineId)]
+);

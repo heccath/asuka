@@ -270,6 +270,46 @@ entityId, before, after, terminal })` — acteur/tenant/structure **dérivés du
   continu + pg_basebackup quotidien), redis-exporter, alertes API (5xx,
   latence p95, burst) — [deployment.md](deployment.md) §6.
 
+### 3.11 Comptabilité socle (`apps/api/src/accounting`, Sprint 10–11)
+
+- **Moteur de postage** (`apps/api/src/accounting/service.ts` — SP10-T1) :
+  partie double, **une opération = une pièce** (idempotence par
+  `(source_type, source_id)` — index unique partiel 0011), équilibre
+  débit = crédit garanti (contrôle applicatif + trigger différé
+  `check_journal_balance` ADR-005). Les comptes SYSCOHADA sont résolus par
+  code dans le plan du tenant (`chart_accounts`, seed 0006 provisionné pour
+  tous les tenants).
+- **Écritures automatiques** : remboursement (D Caisse | C 411 principal + C
+  761 intérêts + C 763 pénalités + C 471 trop-perçu, split proportionnel par
+  échéance avec ajustement d'arrondi), dépôt épargne (D Caisse | C 416),
+  décaissement crédit (D 411 gross | C Caisse net + C 763 frais + C 416
+  épargne bloquée + C 471 assurance), transfert interne (D 416 | C 416 +
+  commission C 762), transfert entre caisses (D Caisse B | C Caisse A),
+  dépôt/retrait banque (521 ↔ caisse). Hooks dans `cash`, `repayments` et
+  `credits` (les services métier postent leur écriture détaillée et passent
+  `postAccounting: false` pour éviter le double comptage).
+- **Journal, contre-passation, saisie manuelle, balance** (SP10-T2) :
+  `listJournal`, `getEntry`, `reverseEntry` (nouvelle pièce miroir,
+  l'originale passe `contre_passee` — irréversible), `createManualEntry`
+  (brouillon contrôlé, US-O-16) + `validateManualEntry`, `generalBalance`
+  (contrôle permanent), `generalLedger`.
+- **Rapprochement bancaire** (SP11-T1 — US-O-18) : `bank_accounts`,
+  `bank_statements`, `bank_statement_lines`, `reconciliation_items`
+  (migration 0011, RLS tenant + enfant scopé par le parent) ; import CSV
+  `date;libellé;montant;réf`, auto-lettrage (montant + fenêtre J±7),
+  écarts justifiés obligatoires, validation du relevé.
+- **États financiers & FEC** (SP11-T2 — US-O-21) : `financialStatements`
+  (bilan cumul + compte de résultat période), export CSV type FEC
+  (JournalCode, CompteNum, DatePiece, PieceNum, Debit, Credit, Devise).
+- **Routes** `/api/v1/accounting/*` (journal, entries, balance, ledger,
+  statements, fec.csv, bank-accounts, bank-statements, reconcile, justify,
+  validate) — gates `comptabilite.lire/creer/modifier/exporter`.
+- **Écran** `/bo/comptabilite` (onglets Journal, Balance, Saisie manuelle,
+  Rapprochement, États financiers — SC-BO-24 → 27, 29).
+- **Tests** `apps/api/src/db/accounting.test.ts` (9 tests : postage +
+  idempotence, remboursement détaillé, épargne, saisie manuelle,
+  contre-passation, balance, FEC, rapprochement).
+
 ### 3.7 Parcours Clients & KYC (`apps/api/src/kyc`, Sprint 3–4)
 
 - **Migration 0008** : `kyc_status 'refuse'` (US-C-07), `clients.aml_status`

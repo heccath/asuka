@@ -8,9 +8,15 @@
 //  - chaque opération est tracée (repayments + cash_operations + auditWrite).
 import { eq, sql } from 'drizzle-orm';
 
+import {
+  postInternalTransferEntry,
+  postRepaymentEntry,
+  postSavingsDepositEntry,
+} from '../accounting/service.js';
 import { auditWrite } from '../db/audit.js';
 import { getDb } from '../db/context.js';
 import {
+  cashRegisters,
   contracts,
   installments,
   internalTransfers,
@@ -102,7 +108,7 @@ export async function recordRepayment(
 ): Promise<RepaymentResult> {
   const db = getDb();
   const contract = await db
-    .select({ id: contracts.id, status: contracts.status })
+    .select({ id: contracts.id, status: contracts.status, structureId: contracts.structureId })
     .from(contracts)
     .where(eq(contracts.id, input.contractId))
     .limit(1)
@@ -172,7 +178,8 @@ export async function recordRepayment(
     })
     .returning({ id: repayments.id });
 
-  // Guichet → opération de caisse tracée (US-O-02)
+  // Guichet → opération de caisse tracée (US-O-02) — sans postage double :
+  // l'écriture comptable DÉTAILLÉE est postée ci-dessous (SP10-T1).
   if (input.channel === 'guichet' && input.registerId) {
     const { recordCashOperation } = await import('../cash/service.js');
     await recordCashOperation({
@@ -184,8 +191,33 @@ export async function recordRepayment(
       requestedBy: input.requestedBy,
       otpCode: input.otpCode,
       counterpartUser: input.counterpartUser,
+      postAccounting: false,
     });
   }
+  // SP10-T1 — écriture automatique détaillée (accounting.md §3) :
+  //   D Caisse | C 411 principal + C 761 intérêts + C 763 pénalités
+  //   + C 471 trop-perçu (ou avance sur capital) + C 416 épargne éventuelle.
+  const registerType = input.registerId
+    ? await getDb()
+        .select({ type: cashRegisters.type })
+        .from(cashRegisters)
+        .where(eq(cashRegisters.id, input.registerId))
+        .limit(1)
+        .then(r => r[0]?.type)
+    : undefined;
+  await postRepaymentEntry({
+    repaymentId: rep[0].id,
+    contractId: input.contractId,
+    amount: input.amount,
+    channel: input.channel,
+    registerType: registerType ?? null,
+    excess: excess,
+    excessAllocation: input.excessAllocation ?? 'echeances_suivantes',
+    allocations: allocated,
+    structureId: contract.structureId,
+    createdBy: input.requestedBy,
+    entryDate: new Date(),
+  });
   await auditWrite({ entityType: 'repayments', entityId: rep[0].id, action: 'created' });
   return {
     repaymentId: rep[0].id,
@@ -348,8 +380,35 @@ export async function depositSavings(input: SavingsDepositInput): Promise<{ id: 
       amount: input.amount,
       accountId: input.accountId,
       requestedBy: input.requestedBy,
+      postAccounting: false,
     });
   }
+  // SP10-T1 — écriture automatique épargne : D Caisse | C 416 (accounting.md §3).
+  const registerType = input.registerId
+    ? await getDb()
+        .select({ type: cashRegisters.type })
+        .from(cashRegisters)
+        .where(eq(cashRegisters.id, input.registerId))
+        .limit(1)
+        .then(r => r[0]?.type)
+    : undefined;
+  const registerStructure = input.registerId
+    ? await getDb()
+        .select({ structureId: cashRegisters.structureId })
+        .from(cashRegisters)
+        .where(eq(cashRegisters.id, input.registerId))
+        .limit(1)
+        .then(r => r[0]?.structureId)
+    : undefined;
+  await postSavingsDepositEntry({
+    txnId: txn[0].id,
+    amount: input.amount,
+    channel: input.channel,
+    registerType: registerType ?? null,
+    structureId: registerStructure ?? null,
+    createdBy: input.requestedBy,
+    entryDate: new Date(),
+  });
   await auditWrite({ entityType: 'savings_transactions', entityId: txn[0].id, action: 'deposit' });
   return { id: txn[0].id };
 }
@@ -440,6 +499,15 @@ export async function internalTransfer(
       createdBy: input.requestedBy,
     })
     .returning({ id: internalTransfers.id, status: internalTransfers.status });
+  // SP10-T1 — transfert interne : D 416 émetteur (montant + commission)
+  // | C 416 bénéficiaire (montant) + C 762 commission (accounting.md §3).
+  await postInternalTransferEntry({
+    transferId: transfer[0].id,
+    amount: input.amount,
+    fee: input.fee,
+    createdBy: input.requestedBy,
+    entryDate: new Date(),
+  });
   await auditWrite({
     entityType: 'internal_transfers',
     entityId: transfer[0].id,

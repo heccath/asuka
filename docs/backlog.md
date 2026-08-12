@@ -152,10 +152,10 @@ sprint 3.
 
 | ID      | Tâche                                                                  | Référence                                   | Critère de fin (DoD)                                         |
 | ------- | ---------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------ |
-| SP10-T1 | Écritures automatiques depuis les opérations (caisse, crédit, épargne) | [accounting.md](accounting.md) §3           | US-O-14 ; équilibre débit=crédit garanti                     |
-| SP10-T2 | Journal, contre-passation, saisie manuelle, balance                    | [accounting.md](accounting.md) §4           | US-O-15 → 17 ; SC-BO-24 → 26 ; balance à l'équilibre         |
-| SP11-T1 | Rapprochement bancaire (import relevés, lettrage)                      | [cash-management.md](cash-management.md) §7 | US-O-18 ; SC-BO-27 ; lettrage testé                          |
-| SP11-T2 | États financiers + FEC (export réglementaire)                          | [accounting.md](accounting.md) §6           | US-O-21 ; SC-BO-29 ; FEC conforme à la réglementation locale |
+| SP10-T1 | Écritures automatiques depuis les opérations (caisse, crédit, épargne) | [accounting.md](accounting.md) §3           | US-O-14 ; équilibre débit=crédit garanti — ✅ (migration 0011 `uq_journal_entries_source` idempotence, moteur `apps/api/src/accounting/service.ts`, postage auto remboursement/épargne/décaissement/transfert/dépôt-retrait banque, déclenché dans cash/repayments/credits, test 9/9) |
+| SP10-T2 | Journal, contre-passation, saisie manuelle, balance                    | [accounting.md](accounting.md) §4           | US-O-15 → 17 ; SC-BO-24 → 26 ; balance à l'équilibre — ✅ (journal + pièce détaillée, saisie manuelle brouillon→validation, contre-passation irréversible, balance générale + grand livre, écran /bo/comptabilite) |
+| SP11-T1 | Rapprochement bancaire (import relevés, lettrage)                      | [cash-management.md](cash-management.md) §7 | US-O-18 ; SC-BO-27 ; lettrage testé — ✅ (tables bank_accounts/statements/lines/reconciliation_items 0011, import CSV + auto-lettrage montant+fenêtre, écarts justifiés obligatoires, validation relevé) |
+| SP11-T2 | États financiers + FEC (export réglementaire)                          | [accounting.md](accounting.md) §6           | US-O-21 ; SC-BO-29 ; FEC conforme à la réglementation locale — ✅ (bilan + compte de résultat, export CSV type FEC, écran /bo/comptabilite) |
 
 ### Sprint 12–13 — Clôtures & provisions (US-O-19, 20, 22, 23)
 

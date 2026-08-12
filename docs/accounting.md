@@ -1,5 +1,19 @@
 # Comptabilité
 
+> **✅ Sprint 10–11 livré** (US-O-14 → 18, 21 — [backlog.md](backlog.md) SP10-11) :
+> postage automatique depuis les opérations (caisse, crédit, épargne, transferts),
+> journal + contre-passation + saisie manuelle + balance, rapprochement bancaire
+> (import CSV + lettrage), états financiers (bilan, résultat) et export FEC.
+> Implémentation : `apps/api/src/accounting/service.ts`, routes
+> `/api/v1/accounting/*`, écran `/bo/comptabilite`, migration 0011 + seed 0006
+> (plan comptable provisionné pour tous les tenants).
+>
+> **Socle vs cible** : le détail du postage couvre les opérations du MVP
+> (remboursement, épargne, décaissement, transferts, banque) ; la **clôture
+> mensuelle/annuelle** (US-O-19/20), les **provisions** (US-O-23) et les
+> **immobilisations** (US-O-22) restent à livrer (Sprints 12-13) ; les comptes
+> par défaut par produit (analytique §8.2) seront paramétrés à cette étape.
+
 ## 1. Vue d'ensemble
 
 La plateforme intègre une **comptabilité en partie double** : chaque opération métier

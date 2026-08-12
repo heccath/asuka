@@ -136,6 +136,9 @@ beforeAll(async () => {
     [tenantId, agenceId]
   );
   registerId = r.rows[0].id;
+  // Plan comptable minimal (SP10-T1) : le postage automatique résout les
+  // comptes par code SYSCOHADA — provisionné en prod par le seed 0006.
+  await seedChart(tenantId);
 });
 
 afterAll(async () => {
@@ -148,10 +151,40 @@ afterAll(async () => {
   }
 });
 
+/** Plan comptable minimal : comptes utilisés par le postage (SP10-T1). */
+async function seedChart(tenantId: string): Promise<void> {
+  const CHART: [string, string, number, string][] = [
+    ['411000', 'Clients — crédits en cours', 4, 'actif'],
+    ['416000', 'Clients créditeurs — épargne (dépôts)', 4, 'passif'],
+    ['471000', "Comptes d'attente / transitoires", 4, 'actif'],
+    ['521000', 'Banques — comptes à vue', 5, 'actif'],
+    ['531000', 'Caisse — siège', 5, 'actif'],
+    ['532000', 'Caisse — agences', 5, 'actif'],
+    ['533000', 'Caisse — points de service', 5, 'actif'],
+    ['534000', 'Caisse — mobile (agents)', 5, 'actif'],
+    ['661000', 'Intérêts servis sur épargne', 6, 'charge'],
+    ['761000', 'Intérêts et produits assimilés — crédits', 7, 'produit'],
+    ['762000', 'Commissions et courtages', 7, 'produit'],
+    ['763000', 'Frais de dossier et pénalités', 7, 'produit'],
+  ];
+  for (const [code, label, klass, type] of CHART) {
+    await admin.query(
+      `INSERT INTO chart_accounts (tenant_id, code, label, class, type, is_system)
+       VALUES ($1, $2, $3, $4, $5::account_class_type, true)`,
+      [tenantId, code, label, klass, type]
+    );
+  }
+}
+
 /** Supprime toutes les données du tenant de test (ordre FK descendant). */
 async function cleanupTenant(id: string): Promise<void> {
   await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
   await admin.query(`DELETE FROM audit_log WHERE tenant_id = $1::uuid`, [id]);
+  // Comptabilité (SP10-T1) : écritures → plan comptable (journal_lines référence
+  // chart_accounts, journal_entries référence users).
+  await admin.query(`DELETE FROM journal_lines WHERE tenant_id = $1::uuid`, [id]);
+  await admin.query(`DELETE FROM journal_entries WHERE tenant_id = $1::uuid`, [id]);
+  await admin.query(`DELETE FROM chart_accounts WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM cash_operations WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM cash_transfers WHERE from_register IN
     (SELECT id FROM cash_registers WHERE tenant_id = $1::uuid)`, [id]);
