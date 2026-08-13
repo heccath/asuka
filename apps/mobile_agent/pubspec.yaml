@@ -1,0 +1,24 @@
+name: mobile_agent
+description: >-
+  Mobile agent asuka — tournées & prospects, encaissements hors-ligne, recouvrement
+  terrain. S'appuie sur le socle partagé offline_sync (file d'attente, idempotence,
+  orchestrateur 6 phases, conflits). Référence : docs/mobile-agent-flutter.md.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  offline_sync:
+    path: ../../packages/offline_sync
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

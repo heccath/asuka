@@ -106,13 +106,24 @@ Frameworks supportés par le script : `next`, `vite-react`, `vite-vue`, `vite-sv
 ### 3.3 Apps Flutter (mobile / desktop)
 
 Les applications Flutter (desktop opérateur, mobile client) utilisent leur propre
-écosystème (**pub** / `pubspec.yaml`), indépendant de Yarn. Deux options possibles :
+écosystème (**pub** / `pubspec.yaml`), indépendant de Yarn. **Option retenue : dans le
+monorepo** — Yarn ignore les dossiers sans `package.json`, Flutter (pub) les gère seuls.
 
-1. **Dans le monorepo** : un dossier `apps/mobile/` et `apps/desktop/` contenant un
-   projet Flutter — Yarn l'ignore (pas de `package.json`), Flutter le gère seul ;
-2. **Hors monorepo** : des dépôts séparés qui consomment l'API d'asuka.
+Structure livrée (Phase 4 — ✅) :
 
-Les deux sont viables ; le choix dépend de la stratégie de versioning des apps mobiles.
+- `packages/offline_sync/` — **socle partagé** pur Dart (file d'attente, orchestrateur
+  6 phases, idempotence `client_uuid`, conflits, reçus P- → R-, détection réseau) ;
+  consommé par path par les 3 apps (décision C7 du spike — [spike-offline.md](spike-offline.md) §7) ;
+- `apps/mobile_agent/` — mobile agent (tournées & prospects, encaissements hors-ligne,
+  recouvrement terrain — SC-MO-02/03) ;
+- `apps/mobile_client/` — espace client mobile (consultation, paiements mobile money,
+  consultation hors-ligne avec fraîcheur — SC-CL-03 → 11) ;
+- `apps/desktop_operator/` — desktop opérateur (caisse & plafonds, clôture + PV,
+  rapports hors-ligne, resaisie papier US-O-13 — SC-DK-01/03).
+
+> Le socle n'est pas dans les workspaces Yarn (`apps/*`, `packages/*` globs) : sans
+> `package.json`, Yarn l'ignore silencieusement ; le package ne committe pas
+> `pubspec.lock` (convention Dart), les apps committent le leur.
 
 ### 3.4 Design system web (`apps/web`) — ✅ sprint 2 (SP2-T2)
 
@@ -211,6 +222,7 @@ entityId, before, after, terminal })` — acteur/tenant/structure **dérivés du
   décaissement), caisse (ouverture, plafond → double validation) — 5 tests.
 
 ### 3.9 Remboursements, recouvrement & clôture (`apps/api/src/repayments`,
+
 `apps/api/src/collections`, `apps/api/src/cash`, Sprint 7–8)
 
 - **Migration 0010** : table **`internal_transfers`** (transfert interne

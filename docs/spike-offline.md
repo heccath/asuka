@@ -57,3 +57,16 @@ application produite. Le spike produit aussi la **décision de socle partagé**
 - **Flutter est installé** sur la machine de dev (`/d/flutter`) — le spike peut
   être lancé immédiatement en session dédiée (1 sprint atomique, priorité haute) ;
 - Le spike ne dépend d'aucun PO : **peut démarrer en parallèle** du Sprint 1.
+
+## 7. Décision socle partagé (C7) — actée en Phase 4
+
+> ✅ **Livré** : le spike est documenté ici et sa **démonstration code est le
+> socle SPF-T1** (SP0-T8 coché dans le backlog).
+
+| Choix                        | Décision                                                                                                                                                      | Justification                                                                                                                                         |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Paquet unique vs duplication | **Paquet unique `packages/offline_sync/`** (pur Dart)                                                                                                         | Les 3 apps (agent, client, desktop) partagent file d'attente, orchestrateur, conflits, reçus — jamais de duplication (desktop-operator-flutter.md §2) |
+| Moteur de persistance        | **Interface `SyncStore`** : `MemorySyncStore` (tests/démo, déterministe) + impl. prod **Drift + SQLCipher** (clé dérivée de session)                          | Tests verts sans DLL native ; chiffrement en prod ; même comportement (pattern repository)                                                            |
+| API de synchro               | `SyncApiClient` abstrait : `MockSyncApiClient` (contrat SP0-T4) + `HttpSyncApiClient` (API réelle)                                                            | Les tests d'intégration tournent contre le mock sans réseau ; la prod branche HTTP                                                                    |
+| Tests                        | **22/22 verts** sur le socle (idempotence C1, reçus C2, conflit C5, purge C6, pull delta C4, machine réseau) + 33 tests apps (8 agent, 12 client, 13 desktop) | Critères du spike tous couverts, scénarios réutilisés tels quels en Phase 4                                                                           |
+| Gestion des versions         | Apps et package gérés par **pub** (hors Yarn PnP — architecture.md §3.3)                                                                                      | Le socle ne committe pas `pubspec.lock` (package) ; les apps committent le leur                                                                       |

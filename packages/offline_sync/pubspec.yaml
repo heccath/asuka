@@ -1,0 +1,19 @@
+name: offline_sync
+description: >-
+  Socle partagé hors-ligne des apps Flutter asuka (mobile agent, mobile client,
+  desktop opérateur) : file d'attente locale, détection réseau, orchestrateur de
+  synchronisation 6 phases, idempotence par client_uuid, résolution de conflits.
+  Référence : docs/offline-sync.md, docs/mobile-agent-flutter.md.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.12.0
+
+dependencies:
+  http: ^1.2.0
+  uuid: ^4.4.0
+
+dev_dependencies:
+  lints: ^5.0.0
+  test: ^1.25.0

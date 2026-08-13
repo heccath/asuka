@@ -1,0 +1,24 @@
+name: mobile_client
+description: >-
+  Espace client mobile asuka - consultation (solde, echeancier, historique),
+  paiements mobile money, demande en ligne. Consultation hors-ligne depuis le
+  cache (offline-sync.md §4). Reference : docs/client-portal.md.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  offline_sync:
+    path: ../../packages/offline_sync
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
