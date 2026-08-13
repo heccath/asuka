@@ -59,7 +59,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
-        className={`w-full ${sizeClasses[size]} shadow-pop rounded-lg border border-slate-200 bg-white`}
+        className={`w-full ${sizeClasses[size]} shadow-pop rounded-3xl border border-slate-200 bg-white`}
       >
         <header className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
           <div>
@@ -72,7 +72,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="grid size-8 shrink-0 place-items-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+            className="grid size-8 shrink-0 place-items-center rounded-xl text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
           >
             <svg aria-hidden className="size-5" viewBox="0 0 20 20" fill="currentColor">
               <path d="M6.3 6.3a1 1 0 0 1 1.4 0L10 8.6l2.3-2.3a1 1 0 1 1 1.4 1.4L11.4 10l2.3 2.3a1 1 0 0 1-1.4 1.4L10 11.4l-2.3 2.3a1 1 0 0 1-1.4-1.4L8.6 10 6.3 7.7a1 1 0 0 1 0-1.4Z" />

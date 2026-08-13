@@ -25,7 +25,7 @@ export interface AppShellProps {
   demoNotice?: string | null;
 }
 
-/** Coquille « Navy premium » : sidebar bleu nuit, header clair avec profil. */
+/** Coquille « CloudBoard » : sidebar en dégradé violet sombre, header clair. */
 export function AppShell({
   groups,
   children,
@@ -50,7 +50,7 @@ export function AppShell({
   return (
     <div className="flex min-h-screen bg-slate-50">
       {/* Sidebar — desktop */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-slate-800 lg:block">
+      <aside className="sticky top-0 hidden h-screen w-[300px] shrink-0 border-r border-white/10 lg:block">
         <Sidebar groups={groups} tenantLabel={tenantLabel} />
       </aside>
 
@@ -63,7 +63,7 @@ export function AppShell({
             className="absolute inset-0 bg-slate-950/60"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="absolute inset-y-0 left-0 w-72 shadow-2xl">
+          <aside className="absolute inset-y-0 left-0 w-[300px] shadow-2xl">
             <Sidebar
               groups={groups}
               tenantLabel={tenantLabel}
@@ -75,11 +75,11 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Header */}
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white px-4 sm:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200/60 bg-[#F8F9FB]/90 px-4 backdrop-blur sm:px-6">
           <button
             type="button"
             aria-label="Ouvrir le menu"
-            className="grid size-9 place-items-center rounded-md text-slate-500 hover:bg-slate-100 lg:hidden"
+            className="grid size-9 place-items-center rounded-xl text-slate-500 hover:bg-slate-200/70 lg:hidden"
             onClick={() => setMobileOpen(true)}
           >
             <svg aria-hidden className="size-5" viewBox="0 0 20 20" fill="currentColor">
@@ -114,7 +114,7 @@ export function AppShell({
                     clipRule="evenodd"
                   />
                 </svg>
-                <span className="font-medium text-slate-800">{crumb.label}</span>
+                <span className="text-violet-600 font-medium">{crumb.label}</span>
               </nav>
             ) : null}
           </div>
@@ -126,7 +126,7 @@ export function AppShell({
           <Link
             href="/bo/notifications"
             aria-label={`Notifications (${notificationCount} non lues)`}
-            className="relative grid size-9 place-items-center rounded-md text-slate-500 hover:bg-slate-100"
+            className="relative grid size-9 place-items-center rounded-xl text-slate-500 hover:bg-slate-200/70"
           >
             <svg aria-hidden className="size-5" viewBox="0 0 20 20" fill="currentColor">
               <path
@@ -149,7 +149,7 @@ export function AppShell({
               aria-haspopup="menu"
               aria-expanded={profileOpen}
               onClick={() => setProfileOpen(v => !v)}
-              className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-slate-100"
+              className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 hover:bg-slate-200/70"
             >
               <Avatar name={user.name} size="sm" />
               <span className="hidden text-left sm:block">
@@ -182,7 +182,7 @@ export function AppShell({
                 />
                 <div
                   role="menu"
-                  className="shadow-pop absolute right-0 z-50 mt-2 w-60 rounded-xl border border-slate-200 bg-white p-1.5"
+                  className="shadow-pop absolute right-0 z-50 mt-2 w-60 rounded-2xl border border-slate-200 bg-white p-1.5"
                 >
                   <div className="border-b border-slate-100 px-3 py-2.5">
                     <p className="truncate text-sm font-medium text-slate-900">{user.name}</p>
@@ -192,7 +192,7 @@ export function AppShell({
                     role="menuitem"
                     href="/bo/profil"
                     onClick={() => setProfileOpen(false)}
-                    className="mt-1 block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                    className="mt-1 block rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
                   >
                     Mon profil
                   </Link>
@@ -204,7 +204,7 @@ export function AppShell({
                         setProfileOpen(false);
                         void onLogout();
                       }}
-                      className="block w-full rounded-lg px-3 py-2 text-left text-sm text-danger hover:bg-danger-bg"
+                      className="block w-full rounded-xl px-3 py-2 text-left text-sm text-danger hover:bg-danger-bg"
                     >
                       Se déconnecter
                     </button>

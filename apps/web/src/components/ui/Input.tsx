@@ -39,7 +39,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           id={inputId}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errId : hint ? hintId : undefined}
-          className={`focus:border-primary-500 focus:ring-primary-100 h-10 w-full rounded-md border bg-white text-sm text-slate-900 transition-colors placeholder:text-slate-400 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 ${
+          className={`focus:border-primary-500 focus:ring-primary-100 h-10 w-full rounded-xl border bg-white text-sm text-slate-900 transition-colors placeholder:text-slate-400 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 ${
             error
               ? 'border-danger focus:border-danger focus:ring-danger/10'
               : 'border-slate-300 hover:border-slate-400'

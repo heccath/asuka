@@ -535,8 +535,8 @@ seront implémentés dans les applications (voir [screens.md](screens.md)) :
 
 | Élément           | Recommandation                                                                                                                               |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Langage**       | UI financière haut de gamme (refonte « Navy premium ») : beaucoup d'espace, hiérarchie claire, états visibles (validé / en attente / en alerte) |
-| **Couleurs**      | Neutres ardoise teintés **navy** (sidebar bleu nuit, fond clair frais) + une **couleur d'accent par opérateur** (branding émeraude) ; vert = succès, orange = alerte, rouge = erreur/blocage |
+| **Langage**       | UI SaaS haut de gamme (refonte « CloudBoard ») : beaucoup d'espace, hiérarchie claire, états visibles (validé / en attente / en alerte) |
+| **Couleurs**      | Fond clair **#F8F9FB**, sidebar en dégradé sombre violet (#1A1225 → #2D1B3D) + **couleur d'accent par opérateur** (branding violet) ; vert = succès, orange = alerte, rouge = erreur/blocage |
 | **Typographie**   | Inter (corps) + **Space Grotesk** (display : titres, grands chiffres) ; chiffres tabulaires pour les montants (alignement des colonnes financières) |
 | **Données**       | Montants en devise de l'opérateur, format localisé ; dates au format local ; états avec icônes + libellés (pas seulement la couleur)         |
 | **Accessibilité** | Contrastes AA, libellés de boutons explicites (« Valider le KYC », pas « OK »), focus visibles                                               |

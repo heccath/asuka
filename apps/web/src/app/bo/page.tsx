@@ -187,8 +187,11 @@ export default function DashboardPage() {
         <Card title="À traiter" subtitle="Files de travail" className="lg:col-span-2">
           <ul className="divide-y divide-slate-100">
             {TO_PROCESS.map(item => (
-              <li key={item.label} className="flex items-center justify-between gap-3 py-3">
-                <span className="text-sm text-slate-700">{item.label}</span>
+              <li
+                key={item.label}
+                className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-slate-50"
+              >
+                <span className="text-[13px] text-slate-700">{item.label}</span>
                 <ToneBadge tone={item.tone}>{item.count}</ToneBadge>
               </li>
             ))}
@@ -206,7 +209,7 @@ export default function DashboardPage() {
               <li key={href}>
                 <a
                   href={href}
-                  className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                  className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] text-slate-700 transition-colors hover:bg-slate-50"
                 >
                   <span aria-hidden className="bg-primary-100 text-primary-700 size-1.5 rounded-full" />
                   {label}
@@ -221,10 +224,13 @@ export default function DashboardPage() {
       <Card title="Activité récente" subtitle="Dernières opérations sur le portefeuille">
         <ul className="divide-y divide-slate-100">
           {RECENT.map(item => (
-            <li key={`${item.who}-${item.action}`} className="flex items-center gap-3 py-3">
+            <li
+              key={`${item.who}-${item.action}`}
+              className="flex items-center gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-slate-50"
+            >
               <Avatar name={item.who} size="sm" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm text-slate-800">
+                <p className="truncate text-[13px] text-slate-800">
                   <span className="font-medium">{item.who}</span> — {item.action}
                 </p>
               </div>

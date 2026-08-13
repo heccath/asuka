@@ -37,7 +37,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
         id={selectId}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errId : hint ? hintId : undefined}
-        className={`focus:border-primary-500 focus:ring-primary-100 h-10 w-full appearance-none rounded-md border bg-white px-3 pr-9 text-sm text-slate-900 transition-colors focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 ${
+        className={`focus:border-primary-500 focus:ring-primary-100 h-10 w-full appearance-none rounded-xl border bg-white px-3 pr-9 text-sm text-slate-900 transition-colors focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 ${
           error
             ? 'border-danger focus:border-danger focus:ring-danger/10'
             : 'border-slate-300 hover:border-slate-400'

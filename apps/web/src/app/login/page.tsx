@@ -1,6 +1,6 @@
 'use client';
 
-// Page de connexion (refonte « Navy premium ») — split-screen :
+// Page de connexion (refonte « CloudBoard ») — split-screen :
 //   - panneau gauche : marque + valeurs (fond bleu nuit, dégradé émeraude) ;
 //   - panneau droit : formulaire identifiant/mot de passe → vérification OTP
 //     (MFA) → jeton stocké, redirection /bo ; bouton « Explorer la démo »
@@ -205,15 +205,15 @@ export default function LoginPage() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      {/* Panneau marque — bleu nuit (masqué sur mobile) */}
-      <aside className="relative hidden overflow-hidden bg-slate-950 lg:flex lg:flex-col lg:justify-between lg:p-12">
-        {/* Décor : halo émeraude + trame fine */}
+      {/* Panneau marque — dégradé violet sombre (masqué sur mobile) */}
+      <aside className="from-[#1A1225] to-[#2D1B3D] relative hidden overflow-hidden bg-gradient-to-br lg:flex lg:flex-col lg:justify-between lg:p-12">
+        {/* Décor : halo violet + trame fine */}
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0"
           style={{
             backgroundImage:
-              'radial-gradient(60% 45% at 15% 8%, rgb(13 148 136 / 0.22), transparent 70%), radial-gradient(50% 40% at 95% 95%, rgb(13 148 136 / 0.14), transparent 70%)',
+              'radial-gradient(60% 45% at 15% 8%, rgb(139 92 246 / 0.22), transparent 70%), radial-gradient(50% 40% at 95% 95%, rgb(168 85 247 / 0.14), transparent 70%)',
           }}
         />
         <div
@@ -281,13 +281,13 @@ export default function LoginPage() {
 
       {/* Panneau formulaire */}
       <main className="relative flex items-center justify-center overflow-hidden bg-slate-50 px-6 py-12">
-        {/* Halo navy discret derrière la carte */}
+        {/* Halo violet discret derrière la carte */}
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0"
           style={{
             backgroundImage:
-              'radial-gradient(50% 40% at 80% 10%, rgb(16 29 51 / 0.05), transparent 70%), radial-gradient(45% 35% at 10% 95%, rgb(13 148 136 / 0.08), transparent 70%)',
+              'radial-gradient(50% 40% at 80% 10%, rgb(23 15 35 / 0.05), transparent 70%), radial-gradient(45% 35% at 10% 95%, rgb(139 92 246 / 0.08), transparent 70%)',
           }}
         />
         <div className="relative w-full max-w-md">
@@ -301,7 +301,7 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <div className="shadow-pop rounded-2xl border border-slate-200 bg-white p-6 ring-1 ring-slate-900/5 sm:p-8">
+          <div className="shadow-pop rounded-3xl border border-slate-200 bg-white p-6 ring-1 ring-slate-900/5 sm:p-8">
             {step === 'credentials' ? (
             <form onSubmit={handleLogin} className="space-y-5" noValidate>
               <header>

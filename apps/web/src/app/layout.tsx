@@ -10,7 +10,7 @@ const inter = Inter({
   display: 'swap',
 });
 
-// Display « Navy premium » : titres, grands chiffres, marque (tokens.css).
+// Display « CloudBoard » : titres, grands chiffres, marque (tokens.css).
 const spaceGrotesk = Space_Grotesk({
   variable: '--font-display',
   subsets: ['latin'],

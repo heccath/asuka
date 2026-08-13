@@ -14,35 +14,35 @@ export function PfShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50">
-      <header className="border-b border-slate-800 bg-slate-950">
+      <header className="from-[#1A1225] to-[#2D1B3D] border-b border-white/10 bg-gradient-to-br">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-6">
           <div className="flex items-center gap-3">
-            <span className="from-primary-500 to-primary-700 grid size-9 place-items-center rounded-lg bg-gradient-to-br text-sm font-bold text-white">
+            <span className="from-violet-500 to-fuchsia-500 grid size-9 place-items-center rounded-xl bg-gradient-to-br text-sm font-bold text-white shadow-lg shadow-violet-500/25">
               A
             </span>
             <div>
               <p className="font-display text-sm leading-tight font-semibold text-white">Asuka</p>
-              <p className="text-xs leading-tight text-slate-400">Console plateforme</p>
+              <p className="text-xs leading-tight text-violet-200/50">Console plateforme</p>
             </div>
           </div>
           <div className="flex items-center gap-4">
             <ApiStatus />
             <Link
               href="/bo"
-              className="rounded-md px-3 py-1.5 text-sm text-slate-300 hover:bg-white/10 hover:text-white"
+              className="rounded-xl px-3 py-1.5 text-sm text-violet-100/70 hover:bg-white/10 hover:text-white"
             >
               Back-office
             </Link>
             <div className="hidden text-right sm:block">
               <p className="text-sm leading-tight font-medium text-white">{user?.name}</p>
-              <p className="text-xs leading-tight text-slate-400">
+              <p className="text-xs leading-tight text-violet-200/50">
                 {isDemo ? 'Mode démo' : tenant ? `${tenant.name} · ${tenant.code}` : 'Plateforme'}
               </p>
             </div>
             <button
               type="button"
               onClick={() => void logout()}
-              className="rounded-md border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-white/10 hover:text-white"
+              className="rounded-xl border border-white/15 px-3 py-1.5 text-sm text-violet-100/70 hover:bg-white/10 hover:text-white"
             >
               Se déconnecter
             </button>

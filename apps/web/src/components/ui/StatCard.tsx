@@ -24,7 +24,7 @@ export function StatCard({ label, value, delta, icon, tone = 'brand', hint }: St
   const t = toneMap[tone];
   return (
     <article
-      className={`shadow-card rounded-xl border border-slate-200 bg-white p-5 ring-1 ring-inset ${t.ring}`}
+      className={`rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm ring-1 ring-inset ${t.ring}`}
     >
       <div className="flex items-start justify-between gap-3">
         <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">{label}</p>

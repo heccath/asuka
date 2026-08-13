@@ -1,11 +1,10 @@
 /* ============================================================================
- * asuka — Design tokens (SP2-T2, refonte « Navy premium »)
- * Direction visuelle : UI financière haut de gamme (style Mercury/Stripe) —
- * neutres ardoise teintés navy (fond clair frais, encre bleu nuit), accent
- * opérateur émeraude (branding multi-tenant, white-label sans code), display
- * Space Grotesk pour les titres et grands chiffres + Inter pour le corps,
- * chiffres tabulaires pour les montants, états visibles (icône + libellé),
- * contrastes AA.
+ * asuka — Design tokens (refonte « CloudBoard »)
+ * Direction visuelle : SaaS premium violet (palette violet-500 #8B5CF6 →
+ * purple-500 #A855F7), fond clair #F8F9FB, sidebar en dégradé sombre violet
+ * (#1A1225 → #2D1B3D), coins très arrondis (rounded-2xl/3xl), ombres douces.
+ * Typographie : Inter (corps) + Space Grotesk (display), chiffres tabulaires
+ * pour les montants, états visibles (icône + libellé), contrastes AA.
  *
  * L'accent (brand) est surchargé par opérateur via les variables --brand-* :
  * le white-label ne demande AUCUN code (multi-tenant.md §4).
@@ -20,31 +19,31 @@
   --font-display:
     'Space Grotesk Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 
-  /* Neutres — ardoise teintée navy (fond clair frais, encre bleu nuit) */
-  --color-slate-50: #f6f8fb;
-  --color-slate-100: #eef1f7;
-  --color-slate-200: #e2e7f0;
-  --color-slate-300: #c7d0de;
-  --color-slate-400: #94a1b6;
+  /* Neutres — gris très clair #F8F9FB (fond) → encre ardoise */
+  --color-slate-50: #f8f9fb;
+  --color-slate-100: #eef1f6;
+  --color-slate-200: #e2e6ef;
+  --color-slate-300: #c7cedd;
+  --color-slate-400: #94a0b8;
   --color-slate-500: #64748b;
-  --color-slate-600: #45546e;
-  --color-slate-700: #33425c;
-  --color-slate-800: #1e2c46;
-  --color-slate-900: #101d33;
-  --color-slate-950: #081224;
+  --color-slate-600: #475569;
+  --color-slate-700: #334155;
+  --color-slate-800: #1e293b;
+  --color-slate-900: #0f172a;
+  --color-slate-950: #080d1a;
 
-  /* Accent opérateur (défaut : émeraude profond — confiance, finance) */
-  --color-primary-50: #f0fdfa;
-  --color-primary-100: #ccfbf1;
-  --color-primary-200: #99f6e4;
-  --color-primary-300: #5eead4;
-  --color-primary-400: #2dd4bf;
-  --color-primary-500: #14b8a6;
-  --color-primary-600: #0d9488;
-  --color-primary-700: #0f766e;
-  --color-primary-800: #115e59;
-  --color-primary-900: #134e4a;
-  --color-primary-950: #042f2e;
+  /* Accent opérateur (défaut : violet SaaS — confiance, productivité) */
+  --color-primary-50: #f5f3ff;
+  --color-primary-100: #ede9fe;
+  --color-primary-200: #ddd6fe;
+  --color-primary-300: #c4b5fd;
+  --color-primary-400: #a78bfa;
+  --color-primary-500: #8b5cf6;
+  --color-primary-600: #7c3aed;
+  --color-primary-700: #6d28d9;
+  --color-primary-800: #5b21b6;
+  --color-primary-900: #4c1d95;
+  --color-primary-950: #2e1065;
 
   /* Sémantique — succès / alerte / erreur / info */
   --color-success: #16a34a;
@@ -56,25 +55,25 @@
   --color-info: #2563eb;
   --color-info-bg: #eff6ff;
 
-  /* Rayons — doux mais précis */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
+  /* Rayons — très arrondis (rounded-2xl → 3xl) */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
 
-  /* Ombres — discrètes, teintées navy */
-  --shadow-card: 0 1px 2px rgb(8 18 36 / 0.05), 0 1px 3px rgb(8 18 36 / 0.06);
-  --shadow-pop: 0 12px 32px rgb(8 18 36 / 0.16), 0 2px 8px rgb(8 18 36 / 0.08);
-  --shadow-glow: 0 0 0 1px rgb(13 148 136 / 0.12), 0 8px 24px rgb(13 148 136 / 0.14);
+  /* Ombres — douces, teintées violet */
+  --shadow-card: 0 1px 2px rgb(23 15 35 / 0.04), 0 4px 14px rgb(23 15 35 / 0.05);
+  --shadow-pop: 0 16px 40px rgb(23 15 35 / 0.14), 0 4px 10px rgb(23 15 35 / 0.08);
+  --shadow-glow: 0 0 0 1px rgb(124 58 237 / 0.12), 0 8px 24px rgb(124 58 237 / 0.16);
 }
 
 :root {
   /* Alias sémantiques (utilisés aussi hors utilitaires Tailwind) */
   --surface: #ffffff;
-  --canvas: #f4f6fa;
-  --ink: #101d33;
+  --canvas: #f8f9fb;
+  --ink: #0f172a;
   --muted: #64748b;
-  --border: #e2e7f0;
-  --brand-600: #0d9488;
-  --brand-700: #0f766e;
+  --border: #e2e6ef;
+  --brand-600: #7c3aed;
+  --brand-700: #6d28d9;
 }

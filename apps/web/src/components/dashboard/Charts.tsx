@@ -1,5 +1,5 @@
 // Graphiques du tableau de bord — SVG natif, sans dépendance chart.
-// Style « Navy premium » : lignes de grille fines, chiffres tabulaires,
+// Style « CloudBoard » : lignes de grille fines, chiffres tabulaires,
 // tooltips natifs (title) pour l'accessibilité.
 
 const fmtCompact = (n: number): string =>

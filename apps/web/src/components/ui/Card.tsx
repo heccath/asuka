@@ -23,12 +23,12 @@ export function Card({
   padded = true,
 }: CardProps) {
   return (
-    <section className={`shadow-card rounded-xl border border-slate-200 bg-white ${className}`}>
+    <section className={`rounded-3xl border border-slate-200/70 bg-white shadow-sm ${className}`}>
       {title || actions ? (
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4 pb-3">
           <div>
             <h3 className="font-display text-sm font-semibold text-slate-900">{title}</h3>
-            {subtitle ? <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p> : null}
+            {subtitle ? <p className="mt-0.5 text-xs text-slate-400">{subtitle}</p> : null}
           </div>
           {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
         </header>
