@@ -100,18 +100,21 @@ yarn dev
 
 ## 📋 Commandes principales
 
-| Commande            | Description                                 |
-| ------------------- | ------------------------------------------- |
-| `yarn dev`          | Lance toutes les apps en mode développement |
-| `yarn build`        | Build de tous les packages et apps          |
-| `yarn lint`         | Vérifie le code avec ESLint                 |
-| `yarn typecheck`    | Vérifie les types TypeScript                |
-| `yarn test`         | Exécute les tests (Vitest)                  |
-| `yarn format`       | Formate le code avec Prettier               |
-| `yarn generate:app` | Génère une nouvelle application             |
-| `yarn audit`        | Audit sécurité + qualité du code            |
-| `yarn docker:dev`   | Lance l'environnement de dev Docker         |
-| `nexu-app update`   | Met à jour le projet avec le template Nexu  |
+| Commande            | Description                                                          |
+| ------------------- | -------------------------------------------------------------------- |
+| `yarn dev`          | Lance toutes les apps en mode développement                          |
+| `yarn build`        | Build de tous les packages et apps                                   |
+| `yarn lint`         | Vérifie le code avec ESLint                                          |
+| `yarn typecheck`    | Vérifie les types TypeScript                                         |
+| `yarn test`         | Exécute les tests (Vitest)                                           |
+| `yarn e2e`          | E2E Playwright — parcours KYC → crédit → caisse → clôture (API 4004) |
+| `yarn e2e:ui`       | E2E complet + smoke UI du back-office (Chromium, `E2E_WEB=1`)        |
+| `yarn e2e:install`  | Télécharge les browsers Playwright                                   |
+| `yarn format`       | Formate le code avec Prettier                                        |
+| `yarn generate:app` | Génère une nouvelle application                                      |
+| `yarn audit`        | Audit sécurité + qualité du code                                     |
+| `yarn docker:dev`   | Lance l'environnement de dev Docker                                  |
+| `nexu-app update`   | Met à jour le projet avec le template Nexu                           |
 
 ## 📚 Documentation
 

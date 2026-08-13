@@ -22,6 +22,25 @@
 | **Widget/Intégration Flutter** | `flutter test` + `integration_test`                                    | File d'attente, détection réseau, écran de synchro   | Idempotence : scénarios dédiés          |
 | **Performance**                | k6 (pilote)                                                            | Pull/push de lots, numérotation sous charge          | Seuils définis en Phase 2               |
 
+### 2.1 Suite E2E Playwright (livrée)
+
+La suite vit dans [`e2e/`](../e2e) (workspace `@asuka/e2e`, `@playwright/test`) :
+
+- **Parcours critique API** (`e2e/tests/journey.spec.ts`) : KYC → crédit → caisse →
+  clôture sur le serveur HTTP réel (4004) + base PG locale — auth JWT, RBAC par
+  rôle, OTP injectés en base (code connu, même pattern que les tests Vitest),
+  vérifications d'état en base à chaque étape ;
+- **Smoke UI back-office** (`e2e/tests/web-shell.spec.ts`, Chromium) : rendu des
+  écrans démo (tableau de bord, file KYC, crédits, caisse/clôture, comptabilité)
+  - pastille d'état de l'API — activé avec `E2E_WEB=1` ;
+- **Exécution** : `yarn e2e` (parcours API) · `E2E_WEB=1 yarn e2e` (tout) ·
+  `yarn e2e:install` (browsers). L'API (4004) et le web (3004) sont démarrés
+  automatiquement (ou réutilisés) par `webServer` — base locale migrée requise.
+
+> ⚠️ Le parcours E2E est **nightly** (stratégie §4) : le workspace `e2e` n'expose
+> pas de script `test` (script `test:e2e`), il n'est donc pas ramassé par
+> `yarn test` / turbo. Un tenant dédié `TESTE2E` est créé puis purgé à la fin.
+
 ## 3. Priorités par domaine (à risque décroissant)
 
 1. **Financier** — tests de calcul (taux, échéanciers, retards, provisions, FEC) :

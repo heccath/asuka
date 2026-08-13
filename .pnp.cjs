@@ -23,6 +23,10 @@ const RAW_RUNTIME_STATE =
       "reference": "workspace:apps/web"\
     },\
     {\
+      "name": "@asuka/e2e",\
+      "reference": "workspace:e2e"\
+    },\
+    {\
       "name": "@repo/api-contracts",\
       "reference": "workspace:packages/api-contracts"\
     },\
@@ -39,6 +43,7 @@ const RAW_RUNTIME_STATE =
   "ignorePatternData": "(^(?:\\\\.yarn\\\\/sdks(?:\\\\/(?!\\\\.{1,2}(?:\\\\/|$))(?:(?:(?!(?:^|\\\\/)\\\\.{1,2}(?:\\\\/|$)).)*?)|$))$)",\
   "pnpZipBackend": "libzip",\
   "fallbackExclusionList": [\
+    ["@asuka/e2e", ["workspace:e2e"]],\
     ["@repo/api", ["workspace:apps/api"]],\
     ["@repo/api-contracts", ["workspace:packages/api-contracts"]],\
     ["@repo/config", ["workspace:packages/config"]],\
@@ -114,6 +119,19 @@ const RAW_RUNTIME_STATE =
           ["lru-cache", "npm:10.4.3"]\
         ],\
         "linkType": "HARD"\
+      }]\
+    ]],\
+    ["@asuka/e2e", [\
+      ["workspace:e2e", {\
+        "packageLocation": "./e2e/",\
+        "packageDependencies": [\
+          ["@asuka/e2e", "workspace:e2e"],\
+          ["@playwright/test", "npm:1.62.1"],\
+          ["@types/pg", "npm:8.21.0"],\
+          ["bcryptjs", "npm:3.0.3"],\
+          ["pg", "virtual:aae5e17831ef40175d529ce529ce18570f1a0561be252f6230ebd7ee34053de9c353c49097958f651a070eba2e77c4a84a93cb4dcad73f1cdcba45363107628c#npm:8.23.0"]\
+        ],\
+        "linkType": "SOFT"\
       }]\
     ]],\
     ["@babel/code-frame", [\
@@ -2388,6 +2406,16 @@ const RAW_RUNTIME_STATE =
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/@pkgjs-parseargs-npm-0.11.0-cd2a3fe948-10c0.zip/node_modules/@pkgjs/parseargs/",\
         "packageDependencies": [\
           ["@pkgjs/parseargs", "npm:0.11.0"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["@playwright/test", [\
+      ["npm:1.62.1", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/@playwright-test-npm-1.62.1-b677fab058-10c0.zip/node_modules/@playwright/test/",\
+        "packageDependencies": [\
+          ["@playwright/test", "npm:1.62.1"],\
+          ["playwright", "npm:1.62.1"]\
         ],\
         "linkType": "HARD"\
       }]\
@@ -7282,6 +7310,14 @@ const RAW_RUNTIME_STATE =
       }]\
     ]],\
     ["fsevents", [\
+      ["patch:fsevents@npm%3A2.3.2#optional!builtin<compat/fsevents>::version=2.3.2&hash=df0bf1", {\
+        "packageLocation": "./.yarn/unplugged/fsevents-patch-19706e7e35/node_modules/fsevents/",\
+        "packageDependencies": [\
+          ["fsevents", "patch:fsevents@npm%3A2.3.2#optional!builtin<compat/fsevents>::version=2.3.2&hash=df0bf1"],\
+          ["node-gyp", "npm:13.0.1"]\
+        ],\
+        "linkType": "HARD"\
+      }],\
       ["patch:fsevents@npm%3A2.3.3#optional!builtin<compat/fsevents>::version=2.3.3&hash=df0bf1", {\
         "packageLocation": "./.yarn/unplugged/fsevents-patch-6b67494872/node_modules/fsevents/",\
         "packageDependencies": [\
@@ -9642,6 +9678,26 @@ const RAW_RUNTIME_STATE =
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/picomatch-npm-4.0.5-bb8e0de0f7-10c0.zip/node_modules/picomatch/",\
         "packageDependencies": [\
           ["picomatch", "npm:4.0.5"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["playwright", [\
+      ["npm:1.62.1", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/playwright-npm-1.62.1-e8ce910651-10c0.zip/node_modules/playwright/",\
+        "packageDependencies": [\
+          ["fsevents", "patch:fsevents@npm%3A2.3.2#optional!builtin<compat/fsevents>::version=2.3.2&hash=df0bf1"],\
+          ["playwright", "npm:1.62.1"],\
+          ["playwright-core", "npm:1.62.1"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["playwright-core", [\
+      ["npm:1.62.1", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/playwright-core-npm-1.62.1-eeafaf21b5-10c0.zip/node_modules/playwright-core/",\
+        "packageDependencies": [\
+          ["playwright-core", "npm:1.62.1"]\
         ],\
         "linkType": "HARD"\
       }]\
