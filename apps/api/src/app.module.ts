@@ -1,0 +1,46 @@
+// Module racine NestJS (ADR-006) — importe tous les modules migrés depuis
+// Express (strangler terminé : plus aucun routeur dans main.ts).
+import { Module } from '@nestjs/common';
+
+import { AccountingModule } from './accounting/accounting.module.js';
+import { AuthModule } from './auth/auth.module.js';
+import { BillingModule } from './billing/billing.module.js';
+import { CashModule } from './cash/cash.module.js';
+import { CollectionsModule } from './collections/collections.module.js';
+import { LitigationModule } from './collections/litigation.module.js';
+import { CreditsModule } from './credits/credits.module.js';
+import { HealthModule } from './health/health.module.js';
+import { ImportsModule } from './imports/imports.module.js';
+import { IntegrationsModule } from './integrations/integrations.module.js';
+import { KycModule } from './kyc/kyc.module.js';
+import { MeModule } from './me/me.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
+import { PlatformModule } from './platform/platform.module.js';
+import { PortalModule } from './portal/portal.module.js';
+import { ProductsModule } from './products/products.module.js';
+import { RepaymentsModule } from './repayments/repayments.module.js';
+import { ReportingModule } from './reporting/reporting.module.js';
+
+@Module({
+  imports: [
+    HealthModule,
+    AuthModule,
+    MeModule,
+    NotificationsModule,
+    KycModule,
+    CreditsModule,
+    CashModule,
+    RepaymentsModule,
+    CollectionsModule,
+    LitigationModule,
+    ReportingModule,
+    AccountingModule,
+    PlatformModule,
+    PortalModule,
+    BillingModule,
+    ProductsModule,
+    IntegrationsModule,
+    ImportsModule,
+  ],
+})
+export class AppModule {}

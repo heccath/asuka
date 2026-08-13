@@ -1,0 +1,142 @@
+// Controller Portail self-service (SP21, ADR-006) — reproduit routes/portal.ts
+// (SP18 — US-P-12 → 14, 17, 18).
+// Gates : branding/settings/flags → parametrage.configurer (lecture : lire) ;
+// utilisateurs → utilisateurs.lire / utilisateurs.configurer.
+import { Body, Controller, Get, Param, Patch, Post, Put, Req } from '@nestjs/common';
+import type { Request } from 'express';
+
+import { AuthError } from '../auth/errors.js';
+import { gatePermission } from '../common/auth/permissions.js';
+import { HttpError } from '../http-errors.js';
+
+import {
+  createUser,
+  getPortal,
+  listFeatureFlags,
+  listUsers,
+  setFeatureFlag,
+  setUserStatus,
+  updateBranding,
+  updateSettings,
+  type BrandingInput,
+  type SettingsInput,
+} from './service.js';
+
+function str(v: unknown): string | undefined {
+  return typeof v === 'string' && v.trim().length > 0 ? v.trim() : undefined;
+}
+
+@Controller('api/v1/portal')
+export class PortalController {
+  // Vue opérateur (US-P-18) — tout utilisateur authentifié du tenant.
+  @Get()
+  async portal(@Req() req: Request): Promise<unknown> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    return getPortal();
+  }
+
+  // Branding (US-P-13) — parametrage.configurer.
+  @Patch('branding')
+  async branding(@Req() req: Request, @Body() body: Record<string, unknown>): Promise<unknown> {
+    const sub = await gate(req, 'parametrage', 'configurer');
+    const input: BrandingInput = {
+      displayName: str(body.displayName),
+      logoUrl: str(body.logoUrl),
+      primaryColor: str(body.primaryColor),
+      secondaryColor: str(body.secondaryColor),
+    };
+    return updateBranding(sub, input);
+  }
+
+  // Paramètres (US-P-14) — parametrage.configurer.
+  @Patch('settings')
+  async settings(@Req() req: Request, @Body() body: Record<string, unknown>): Promise<unknown> {
+    const sub = await gate(req, 'parametrage', 'configurer');
+    const input: SettingsInput = {
+      currencies: Array.isArray(body.currencies) ? (body.currencies as string[]) : undefined,
+      languages: Array.isArray(body.languages) ? (body.languages as string[]) : undefined,
+      rules:
+        typeof body.rules === 'object' && body.rules !== null
+          ? (body.rules as Record<string, unknown>)
+          : undefined,
+    };
+    return updateSettings(sub, input);
+  }
+
+  // Feature flags (US-P-17) — lecture : parametrage.lire.
+  @Get('flags')
+  async flags(@Req() req: Request): Promise<Record<string, unknown>> {
+    const sub = await gate(req, 'parametrage', 'lire');
+    void sub;
+    return { flags: await listFeatureFlags() };
+  }
+
+  // Activer/désactiver un flag — parametrage.configurer.
+  @Put('flags/:key')
+  async setFlag(
+    @Req() req: Request,
+    @Param('key') key: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<unknown> {
+    const sub = await gate(req, 'parametrage', 'configurer');
+    if (typeof body.enabled !== 'boolean') {
+      throw new HttpError('enabled (booléen) est requis.', 400, 'bad_request');
+    }
+    return setFeatureFlag(sub, key, body.enabled);
+  }
+
+  // Utilisateurs — liste (utilisateurs.lire).
+  @Get('users')
+  async users(@Req() req: Request): Promise<Record<string, unknown>> {
+    const sub = await gate(req, 'utilisateurs', 'lire');
+    void sub;
+    return { users: await listUsers() };
+  }
+
+  // Création d'utilisateur (utilisateurs.configurer).
+  @Post('users')
+  async createUserHandler(
+    @Req() req: Request,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const sub = await gate(req, 'utilisateurs', 'configurer');
+    const phone = str(body.phone);
+    const email = str(body.email);
+    const password = typeof body.password === 'string' ? body.password : '';
+    const structureId = str(body.structureId);
+    const roleCodes = Array.isArray(body.roleCodes) ? (body.roleCodes as string[]) : [];
+    if (!structureId || !password) {
+      throw new HttpError('structureId et password sont requis.', 400, 'bad_request');
+    }
+    const user = await createUser(sub, {
+      email,
+      phone: phone ?? '',
+      password,
+      structureId,
+      roleCodes,
+    });
+    return { user };
+  }
+
+  // Désactivation / réactivation (utilisateurs.configurer).
+  @Patch('users/:id/status')
+  async setUserStatusHandler(
+    @Req() req: Request,
+    @Param('id') userId: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<unknown> {
+    const sub = await gate(req, 'utilisateurs', 'configurer');
+    const status = body.status;
+    if (status !== 'actif' && status !== 'desactive') {
+      throw new HttpError('status : actif | desactive.', 400, 'bad_request');
+    }
+    return setUserStatus(sub, userId, status);
+  }
+}
+
+/** Gate : renvoie l'id de l'utilisateur si authentifié + permission, sinon erreur. */
+async function gate(req: Request, module: string, action: string): Promise<string> {
+  if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+  await gatePermission(req.auth.sub, module, action);
+  return req.auth.sub;
+}

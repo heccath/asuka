@@ -2,7 +2,7 @@
 
 ## 1. Comment lire ce document
 
-Ce document rédige les **épics et user stories de la v2** (Phase 5 — incréments
+Ce document rédige les **épics et user stories de la v2** (Phase 6 — incréments
 post-v1, voir [Planification](planning.md) §4.6) au format **Gherkin**, dans le
 même format que les 112 stories v1 ([client](user-stories.md),
 [back-office](user-stories-backoffice.md), [plateforme](user-stories-platform.md)).
@@ -15,7 +15,7 @@ même format que les 112 stories v1 ([client](user-stories.md),
 4. **Assurance partenaire** — API assureur, assurance épargne, sinistres.
 
 > ℹ️ Les 24 stories v2 **ne sont pas comptées** dans les 112 stories v1 : elles sont
-> planifiées en **continu** après la v1 ([backlog.md](backlog.md) §8 — Phase 5). Les
+> planifiées en **continu** après la v1 ([backlog.md](backlog.md) §9 — Phase 6). Les
 > **écrans v2** (portail développeur, tableaux de ratios, suivi assurance) seront ajoutés
 > à [screens.md](screens.md) lors de la planification v2.
 

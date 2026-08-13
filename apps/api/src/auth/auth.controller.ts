@@ -1,0 +1,107 @@
+// Controller Auth (SP21, ADR-006) — reproduit routes/auth.ts :
+//   POST /api/v1/auth/login      (public, limiteur 10/min) ;
+//   POST /api/v1/auth/otp/verify (public, limiteur 10/min) ;
+//   POST /api/v1/auth/logout     (jeton requis) ;
+//   POST /api/v1/auth/otp/request (limiteur 10/min, jeton requis).
+// Les 3 premiers 400 « single-key » ({ error: '<message>' }) et le 204 logout
+// sont reproduits à l'identique via @Res() (contrat historique inchangé).
+// Le limiteur strict (10/min) est monté dans main.ts (middleware transverse,
+// mêmes chemins que l'ancien routes/auth.ts — logout exclu).
+import { Body, Controller, Post, Req, Res } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
+import type { Request, Response } from 'express';
+
+import { getDb } from '../db/context.js';
+import { users } from '../db/schema.js';
+
+import { AuthError } from './errors.js';
+import { completeLoginWithOtp, login, logout, requestOtp, verifyOtp } from './service.js';
+
+function stringParam(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
+}
+
+interface LoginBody {
+  identifier?: unknown;
+  password?: unknown;
+}
+
+interface OtpBody {
+  identifier?: unknown;
+  purpose?: unknown;
+  code?: unknown;
+}
+
+@Controller('api/v1/auth')
+export class AuthController {
+  @Post('login')
+  async loginHandler(@Req() req: Request, @Body() body: LoginBody, @Res() res: Response): Promise<void> {
+    const { identifier, password } = body;
+    if (!stringParam(identifier) || !stringParam(password)) {
+      res.status(400).json({ error: 'identifier et password sont requis.' });
+      return;
+    }
+    const result = await login(
+      identifier.trim(),
+      password,
+      req.ip ?? null,
+      req.header('user-agent') ?? null
+    );
+    res.json(result);
+  }
+
+  @Post('otp/verify')
+  async verifyHandler(@Req() req: Request, @Body() body: OtpBody, @Res() res: Response): Promise<void> {
+    const { identifier, purpose, code } = body;
+    if (!stringParam(purpose) || !stringParam(code)) {
+      res.status(400).json({ error: 'purpose et code sont requis.' });
+      return;
+    }
+    if (stringParam(identifier)) {
+      // Seconde étape du login MFA (public — pas encore de tenant).
+      const result = await completeLoginWithOtp(
+        identifier.trim(),
+        code,
+        req.ip ?? null,
+        req.header('user-agent') ?? null
+      );
+      res.json(result);
+      return;
+    }
+    // Vérification d'OTP pour action sensible (utilisateur authentifié).
+    if (!req.auth) {
+      throw new AuthError('unauthorized', 'Jeton manquant.');
+    }
+    await verifyOtp(req.auth.sub, purpose, code);
+    res.json({ verified: true });
+  }
+
+  @Post('logout')
+  async logoutHandler(@Req() req: Request, @Res() res: Response): Promise<void> {
+    await logout(req.auth?.jti ?? '');
+    res.status(204).end();
+  }
+
+  @Post('otp/request')
+  async requestHandler(@Req() req: Request, @Body() body: OtpBody, @Res() res: Response): Promise<void> {
+    const { purpose } = body;
+    if (!stringParam(purpose)) {
+      res.status(400).json({ error: 'purpose est requis.' });
+      return;
+    }
+    if (!req.auth) {
+      throw new AuthError('unauthorized', 'Jeton manquant.');
+    }
+    // Récipient du code : coordonnées de l'utilisateur courant (requête scopée
+    // RLS dans la transaction de la requête — sa propre ligne est visible).
+    const db = getDb();
+    const rows = await db
+      .select({ phone: users.phone, email: users.email })
+      .from(users)
+      .where(eq(users.id, req.auth.sub))
+      .limit(1);
+    const recipient = rows[0]?.phone ?? rows[0]?.email ?? 'utilisateur';
+    const result = await requestOtp(req.auth.sub, purpose, recipient, req.auth.tid);
+    res.json(result);
+  }
+}

@@ -40,4 +40,4 @@ COPY --from=builder /app/apps/api/package.json ./
 RUN yarn install --production --frozen-lockfile
 
 EXPOSE 4004
-CMD ["node", "dist/index.js"]
+CMD ["node", "dist/main.js"]

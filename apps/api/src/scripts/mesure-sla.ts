@@ -10,7 +10,7 @@
 // écart-type et erreurs rencontrées. Génère un rapport markdown prêt à archiver.
 // Idéal pour mesurer le SLA du 1ᵉʳ mois d'exploitation (SP20-T3).
 
-// Par défaut : l'API (port 4004, voir apps/api/src/index.ts). Ne pas pointer
+// Par défaut : l'API (port 4004, voir apps/api/src/main.ts). Ne pas pointer
 // sur l'app web (port 3004) : elle répond 307 → les sondes suivraient la
 // redirection et mesureraient un mauvais service.
 const API_BASE = process.env.API_BASE ?? 'http://localhost:4004';

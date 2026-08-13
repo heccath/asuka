@@ -1,17 +1,15 @@
-// Route « moi » (SP2-T3) : profil de l'utilisateur connecté + permissions
-// effectives + menu dynamique (actors.md §6.1 — le menu est un reflet SERVEUR
-// des permissions, jamais construit côté client).
-import { eq, sql } from 'drizzle-orm';
-import { Router } from 'express';
+// Controller « moi » (SP21, ADR-006) — reproduit routes/me.ts : profil de
+// l'utilisateur connecté + permissions effectives + menu dynamique (actors.md
+// §6.1 — le menu est un reflet SERVEUR des permissions).
+import { Controller, Get, Req } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
+import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
+import { getPermissions } from '../common/auth/permissions.js';
 import { getDb } from '../db/context.js';
 import { structures, tenants, users } from '../db/schema.js';
 
-export const meRouter = Router();
-
-// Table de correspondance module → entrée de menu (libellé, route, groupe).
-// Le menu est filtré par les permissions `lire` de l'utilisateur.
 interface MenuEntry {
   module: string;
   label: string;
@@ -47,42 +45,16 @@ const MENU_DEFINITION: MenuEntry[] = [
   { module: 'parametrage', label: 'Paramètres', route: '/bo/parametrage', group: 'Administration' },
 ];
 
-export interface PermissionRow {
-  module: string;
-  action: string;
-}
-
-/**
- * Permissions effectives de l'utilisateur (rôles directs + héritage —
- * app_user_permissions, migration 0007).
- */
-export async function getPermissions(userId: string): Promise<PermissionRow[]> {
-  const db = getDb();
-  const rows = await db.execute<Record<string, unknown>>(
-    sql`SELECT module, action FROM app_user_permissions(${userId}::uuid)`
-  );
-  return rows.rows.map(r => ({ module: String(r.module), action: String(r.action) }));
-}
-
-/** Vérifie une permission (module.action) pour l'utilisateur authentifié. */
-export async function requirePermission(
-  userId: string,
-  module: string,
-  action: string
-): Promise<boolean> {
-  const permissions = await getPermissions(userId);
-  return permissions.some(p => p.module === module && p.action === action);
-}
-
-meRouter.get('/api/v1/me', async (req, res, next) => {
-  try {
+@Controller('api/v1')
+export class MeController {
+  @Get('me')
+  async me(@Req() req: Request): Promise<Record<string, unknown>> {
     if (!req.auth) {
       throw new AuthError('unauthorized', 'Jeton manquant.');
     }
     const db = getDb();
 
-    // Profil : user + structure + tenant (requêtes scopées RLS — l'utilisateur
-    // ne voit que ses propres lignes).
+    // Profil : user + structure + tenant (requêtes scopées RLS).
     const [userRow] = await db
       .select({
         id: users.id,
@@ -108,20 +80,18 @@ meRouter.get('/api/v1/me', async (req, res, next) => {
       throw new AuthError('unauthorized', 'Utilisateur introuvable.');
     }
 
-    // Permissions + menu dynamique (reflet serveur — actors.md §6.1)
+    // Permissions + menu dynamique (reflet serveur — actors.md §6.1).
     const permissions = await getPermissions(req.auth.sub);
     const can = (module: string, action = 'lire'): boolean =>
       permissions.some(p => p.module === module && p.action === action);
-    const menu = MENU_DEFINITION.filter(e => can(e.module)).map(
-      ({ module, label, route, group }) => ({
-        module,
-        label,
-        route,
-        group,
-      })
-    );
+    const menu = MENU_DEFINITION.filter(e => can(e.module)).map(({ module, label, route, group }) => ({
+      module,
+      label,
+      route,
+      group,
+    }));
 
-    res.json({
+    return {
       user: {
         id: userRow.id,
         email: userRow.email,
@@ -146,8 +116,6 @@ meRouter.get('/api/v1/me', async (req, res, next) => {
         : null,
       permissions,
       menu,
-    });
-  } catch (err) {
-    next(err);
+    };
   }
-});
+}

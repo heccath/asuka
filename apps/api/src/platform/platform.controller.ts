@@ -1,0 +1,230 @@
+// Controller console plateforme (SP21, ADR-006) — reproduit routes/platform.ts
+// (SP16 — US-P-01 → 06, SP20 — US-P-25/26).
+// Gate : compte « plateforme » (claim lvl du jeton). Les fonctions SQL
+// SECURITY DEFINER re-vérifient l'autorisation en profondeur.
+import { Body, Controller, Get, Param, Post, Put, Query, Req } from '@nestjs/common';
+import type { Request } from 'express';
+
+import { AuthError } from '../auth/errors.js';
+import { HttpError } from '../http-errors.js';
+
+import {
+  createTenant,
+  getTenant,
+  listTenants,
+  PlatformError,
+  updateTenantStatus,
+  wizardList,
+  wizardUpsert,
+  type WizardStepStatus,
+} from './onboarding.js';
+import {
+  closeSupportSession,
+  listSupportSessions,
+  openSupportSession,
+  supervision,
+  tenantHealth,
+} from './supervision.js';
+
+const STEP_KEYS = new Set([
+  'identite_localisation',
+  'devises_langues',
+  'structure_organisationnelle',
+  'profils_roles',
+  'catalogue_produits',
+  'parametres_financiers',
+  'integrations',
+  'branding',
+  'utilisateurs_initiaux',
+  'import_donnees',
+]);
+
+function str(v: unknown): string | undefined {
+  return typeof v === 'string' && v.trim().length > 0 ? v.trim() : undefined;
+}
+
+/** Gate : compte plateforme (les fonctions SQL re-vérifient en profondeur). */
+function requirePlatform(req: Request): string {
+  if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+  if (req.auth.lvl !== 'plateforme') {
+    throw new PlatformError('Accès console plateforme requis.', 403, 'forbidden');
+  }
+  return req.auth.sub;
+}
+
+@Controller('api/v1/platform')
+export class PlatformController {
+  // Création d'un tenant (US-P-01) — super admin plateforme.
+  @Post('tenants')
+  async createTenantHandler(
+    @Req() req: Request,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const userId = requirePlatform(req);
+    const code = str(body.code);
+    const name = str(body.name);
+    const country = str(body.country);
+    const currency = str(body.currency);
+    const adminEmail = str(body.adminEmail);
+    const adminPassword = str(body.adminPassword);
+    const config =
+      typeof body.config === 'object' && body.config !== null
+        ? (body.config as Record<string, unknown>)
+        : {};
+
+    if (!code || !name || !country || !currency || !adminEmail || !adminPassword) {
+      throw new HttpError(
+        'code, name, country, currency, adminEmail et adminPassword sont requis.',
+        400,
+        'bad_request'
+      );
+    }
+    if (!/^[A-Za-z0-9_-]{2,20}$/.test(code)) {
+      throw new HttpError(
+        'code : 2 à 20 caractères alphanumériques (tiret/souligné autorisés).',
+        400,
+        'bad_request'
+      );
+    }
+    if (!/^[A-Za-z]{2}$/.test(country)) {
+      throw new HttpError('country : ISO 3166 (2 lettres).', 400, 'bad_request');
+    }
+    if (!/^[A-Za-z]{3}$/.test(currency)) {
+      throw new HttpError('currency : ISO 4217 (3 lettres).', 400, 'bad_request');
+    }
+
+    const tenant = await createTenant(userId, {
+      code,
+      name,
+      country,
+      currency,
+      adminEmail,
+      adminPassword,
+      config,
+    });
+    return { tenant };
+  }
+
+  // Liste des tenants (console plateforme).
+  @Get('tenants')
+  async tenants(@Req() req: Request): Promise<Record<string, unknown>> {
+    const userId = requirePlatform(req);
+    return { tenants: await listTenants(userId) };
+  }
+
+  // Détail d'un tenant (structures, wizard, produits).
+  @Get('tenants/:id')
+  async tenant(@Req() req: Request, @Param('id') tenantId: string): Promise<Record<string, unknown>> {
+    const userId = requirePlatform(req);
+    return { tenant: await getTenant(userId, tenantId) };
+  }
+
+  // Changement de statut (US-P-09 : activation, suspension, sortie).
+  @Put('tenants/:id/status')
+  async tenantStatus(
+    @Req() req: Request,
+    @Param('id') tenantId: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const userId = requirePlatform(req);
+    const status = body.status;
+    if (!['essai', 'actif', 'suspendu', 'sortie'].includes(status as string)) {
+      throw new HttpError('status : essai | actif | suspendu | sortie.', 400, 'bad_request');
+    }
+    return {
+      tenant: await updateTenantStatus(userId, tenantId, status as 'essai' | 'actif' | 'suspendu' | 'sortie'),
+    };
+  }
+
+  // Étapes du wizard (US-P-02 — super admin plateforme ou opérateur self-service).
+  @Get('tenants/:id/wizard')
+  async wizard(@Req() req: Request, @Param('id') tenantId: string): Promise<Record<string, unknown>> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    return { steps: await wizardList(req.auth.sub, tenantId) };
+  }
+
+  // Progression d'une étape du wizard (upsert, reprenable).
+  @Put('tenants/:id/wizard/:stepKey')
+  async wizardStep(
+    @Req() req: Request,
+    @Param('id') tenantId: string,
+    @Param('stepKey') stepKey: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    if (!STEP_KEYS.has(stepKey)) {
+      throw new HttpError(
+        `stepKey inconnu : ${stepKey} (10 étapes, multi-tenant.md §3.2).`,
+        400,
+        'bad_request'
+      );
+    }
+    const status = body.status;
+    if (!['a_faire', 'en_cours', 'fait'].includes(status as string)) {
+      throw new HttpError('status : a_faire | en_cours | fait.', 400, 'bad_request');
+    }
+    const data =
+      typeof body.data === 'object' && body.data !== null
+        ? (body.data as Record<string, unknown>)
+        : {};
+    const step = await wizardUpsert(req.auth.sub, tenantId, stepKey, status as WizardStepStatus, data);
+    return { step };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Supervision & support (SP20 — US-P-25/26, SP20-T3)
+  // ---------------------------------------------------------------------------
+
+  // KPI par opérateur (compteurs — jamais les données métier des clients).
+  @Get('supervision')
+  async supervisionHandler(@Req() req: Request): Promise<Record<string, unknown>> {
+    const userId = requirePlatform(req);
+    return { tenants: await supervision(userId) };
+  }
+
+  // Santé détaillée d'un tenant (monitoring SP20-T3).
+  @Get('tenants/:id/health')
+  async health(@Req() req: Request, @Param('id') tenantId: string): Promise<Record<string, unknown>> {
+    const userId = requirePlatform(req);
+    return { health: await tenantHealth(userId, tenantId) };
+  }
+
+  // Ouverture d'une session support (US-P-26) — limitée, temporaire, tracée.
+  @Post('support-sessions')
+  async openSupport(
+    @Req() req: Request,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const userId = requirePlatform(req);
+    const tenantId = typeof body.tenantId === 'string' ? body.tenantId : undefined;
+    const reason = typeof body.reason === 'string' ? body.reason : undefined;
+    const durationMinutes = typeof body.durationMinutes === 'number' ? body.durationMinutes : undefined;
+    const session = await openSupportSession(userId, {
+      tenantId: tenantId ?? '',
+      reason: reason ?? '',
+      durationMinutes,
+    });
+    return { session };
+  }
+
+  // Clôture d'une session support active.
+  @Post('support-sessions/:id/close')
+  async closeSupport(
+    @Req() req: Request,
+    @Param('id') sessionId: string
+  ): Promise<Record<string, unknown>> {
+    const userId = requirePlatform(req);
+    return { session: await closeSupportSession(userId, sessionId) };
+  }
+
+  // Liste des sessions support (optionnellement par tenant).
+  @Get('support-sessions')
+  async supportSessions(
+    @Req() req: Request,
+    @Query() query: Record<string, string | undefined>
+  ): Promise<Record<string, unknown>> {
+    const userId = requirePlatform(req);
+    const tenantId = typeof query.tenantId === 'string' ? query.tenantId : undefined;
+    return { sessions: await listSupportSessions(userId, tenantId) };
+  }
+}

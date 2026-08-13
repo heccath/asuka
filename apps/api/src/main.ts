@@ -1,0 +1,105 @@
+// Bootstrap API (ADR-006) — NestJS est le framework HTTP, monté sur le moteur
+// Express (plateforme par défaut de Nest). La migration « strangler » est
+// TERMINÉE : plus aucun routeur Express dans ce fichier — tous les domaines
+// sont des controllers Nest (AppModule). Ne restent ici que les middlewares
+// transverses (sécurité, observabilité, transaction/tenant) qui s'appliquent à
+// toutes les requêtes.
+import 'reflect-metadata';
+
+import { ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import cors from 'cors';
+import express from 'express';
+import { rateLimit } from 'express-rate-limit';
+import helmet from 'helmet';
+
+import { AppModule } from './app.module.js';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
+import { pool } from './db/client.js';
+import { metricsAuth, metricsHandler, metricsMiddleware } from './metrics/metrics.js';
+import { authenticate } from './middleware/auth.js';
+import {
+  corsOptions,
+  globalLimiter,
+  httpLogger,
+  requestId,
+  timeoutMiddleware,
+} from './middleware/hardening.js';
+import { tenantMiddleware } from './middleware/tenant.js';
+
+async function bootstrap(): Promise<void> {
+  const nestApp = await NestFactory.create<NestExpressApplication>(AppModule, {
+    // Les parsers de corps sont montés ci-dessous (express.json limit 1 Mo —
+    // security.md §6) ; on désactive celui de Nest pour éviter le doublon.
+    bodyParser: false,
+  });
+
+  // Derrière un reverse-proxy (Vercel, nginx…), l'IP réelle du client est dans
+  // X-Forwarded-For : requis pour le rate limiting par IP (hardening SP9-T1).
+  nestApp.set('trust proxy', 1);
+
+  // Sécurité de base + CORS restreint (CORS_ORIGINS).
+  nestApp.use(helmet());
+  nestApp.use(cors(corsOptions()));
+  nestApp.use(express.json({ limit: '1mb' })); // body limit — security.md §6
+
+  // Observabilité (SP9-T3) : requestId + métriques + logs structurés
+  nestApp.use(requestId);
+  nestApp.use(metricsMiddleware);
+  nestApp.use(httpLogger());
+
+  // Santé + métriques (hors auth/tenant — le scrape Prometheus n'a pas de jeton
+  // applicatif ; protéger /metrics via METRICS_TOKEN si exposé publiquement).
+  nestApp.use('/metrics', metricsAuth, metricsHandler);
+
+  // Authentification optionnelle : rend req.auth disponible en aval (dont la
+  // branche « action sensible » de otp/verify) sans bloquer les routes publiques.
+  nestApp.use(authenticate());
+
+  // Limiteur global par IP (les routes d'auth gardent leur limiteur strict) +
+  // timeout : protège le pool de connexions des requêtes trop lentes.
+  nestApp.use(globalLimiter);
+  nestApp.use(timeoutMiddleware());
+
+  // Limiteur strict auth (security.md §2) : 10 req/min/IP sur login + OTP,
+  // appliqué AVANT les routes Nest — même périmètre que l'ancien routes/auth.ts
+  // (login, otp/verify, otp/request ; logout exclu).
+  const authLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 10,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: {
+      error: 'too_many_requests',
+      message: 'Trop de tentatives. Réessayez dans une minute.',
+    },
+  });
+  nestApp.use('/api/v1/auth/login', authLimiter);
+  nestApp.use('/api/v1/auth/otp', authLimiter);
+
+  // Transaction + tenant dérivé du jeton (ADR-003) — le header X-Tenant-Id
+  // reste un repli dev. Le RLS + le scopage par structure/user sont posés ici,
+  // et le COMMIT/ROLLBACK décidé sur le statut de la réponse.
+  nestApp.use(tenantMiddleware(pool));
+
+  // Validation déclarative (DTOs class-validator, à venir) — souple au départ
+  // (whitelist off) pour ne pas casser le contrat, puis durcissement progressif.
+  nestApp.useGlobalPipes(
+    new ValidationPipe({ transform: true, whitelist: false, forbidNonWhitelisted: false })
+  );
+
+  // Contrat d'erreurs { error, message } : reproduit l'ancien errorHandler
+  // Express (404 → not_found, 5xx → « Erreur interne. » + log structuré).
+  nestApp.useGlobalFilters(new AllExceptionsFilter());
+
+  await nestApp.init();
+
+  const port = Number(process.env.PORT) || 4004;
+  await nestApp.listen(port, () => {
+    // eslint-disable-next-line no-console
+    console.log(`🚀 Server running on http://localhost:${port}`);
+  });
+}
+
+void bootstrap();

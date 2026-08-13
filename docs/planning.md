@@ -185,7 +185,10 @@ Démarrée dès la Phase 2 (les 2 développeurs Flutter ne bloquent pas le web) 
 > Le **hors-ligne** (synchronisation, files d'attente, gestion de conflits) est la
 > complexité majeure du mobile : à prototyper tôt avec l'équipe Flutter.
 
-### 4.6 Phase 5 — v2 (incréments post-v1)
+### 4.6 Phase 6 — v2 (incréments post-v1)
+
+> ℹ️ La **Phase 5** du backlog ([backlog.md](backlog.md) §8) est la migration de
+> l'API Express → NestJS ([ADR-006](adr/ADR-006.md)) — indépendante de la v2.
 
 | Priorité | Contenu                                                                                                                    | Stories / docs                                                                                                                                                 |
 | -------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -214,7 +217,10 @@ Phase 2 (comptabilité, recouvrement, reporting) ──────────�
 Phase 3 (onboarding, portail, facturation, supervision)
    │
    ▼
-Phase 5 v2 (incréments)
+Phase 5 (migration API Express → NestJS)
+   │
+   ▼
+Phase 6 v2 (incréments)
 ```
 
 - **Le socle (Phase 0) est bloquant** pour tout le reste (auth, RBAC, multi-tenant) ;

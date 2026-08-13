@@ -121,10 +121,13 @@ jobs:
       - name: Smoke API (health, métriques, auth)
         run: |
           cd apps/api
-          (DATABASE_URL=$APP_DATABASE_URL yarn tsx src/index.ts > /tmp/api-ci.log 2>&1 &)
+          # Compilation tsc (métadonnées de décorateurs requises par la DI Nest,
+          # ADR-006) puis démarrage de l'artefact de prod — pas de tsx (esbuild).
+          yarn build
+          (DATABASE_URL=$APP_DATABASE_URL node dist/main.js > /tmp/api-ci.log 2>&1 &)
           sleep 4
           curl -sf http://localhost:4004/health >/dev/null && echo 'health OK'
           curl -sf http://localhost:4004/api/v1/health/db >/dev/null && echo 'health/db OK'
           # Endpoint /metrics (SP9-T3) : format Prometheus avec les métriques HTTP
           curl -sf http://localhost:4004/metrics | grep -q 'http_requests_total' && echo 'metrics OK'
-          pkill -f 'tsx src/index.ts' || true
+          pkill -f 'node dist/main.js' || true

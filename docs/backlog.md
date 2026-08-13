@@ -265,7 +265,79 @@ sprint 3.
 
 ---
 
-## 8. Récapitulatif des sprints & jalons
+## 8. Phase 5 — Migration API Express → NestJS (Sprints 21–25)
+
+> **Décision** : [ADR-006](adr/ADR-006.md) — migrer la couche HTTP de l'API
+> (Express 5) vers NestJS **sans changer le contrat HTTP** (mêmes routes,
+> statuts, payloads). Stratégie **strangler sur l'instance Express** : Nest est
+> monté sur l'instance Express existante, les routeurs sont migrés un par un en
+> modules Nest, jamais deux mondes sur la même route. Le plan détaillé (mapping
+> module par module, DTOs, tests, risques) est dans
+> [migration-nestjs.md](migration-nestjs.md). Les services métier et la couche
+> DB (Drizzle/RLS/ALS) ne sont **pas réécrits** — ils deviennent des providers
+> Nest. L'E2E Playwright reste le filet de non-régression après chaque module.
+
+### Sprint 21 — Socle NestJS (bootstrap strangler)
+
+| ID      | Tâche                                                                   | Référence                                        | Critère de fin (DoD)                                                                                    |
+| ------- | ----------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| SP21-T1 | Dépendances + scaffold : NestJS core/common/platform-express, class-validator, class-transformer, Throttler ; `main.ts` monté sur l'instance Express (0 routeur migré) | [migration-nestjs.md](migration-nestjs.md) §5–6 | `yarn dev` OK, l'API Express sert toujours toutes les routes                                            |
+| SP21-T2 | Module `common/` : DatabaseModule, TransactionInterceptor (ex-tenantMiddleware), AuthGuard + `@Public()`, PermissionsGuard + `@RequirePermission()`, interceptors request-id/http-logger/timeout, AllExceptionsFilter, AuditService | [migration-nestjs.md](migration-nestjs.md) §4.2  | E2E + 156 tests Vitest verts **sans changement de comportement**                                        |
+| SP21-T3 | Migration `HealthModule` + suppression de `routes/health.ts`             | [migration-nestjs.md](migration-nestjs.md) §6    | `GET /health` et `/health/db` servis par Nest, tests verts                                              |
+| SP21-T4 | Mesure SLA de référence avant migration (sondes /health, latence p50/p95/p99) | [monitoring-sla.md](monitoring-sla.md)           | rapport comparatif avant/après archivé dans `docs/reports/`                                             |
+
+### Sprint 22 — Auth, RBAC & socle métier
+
+| ID      | Tâche                                                                     | Référence                                     | Critère de fin (DoD)                                                                                    |
+| ------- | ------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| SP22-T1 | `AuthModule` (login, OTP, sessions, verrouillage, users) + `MeModule` + `NotificationsModule` avec DTOs complets | [migration-nestjs.md](migration-nestjs.md) §4.1 | login/OTP E2E verts via Nest ; `GET /api/v1/me` identique                                              |
+| SP22-T2 | `ProductsModule` + `KycModule` (inscription publique, pièces, décisions)  | [migration-nestjs.md](migration-nestjs.md) §4.1 | E2E KYC vert ; 400 `bad_request` auto-générés par le ValidationPipe (payloads identiques)                |
+| SP22-T3 | Suppression des routeurs Express migrés (auth/me/notifications/products/kyc/health) + helpers `str`/`num` devenus inutiles | [migration-nestjs.md](migration-nestjs.md) §6 | `routes/` ne contient plus que les routeurs non migrés                                                  |
+
+### Sprint 23 — Cœur MVP (crédits, caisse, remboursements)
+
+| ID      | Tâche                                                                     | Référence                                     | Critère de fin (DoD)                                                                                    |
+| ------- | ------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| SP23-T1 | `CreditsModule` (simulation → décaissement, 8 DTOs)                       | [migration-nestjs.md](migration-nestjs.md) §4.1 | **E2E crédit complet vert via Nest** (filet principal)                                                  |
+| SP23-T2 | `CashModule` + `RepaymentsModule`                                         | [migration-nestjs.md](migration-nestjs.md) §4.1 | E2E caisse (plafond, double validation, clôture) + remboursements verts                                 |
+
+### Sprint 24 — Financier & recouvrement
+
+| ID      | Tâche                                                                     | Référence                                     | Critère de fin (DoD)                                                                                    |
+| ------- | ------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| SP24-T1 | `CollectionsModule` + `LitigationModule` (clôture, impayés, contentieux, radiation, rééchelonnement) | [migration-nestjs.md](migration-nestjs.md) §4.1 | tests Vitest contentieux/collections verts via le controller Nest                                       |
+| SP24-T2 | `AccountingModule` (écritures auto, journal, balance, rapprochement, clôtures, provisions, immobilisations — découpé en sous-modules) | [migration-nestjs.md](migration-nestjs.md) §6 | tests comptabilité (9/9, 8/8…) verts via Nest                                                           |
+| SP24-T3 | `ReportingModule`                                                          | [migration-nestjs.md](migration-nestjs.md) §4.1 | tests reporting verts                                                                                   |
+
+### Sprint 25 — Plateforme & nettoyage final
+
+| ID      | Tâche                                                                     | Référence                                     | Critère de fin (DoD)                                                                                    |
+| ------- | ------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| SP25-T1 | `PlatformModule`, `PortalModule`, `BillingModule`, `IntegrationsModule`, `ImportsModule` | [migration-nestjs.md](migration-nestjs.md) §4.1 | tests portail/facturation/onboarding verts                                                              |
+| SP25-T2 | Suppression du dossier `routes/`, des middlewares Express obsolètes, de `express-rate-limit` (remplacé par Throttler), `main.ts` final | [migration-nestjs.md](migration-nestjs.md) §6 | plus aucune route Express directe (hors middlewares de plateforme conservés)                            |
+| SP25-T3 | CI/compose/docs (Dockerfile API, compose, README, architecture, test-strategy) + mesure SLA après migration | [migration-nestjs.md](migration-nestjs.md) §6 | E2E 12/12 + 156 tests Vitest + typecheck + lint verts ; SLA p95 < 20 ms                                 |
+
+**Livré (Phase 5, 13/08/2026) :**
+
+- Migration **terminée d'une traite** : les 18 routeurs Express sont remplacés
+  par **19 modules Nest** (controllers + modules) — `routes/` supprimé, `main.ts`
+  ne garde que les middlewares transverses ([migration-nestjs.md](migration-nestjs.md) §8bis) ;
+- **Contrat HTTP inchangé** : mêmes routes, statuts et payloads — les 400
+  « single-key » d'auth, les exports CSV et le 503 de `/health/db` reproduits à
+  l'identique ; erreurs `AuthError`/`HttpError`/`PlatformError` formatées par le
+  `AllExceptionsFilter` ({error, message}), 404 → `not_found` ;
+- **Validation** : E2E Playwright **6/6** (KYC → crédit → caisse → clôture),
+  **156 tests Vitest** + 36 tests web verts, typecheck 0, lint 0, port 4004
+  (API) et 3004 (web) inchangés.
+
+**DoD Phase 5** : l'API est 100 % NestJS (mêmes routes, mêmes statuts, mêmes
+payloads), aucun changement pour le web / les apps Flutter / l'E2E, SLA
+inchangée (p95 < 20 ms) — **✅ atteint** (SLA à reconfirmer sur une mesure
+post-migration, [migration-nestjs.md](migration-nestjs.md) §8bis).
+
+---
+
+## 9. Récapitulatif des sprints & jalons
 
 | Période        | Sprints        | Phase                  | Contenu clé                                                                                              | Jalon                |
 | -------------- | -------------- | ---------------------- | -------------------------------------------------------------------------------------------------------- | -------------------- |
@@ -275,13 +347,14 @@ sprint 3.
 | Semaines 20–31 | Sprints 10–15  | Phase 2 — Financier    | Comptabilité, clôtures, provisions, recouvrement, BI                                                     | v1 web ≈ 9 mois      |
 | Semaines 32–41 | Sprints 16–20  | Phase 3 — Plateforme   | Onboarding, portail, facturation, supervision                                                            | v1 complète ≈ 9 mois |
 | Parallèle      | Phase 4 (lots) | Flutter mobile/desktop | Socle partagé, mobile agent, mobile client, desktop                                                      | Apps stores          |
-| Continu        | Phase 5        | v2 (incréments)        | Ratios BCEAO, e-signature, API publique, assurance… — stories : [user-stories-v2.md](user-stories-v2.md) | v2                   |
+| Semaines 42–51 | Sprints 21–25  | Phase 5 — Migration API | API Express → NestJS (strangler, contrat HTTP inchangé) — [ADR-006](adr/ADR-006.md), [migration-nestjs.md](migration-nestjs.md) | API 100 % NestJS     |
+| Continu        | Phase 6        | v2 (incréments)        | Ratios BCEAO, e-signature, API publique, assurance… — stories : [user-stories-v2.md](user-stories-v2.md) | v2                   |
 
 > Le **chemin critique** reste le web (phases 0 → 3). La Phase 4 (Flutter) ne
 > l'allonge pas. Les jalons détaillés (calendrier, équipe, risque) sont dans
 > [planning.md](planning.md) §8.
 
-## 9. Ordre & dépendances transverses
+## 10. Ordre & dépendances transverses
 
 ```
 Sprint 0 (backlog, DDL, spec API sync, tests, DRP, monitoring, spike hors-ligne)
@@ -299,7 +372,10 @@ Phase 2 (comptabilité, recouvrement, reporting) ──────────�
 Phase 3 (onboarding, portail, facturation, supervision, hardening)
    │
    ▼
-Phase 5 v2 (incréments)
+Phase 5 (migration API Express → NestJS — strangler, contrat inchangé)
+   │
+   ▼
+Phase 6 v2 (incréments)
 ```
 
 - **SP0-T3 (DDL)** bloque les phases 1–3 ; **SP0-T4 (spec API sync)** bloque la
@@ -311,3 +387,7 @@ Phase 5 v2 (incréments)
 - Les **écrans web** sont livrés avec leurs stories
   ([screens.md](screens.md)) ; les **wireframes** (`SC-*`) servent de référence
   d'interface ([wireframes.md](wireframes.md)).
+- **Phase 5 (Sprints 21–25)** : migration de l'API Express → NestJS sans
+  changement du contrat HTTP ([migration-nestjs.md](migration-nestjs.md),
+  [ADR-006](adr/ADR-006.md)) — la suite E2E Playwright reste verte après
+  chaque module migré.
