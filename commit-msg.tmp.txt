@@ -1,0 +1,14 @@
+test(web): tests unitaires vitest (36 tests) + fix PnP vite unplug
+
+- Outillage apps/web : vitest.config.ts (jsdom + setup), src/test/setup.ts
+  (matchers jest-dom + cleanup auto), scripts test/test:watch, devDeps
+  vitest@^3.2, jsdom@26, @testing-library/{react,dom,jest-dom}
+- 36 tests verts (10 fichiers) : lib/api (URL 4004, fetch typé, erreur HTTP),
+  lib/menu (filtre par permission), ui/Button, Badge, Input, Select, Modal,
+  Tabs, StatCard, layout/ApiStatus (pastille en ligne/hors ligne)
+- Fix PnP : vite@7.3.6 unplugged via dependenciesMeta (package.json racine,
+  même pattern que storybook) — l'alias interne @vite/env pointe vers
+  vite/dist/client/env.mjs, illisible depuis un zip PnP ; déterministe CI
+  (yarn install re-dézippe automatiquement) + commentaire .yarnrc.yml
+- Contournement types jest-dom (résolution vitest 2 racine vs 3 workspace)
+  via src/test/jest-dom.d.ts

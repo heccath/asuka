@@ -48,6 +48,9 @@
   "dependenciesMeta": {
     "storybook@10.5.7": {
       "unplugged": true
+    },
+    "vite@7.3.6": {
+      "unplugged": true
     }
   }
 }

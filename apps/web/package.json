@@ -8,6 +8,8 @@
     "start": "next start -p 3004",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
   },
@@ -22,15 +24,20 @@
     "@storybook/react-vite": "^10.5.7",
     "@tailwindcss/postcss": "^4",
     "@tailwindcss/vite": "^4",
+    "@testing-library/dom": "^10.4.0",
+    "@testing-library/jest-dom": "^6.6.0",
+    "@testing-library/react": "^16.3.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.3.0",
+    "jsdom": "^26.0.0",
     "storybook": "^10.5.7",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vite": "^7"
+    "vite": "^7",
+    "vitest": "^3.2.0"
   },
   "packageManager": "yarn@4.13.0"
 }

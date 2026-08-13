@@ -102,6 +102,20 @@ const RAW_RUNTIME_STATE =
         "linkType": "HARD"\
       }]\
     ]],\
+    ["@asamuzakjp/css-color", [\
+      ["npm:3.2.0", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/@asamuzakjp-css-color-npm-3.2.0-ed5b7465ba-10c0.zip/node_modules/@asamuzakjp/css-color/",\
+        "packageDependencies": [\
+          ["@asamuzakjp/css-color", "npm:3.2.0"],\
+          ["@csstools/css-calc", "virtual:ed5b7465ba8cf0eb21975dec62bfcf6d291ea8fcead25822592225aae1675a11a9ab5730181ed5da294a62f7379a3e67d78ef9ef50d04ba4802b6770c14cecdd#npm:2.1.4"],\
+          ["@csstools/css-color-parser", "virtual:ed5b7465ba8cf0eb21975dec62bfcf6d291ea8fcead25822592225aae1675a11a9ab5730181ed5da294a62f7379a3e67d78ef9ef50d04ba4802b6770c14cecdd#npm:3.1.0"],\
+          ["@csstools/css-parser-algorithms", "virtual:ed5b7465ba8cf0eb21975dec62bfcf6d291ea8fcead25822592225aae1675a11a9ab5730181ed5da294a62f7379a3e67d78ef9ef50d04ba4802b6770c14cecdd#npm:3.0.5"],\
+          ["@csstools/css-tokenizer", "npm:3.0.4"],\
+          ["lru-cache", "npm:10.4.3"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
     ["@babel/code-frame", [\
       ["npm:7.29.7", {\
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/@babel-code-frame-npm-7.29.7-cc910f9962-10c0.zip/node_modules/@babel/code-frame/",\
@@ -554,6 +568,100 @@ const RAW_RUNTIME_STATE =
           "@types/conventional-commits-parser",\
           "conventional-commits-filter",\
           "conventional-commits-parser"\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["@csstools/color-helpers", [\
+      ["npm:5.1.0", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/@csstools-color-helpers-npm-5.1.0-d44a2a6134-10c0.zip/node_modules/@csstools/color-helpers/",\
+        "packageDependencies": [\
+          ["@csstools/color-helpers", "npm:5.1.0"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["@csstools/css-calc", [\
+      ["npm:2.1.4", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/@csstools-css-calc-npm-2.1.4-81c74a3511-10c0.zip/node_modules/@csstools/css-calc/",\
+        "packageDependencies": [\
+          ["@csstools/css-calc", "npm:2.1.4"]\
+        ],\
+        "linkType": "SOFT"\
+      }],\
+      ["virtual:ed5b7465ba8cf0eb21975dec62bfcf6d291ea8fcead25822592225aae1675a11a9ab5730181ed5da294a62f7379a3e67d78ef9ef50d04ba4802b6770c14cecdd#npm:2.1.4", {\
+        "packageLocation": "./.yarn/__virtual__/@csstools-css-calc-virtual-768d5baeff/5/C:/Users/elano/AppData/Local/Yarn/Berry/cache/@csstools-css-calc-npm-2.1.4-81c74a3511-10c0.zip/node_modules/@csstools/css-calc/",\
+        "packageDependencies": [\
+          ["@csstools/css-calc", "virtual:ed5b7465ba8cf0eb21975dec62bfcf6d291ea8fcead25822592225aae1675a11a9ab5730181ed5da294a62f7379a3e67d78ef9ef50d04ba4802b6770c14cecdd#npm:2.1.4"],\
+          ["@csstools/css-parser-algorithms", "virtual:ed5b7465ba8cf0eb21975dec62bfcf6d291ea8fcead25822592225aae1675a11a9ab5730181ed5da294a62f7379a3e67d78ef9ef50d04ba4802b6770c14cecdd#npm:3.0.5"],\
+          ["@csstools/css-tokenizer", "npm:3.0.4"],\
+          ["@types/csstools__css-parser-algorithms", null],\
+          ["@types/csstools__css-tokenizer", null]\
+        ],\
+        "packagePeers": [\
+          "@csstools/css-parser-algorithms",\
+          "@csstools/css-tokenizer",\
+          "@types/csstools__css-parser-algorithms",\
+          "@types/csstools__css-tokenizer"\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["@csstools/css-color-parser", [\
+      ["npm:3.1.0", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/@csstools-css-color-parser-npm-3.1.0-005f6b530f-10c0.zip/node_modules/@csstools/css-color-parser/",\
+        "packageDependencies": [\
+          ["@csstools/css-color-parser", "npm:3.1.0"]\
+        ],\
+        "linkType": "SOFT"\
+      }],\
+      ["virtual:ed5b7465ba8cf0eb21975dec62bfcf6d291ea8fcead25822592225aae1675a11a9ab5730181ed5da294a62f7379a3e67d78ef9ef50d04ba4802b6770c14cecdd#npm:3.1.0", {\
+        "packageLocation": "./.yarn/__virtual__/@csstools-css-color-parser-virtual-67160b3f38/5/C:/Users/elano/AppData/Local/Yarn/Berry/cache/@csstools-css-color-parser-npm-3.1.0-005f6b530f-10c0.zip/node_modules/@csstools/css-color-parser/",\
+        "packageDependencies": [\
+          ["@csstools/color-helpers", "npm:5.1.0"],\
+          ["@csstools/css-calc", "virtual:ed5b7465ba8cf0eb21975dec62bfcf6d291ea8fcead25822592225aae1675a11a9ab5730181ed5da294a62f7379a3e67d78ef9ef50d04ba4802b6770c14cecdd#npm:2.1.4"],\
+          ["@csstools/css-color-parser", "virtual:ed5b7465ba8cf0eb21975dec62bfcf6d291ea8fcead25822592225aae1675a11a9ab5730181ed5da294a62f7379a3e67d78ef9ef50d04ba4802b6770c14cecdd#npm:3.1.0"],\
+          ["@csstools/css-parser-algorithms", "virtual:ed5b7465ba8cf0eb21975dec62bfcf6d291ea8fcead25822592225aae1675a11a9ab5730181ed5da294a62f7379a3e67d78ef9ef50d04ba4802b6770c14cecdd#npm:3.0.5"],\
+          ["@csstools/css-tokenizer", "npm:3.0.4"],\
+          ["@types/csstools__css-parser-algorithms", null],\
+          ["@types/csstools__css-tokenizer", null]\
+        ],\
+        "packagePeers": [\
+          "@csstools/css-parser-algorithms",\
+          "@csstools/css-tokenizer",\
+          "@types/csstools__css-parser-algorithms",\
+          "@types/csstools__css-tokenizer"\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["@csstools/css-parser-algorithms", [\
+      ["npm:3.0.5", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/@csstools-css-parser-algorithms-npm-3.0.5-a0aa2fe05e-10c0.zip/node_modules/@csstools/css-parser-algorithms/",\
+        "packageDependencies": [\
+          ["@csstools/css-parser-algorithms", "npm:3.0.5"]\
+        ],\
+        "linkType": "SOFT"\
+      }],\
+      ["virtual:ed5b7465ba8cf0eb21975dec62bfcf6d291ea8fcead25822592225aae1675a11a9ab5730181ed5da294a62f7379a3e67d78ef9ef50d04ba4802b6770c14cecdd#npm:3.0.5", {\
+        "packageLocation": "./.yarn/__virtual__/@csstools-css-parser-algorithms-virtual-acabe76f5f/5/C:/Users/elano/AppData/Local/Yarn/Berry/cache/@csstools-css-parser-algorithms-npm-3.0.5-a0aa2fe05e-10c0.zip/node_modules/@csstools/css-parser-algorithms/",\
+        "packageDependencies": [\
+          ["@csstools/css-parser-algorithms", "virtual:ed5b7465ba8cf0eb21975dec62bfcf6d291ea8fcead25822592225aae1675a11a9ab5730181ed5da294a62f7379a3e67d78ef9ef50d04ba4802b6770c14cecdd#npm:3.0.5"],\
+          ["@csstools/css-tokenizer", "npm:3.0.4"],\
+          ["@types/csstools__css-tokenizer", null]\
+        ],\
+        "packagePeers": [\
+          "@csstools/css-tokenizer",\
+          "@types/csstools__css-tokenizer"\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["@csstools/css-tokenizer", [\
+      ["npm:3.0.4", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/@csstools-css-tokenizer-npm-3.0.4-342d48d326-10c0.zip/node_modules/@csstools/css-tokenizer/",\
+        "packageDependencies": [\
+          ["@csstools/css-tokenizer", "npm:3.0.4"]\
         ],\
         "linkType": "HARD"\
       }]\
@@ -2361,18 +2469,23 @@ const RAW_RUNTIME_STATE =
           ["@storybook/react-vite", "virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:10.5.7"],\
           ["@tailwindcss/postcss", "npm:4.3.3"],\
           ["@tailwindcss/vite", "virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:4.3.3"],\
+          ["@testing-library/dom", "npm:10.4.1"],\
+          ["@testing-library/jest-dom", "npm:6.9.1"],\
+          ["@testing-library/react", "virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:16.3.2"],\
           ["@types/node", "npm:20.19.43"],\
           ["@types/react", "npm:19.2.18"],\
           ["@types/react-dom", "virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:19.2.4"],\
           ["eslint", "virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:9.39.5"],\
           ["eslint-config-next", "virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:16.3.0"],\
+          ["jsdom", "virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:26.1.0"],\
           ["next", "virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:16.3.0"],\
           ["react", "npm:19.2.8"],\
           ["react-dom", "virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:19.2.8"],\
           ["storybook", "virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:10.5.7"],\
           ["tailwindcss", "npm:4.3.3"],\
           ["typescript", "patch:typescript@npm%3A5.9.3#optional!builtin<compat/typescript>::version=5.9.3&hash=5786d5"],\
-          ["vite", "virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:7.3.6"]\
+          ["vite", "virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:7.3.6"],\
+          ["vitest", "virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:3.2.7"]\
         ],\
         "linkType": "SOFT"\
       }]\
@@ -3257,6 +3370,37 @@ const RAW_RUNTIME_STATE =
           ["dom-accessibility-api", "npm:0.6.3"],\
           ["picocolors", "npm:1.1.1"],\
           ["redent", "npm:3.0.0"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["@testing-library/react", [\
+      ["npm:16.3.2", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/@testing-library-react-npm-16.3.2-67b0b894c8-10c0.zip/node_modules/@testing-library/react/",\
+        "packageDependencies": [\
+          ["@testing-library/react", "npm:16.3.2"]\
+        ],\
+        "linkType": "SOFT"\
+      }],\
+      ["virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:16.3.2", {\
+        "packageLocation": "./.yarn/__virtual__/@testing-library-react-virtual-769351ebac/5/C:/Users/elano/AppData/Local/Yarn/Berry/cache/@testing-library-react-npm-16.3.2-67b0b894c8-10c0.zip/node_modules/@testing-library/react/",\
+        "packageDependencies": [\
+          ["@babel/runtime", "npm:7.29.7"],\
+          ["@testing-library/dom", "npm:10.4.1"],\
+          ["@testing-library/react", "virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:16.3.2"],\
+          ["@types/react", "npm:19.2.18"],\
+          ["@types/react-dom", "virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:19.2.4"],\
+          ["@types/testing-library__dom", null],\
+          ["react", "npm:19.2.8"],\
+          ["react-dom", "virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:19.2.8"]\
+        ],\
+        "packagePeers": [\
+          "@testing-library/dom",\
+          "@types/react-dom",\
+          "@types/react",\
+          "@types/testing-library__dom",\
+          "react-dom",\
+          "react"\
         ],\
         "linkType": "HARD"\
       }]\
@@ -4332,6 +4476,18 @@ const RAW_RUNTIME_STATE =
           ["tinyrainbow", "npm:2.0.0"]\
         ],\
         "linkType": "HARD"\
+      }],\
+      ["npm:3.2.7", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/@vitest-expect-npm-3.2.7-287b64f32d-10c0.zip/node_modules/@vitest/expect/",\
+        "packageDependencies": [\
+          ["@types/chai", "npm:5.2.3"],\
+          ["@vitest/expect", "npm:3.2.7"],\
+          ["@vitest/spy", "npm:3.2.7"],\
+          ["@vitest/utils", "npm:3.2.7"],\
+          ["chai", "npm:5.3.3"],\
+          ["tinyrainbow", "npm:2.0.0"]\
+        ],\
+        "linkType": "HARD"\
       }]\
     ]],\
     ["@vitest/mocker", [\
@@ -4341,6 +4497,33 @@ const RAW_RUNTIME_STATE =
           ["@vitest/mocker", "npm:2.1.9"]\
         ],\
         "linkType": "SOFT"\
+      }],\
+      ["npm:3.2.7", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/@vitest-mocker-npm-3.2.7-6daa3361b9-10c0.zip/node_modules/@vitest/mocker/",\
+        "packageDependencies": [\
+          ["@vitest/mocker", "npm:3.2.7"]\
+        ],\
+        "linkType": "SOFT"\
+      }],\
+      ["virtual:316b01cfe2a58896364ec93e2c593984707ae9223cdcaecfc28cf6fdf8df8b0733d7eb0ea22de452bb697bcee3d276ff1a9b5858f6f57b1b2df1d49431a146a7#npm:3.2.7", {\
+        "packageLocation": "./.yarn/__virtual__/@vitest-mocker-virtual-9e7b334ad4/5/C:/Users/elano/AppData/Local/Yarn/Berry/cache/@vitest-mocker-npm-3.2.7-6daa3361b9-10c0.zip/node_modules/@vitest/mocker/",\
+        "packageDependencies": [\
+          ["@types/msw", null],\
+          ["@types/vite", null],\
+          ["@vitest/mocker", "virtual:316b01cfe2a58896364ec93e2c593984707ae9223cdcaecfc28cf6fdf8df8b0733d7eb0ea22de452bb697bcee3d276ff1a9b5858f6f57b1b2df1d49431a146a7#npm:3.2.7"],\
+          ["@vitest/spy", "npm:3.2.7"],\
+          ["estree-walker", "npm:3.0.3"],\
+          ["magic-string", "npm:0.30.21"],\
+          ["msw", null],\
+          ["vite", "virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:7.3.6"]\
+        ],\
+        "packagePeers": [\
+          "@types/msw",\
+          "@types/vite",\
+          "msw",\
+          "vite"\
+        ],\
+        "linkType": "HARD"\
       }],\
       ["virtual:e528c4a8aa984d2c7b3cd3f6cd42f4cb803a18c3274492e74319b404068db95e939fa869e54815c17b2c49ba30459a478a5b64ddfeb8fee48ff545070798f805#npm:2.1.9", {\
         "packageLocation": "./.yarn/__virtual__/@vitest-mocker-virtual-9194d2c469/5/C:/Users/elano/AppData/Local/Yarn/Berry/cache/@vitest-mocker-npm-2.1.9-2c6df8716a-10c0.zip/node_modules/@vitest/mocker/",\
@@ -4379,6 +4562,14 @@ const RAW_RUNTIME_STATE =
           ["tinyrainbow", "npm:2.0.0"]\
         ],\
         "linkType": "HARD"\
+      }],\
+      ["npm:3.2.7", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/@vitest-pretty-format-npm-3.2.7-fb6e627f7c-10c0.zip/node_modules/@vitest/pretty-format/",\
+        "packageDependencies": [\
+          ["@vitest/pretty-format", "npm:3.2.7"],\
+          ["tinyrainbow", "npm:2.0.0"]\
+        ],\
+        "linkType": "HARD"\
       }]\
     ]],\
     ["@vitest/runner", [\
@@ -4388,6 +4579,16 @@ const RAW_RUNTIME_STATE =
           ["@vitest/runner", "npm:2.1.9"],\
           ["@vitest/utils", "npm:2.1.9"],\
           ["pathe", "npm:1.1.2"]\
+        ],\
+        "linkType": "HARD"\
+      }],\
+      ["npm:3.2.7", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/@vitest-runner-npm-3.2.7-101792a6a3-10c0.zip/node_modules/@vitest/runner/",\
+        "packageDependencies": [\
+          ["@vitest/runner", "npm:3.2.7"],\
+          ["@vitest/utils", "npm:3.2.7"],\
+          ["pathe", "npm:2.0.3"],\
+          ["strip-literal", "npm:3.1.0"]\
         ],\
         "linkType": "HARD"\
       }]\
@@ -4400,6 +4601,16 @@ const RAW_RUNTIME_STATE =
           ["@vitest/snapshot", "npm:2.1.9"],\
           ["magic-string", "npm:0.30.21"],\
           ["pathe", "npm:1.1.2"]\
+        ],\
+        "linkType": "HARD"\
+      }],\
+      ["npm:3.2.7", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/@vitest-snapshot-npm-3.2.7-59081b8193-10c0.zip/node_modules/@vitest/snapshot/",\
+        "packageDependencies": [\
+          ["@vitest/pretty-format", "npm:3.2.7"],\
+          ["@vitest/snapshot", "npm:3.2.7"],\
+          ["magic-string", "npm:0.30.21"],\
+          ["pathe", "npm:2.0.3"]\
         ],\
         "linkType": "HARD"\
       }]\
@@ -4417,6 +4628,14 @@ const RAW_RUNTIME_STATE =
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/@vitest-spy-npm-3.2.4-ed1c68e965-10c0.zip/node_modules/@vitest/spy/",\
         "packageDependencies": [\
           ["@vitest/spy", "npm:3.2.4"],\
+          ["tinyspy", "npm:4.0.4"]\
+        ],\
+        "linkType": "HARD"\
+      }],\
+      ["npm:3.2.7", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/@vitest-spy-npm-3.2.7-407a36bb46-10c0.zip/node_modules/@vitest/spy/",\
+        "packageDependencies": [\
+          ["@vitest/spy", "npm:3.2.7"],\
           ["tinyspy", "npm:4.0.4"]\
         ],\
         "linkType": "HARD"\
@@ -4467,6 +4686,16 @@ const RAW_RUNTIME_STATE =
         "packageDependencies": [\
           ["@vitest/pretty-format", "npm:3.2.4"],\
           ["@vitest/utils", "npm:3.2.4"],\
+          ["loupe", "npm:3.2.1"],\
+          ["tinyrainbow", "npm:2.0.0"]\
+        ],\
+        "linkType": "HARD"\
+      }],\
+      ["npm:3.2.7", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/@vitest-utils-npm-3.2.7-c519404dea-10c0.zip/node_modules/@vitest/utils/",\
+        "packageDependencies": [\
+          ["@vitest/pretty-format", "npm:3.2.7"],\
+          ["@vitest/utils", "npm:3.2.7"],\
           ["loupe", "npm:3.2.1"],\
           ["tinyrainbow", "npm:2.0.0"]\
         ],\
@@ -4529,6 +4758,15 @@ const RAW_RUNTIME_STATE =
         "packagePeers": [\
           "@types/acorn",\
           "acorn"\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["agent-base", [\
+      ["npm:7.1.4", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/agent-base-npm-7.1.4-cb8b4604d5-10c0.zip/node_modules/agent-base/",\
+        "packageDependencies": [\
+          ["agent-base", "npm:7.1.4"]\
         ],\
         "linkType": "HARD"\
       }]\
@@ -5311,6 +5549,17 @@ const RAW_RUNTIME_STATE =
         "linkType": "HARD"\
       }]\
     ]],\
+    ["cssstyle", [\
+      ["npm:4.6.0", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/cssstyle-npm-4.6.0-ef3d5f305b-10c0.zip/node_modules/cssstyle/",\
+        "packageDependencies": [\
+          ["@asamuzakjp/css-color", "npm:3.2.0"],\
+          ["cssstyle", "npm:4.6.0"],\
+          ["rrweb-cssom", "npm:0.8.0"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
     ["csstype", [\
       ["npm:3.2.3", {\
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/csstype-npm-3.2.3-741053244e-10c0.zip/node_modules/csstype/",\
@@ -5325,6 +5574,17 @@ const RAW_RUNTIME_STATE =
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/damerau-levenshtein-npm-1.0.8-bda7311c69-10c0.zip/node_modules/damerau-levenshtein/",\
         "packageDependencies": [\
           ["damerau-levenshtein", "npm:1.0.8"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["data-urls", [\
+      ["npm:5.0.0", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/data-urls-npm-5.0.0-4b58b89bfe-10c0.zip/node_modules/data-urls/",\
+        "packageDependencies": [\
+          ["data-urls", "npm:5.0.0"],\
+          ["whatwg-mimetype", "npm:4.0.0"],\
+          ["whatwg-url", "npm:14.2.0"]\
         ],\
         "linkType": "HARD"\
       }]\
@@ -5405,6 +5665,15 @@ const RAW_RUNTIME_STATE =
         "packagePeers": [\
           "@types/supports-color",\
           "supports-color"\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["decimal.js", [\
+      ["npm:10.6.0", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/decimal.js-npm-10.6.0-a72c1b8a2f-10c0.zip/node_modules/decimal.js/",\
+        "packageDependencies": [\
+          ["decimal.js", "npm:10.6.0"]\
         ],\
         "linkType": "HARD"\
       }]\
@@ -5763,6 +6032,15 @@ const RAW_RUNTIME_STATE =
           ["enhanced-resolve", "npm:5.24.5"],\
           ["graceful-fs", "npm:4.2.11"],\
           ["tapable", "npm:2.3.3"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["entities", [\
+      ["npm:6.0.1", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/entities-npm-6.0.1-84692dab43-10c0.zip/node_modules/entities/",\
+        "packageDependencies": [\
+          ["entities", "npm:6.0.1"]\
         ],\
         "linkType": "HARD"\
       }]\
@@ -7380,6 +7658,16 @@ const RAW_RUNTIME_STATE =
         "linkType": "HARD"\
       }]\
     ]],\
+    ["html-encoding-sniffer", [\
+      ["npm:4.0.0", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/html-encoding-sniffer-npm-4.0.0-5f6627070d-10c0.zip/node_modules/html-encoding-sniffer/",\
+        "packageDependencies": [\
+          ["html-encoding-sniffer", "npm:4.0.0"],\
+          ["whatwg-encoding", "npm:3.1.1"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
     ["html-escaper", [\
       ["npm:2.0.2", {\
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/html-escaper-npm-2.0.2-38e51ef294-10c0.zip/node_modules/html-escaper/",\
@@ -7403,7 +7691,37 @@ const RAW_RUNTIME_STATE =
         "linkType": "HARD"\
       }]\
     ]],\
+    ["http-proxy-agent", [\
+      ["npm:7.0.2", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/http-proxy-agent-npm-7.0.2-643ed7cc33-10c0.zip/node_modules/http-proxy-agent/",\
+        "packageDependencies": [\
+          ["agent-base", "npm:7.1.4"],\
+          ["debug", "virtual:1ff4b5f90832ba0a9c93ba1223af226e44ba70c1126a3740d93562b97bc36544e896a5e95908196f7458713e6a6089a34bfc67362fc6df7fa093bd06c878be47#npm:4.4.3"],\
+          ["http-proxy-agent", "npm:7.0.2"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["https-proxy-agent", [\
+      ["npm:7.0.6", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/https-proxy-agent-npm-7.0.6-27a95c2690-10c0.zip/node_modules/https-proxy-agent/",\
+        "packageDependencies": [\
+          ["agent-base", "npm:7.1.4"],\
+          ["debug", "virtual:1ff4b5f90832ba0a9c93ba1223af226e44ba70c1126a3740d93562b97bc36544e896a5e95908196f7458713e6a6089a34bfc67362fc6df7fa093bd06c878be47#npm:4.4.3"],\
+          ["https-proxy-agent", "npm:7.0.6"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
     ["iconv-lite", [\
+      ["npm:0.6.3", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/iconv-lite-npm-0.6.3-24b8aae27e-10c0.zip/node_modules/iconv-lite/",\
+        "packageDependencies": [\
+          ["iconv-lite", "npm:0.6.3"],\
+          ["safer-buffer", "npm:2.1.2"]\
+        ],\
+        "linkType": "HARD"\
+      }],\
       ["npm:0.7.3", {\
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/iconv-lite-npm-0.7.3-0c4725f953-10c0.zip/node_modules/iconv-lite/",\
         "packageDependencies": [\
@@ -7780,6 +8098,15 @@ const RAW_RUNTIME_STATE =
         "linkType": "HARD"\
       }]\
     ]],\
+    ["is-potential-custom-element-name", [\
+      ["npm:1.0.1", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/is-potential-custom-element-name-npm-1.0.1-f352f606f8-10c0.zip/node_modules/is-potential-custom-element-name/",\
+        "packageDependencies": [\
+          ["is-potential-custom-element-name", "npm:1.0.1"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
     ["is-promise", [\
       ["npm:4.0.0", {\
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/is-promise-npm-4.0.0-1e3c05420c-10c0.zip/node_modules/is-promise/",\
@@ -8021,6 +8348,13 @@ const RAW_RUNTIME_STATE =
           ["js-tokens", "npm:4.0.0"]\
         ],\
         "linkType": "HARD"\
+      }],\
+      ["npm:9.0.1", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/js-tokens-npm-9.0.1-3ed793c0c1-10c0.zip/node_modules/js-tokens/",\
+        "packageDependencies": [\
+          ["js-tokens", "npm:9.0.1"]\
+        ],\
+        "linkType": "HARD"\
       }]\
     ]],\
     ["js-yaml", [\
@@ -8029,6 +8363,48 @@ const RAW_RUNTIME_STATE =
         "packageDependencies": [\
           ["argparse", "npm:2.0.1"],\
           ["js-yaml", "npm:4.3.1"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["jsdom", [\
+      ["npm:26.1.0", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/jsdom-npm-26.1.0-3857255f02-10c0.zip/node_modules/jsdom/",\
+        "packageDependencies": [\
+          ["jsdom", "npm:26.1.0"]\
+        ],\
+        "linkType": "SOFT"\
+      }],\
+      ["virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:26.1.0", {\
+        "packageLocation": "./.yarn/__virtual__/jsdom-virtual-412c99eb92/5/C:/Users/elano/AppData/Local/Yarn/Berry/cache/jsdom-npm-26.1.0-3857255f02-10c0.zip/node_modules/jsdom/",\
+        "packageDependencies": [\
+          ["@types/canvas", null],\
+          ["canvas", null],\
+          ["cssstyle", "npm:4.6.0"],\
+          ["data-urls", "npm:5.0.0"],\
+          ["decimal.js", "npm:10.6.0"],\
+          ["html-encoding-sniffer", "npm:4.0.0"],\
+          ["http-proxy-agent", "npm:7.0.2"],\
+          ["https-proxy-agent", "npm:7.0.6"],\
+          ["is-potential-custom-element-name", "npm:1.0.1"],\
+          ["jsdom", "virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:26.1.0"],\
+          ["nwsapi", "npm:2.2.24"],\
+          ["parse5", "npm:7.3.0"],\
+          ["rrweb-cssom", "npm:0.8.0"],\
+          ["saxes", "npm:6.0.0"],\
+          ["symbol-tree", "npm:3.2.4"],\
+          ["tough-cookie", "npm:5.1.2"],\
+          ["w3c-xmlserializer", "npm:5.0.0"],\
+          ["webidl-conversions", "npm:7.0.0"],\
+          ["whatwg-encoding", "npm:3.1.1"],\
+          ["whatwg-mimetype", "npm:4.0.0"],\
+          ["whatwg-url", "npm:14.2.0"],\
+          ["ws", "virtual:412c99eb920be379a5c1c325728de3932e0c5b0db9ee83b6982da4d7c797f42d10051b5f9c41eee195b5d59563fbeef60fc00c2bf50c4ca9aa32dacd4cbab642#npm:8.21.3"],\
+          ["xml-name-validator", "npm:5.0.0"]\
+        ],\
+        "packagePeers": [\
+          "@types/canvas",\
+          "canvas"\
         ],\
         "linkType": "HARD"\
       }]\
@@ -8744,6 +9120,15 @@ const RAW_RUNTIME_STATE =
         "linkType": "HARD"\
       }]\
     ]],\
+    ["nwsapi", [\
+      ["npm:2.2.24", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/nwsapi-npm-2.2.24-3d2b1ed6d3-10c0.zip/node_modules/nwsapi/",\
+        "packageDependencies": [\
+          ["nwsapi", "npm:2.2.24"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
     ["object-assign", [\
       ["npm:4.1.1", {\
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/object-assign-npm-4.1.1-1004ad6dec-10c0.zip/node_modules/object-assign/",\
@@ -9008,6 +9393,16 @@ const RAW_RUNTIME_STATE =
         "linkType": "HARD"\
       }]\
     ]],\
+    ["parse5", [\
+      ["npm:7.3.0", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/parse5-npm-7.3.0-b0410074a3-10c0.zip/node_modules/parse5/",\
+        "packageDependencies": [\
+          ["entities", "npm:6.0.1"],\
+          ["parse5", "npm:7.3.0"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
     ["parseurl", [\
       ["npm:1.3.3", {\
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/parseurl-npm-1.3.3-1542397e00-10c0.zip/node_modules/parseurl/",\
@@ -9096,6 +9491,13 @@ const RAW_RUNTIME_STATE =
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/pathe-npm-1.1.2-b80d94db55-10c0.zip/node_modules/pathe/",\
         "packageDependencies": [\
           ["pathe", "npm:1.1.2"]\
+        ],\
+        "linkType": "HARD"\
+      }],\
+      ["npm:2.0.3", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/pathe-npm-2.0.3-0924246ee0-10c0.zip/node_modules/pathe/",\
+        "packageDependencies": [\
+          ["pathe", "npm:2.0.3"]\
         ],\
         "linkType": "HARD"\
       }]\
@@ -9894,6 +10296,15 @@ const RAW_RUNTIME_STATE =
         "linkType": "HARD"\
       }]\
     ]],\
+    ["rrweb-cssom", [\
+      ["npm:0.8.0", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/rrweb-cssom-npm-0.8.0-0c92f2366d-10c0.zip/node_modules/rrweb-cssom/",\
+        "packageDependencies": [\
+          ["rrweb-cssom", "npm:0.8.0"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
     ["run-applescript", [\
       ["npm:7.1.0", {\
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/run-applescript-npm-7.1.0-2799ad8fdb-10c0.zip/node_modules/run-applescript/",\
@@ -9955,6 +10366,16 @@ const RAW_RUNTIME_STATE =
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/safer-buffer-npm-2.1.2-8d5c0b705e-10c0.zip/node_modules/safer-buffer/",\
         "packageDependencies": [\
           ["safer-buffer", "npm:2.1.2"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["saxes", [\
+      ["npm:6.0.0", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/saxes-npm-6.0.0-31558949f5-10c0.zip/node_modules/saxes/",\
+        "packageDependencies": [\
+          ["saxes", "npm:6.0.0"],\
+          ["xmlchars", "npm:2.2.0"]\
         ],\
         "linkType": "HARD"\
       }]\
@@ -10336,7 +10757,7 @@ const RAW_RUNTIME_STATE =
           ["use-sync-external-store", "virtual:17f677fb891aa15fead1e07f9757fb5de0acaef880c738cd233d96e50618ddccd6020477bd567d13aae72d333e3329eaa9377da66854266eedd52914febedd08#npm:1.6.0"],\
           ["vite", "virtual:17f677fb891aa15fead1e07f9757fb5de0acaef880c738cd233d96e50618ddccd6020477bd567d13aae72d333e3329eaa9377da66854266eedd52914febedd08#npm:7.3.6"],\
           ["vite-plus", null],\
-          ["ws", "virtual:17f677fb891aa15fead1e07f9757fb5de0acaef880c738cd233d96e50618ddccd6020477bd567d13aae72d333e3329eaa9377da66854266eedd52914febedd08#npm:8.21.3"]\
+          ["ws", "virtual:412c99eb920be379a5c1c325728de3932e0c5b0db9ee83b6982da4d7c797f42d10051b5f9c41eee195b5d59563fbeef60fc00c2bf50c4ca9aa32dacd4cbab642#npm:8.21.3"]\
         ],\
         "packagePeers": [\
           "@types/prettier",\
@@ -10510,6 +10931,16 @@ const RAW_RUNTIME_STATE =
         "linkType": "HARD"\
       }]\
     ]],\
+    ["strip-literal", [\
+      ["npm:3.1.0", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/strip-literal-npm-3.1.0-b0340463b3-10c0.zip/node_modules/strip-literal/",\
+        "packageDependencies": [\
+          ["js-tokens", "npm:9.0.1"],\
+          ["strip-literal", "npm:3.1.0"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
     ["styled-jsx", [\
       ["npm:5.1.6", {\
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/styled-jsx-npm-5.1.6-623e2e7d45-10c0.zip/node_modules/styled-jsx/",\
@@ -10578,6 +11009,15 @@ const RAW_RUNTIME_STATE =
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/supports-preserve-symlinks-flag-npm-1.0.0-f17c4d0028-10c0.zip/node_modules/supports-preserve-symlinks-flag/",\
         "packageDependencies": [\
           ["supports-preserve-symlinks-flag", "npm:1.0.0"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["symbol-tree", [\
+      ["npm:3.2.4", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/symbol-tree-npm-3.2.4-fe70cdb75b-10c0.zip/node_modules/symbol-tree/",\
+        "packageDependencies": [\
+          ["symbol-tree", "npm:3.2.4"]\
         ],\
         "linkType": "HARD"\
       }]\
@@ -10721,6 +11161,25 @@ const RAW_RUNTIME_STATE =
         "linkType": "HARD"\
       }]\
     ]],\
+    ["tldts", [\
+      ["npm:6.1.86", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/tldts-npm-6.1.86-45627de9ca-10c0.zip/node_modules/tldts/",\
+        "packageDependencies": [\
+          ["tldts", "npm:6.1.86"],\
+          ["tldts-core", "npm:6.1.86"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["tldts-core", [\
+      ["npm:6.1.86", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/tldts-core-npm-6.1.86-540def5eb4-10c0.zip/node_modules/tldts-core/",\
+        "packageDependencies": [\
+          ["tldts-core", "npm:6.1.86"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
     ["to-regex-range", [\
       ["npm:5.0.1", {\
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/to-regex-range-npm-5.0.1-f1e8263b00-10c0.zip/node_modules/to-regex-range/",\
@@ -10745,6 +11204,26 @@ const RAW_RUNTIME_STATE =
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/totalist-npm-3.0.1-91e71f3baa-10c0.zip/node_modules/totalist/",\
         "packageDependencies": [\
           ["totalist", "npm:3.0.1"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["tough-cookie", [\
+      ["npm:5.1.2", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/tough-cookie-npm-5.1.2-bb11a20ec3-10c0.zip/node_modules/tough-cookie/",\
+        "packageDependencies": [\
+          ["tldts", "npm:6.1.86"],\
+          ["tough-cookie", "npm:5.1.2"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["tr46", [\
+      ["npm:5.1.1", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/tr46-npm-5.1.1-88f3ca645b-10c0.zip/node_modules/tr46/",\
+        "packageDependencies": [\
+          ["punycode", "npm:2.3.1"],\
+          ["tr46", "npm:5.1.1"]\
         ],\
         "linkType": "HARD"\
       }]\
@@ -11164,14 +11643,14 @@ const RAW_RUNTIME_STATE =
         "linkType": "SOFT"\
       }],\
       ["npm:7.3.6", {\
-        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/vite-npm-7.3.6-7e42869881-10c0.zip/node_modules/vite/",\
+        "packageLocation": "./.yarn/unplugged/vite-virtual-9e915458e5/node_modules/vite/",\
         "packageDependencies": [\
           ["vite", "npm:7.3.6"]\
         ],\
         "linkType": "SOFT"\
       }],\
       ["virtual:17f677fb891aa15fead1e07f9757fb5de0acaef880c738cd233d96e50618ddccd6020477bd567d13aae72d333e3329eaa9377da66854266eedd52914febedd08#npm:7.3.6", {\
-        "packageLocation": "./.yarn/__virtual__/vite-virtual-0fca1201c0/5/C:/Users/elano/AppData/Local/Yarn/Berry/cache/vite-npm-7.3.6-7e42869881-10c0.zip/node_modules/vite/",\
+        "packageLocation": "./.yarn/unplugged/vite-virtual-0fca1201c0/node_modules/vite/",\
         "packageDependencies": [\
           ["@types/jiti", null],\
           ["@types/less", null],\
@@ -11272,7 +11751,7 @@ const RAW_RUNTIME_STATE =
         "linkType": "HARD"\
       }],\
       ["virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:7.3.6", {\
-        "packageLocation": "./.yarn/__virtual__/vite-virtual-9e915458e5/5/C:/Users/elano/AppData/Local/Yarn/Berry/cache/vite-npm-7.3.6-7e42869881-10c0.zip/node_modules/vite/",\
+        "packageLocation": "./.yarn/unplugged/vite-virtual-9e915458e5/node_modules/vite/",\
         "packageDependencies": [\
           ["@types/jiti", null],\
           ["@types/less", null],\
@@ -11342,6 +11821,18 @@ const RAW_RUNTIME_STATE =
           ["vite-node", "npm:2.1.9"]\
         ],\
         "linkType": "HARD"\
+      }],\
+      ["npm:3.2.4", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/vite-node-npm-3.2.4-cb1d79df3b-10c0.zip/node_modules/vite-node/",\
+        "packageDependencies": [\
+          ["cac", "npm:6.7.14"],\
+          ["debug", "virtual:1ff4b5f90832ba0a9c93ba1223af226e44ba70c1126a3740d93562b97bc36544e896a5e95908196f7458713e6a6089a34bfc67362fc6df7fa093bd06c878be47#npm:4.4.3"],\
+          ["es-module-lexer", "npm:1.7.0"],\
+          ["pathe", "npm:2.0.3"],\
+          ["vite", "virtual:17f677fb891aa15fead1e07f9757fb5de0acaef880c738cd233d96e50618ddccd6020477bd567d13aae72d333e3329eaa9377da66854266eedd52914febedd08#npm:7.3.6"],\
+          ["vite-node", "npm:3.2.4"]\
+        ],\
+        "linkType": "HARD"\
       }]\
     ]],\
     ["vitest", [\
@@ -11351,6 +11842,69 @@ const RAW_RUNTIME_STATE =
           ["vitest", "npm:2.1.9"]\
         ],\
         "linkType": "SOFT"\
+      }],\
+      ["npm:3.2.7", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/vitest-npm-3.2.7-232be925e6-10c0.zip/node_modules/vitest/",\
+        "packageDependencies": [\
+          ["vitest", "npm:3.2.7"]\
+        ],\
+        "linkType": "SOFT"\
+      }],\
+      ["virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:3.2.7", {\
+        "packageLocation": "./.yarn/__virtual__/vitest-virtual-316b01cfe2/5/C:/Users/elano/AppData/Local/Yarn/Berry/cache/vitest-npm-3.2.7-232be925e6-10c0.zip/node_modules/vitest/",\
+        "packageDependencies": [\
+          ["@edge-runtime/vm", null],\
+          ["@types/chai", "npm:5.2.3"],\
+          ["@types/debug", null],\
+          ["@types/edge-runtime__vm", null],\
+          ["@types/happy-dom", null],\
+          ["@types/jsdom", null],\
+          ["@types/node", "npm:20.19.43"],\
+          ["@types/vitest__browser", null],\
+          ["@types/vitest__ui", null],\
+          ["@vitest/browser", null],\
+          ["@vitest/expect", "npm:3.2.7"],\
+          ["@vitest/mocker", "virtual:316b01cfe2a58896364ec93e2c593984707ae9223cdcaecfc28cf6fdf8df8b0733d7eb0ea22de452bb697bcee3d276ff1a9b5858f6f57b1b2df1d49431a146a7#npm:3.2.7"],\
+          ["@vitest/pretty-format", "npm:3.2.7"],\
+          ["@vitest/runner", "npm:3.2.7"],\
+          ["@vitest/snapshot", "npm:3.2.7"],\
+          ["@vitest/spy", "npm:3.2.7"],\
+          ["@vitest/ui", null],\
+          ["@vitest/utils", "npm:3.2.7"],\
+          ["chai", "npm:5.3.3"],\
+          ["debug", "virtual:1ff4b5f90832ba0a9c93ba1223af226e44ba70c1126a3740d93562b97bc36544e896a5e95908196f7458713e6a6089a34bfc67362fc6df7fa093bd06c878be47#npm:4.4.3"],\
+          ["expect-type", "npm:1.4.0"],\
+          ["happy-dom", null],\
+          ["jsdom", "virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:26.1.0"],\
+          ["magic-string", "npm:0.30.21"],\
+          ["pathe", "npm:2.0.3"],\
+          ["picomatch", "npm:4.0.5"],\
+          ["std-env", "npm:3.10.0"],\
+          ["tinybench", "npm:2.9.0"],\
+          ["tinyexec", "npm:0.3.2"],\
+          ["tinyglobby", "npm:0.2.17"],\
+          ["tinypool", "npm:1.1.1"],\
+          ["tinyrainbow", "npm:2.0.0"],\
+          ["vite", "virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:7.3.6"],\
+          ["vite-node", "npm:3.2.4"],\
+          ["vitest", "virtual:9e003c49142799ddfd0aaf87743aaf3020db584e16ac3b80191c4c76fc2eb6ae497edf25fece017245502151ba845c7b79c9ab0407145723fb66cb87a5c5d3fe#npm:3.2.7"],\
+          ["why-is-node-running", "npm:2.3.0"]\
+        ],\
+        "packagePeers": [\
+          "@edge-runtime/vm",\
+          "@types/debug",\
+          "@types/edge-runtime__vm",\
+          "@types/happy-dom",\
+          "@types/jsdom",\
+          "@types/node",\
+          "@types/vitest__browser",\
+          "@types/vitest__ui",\
+          "@vitest/browser",\
+          "@vitest/ui",\
+          "happy-dom",\
+          "jsdom"\
+        ],\
+        "linkType": "HARD"\
       }],\
       ["virtual:aae5e17831ef40175d529ce529ce18570f1a0561be252f6230ebd7ee34053de9c353c49097958f651a070eba2e77c4a84a93cb4dcad73f1cdcba45363107628c#npm:2.1.9", {\
         "packageLocation": "./.yarn/__virtual__/vitest-virtual-468bbb5ffe/5/C:/Users/elano/AppData/Local/Yarn/Berry/cache/vitest-npm-2.1.9-da245b091d-10c0.zip/node_modules/vitest/",\
@@ -11455,11 +12009,60 @@ const RAW_RUNTIME_STATE =
         "linkType": "HARD"\
       }]\
     ]],\
+    ["w3c-xmlserializer", [\
+      ["npm:5.0.0", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/w3c-xmlserializer-npm-5.0.0-589edd7bff-10c0.zip/node_modules/w3c-xmlserializer/",\
+        "packageDependencies": [\
+          ["w3c-xmlserializer", "npm:5.0.0"],\
+          ["xml-name-validator", "npm:5.0.0"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["webidl-conversions", [\
+      ["npm:7.0.0", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/webidl-conversions-npm-7.0.0-e8c8e30c68-10c0.zip/node_modules/webidl-conversions/",\
+        "packageDependencies": [\
+          ["webidl-conversions", "npm:7.0.0"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
     ["webpack-virtual-modules", [\
       ["npm:0.6.2", {\
         "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/webpack-virtual-modules-npm-0.6.2-6785315785-10c0.zip/node_modules/webpack-virtual-modules/",\
         "packageDependencies": [\
           ["webpack-virtual-modules", "npm:0.6.2"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["whatwg-encoding", [\
+      ["npm:3.1.1", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/whatwg-encoding-npm-3.1.1-7dfe21cf7d-10c0.zip/node_modules/whatwg-encoding/",\
+        "packageDependencies": [\
+          ["iconv-lite", "npm:0.6.3"],\
+          ["whatwg-encoding", "npm:3.1.1"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["whatwg-mimetype", [\
+      ["npm:4.0.0", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/whatwg-mimetype-npm-4.0.0-ebb293a688-10c0.zip/node_modules/whatwg-mimetype/",\
+        "packageDependencies": [\
+          ["whatwg-mimetype", "npm:4.0.0"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["whatwg-url", [\
+      ["npm:14.2.0", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/whatwg-url-npm-14.2.0-67b670990c-10c0.zip/node_modules/whatwg-url/",\
+        "packageDependencies": [\
+          ["tr46", "npm:5.1.1"],\
+          ["webidl-conversions", "npm:7.0.0"],\
+          ["whatwg-url", "npm:14.2.0"]\
         ],\
         "linkType": "HARD"\
       }]\
@@ -11606,14 +12209,14 @@ const RAW_RUNTIME_STATE =
         ],\
         "linkType": "SOFT"\
       }],\
-      ["virtual:17f677fb891aa15fead1e07f9757fb5de0acaef880c738cd233d96e50618ddccd6020477bd567d13aae72d333e3329eaa9377da66854266eedd52914febedd08#npm:8.21.3", {\
-        "packageLocation": "./.yarn/__virtual__/ws-virtual-804f480438/5/C:/Users/elano/AppData/Local/Yarn/Berry/cache/ws-npm-8.21.3-63c47e1f60-10c0.zip/node_modules/ws/",\
+      ["virtual:412c99eb920be379a5c1c325728de3932e0c5b0db9ee83b6982da4d7c797f42d10051b5f9c41eee195b5d59563fbeef60fc00c2bf50c4ca9aa32dacd4cbab642#npm:8.21.3", {\
+        "packageLocation": "./.yarn/__virtual__/ws-virtual-2791ef5459/5/C:/Users/elano/AppData/Local/Yarn/Berry/cache/ws-npm-8.21.3-63c47e1f60-10c0.zip/node_modules/ws/",\
         "packageDependencies": [\
           ["@types/bufferutil", null],\
           ["@types/utf-8-validate", null],\
           ["bufferutil", null],\
           ["utf-8-validate", null],\
-          ["ws", "virtual:17f677fb891aa15fead1e07f9757fb5de0acaef880c738cd233d96e50618ddccd6020477bd567d13aae72d333e3329eaa9377da66854266eedd52914febedd08#npm:8.21.3"]\
+          ["ws", "virtual:412c99eb920be379a5c1c325728de3932e0c5b0db9ee83b6982da4d7c797f42d10051b5f9c41eee195b5d59563fbeef60fc00c2bf50c4ca9aa32dacd4cbab642#npm:8.21.3"]\
         ],\
         "packagePeers": [\
           "@types/bufferutil",\
@@ -11630,6 +12233,24 @@ const RAW_RUNTIME_STATE =
         "packageDependencies": [\
           ["is-wsl", "npm:3.1.1"],\
           ["wsl-utils", "npm:0.1.0"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["xml-name-validator", [\
+      ["npm:5.0.0", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/xml-name-validator-npm-5.0.0-0e0ec66944-10c0.zip/node_modules/xml-name-validator/",\
+        "packageDependencies": [\
+          ["xml-name-validator", "npm:5.0.0"]\
+        ],\
+        "linkType": "HARD"\
+      }]\
+    ]],\
+    ["xmlchars", [\
+      ["npm:2.2.0", {\
+        "packageLocation": "../../../../C:/Users/elano/AppData/Local/Yarn/Berry/cache/xmlchars-npm-2.2.0-8b78f0f5e4-10c0.zip/node_modules/xmlchars/",\
+        "packageDependencies": [\
+          ["xmlchars", "npm:2.2.0"]\
         ],\
         "linkType": "HARD"\
       }]\
