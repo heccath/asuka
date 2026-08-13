@@ -98,7 +98,7 @@ DB_NAME=asuka
 yarn docker:prod
 
 # 4. Vérifier
-curl http://localhost:4000/health
+curl http://localhost:4004/health
 ```
 
 ### Script `deploy.mjs`
@@ -117,7 +117,7 @@ node scripts/deploy.mjs production # + push vers le registre
 | ------------------------------------- | ------------ | ----------------------------- |
 | `DATABASE_URL`                        | API          | URL PostgreSQL                |
 | `DB_USER` / `DB_PASSWORD` / `DB_NAME` | Compose prod | Crédentials DB (avec défauts) |
-| `PORT`                                | API          | Port d'écoute (défaut 4000)   |
+| `PORT`                                | API          | Port d'écoute (défaut 4004)   |
 | `NODE_ENV`                            | tous         | `development` / `production`  |
 | `NEXT_PUBLIC_API_URL`                 | Web          | URL publique de l'API         |
 | `API_URL`                             | divers       | URL interne de l'API          |

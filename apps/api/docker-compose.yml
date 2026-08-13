@@ -5,10 +5,10 @@ services:
       dockerfile: apps/api/docker/Dockerfile
       target: development
     ports:
-      - "4000:4000"
+      - "4004:4004"
     environment:
       - NODE_ENV=development
-      - PORT=4000
+      - PORT=4004
     volumes:
       - ../../apps/api:/app/apps/api
       - ../../packages:/app/packages

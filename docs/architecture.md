@@ -85,7 +85,7 @@ packages partagés.
 | Structure       | `src/`, `package.json`, `tsconfig.json`          |
 | Docker          | `docker/Dockerfile` (multi-stage)                |
 | Compose         | `docker-compose.yml` + `docker-compose.prod.yml` |
-| Port par défaut | web : `3000`, api : `4000`                       |
+| Port par défaut | web : `3004`, api : `4004`                       |
 
 ### 3.2 Créer une application
 
@@ -95,9 +95,9 @@ yarn generate:app
 
 # Avec arguments : <nom> <framework> <port>
 yarn generate:app web next 3000        # Next.js
-yarn generate:app api express 4000     # Express.js
-yarn generate:app api fastify 4000     # Fastify
-yarn generate:app api hono 4000        # Hono
+yarn generate:app api express 4004     # Express.js
+yarn generate:app api fastify 4004     # Fastify
+yarn generate:app api hono 4004        # Hono
 ```
 
 Frameworks supportés par le script : `next`, `vite-react`, `vite-vue`, `vite-svelte`,
@@ -452,7 +452,7 @@ Types autorisés : `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`,
 | Fichier                          | Rôle                                                   |
 | -------------------------------- | ------------------------------------------------------ |
 | `docker/docker-compose.yml`      | Compose principal — inclut les apps                    |
-| `docker/docker-compose.dev.yml`  | Dev : `web` (3000), `api` (4000), `db` (PostgreSQL 16) |
+| `docker/docker-compose.dev.yml`  | Dev : `web` (3004), `api` (4004), `db` (PostgreSQL 16) |
 | `docker/docker-compose.prod.yml` | Prod : `web`, `api`, `db`, `redis`                     |
 
 ### 7.2 Dockerfile multi-stage (généré par app)

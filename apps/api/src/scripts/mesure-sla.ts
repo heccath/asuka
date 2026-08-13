@@ -3,17 +3,17 @@
 //
 // Usage (depuis apps/api) :
 //   yarn sla:measure                       # 60 sondes / 2 s (≈ 2 min, par défaut)
-//   yarn sla:measure --probes 300 --interval 1000 --base http://localhost:3000
+//   yarn sla:measure --probes 300 --interval 1000 --base http://localhost:3004
 //   yarn sla:measure --report docs/reports/sla-2026-08-12.md
 //
 // Calcule : disponibilité (cible ≥ 99,5 %), latence p95 (cible ≤ 1 s), p99,
 // écart-type et erreurs rencontrées. Génère un rapport markdown prêt à archiver.
 // Idéal pour mesurer le SLA du 1ᵉʳ mois d'exploitation (SP20-T3).
 
-// Par défaut : l'API (port 4000, voir apps/api/src/index.ts). Ne pas pointer
-// sur l'app web (port 3000) : elle répond 307 → les sondes suivraient la
+// Par défaut : l'API (port 4004, voir apps/api/src/index.ts). Ne pas pointer
+// sur l'app web (port 3004) : elle répond 307 → les sondes suivraient la
 // redirection et mesureraient un mauvais service.
-const API_BASE = process.env.API_BASE ?? 'http://localhost:4000';
+const API_BASE = process.env.API_BASE ?? 'http://localhost:4004';
 
 interface Probe {
   ok: boolean;

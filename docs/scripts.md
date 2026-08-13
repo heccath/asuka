@@ -80,10 +80,10 @@ yarn generate:app web next 3000
 
 | Framework  | Clé       | Port par défaut | Description                    |
 | ---------- | --------- | --------------- | ------------------------------ |
-| Express.js | `express` | 4000            | Framework Node.js classique    |
-| Fastify    | `fastify` | 4000            | Framework Node.js performant   |
-| Hono       | `hono`    | 4000            | Framework ultraléger           |
-| NestJS     | `nestjs`  | 4000            | Framework TypeScript structuré |
+| Express.js | `express` | 4004            | Framework Node.js classique    |
+| Fastify    | `fastify` | 4004            | Framework Node.js performant   |
+| Hono       | `hono`    | 4004            | Framework ultraléger           |
+| NestJS     | `nestjs`  | 4004            | Framework TypeScript structuré |
 | Empty      | `empty`   | 3000            | Projet Node.js vide            |
 
 ### Fichiers créés
@@ -259,7 +259,7 @@ markdown archivé dans `docs/reports/`.
 ```bash
 yarn sla:measure                                      # 60 sondes / 2 s (≈ 2 min)
 yarn sla:measure --probes 300 --interval 1000          # fenêtre plus longue
-API_BASE=http://localhost:4000 yarn sla:measure --report ../../docs/reports/sla-YYYY-MM-DD.md
+API_BASE=http://localhost:4004 yarn sla:measure --report ../../docs/reports/sla-YYYY-MM-DD.md
 ```
 
 - **Code de sortie** : 0 si SLA respecté, 1 sinon (prêt pour la CI/cron) ;

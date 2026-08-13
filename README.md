@@ -83,11 +83,11 @@ yarn test
 ### Créer sa première app
 
 ```bash
-# App web Next.js sur le port 3000
-yarn generate:app web next 3000
+# App web Next.js sur le port 3004
+yarn generate:app web next 3004
 
-# API Express sur le port 4000
-yarn generate:app api express 4000
+# API Express sur le port 4004
+yarn generate:app api express 4004
 ```
 
 Puis lancer le développement :

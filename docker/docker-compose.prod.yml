@@ -18,15 +18,15 @@ services:
       dockerfile: apps/web/Dockerfile
       target: production
     ports:
-      - '3000:3000'
+      - '3004:3004'
     environment:
       - NODE_ENV=production
-      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://api:4000}
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://api:4004}
     depends_on:
       api:
         condition: service_healthy
     healthcheck:
-      test: ['CMD', 'wget', '-qO-', 'http://localhost:3000']
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:3004']
       interval: 30s
       timeout: 5s
       retries: 3
@@ -40,11 +40,11 @@ services:
       dockerfile: apps/api/Dockerfile
       target: production
     ports:
-      - '4000:4000'
+      - '4004:4004'
     environment:
       - NODE_ENV=production
       - DATABASE_URL=${DATABASE_URL}
-      - PORT=4000
+      - PORT=4004
       - CORS_ORIGINS=${CORS_ORIGINS}
       - METRICS_TOKEN=${METRICS_TOKEN}
     depends_on:
@@ -53,7 +53,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ['CMD', 'wget', '-qO-', 'http://localhost:4000/health']
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:4004/health']
       interval: 30s
       timeout: 5s
       retries: 3

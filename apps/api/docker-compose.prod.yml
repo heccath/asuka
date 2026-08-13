@@ -5,8 +5,8 @@ services:
       dockerfile: apps/api/docker/Dockerfile
       target: production
     ports:
-      - "4000:4000"
+      - "4004:4004"
     environment:
       - NODE_ENV=production
-      - PORT=4000
+      - PORT=4004
     restart: unless-stopped

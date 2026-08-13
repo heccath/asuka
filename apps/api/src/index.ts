@@ -27,7 +27,7 @@ import { repaymentsRouter } from './routes/repayments.js';
 import { reportingRouter } from './routes/reporting.js';
 
 const app = express();
-const port = Number(process.env.PORT) || 4000;
+const port = Number(process.env.PORT) || 4004;
 
 // Derrière un reverse-proxy (Vercel, nginx…), l'IP réelle du client est dans
 // X-Forwarded-For : requis pour le rate limiting par IP (hardening SP9-T1).

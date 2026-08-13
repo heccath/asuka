@@ -2,7 +2,7 @@
 #   docker compose -f docker/monitoring/docker-compose.monitoring.yml up -d
 #
 # ⚠️ La stack tourne sur le réseau isolé « asuka-mon » : les cibles du
-# compose principal (api:4000, db, redis:6379) ne sont PAS résolues d'office.
+# compose principal (api:4004, db, redis:6379) ne sont PAS résolues d'office.
 # À connecter une fois (ou déclarer le réseau applicatif ci-dessous) :
 #   docker network connect <reseau_app> asuka-prometheus
 #   docker network connect <reseau_app> asuka-pg-exporter

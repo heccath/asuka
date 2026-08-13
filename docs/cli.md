@@ -79,7 +79,7 @@ nexu-app init .
 
 # 2. Créer les applications avec les scripts du projet
 yarn generate:app web next 3000
-yarn generate:app api express 4000
+yarn generate:app api express 4004
 
 # 3. Ajouter les packages partagés utiles
 nexu-app add package --name logger

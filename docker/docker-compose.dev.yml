@@ -21,7 +21,7 @@ services:
       - /app/node_modules
       - /app/apps/api/node_modules
     ports:
-      - '4000:4000'
+      - '4004:4004'
     environment:
       - NODE_ENV=development
       # Accès au PostgreSQL local de la machine hôte (Docker Desktop)

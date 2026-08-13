@@ -57,7 +57,7 @@ DB_PASSWORD=postgres
 DB_NAME=nexu
 
 # API
-API_URL=http://localhost:4000
+API_URL=http://localhost:4004
 
 # App
 NODE_ENV=development
@@ -69,7 +69,7 @@ NODE_ENV=development
 const webEnvPath = path.join(ROOT_DIR, 'apps', 'web', '.env.local');
 const webAppsDir = path.join(ROOT_DIR, 'apps', 'web');
 if (fs.existsSync(webAppsDir) && !fs.existsSync(webEnvPath)) {
-  const webEnvContent = `NEXT_PUBLIC_API_URL=http://localhost:4000
+  const webEnvContent = `NEXT_PUBLIC_API_URL=http://localhost:4004
 `;
   fs.writeFileSync(webEnvPath, webEnvContent);
   console.log('✅ Created apps/web/.env.local');
@@ -79,7 +79,7 @@ const apiEnvPath = path.join(ROOT_DIR, 'apps', 'api', '.env');
 const apiAppsDir = path.join(ROOT_DIR, 'apps', 'api');
 if (fs.existsSync(apiAppsDir) && !fs.existsSync(apiEnvPath)) {
   const apiEnvContent = `DATABASE_URL=postgresql://postgres:postgres@localhost:5432/nexu
-PORT=4000
+PORT=4004
 NODE_ENV=development
 `;
   fs.writeFileSync(apiEnvPath, apiEnvContent);

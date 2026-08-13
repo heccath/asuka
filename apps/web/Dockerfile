@@ -20,5 +20,5 @@ RUN yarn install --immutable
 COPY --from=build /app/apps/web/.next ./apps/web/.next
 COPY --from=build /app/apps/web/public ./apps/web/public
 ENV NODE_ENV=production
-EXPOSE 3000
+EXPOSE 3004
 CMD ["yarn", "workspace", "@repo/web", "start"]

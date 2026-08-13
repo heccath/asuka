@@ -16,8 +16,8 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
 COPY . .
 WORKDIR /app/apps/api
-ENV PORT=4000
-EXPOSE 4000
+ENV PORT=4004
+EXPOSE 4004
 CMD ["yarn", "dev"]
 
 # ====== Builder ======
@@ -32,12 +32,12 @@ FROM node:20-alpine AS production
 RUN corepack enable && corepack prepare yarn@4 --activate
 WORKDIR /app
 ENV NODE_ENV=production
-ENV PORT=4000
+ENV PORT=4004
 
 COPY --from=builder /app/apps/api/dist ./dist
 COPY --from=builder /app/apps/api/package.json ./
 
 RUN yarn install --production --frozen-lockfile
 
-EXPOSE 4000
+EXPOSE 4004
 CMD ["node", "dist/index.js"]

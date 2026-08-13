@@ -60,11 +60,11 @@ Génère `apps/web/` (App Router, TypeScript, Tailwind, ESLint) + `docker/Docker
 
 ```bash
 # Express
-yarn generate:app api express 4000
+yarn generate:app api express 4004
 
 # ou Fastify / Hono
-yarn generate:app api fastify 4000
-yarn generate:app api hono 4000
+yarn generate:app api fastify 4004
+yarn generate:app api hono 4004
 ```
 
 ### Mode interactif
@@ -86,7 +86,7 @@ yarn dev
 yarn dev --filter=@repo/web
 ```
 
-Puis ouvre `http://localhost:3000` (web) ou `http://localhost:4000` (api).
+Puis ouvre `http://localhost:3004` (web) ou `http://localhost:4004` (api).
 
 ## 6. Ajouter des packages partagés
 
@@ -126,7 +126,7 @@ DATABASE_URL=postgresql://postgres:postgres@localhost:5432/asuka
 DB_USER=postgres
 DB_PASSWORD=postgres
 DB_NAME=asuka
-API_URL=http://localhost:4000
+API_URL=http://localhost:4004
 NODE_ENV=development
 ```
 

@@ -19,6 +19,6 @@ COPY . .
 RUN yarn install --immutable
 COPY --from=build /app/apps/api/dist ./apps/api/dist
 ENV NODE_ENV=production
-EXPOSE 4000
+EXPOSE 4004
 # start = node dist/index.js (apps/api/package.json)
 CMD ["node", "apps/api/dist/index.js"]

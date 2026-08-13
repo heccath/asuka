@@ -38,7 +38,7 @@ opérations du jour.
 | `DATABASE_URL`  | `postgres://…/asuka`              | Connexion API                         |
 | `CORS_ORIGINS`  | `https://recette.soleil.imf`      | Origines autorisées (hardening SP9-T1) |
 | `METRICS_TOKEN` | jeton secret                      | Protection de `/metrics` (SP9-T3)     |
-| `PORT`          | `4000`                            | API                                   |
+| `PORT`          | `4004`                            | API                                   |
 
 ### 2.3 Comptes de démonstration
 

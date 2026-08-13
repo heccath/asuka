@@ -80,7 +80,7 @@ const FRAMEWORKS = {
   'next': {
     name: 'Next.js',
     type: 'frontend',
-    defaultPort: 3000,
+    defaultPort: 3004,
     createCommand: (name) => `npx create-next-app@latest ${name} --typescript --tailwind --eslint --app --src-dir --import-alias "@/*" --use-${pm}`,
     devCommand: 'dev',
     buildCommand: 'build',
@@ -124,7 +124,7 @@ const FRAMEWORKS = {
   'nuxt': {
     name: 'Nuxt',
     type: 'frontend',
-    defaultPort: 3000,
+    defaultPort: 3004,
     createCommand: (name) => `npx nuxi@latest init ${name}`,
     devCommand: 'dev',
     buildCommand: 'build',
@@ -136,7 +136,7 @@ const FRAMEWORKS = {
   'express': {
     name: 'Express.js',
     type: 'backend',
-    defaultPort: 4000,
+    defaultPort: 4004,
     createCommand: null, // Manual setup
     devCommand: 'dev',
     buildCommand: 'build',
@@ -149,7 +149,7 @@ const FRAMEWORKS = {
   'fastify': {
     name: 'Fastify',
     type: 'backend',
-    defaultPort: 4000,
+    defaultPort: 4004,
     createCommand: null,
     devCommand: 'dev',
     buildCommand: 'build',
@@ -162,7 +162,7 @@ const FRAMEWORKS = {
   'hono': {
     name: 'Hono',
     type: 'backend',
-    defaultPort: 4000,
+    defaultPort: 4004,
     createCommand: null,
     devCommand: 'dev',
     buildCommand: 'build',
@@ -175,7 +175,7 @@ const FRAMEWORKS = {
   'nestjs': {
     name: 'NestJS',
     type: 'backend',
-    defaultPort: 4000,
+    defaultPort: 4004,
     createCommand: (name) => `npx @nestjs/cli@latest new ${name} --package-manager ${pm} --skip-git`,
     devCommand: 'start:dev',
     buildCommand: 'build',
@@ -186,7 +186,7 @@ const FRAMEWORKS = {
   'empty': {
     name: 'Empty (Node.js)',
     type: 'backend',
-    defaultPort: 3000,
+    defaultPort: 3004,
     createCommand: null,
     devCommand: 'dev',
     buildCommand: 'build',
