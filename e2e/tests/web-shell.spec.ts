@@ -76,6 +76,23 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(page.getByRole('heading', { name: 'Caisse', exact: true })).toBeVisible();
     });
 
+    test('aucun lien du menu latéral ne renvoie une 404 (mode démo)', async ({ page }) => {
+      await page.addInitScript(() => {
+        window.localStorage.clear();
+        window.localStorage.setItem('asuka.auth.demo', '1');
+      });
+      await page.goto('/bo');
+      const links = page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link');
+      const count = await links.count();
+      expect(count).toBeGreaterThan(10);
+      for (let i = 0; i < count; i += 1) {
+        const href = await links.nth(i).getAttribute('href');
+        expect(href, `lien ${i} sans href`).toBeTruthy();
+        const response = await page.goto(href!);
+        expect(response?.status(), `route ${href} → 404`).toBeLessThan(400);
+      }
+    });
+
     test('pastille d’état : API connectée (4004 répond)', async ({ page }) => {
       await page.goto('/bo');
       await expect(page.getByText('API connectée')).toBeVisible({ timeout: 10_000 });
