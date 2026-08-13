@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 
 import type { MenuGroup } from '../../lib/menu';
 import { Avatar } from '../ui';
+import { ApiStatus } from './ApiStatus';
 import { Sidebar } from './Sidebar';
 
 export interface AppShellProps {
@@ -74,6 +75,9 @@ export function AppShell({
           </button>
 
           <div className="min-w-0 flex-1" />
+
+          {/* État de l'API (NEXT_PUBLIC_API_URL → port 4004) */}
+          <ApiStatus />
 
           {/* Notifications */}
           <Link

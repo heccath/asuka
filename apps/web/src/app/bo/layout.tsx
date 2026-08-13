@@ -5,7 +5,8 @@ import { filterMenu } from '../../lib/menu';
 
 // Permissions de démonstration : super admin opérateur (tous les modules) —
 // en production, /api/v1/me renvoie les permissions réelles de l'utilisateur
-// et le menu déjà filtré (route me.ts, SP2-T3).
+// et le menu déjà filtré (route me.ts, SP2-T3). L'URL de l'API vient de
+// NEXT_PUBLIC_API_URL (src/lib/api.ts) ; le branchement /me nécessite l'auth.
 const DEMO_PERMISSIONS: { module: string; action: string }[] = [
   'tableau_de_bord',
   'prospects',

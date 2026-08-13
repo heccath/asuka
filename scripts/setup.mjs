@@ -51,10 +51,10 @@ console.log('🔐 Creating environment files...');
 const envPath = path.join(ROOT_DIR, '.env');
 if (!fs.existsSync(envPath)) {
   const envContent = `# Database
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/nexu
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/asuka
 DB_USER=postgres
 DB_PASSWORD=postgres
-DB_NAME=nexu
+DB_NAME=asuka
 
 # API
 API_URL=http://localhost:4004
@@ -78,7 +78,9 @@ if (fs.existsSync(webAppsDir) && !fs.existsSync(webEnvPath)) {
 const apiEnvPath = path.join(ROOT_DIR, 'apps', 'api', '.env');
 const apiAppsDir = path.join(ROOT_DIR, 'apps', 'api');
 if (fs.existsSync(apiAppsDir) && !fs.existsSync(apiEnvPath)) {
-  const apiEnvContent = `DATABASE_URL=postgresql://postgres:postgres@localhost:5432/nexu
+  // Rôle applicatif asuka_app (migration 0002) : le RLS s'applique en dev.
+  // Les migrations/seeds passent par le .env racine (rôle postgres).
+  const apiEnvContent = `DATABASE_URL=postgres://asuka_app:asuka_dev_app@localhost:5432/asuka
 PORT=4004
 NODE_ENV=development
 `;
