@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
+import { useMemo, useState, type ReactNode } from 'react';
 
 import type { MenuGroup } from '../../lib/menu';
 import { Avatar } from '../ui';
@@ -18,22 +19,38 @@ export interface AppShellProps {
   };
   tenantLabel?: string;
   notificationCount?: number;
+  /** Déconnexion (session AuthGate) — affichée dans le menu profil. */
+  onLogout?: () => Promise<void> | void;
+  /** Bandeau d'avertissement (repli démo, API injoignable). */
+  demoNotice?: string | null;
 }
 
-/** Coquille du back-office : sidebar, header avec profil et notifications. */
+/** Coquille « Navy premium » : sidebar bleu nuit, header clair avec profil. */
 export function AppShell({
   groups,
   children,
   user,
   tenantLabel,
   notificationCount = 0,
+  onLogout,
+  demoNotice,
 }: AppShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const pathname = usePathname();
+
+  // Fil d'Ariane dérivé du menu (groupe / libellé de l'entrée courante).
+  const crumb = useMemo(() => {
+    const active = groups.flatMap(g => g.entries).find(e => e.route === pathname);
+    if (!active) return null;
+    const group = groups.find(g => g.entries.some(e => e.route === pathname));
+    return { group: group?.name, label: active.label };
+  }, [groups, pathname]);
 
   return (
     <div className="flex min-h-screen bg-slate-50">
       {/* Sidebar — desktop */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-slate-200 bg-white lg:block">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-slate-800 lg:block">
         <Sidebar groups={groups} tenantLabel={tenantLabel} />
       </aside>
 
@@ -43,10 +60,10 @@ export function AppShell({
           <button
             type="button"
             aria-label="Fermer le menu"
-            className="absolute inset-0 bg-slate-900/40"
+            className="absolute inset-0 bg-slate-950/60"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-xl">
+          <aside className="absolute inset-y-0 left-0 w-72 shadow-2xl">
             <Sidebar
               groups={groups}
               tenantLabel={tenantLabel}
@@ -58,7 +75,7 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Header */}
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4 sm:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white px-4 sm:px-6">
           <button
             type="button"
             aria-label="Ouvrir le menu"
@@ -74,7 +91,33 @@ export function AppShell({
             </svg>
           </button>
 
-          <div className="min-w-0 flex-1" />
+          <div className="min-w-0 flex-1">
+            {crumb ? (
+              <nav aria-label="Fil d'Ariane" className="hidden items-center gap-1.5 text-sm sm:flex">
+                <span className="text-slate-400">Back-office</span>
+                {crumb.group ? (
+                  <>
+                    <svg aria-hidden className="size-3.5 text-slate-300" viewBox="0 0 20 20" fill="currentColor">
+                      <path
+                        fillRule="evenodd"
+                        d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.17 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                    <span className="text-slate-400">{crumb.group}</span>
+                  </>
+                ) : null}
+                <svg aria-hidden className="size-3.5 text-slate-300" viewBox="0 0 20 20" fill="currentColor">
+                  <path
+                    fillRule="evenodd"
+                    d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.17 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+                <span className="font-medium text-slate-800">{crumb.label}</span>
+              </nav>
+            ) : null}
+          </div>
 
           {/* État de l'API (NEXT_PUBLIC_API_URL → port 4004) */}
           <ApiStatus />
@@ -99,23 +142,88 @@ export function AppShell({
             ) : null}
           </Link>
 
-          {/* Profil */}
-          <Link
-            href="/bo/profil"
-            className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-slate-100"
-          >
-            <Avatar name={user.name} size="sm" />
-            <span className="hidden text-left sm:block">
-              <span className="block text-sm leading-tight font-medium text-slate-800">
-                {user.name}
+          {/* Profil + déconnexion */}
+          <div className="relative">
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={profileOpen}
+              onClick={() => setProfileOpen(v => !v)}
+              className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-slate-100"
+            >
+              <Avatar name={user.name} size="sm" />
+              <span className="hidden text-left sm:block">
+                <span className="block text-sm leading-tight font-medium text-slate-800">
+                  {user.name}
+                </span>
+                <span className="block text-xs leading-tight text-slate-500">{user.roleLabel}</span>
               </span>
-              <span className="block text-xs leading-tight text-slate-500">{user.roleLabel}</span>
-            </span>
-          </Link>
+              <svg
+                aria-hidden
+                className={`size-4 text-slate-400 transition-transform ${profileOpen ? 'rotate-180' : ''}`}
+                viewBox="0 0 20 20"
+                fill="currentColor"
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.06l3.71-3.83a.75.75 0 1 1 1.08 1.04l-4.25 4.39a.75.75 0 0 1-1.08 0L5.21 8.27a.75.75 0 0 1 .02-1.06Z"
+                  clipRule="evenodd"
+                />
+              </svg>
+            </button>
+
+            {profileOpen ? (
+              <>
+                <button
+                  type="button"
+                  aria-label="Fermer le menu profil"
+                  className="fixed inset-0 z-40 cursor-default"
+                  onClick={() => setProfileOpen(false)}
+                />
+                <div
+                  role="menu"
+                  className="shadow-pop absolute right-0 z-50 mt-2 w-60 rounded-xl border border-slate-200 bg-white p-1.5"
+                >
+                  <div className="border-b border-slate-100 px-3 py-2.5">
+                    <p className="truncate text-sm font-medium text-slate-900">{user.name}</p>
+                    <p className="truncate text-xs text-slate-500">{user.email}</p>
+                  </div>
+                  <Link
+                    role="menuitem"
+                    href="/bo/profil"
+                    onClick={() => setProfileOpen(false)}
+                    className="mt-1 block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                  >
+                    Mon profil
+                  </Link>
+                  {onLogout ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        void onLogout();
+                      }}
+                      className="block w-full rounded-lg px-3 py-2 text-left text-sm text-danger hover:bg-danger-bg"
+                    >
+                      Se déconnecter
+                    </button>
+                  ) : null}
+                </div>
+              </>
+            ) : null}
+          </div>
         </header>
 
+        {/* Bandeau démo (repli API injoignable) */}
+        {demoNotice ? (
+          <div className="border-b border-warning/20 bg-warning-bg px-6 py-2 text-center text-sm font-medium text-warning">
+            {demoNotice}
+          </div>
+        ) : null}
+
         {/* Contenu */}
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+        <main className="min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-8">{children}</main>
       </div>
     </div>
   );

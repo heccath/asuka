@@ -17,7 +17,7 @@ Le projet est structuré en **monorepo** : un socle technique partagé (packages
 
 | Plateforme  | Technologie | Rôle prévu                                                       | Statut     |
 | ----------- | ----------- | ---------------------------------------------------------------- | ---------- |
-| **Web**     | Next.js     | Back-office opérateur + espace client                            | 🚧 à créer |
+| **Web**     | Next.js     | Back-office opérateur + console plateforme (refonte « Navy premium » : page de connexion, menu par permissions serveur, mode démo) | ✅ port 3004 |
 | **Desktop** | Flutter     | Application opérateur (gestion quotidienne)                      | 🚧 à créer |
 | **Mobile**  | Flutter     | Agents (prospection, encaissements) + clients (suivi, paiements) | 🚧 à créer |
 

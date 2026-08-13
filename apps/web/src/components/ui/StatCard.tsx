@@ -24,17 +24,19 @@ export function StatCard({ label, value, delta, icon, tone = 'brand', hint }: St
   const t = toneMap[tone];
   return (
     <article
-      className={`shadow-card rounded-lg border border-slate-200 bg-white p-5 ring-1 ring-inset ${t.ring}`}
+      className={`shadow-card rounded-xl border border-slate-200 bg-white p-5 ring-1 ring-inset ${t.ring}`}
     >
       <div className="flex items-start justify-between gap-3">
         <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">{label}</p>
         {icon ? (
-          <span className={`grid size-9 shrink-0 place-items-center rounded-md ${t.icon}`}>
+          <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${t.icon}`}>
             {icon}
           </span>
         ) : null}
       </div>
-      <p className="tabular mt-2 text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
+      <p className="font-display tabular mt-2 text-[26px] leading-tight font-semibold tracking-tight text-slate-900">
+        {value}
+      </p>
       <div className="mt-1 flex items-center gap-2 text-xs">
         {delta ? (
           <span

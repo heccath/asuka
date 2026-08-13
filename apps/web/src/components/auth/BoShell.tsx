@@ -1,0 +1,33 @@
+'use client';
+
+// Coquille du back-office branchée sur la session réelle (AuthGate) : le
+// profil, le menu et le tenant viennent de /api/v1/me (ou du mode démo) —
+// plus aucune permission en dur dans le layout.
+import type { ReactNode } from 'react';
+
+import { AppShell } from '../layout/AppShell';
+
+import { useSession } from './AuthGate';
+
+export function BoShell({ children }: { children: ReactNode }) {
+  const { user, groups, tenant, demoNotice, logout } = useSession();
+
+  return (
+    <AppShell
+      groups={groups}
+      tenantLabel={tenant ? `${tenant.name} · ${tenant.code}` : undefined}
+      user={
+        user ?? {
+          name: '—',
+          roleLabel: '—',
+          email: '—',
+        }
+      }
+      notificationCount={3}
+      onLogout={logout}
+      demoNotice={demoNotice}
+    >
+      {children}
+    </AppShell>
+  );
+}

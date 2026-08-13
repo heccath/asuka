@@ -1,0 +1,84 @@
+// Authentification web (refonte — page de login) : appel au contrat réel de
+// l'API (auth.controller.ts) :
+//   POST /api/v1/auth/login      → {token, expiresIn} ou {requiresOtp, expiresIn, delivery}
+//   POST /api/v1/auth/otp/verify → {token, expiresIn}
+//   POST /api/v1/auth/logout     → 204
+// Le jeton est stocké par session.ts ; apiFetch l'attache ensuite (Bearer).
+import { API_URL } from './api';
+import { clearToken, getToken, setToken } from './session';
+
+export interface OtpChallenge {
+  requiresOtp: true;
+  expiresIn: number;
+  delivery: string;
+}
+
+export interface SessionToken {
+  token: string;
+  expiresIn: number;
+}
+
+export type LoginResult = SessionToken | OtpChallenge;
+
+function errorFrom(body: unknown, fallback: string): Error {
+  if (body && typeof body === 'object') {
+    const { error, message } = body as { error?: unknown; message?: unknown };
+    if (typeof message === 'string' && message.length > 0) return new Error(message);
+    if (typeof error === 'string' && error.length > 0) return new Error(error);
+  }
+  return new Error(fallback);
+}
+
+async function postJson<T>(path: string, payload: Record<string, unknown>): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const body = (await res.json().catch(() => null)) as unknown;
+  if (!res.ok) throw errorFrom(body, `API ${res.status} sur ${path}`);
+  return body as T;
+}
+
+/** Étape 1 — identifiant + mot de passe. Retourne le jeton, ou un défi OTP si
+ * l'utilisateur a activé la double authentification. */
+export async function login(identifier: string, password: string): Promise<LoginResult> {
+  const result = await postJson<LoginResult>('/api/v1/auth/login', { identifier, password });
+  if ('requiresOtp' in result && result.requiresOtp) return result;
+  const token = (result as SessionToken).token;
+  if (typeof token !== 'string' || token.length === 0) {
+    throw new Error('Réponse de connexion invalide.');
+  }
+  setToken(token);
+  return result;
+}
+
+/** Étape 2 (MFA) — code OTP reçu par SMS, puis jeton. */
+export async function verifyOtp(identifier: string, code: string): Promise<SessionToken> {
+  const result = await postJson<SessionToken>('/api/v1/auth/otp/verify', {
+    identifier,
+    purpose: 'login',
+    code,
+  });
+  if (typeof result.token !== 'string' || result.token.length === 0) {
+    throw new Error('Réponse de vérification invalide.');
+  }
+  setToken(result.token);
+  return result;
+}
+
+/** Déconnexion — invalide la session côté API (best effort) puis locale. */
+export async function logout(): Promise<void> {
+  const token = getToken();
+  try {
+    if (token) {
+      await fetch(`${API_URL}/api/v1/auth/logout`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+    }
+  } catch {
+    // réseau indisponible : on nettoie quand même la session locale
+  }
+  clearToken();
+}

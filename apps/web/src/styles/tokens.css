@@ -1,34 +1,39 @@
 /* ============================================================================
- * asuka — Design tokens (SP2-T2)
- * Direction visuelle (wireframes.md §13) : UI sobre et professionnelle (secteur
- * financier), neutres ardoise + une couleur d'accent par opérateur (branding —
- * multi-tenant.md §4), Inter, chiffres tabulaires pour les montants, états
- * visibles (icône + libellé), contrastes AA.
+ * asuka — Design tokens (SP2-T2, refonte « Navy premium »)
+ * Direction visuelle : UI financière haut de gamme (style Mercury/Stripe) —
+ * neutres ardoise teintés navy (fond clair frais, encre bleu nuit), accent
+ * opérateur émeraude (branding multi-tenant, white-label sans code), display
+ * Space Grotesk pour les titres et grands chiffres + Inter pour le corps,
+ * chiffres tabulaires pour les montants, états visibles (icône + libellé),
+ * contrastes AA.
  *
  * L'accent (brand) est surchargé par opérateur via les variables --brand-* :
  * le white-label ne demande AUCUN code (multi-tenant.md §4).
  * ========================================================================== */
 
 @theme {
-  /* Typographie — Inter (variable, embarquée) ; tabular-nums pour les chiffres */
+  /* Typographie — Inter (corps, embarquée) + Space Grotesk (display) ;
+   * tabular-nums pour les chiffres */
   --font-sans:
     'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
     'Helvetica Neue', Arial, sans-serif;
+  --font-display:
+    'Space Grotesk Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 
-  /* Neutres — ardoise */
-  --color-slate-50: #f8fafc;
-  --color-slate-100: #f1f5f9;
-  --color-slate-200: #e2e8f0;
-  --color-slate-300: #cbd5e1;
-  --color-slate-400: #94a3b8;
+  /* Neutres — ardoise teintée navy (fond clair frais, encre bleu nuit) */
+  --color-slate-50: #f6f8fb;
+  --color-slate-100: #eef1f7;
+  --color-slate-200: #e2e7f0;
+  --color-slate-300: #c7d0de;
+  --color-slate-400: #94a1b6;
   --color-slate-500: #64748b;
-  --color-slate-600: #475569;
-  --color-slate-700: #334155;
-  --color-slate-800: #1e293b;
-  --color-slate-900: #0f172a;
-  --color-slate-950: #020617;
+  --color-slate-600: #45546e;
+  --color-slate-700: #33425c;
+  --color-slate-800: #1e2c46;
+  --color-slate-900: #101d33;
+  --color-slate-950: #081224;
 
-  /* Accent opérateur (défaut : vert pétrole profond — confiance, finance) */
+  /* Accent opérateur (défaut : émeraude profond — confiance, finance) */
   --color-primary-50: #f0fdfa;
   --color-primary-100: #ccfbf1;
   --color-primary-200: #99f6e4;
@@ -57,18 +62,19 @@
   --radius-lg: 14px;
   --radius-xl: 18px;
 
-  /* Ombres — discrètes (ardoise) */
-  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 12px rgb(15 23 42 / 0.05);
-  --shadow-pop: 0 8px 24px rgb(15 23 42 / 0.12), 0 2px 6px rgb(15 23 42 / 0.06);
+  /* Ombres — discrètes, teintées navy */
+  --shadow-card: 0 1px 2px rgb(8 18 36 / 0.05), 0 1px 3px rgb(8 18 36 / 0.06);
+  --shadow-pop: 0 12px 32px rgb(8 18 36 / 0.16), 0 2px 8px rgb(8 18 36 / 0.08);
+  --shadow-glow: 0 0 0 1px rgb(13 148 136 / 0.12), 0 8px 24px rgb(13 148 136 / 0.14);
 }
 
 :root {
   /* Alias sémantiques (utilisés aussi hors utilitaires Tailwind) */
   --surface: #ffffff;
-  --canvas: #f8fafc;
-  --ink: #0f172a;
+  --canvas: #f4f6fa;
+  --ink: #101d33;
   --muted: #64748b;
-  --border: #e2e8f0;
+  --border: #e2e7f0;
   --brand-600: #0d9488;
   --brand-700: #0f766e;
 }

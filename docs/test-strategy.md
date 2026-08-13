@@ -30,9 +30,13 @@ La suite vit dans [`e2e/`](../e2e) (workspace `@asuka/e2e`, `@playwright/test`) 
   clôture sur le serveur HTTP réel (4004) + base PG locale — auth JWT, RBAC par
   rôle, OTP injectés en base (code connu, même pattern que les tests Vitest),
   vérifications d'état en base à chaque étape ;
-- **Smoke UI back-office** (`e2e/tests/web-shell.spec.ts`, Chromium) : rendu des
-  écrans démo (tableau de bord, file KYC, crédits, caisse/clôture, comptabilité)
-  - pastille d'état de l'API — activé avec `E2E_WEB=1` ;
+- **Smoke UI back-office** (`e2e/tests/web-shell.spec.ts`, Chromium) : depuis la
+  refonte (page de connexion), `/bo` est protégé — le test crée le tenant
+  `TESTE2E`, se connecte via l'API réelle (`loginHttp`) et injecte le jeton dans
+  localStorage avant chaque navigation (AuthGate → `/api/v1/me`). Il couvre la
+  page de connexion (login réel + bouton « Explorer la démo ») et le rendu des
+  écrans (tableau de bord, file KYC, crédits, caisse/clôture, comptabilité) +
+  pastille d'état de l'API — activé avec `E2E_WEB=1` ;
 - **Exécution** : `yarn e2e` (parcours API) · `E2E_WEB=1 yarn e2e` (tout) ·
   `yarn e2e:install` (browsers). L'API (4004) et le web (3004) sont démarrés
   automatiquement (ou réutilisés) par `webServer` — base locale migrée requise.
