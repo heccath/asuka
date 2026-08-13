@@ -1,11 +1,19 @@
-// Détail dossier KYC (SC-BO-06/07 — Sprint 3–4) : identité du prospect, pièces
-// (OCR), et décision de l'agent (valider / demander des pièces / refuser avec
-// motif opposable US-C-07). Données de démonstration en socle.
+// Dossier client / prospect (SC-BO-06/07 — Sprint 3–4) : identité réelle du
+// dossier (résolue par id depuis lib/demo-data), pièces (OCR), historique et
+// décision de l'agent (valider / demander des pièces / refuser avec motif
+// opposable US-C-07). Données de démonstration en socle.
 'use client';
 
+import Link from 'next/link';
 import { use, useState } from 'react';
 
 import { Badge, Button, Card, Input, Modal, Tabs } from '../../../../components/ui';
+import {
+  CLIENT_STATUS_LABEL,
+  findDossier,
+  isClient,
+  PROSPECT_STATUS_LABEL,
+} from '../../../../lib/demo-data';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -27,15 +35,66 @@ export default function ClientDetailPage({ params }: PageProps) {
   const [motif, setMotif] = useState('');
   const [sent, setSent] = useState(false);
 
+  const dossier = findDossier(id);
+
+  if (!dossier) {
+    return (
+      <div className="space-y-6">
+        <section>
+          <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
+            Back-office · IMF Dakar
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Dossier introuvable</h1>
+          <p className="mt-1 max-w-2xl text-sm text-slate-500">
+            Le dossier « {id} » n&apos;existe pas dans le jeu de démonstration.
+          </p>
+        </section>
+        <Card>
+          <p className="text-sm text-slate-600">
+            Vérifiez l&apos;identifiant, ou revenez à la liste des clients et prospects.
+          </p>
+          <div className="mt-4">
+            <Link href="/bo/clients">
+              <Button>← Retour à la liste des clients</Button>
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  const statutLabel = isClient(dossier)
+    ? CLIENT_STATUS_LABEL[dossier.statut]
+    : PROSPECT_STATUS_LABEL[dossier.statut] ?? dossier.statut;
+  const identite: [string, string][] = isClient(dossier)
+    ? [
+        ['Nom', dossier.nom],
+        ['Téléphone', dossier.telephone],
+        ['Agence', dossier.agence],
+        ['Encours', dossier.encours.toLocaleString('fr-FR') + ' FCFA'],
+        ['Statut', statutLabel],
+        ['Contrôle gel (AML)', 'OK'],
+      ]
+    : [
+        ['Nom', dossier.nom],
+        ['Téléphone', dossier.telephone],
+        ['Agence', dossier.agence],
+        ['Pièces déposées', `${dossier.documents} document(s)`],
+        ['Statut', statutLabel],
+        ['Contrôle gel (AML)', 'OK'],
+      ];
+
   return (
     <div className="space-y-6">
       <section>
         <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
           Back-office · IMF Dakar
         </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Dossier {id}</h1>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+          Dossier {dossier.nom}
+        </h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-500">
-          Validation KYC du dossier — US-C-05 → 07 (données de démonstration).
+          {dossier.id} · {dossier.agence} — {statutLabel} (données de démonstration).
         </p>
       </section>
 
@@ -49,14 +108,7 @@ export default function ClientDetailPage({ params }: PageProps) {
                 label: 'Identité',
                 content: (
                   <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    {[
-                      ['Nom', 'DIALLO Awa'],
-                      ['Téléphone', '+221 77 111 11 11'],
-                      ['Agence', 'Agence Dakar Centre'],
-                      ['Zone', 'Dakar'],
-                      ['Statut', 'Prospect (à valider)'],
-                      ['Contrôle gel (AML)', 'OK'],
-                    ].map(([k, v]) => (
+                    {identite.map(([k, v]) => (
                       <div key={k} className="border-b border-slate-100 pb-2">
                         <dt className="text-xs font-medium text-slate-400 uppercase">{k}</dt>
                         <dd className="mt-0.5 text-sm font-medium text-slate-800">{v}</dd>
@@ -73,7 +125,7 @@ export default function ClientDetailPage({ params }: PageProps) {
                     {DEMO_DOCUMENTS.map(doc => (
                       <div
                         key={doc.type}
-                        className="flex items-center justify-between rounded-lg border border-slate-200 p-3"
+                        className="flex items-center justify-between rounded-xl border border-slate-200 p-3"
                       >
                         <div>
                           <p className="text-sm font-medium text-slate-800">{doc.type}</p>
@@ -122,7 +174,7 @@ export default function ClientDetailPage({ params }: PageProps) {
             </Button>
 
             {decision && (
-              <div className="mt-4 space-y-3 rounded-lg bg-slate-50 p-4">
+              <div className="mt-4 space-y-3 rounded-2xl bg-slate-50 p-4">
                 <p className="text-sm font-medium text-slate-700">
                   {decision === 'valide'
                     ? 'Confirmer la validation (le compte client sera activé, US-C-08).'

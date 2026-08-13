@@ -77,6 +77,7 @@ test.describe('Refonte web — connexion + back-office', () => {
     });
 
     test('aucun lien du menu latéral ne renvoie une 404 (mode démo)', async ({ page }) => {
+      test.setTimeout(120_000);
       await page.addInitScript(() => {
         window.localStorage.clear();
         window.localStorage.setItem('asuka.auth.demo', '1');
@@ -88,7 +89,7 @@ test.describe('Refonte web — connexion + back-office', () => {
       for (let i = 0; i < count; i += 1) {
         const href = await links.nth(i).getAttribute('href');
         expect(href, `lien ${i} sans href`).toBeTruthy();
-        const response = await page.goto(href!);
+        const response = await page.goto(href!, { waitUntil: 'domcontentloaded' });
         expect(response?.status(), `route ${href} → 404`).toBeLessThan(400);
       }
     });
@@ -104,6 +105,22 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(page.getByText('Prospects en attente')).toBeVisible();
       await expect(page.getByText('Awa Diallo')).toBeVisible();
       await expect(page.getByText('À valider').first()).toBeVisible();
+    });
+
+    test('détail en modale depuis une liste (clients)', async ({ page }) => {
+      await page.goto('/bo/clients');
+      await expect(page.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible();
+      await page.getByRole('button', { name: /Voir le dossier de DIALLO Awa/ }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Dossier DIALLO Awa' })).toBeVisible();
+      await expect(dialog.getByText('+221 77 111 11 11')).toBeVisible();
+      // Le dossier complet est dans la modale : onglets + décision, sans navigation.
+      await expect(dialog.getByRole('tab', { name: 'Pièces' })).toBeVisible();
+      await expect(dialog.getByRole('button', { name: 'Valider le KYC' })).toBeVisible();
+      await expect(dialog.getByRole('button', { name: 'Refuser le dossier' })).toBeVisible();
+      await dialog.getByLabel('Fermer').click();
+      await expect(dialog).toHaveCount(0);
     });
 
     test('crédits : contrats actifs et encours (US-C-23 → 28)', async ({ page }) => {

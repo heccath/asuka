@@ -3,101 +3,50 @@
 // sur GET /api/v1/kyc/prospects se fait avec l'auth réelle (SP2-T3).
 'use client';
 
-import { Badge, Button, Card, DataTable, type Column } from '../../../components/ui';
+import { useState } from 'react';
 
-interface Prospect {
-  id: string;
-  nom: string;
-  telephone: string;
-  agence: string;
-  statut: string;
-  documents: number;
-}
-
-const DEMO_PROSPECTS: Prospect[] = [
-  {
-    id: 'P-1041',
-    nom: 'Awa Diallo',
-    telephone: '+221 77 111 11 11',
-    agence: 'Agence Dakar Centre',
-    statut: 'a_valider',
-    documents: 2,
-  },
-  {
-    id: 'P-1042',
-    nom: 'Fatou Ndiaye',
-    telephone: '+221 78 222 22 22',
-    agence: 'Agence Pikine',
-    statut: 'pieces_demandees',
-    documents: 1,
-  },
-  {
-    id: 'P-1043',
-    nom: 'Ibrahima Fall',
-    telephone: '+221 76 333 33 33',
-    agence: 'Agence Guédiawaye',
-    statut: 'a_valider',
-    documents: 3,
-  },
-  {
-    id: 'P-1044',
-    nom: 'Ousmane Ba',
-    telephone: '+221 70 444 44 44',
-    agence: 'Agence Dakar Centre',
-    statut: 'a_valider',
-    documents: 2,
-  },
-];
-
-const STATUT_BADGE: Record<
-  string,
-  { label: string; tone: 'warning' | 'info' | 'danger' | 'success' }
-> = {
-  a_valider: { label: 'À valider', tone: 'warning' },
-  pieces_demandees: { label: 'Pièces demandées', tone: 'info' },
-  valide: { label: 'Validé', tone: 'success' },
-  refuse: { label: 'Refusé', tone: 'danger' },
-};
-
-const columns: Column<Prospect>[] = [
-  {
-    key: 'nom',
-    header: 'Prospect',
-    render: row => <span className="font-medium text-slate-800">{row.nom}</span>,
-  },
-  {
-    key: 'telephone',
-    header: 'Téléphone',
-    render: row => <span className="tabular-nums">{row.telephone}</span>,
-  },
-  { key: 'agence', header: 'Agence', render: row => <span>{row.agence}</span> },
-  {
-    key: 'documents',
-    header: 'Pièces',
-    render: row => <span className="tabular-nums">{row.documents}</span>,
-  },
-  {
-    key: 'statut',
-    header: 'Statut',
-    render: row => {
-      const meta = STATUT_BADGE[row.statut] ?? { label: row.statut, tone: 'info' as const };
-      return <Badge tone={meta.tone}>{meta.label}</Badge>;
-    },
-  },
-  {
-    key: 'id',
-    header: 'Actions',
-    render: row => (
-      <a href={`/bo/clients/${row.id}`}>
-        <Button size="sm" variant="secondary">
-          Voir le dossier
-        </Button>
-      </a>
-    ),
-  },
-];
+import { Badge, Card, DataTable, type Column } from '../../../components/ui';
+import { ViewAction } from '../../../components/ui/DetailGrid';
+import { DossierModal } from '../../../components/ui/DossierModal';
+import { DEMO_PROSPECTS, PROSPECT_STATUS_LABEL, type DemoProspect } from '../../../lib/demo-data';
 
 export default function ProspectsPage() {
+const [selected, setSelected] = useState<DemoProspect | null>(null);
+
+const columns: Column<DemoProspect>[] = [
+    {
+      key: 'nom',
+      header: 'Prospect',
+      render: row => <span className="font-medium text-slate-800">{row.nom}</span>,
+    },
+    {
+      key: 'telephone',
+      header: 'Téléphone',
+      render: row => <span className="tabular-nums">{row.telephone}</span>,
+    },
+    { key: 'agence', header: 'Agence', render: row => <span>{row.agence}</span> },
+    {
+      key: 'documents',
+      header: 'Pièces',
+      render: row => <span className="tabular-nums">{row.documents}</span>,
+    },
+    {
+      key: 'statut',
+      header: 'Statut',
+      render: row => {
+      const meta = PROSPECT_STATUS_LABEL[row.statut] ?? row.statut;
+      const tone = row.statut === 'a_valider' ? 'warning' : row.statut === 'pieces_demandees' ? 'info' : row.statut === 'valide' ? 'success' : 'danger';
+      return <Badge tone={tone}>{meta}</Badge>;
+      },
+    },
+    {
+      key: 'actions',
+      header: '',
+      align: 'right',
+      render: row => <ViewAction label={`Voir le dossier de ${row.nom}`} onClick={() => setSelected(row)} />,
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <section>
@@ -113,6 +62,9 @@ export default function ProspectsPage() {
       <Card title="Prospects en attente" subtitle="4 dossiers · filtrables par statut">
         <DataTable columns={columns} data={DEMO_PROSPECTS} rowKey={r => r.id} />
       </Card>
+
+      {/* Dossier complet dans la modale — identité, pièces, décision */}
+      <DossierModal key={selected?.id ?? 'none'} dossier={selected} onClose={() => setSelected(null)} />
     </div>
   );
 }

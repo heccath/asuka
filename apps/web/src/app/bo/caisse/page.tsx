@@ -2,7 +2,9 @@
 // fonds de caisse et indicateurs (US-O-01 → 07). Données de démonstration.
 'use client';
 
-import { Badge, Card, DataTable, StatCard, type Column } from '../../../components/ui';
+import { useState } from 'react';
+
+import { Badge, Button, Card, DataTable, Input, Modal, Select, StatCard, type Column } from '../../../components/ui';
 
 interface CashOp {
   id: string;
@@ -89,13 +91,21 @@ const countColumns: Column<(typeof DEMO_COUNTS)[number]>[] = [
 ];
 
 export default function CaissePage() {
+  const [operationOpen, setOperationOpen] = useState(false);
+  const [opType, setOpType] = useState('encaissement');
+  const [opMontant, setOpMontant] = useState('');
+  const [opSent, setOpSent] = useState(false);
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Caisse</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Journal de caisse — opérations du jour, fonds, comptage et clôture (US-O-01 → 11).
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold text-slate-900">Caisse</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Journal de caisse — opérations du jour, fonds, comptage et clôture (US-O-01 → 11).
+          </p>
+        </div>
+        <Button onClick={() => setOperationOpen(true)}>Nouvelle opération</Button>
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -148,6 +158,73 @@ export default function CaissePage() {
           </div>
         </Card>
       </div>
+
+      {/* Nouvelle opération de caisse */}
+      <Modal
+        open={operationOpen}
+        onClose={() => setOperationOpen(false)}
+        title="Nouvelle opération de caisse"
+        description="Encaissement ou décaissement — plafond 250 000 FCFA, au-delà : double validation + OTP."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setOperationOpen(false)}>
+              Annuler
+            </Button>
+            <Button
+              disabled={!opMontant || Number(opMontant) <= 0}
+              onClick={() => {
+                setOpSent(true);
+                setTimeout(() => setOperationOpen(false), 1200);
+              }}
+            >
+              Enregistrer l&apos;opération
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Select
+              label="Type"
+              value={opType}
+              onChange={e => setOpType(e.target.value)}
+              options={[
+                { value: 'encaissement', label: 'Encaissement' },
+                { value: 'decaissement', label: 'Décaissement' },
+              ]}
+            />
+            <Select
+              label="Catégorie"
+              defaultValue="echeance"
+              options={[
+                { value: 'echeance', label: 'Échéance' },
+                { value: 'epargne', label: 'Épargne' },
+                { value: 'credit', label: 'Décaissement crédit' },
+                { value: 'autre', label: 'Autre' },
+              ]}
+            />
+          </div>
+          <Input
+            label="Client"
+            placeholder="Rechercher un client…"
+            autoComplete="off"
+          />
+          <Input
+            label="Montant"
+            type="number"
+            min={0}
+            prefix="FCFA"
+            value={opMontant}
+            onChange={e => setOpMontant(e.target.value)}
+            placeholder="0"
+          />
+          {opSent ? (
+            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+                {opType === 'encaissement' ? 'Encaissement' : 'Décaissement'} enregistré — reçu numéroté généré.
+            </p>
+          ) : null}
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -2,7 +2,19 @@
 // et statut des comptes. Données de démonstration en socle.
 'use client';
 
-import { Badge, Button, Card, DataTable, StatCard, type Column } from '../../../components/ui';
+import { useState } from 'react';
+
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  Input,
+  Modal,
+  Select,
+  StatCard,
+  type Column,
+} from '../../../components/ui';
 
 interface UserRow {
   id: string;
@@ -42,6 +54,12 @@ const columns: Column<UserRow>[] = [
 ];
 
 export default function UtilisateursPage() {
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteNom, setInviteNom] = useState('');
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState('agent');
+  const [inviteSent, setInviteSent] = useState(false);
+
   return (
     <div className="space-y-6">
       <section className="flex flex-wrap items-end justify-between gap-4">
@@ -54,7 +72,9 @@ export default function UtilisateursPage() {
             Équipe, rôles et accès — les permissions sont gérées par le serveur (RBAC).
           </p>
         </div>
-        <Button size="sm">Inviter un utilisateur</Button>
+        <Button size="sm" onClick={() => setInviteOpen(true)}>
+          Inviter un utilisateur
+        </Button>
       </section>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -67,6 +87,79 @@ export default function UtilisateursPage() {
       <Card title="Membres de l'équipe" subtitle="6 comptes de démonstration">
         <DataTable columns={columns} data={DEMO_USERS} rowKey={r => r.id} />
       </Card>
+
+      {/* Inviter un utilisateur */}
+      <Modal
+        open={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+        title="Inviter un utilisateur"
+        description="L&apos;invitation est envoyée par email — l&apos;accès est activé à la première connexion."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setInviteOpen(false)}>
+              Annuler
+            </Button>
+            <Button
+              disabled={!inviteNom.trim() || !inviteEmail.trim()}
+              onClick={() => {
+                setInviteSent(true);
+                setTimeout(() => setInviteOpen(false), 1200);
+              }}
+            >
+              Envoyer l&apos;invitation
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label="Nom complet"
+              placeholder="ex. Amina Sow"
+              value={inviteNom}
+              onChange={e => setInviteNom(e.target.value)}
+              autoComplete="off"
+            />
+            <Input
+              label="Email"
+              type="email"
+              placeholder="prenom.nom@imf.sn"
+              value={inviteEmail}
+              onChange={e => setInviteEmail(e.target.value)}
+              autoComplete="off"
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Select
+              label="Rôle"
+              value={inviteRole}
+              onChange={e => setInviteRole(e.target.value)}
+              options={[
+                { value: 'agent', label: 'Agent de crédit' },
+                { value: 'caissier', label: 'Caissier' },
+                { value: 'comptable', label: 'Comptable' },
+                { value: 'recouvrement', label: 'Agent de recouvrement' },
+                { value: 'dg', label: 'Directeur général' },
+              ]}
+            />
+            <Select
+              label="Structure"
+              defaultValue="agence-dakar"
+              options={[
+                { value: 'siege', label: 'Siège — Dakar Plateau' },
+                { value: 'agence-dakar', label: 'Agence Dakar — Médina' },
+                { value: 'agence-pikine', label: 'Agence Pikine' },
+                { value: 'agence-thies', label: 'Agence Thiès' },
+              ]}
+            />
+          </div>
+          {inviteSent ? (
+            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+              Invitation envoyée à {inviteEmail} — elle expirera dans 7 jours.
+            </p>
+          ) : null}
+        </div>
+      </Modal>
     </div>
   );
 }

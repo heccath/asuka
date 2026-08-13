@@ -2,7 +2,10 @@
 // taux, prochaine échéance et statut. Données de démonstration en socle.
 'use client';
 
-import { Badge, Card, DataTable, StatCard, type Column } from '../../../components/ui';
+import { useState } from 'react';
+
+import { Badge, Button, Card, DataTable, Modal, StatCard, type Column } from '../../../components/ui';
+import { DetailGrid, ViewAction } from '../../../components/ui/DetailGrid';
 
 interface Credit {
   id: string;
@@ -44,28 +47,36 @@ const DEMO_CREDITS: Credit[] = [
   },
 ];
 
-const columns: Column<Credit>[] = [
-  { key: 'contractNo', header: 'Contrat', render: row => row.contractNo },
-  { key: 'client', header: 'Client', render: row => row.client },
-  {
-    key: 'montant',
-    header: 'Montant',
-    render: row => row.montant.toLocaleString('fr-FR') + ' FCFA',
-  },
-  { key: 'taux', header: 'Taux', render: row => row.taux },
-  { key: 'prochaineEcheance', header: 'Prochaine échéance', render: row => row.prochaineEcheance },
-  {
-    key: 'statut',
-    header: 'Statut',
-    render: row => (
-      <Badge tone={row.statut === 'actif' ? 'success' : 'neutral'}>
-        {row.statut === 'actif' ? 'Actif' : 'Soldé'}
-      </Badge>
-    ),
-  },
-];
-
 export default function CreditsPage() {
+  const [selected, setSelected] = useState<Credit | null>(null);
+
+  const columns: Column<Credit>[] = [
+    { key: 'contractNo', header: 'Contrat', render: row => row.contractNo },
+    { key: 'client', header: 'Client', render: row => row.client },
+    {
+      key: 'montant',
+      header: 'Montant',
+      render: row => row.montant.toLocaleString('fr-FR') + ' FCFA',
+    },
+    { key: 'taux', header: 'Taux', render: row => row.taux },
+    { key: 'prochaineEcheance', header: 'Prochaine échéance', render: row => row.prochaineEcheance },
+    {
+      key: 'statut',
+      header: 'Statut',
+      render: row => (
+        <Badge tone={row.statut === 'actif' ? 'success' : 'neutral'}>
+          {row.statut === 'actif' ? 'Actif' : 'Soldé'}
+        </Badge>
+      ),
+    },
+    {
+      key: 'actions',
+      header: '',
+      align: 'right',
+      render: row => <ViewAction label={`Voir le contrat ${row.contractNo}`} onClick={() => setSelected(row)} />,
+    },
+  ];
+
   const encours = DEMO_CREDITS.filter(c => c.statut === 'actif').length;
   const volume = DEMO_CREDITS.filter(c => c.statut === 'actif').reduce((s, c) => s + c.montant, 0);
   return (
@@ -90,6 +101,39 @@ export default function CreditsPage() {
       <Card title="Contrats de crédit">
         <DataTable columns={columns} data={DEMO_CREDITS} rowKey={r => r.id} />
       </Card>
+
+      {/* Détail du contrat */}
+      <Modal
+        open={selected !== null}
+        onClose={() => setSelected(null)}
+        title={selected ? `Contrat ${selected.contractNo}` : 'Contrat'}
+        description={selected ? `${selected.client} · ${selected.statut === 'actif' ? 'en cours' : 'soldé'}` : undefined}
+        footer={
+          selected ? (
+            <>
+              <Button variant="secondary" onClick={() => setSelected(null)}>
+                Fermer
+              </Button>
+              <Button disabled={selected.statut !== 'actif'}>Voir l&apos;échéancier</Button>
+            </>
+          ) : null
+        }
+      >
+        {selected ? (
+          <DetailGrid
+            items={[
+              ['Contrat', selected.contractNo],
+              ['Client', selected.client],
+              ['Montant', selected.montant.toLocaleString('fr-FR') + ' FCFA'],
+              ['Taux', selected.taux],
+              ['Prochaine échéance', selected.prochaineEcheance],
+              ['Statut', selected.statut === 'actif' ? 'Actif' : 'Soldé'],
+              ['Échéances restantes', selected.statut === 'actif' ? '4' : '0'],
+              ['Retards', 'Aucun'],
+            ]}
+          />
+        ) : null}
+      </Modal>
     </div>
   );
 }

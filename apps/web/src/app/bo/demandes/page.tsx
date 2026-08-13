@@ -4,7 +4,10 @@
 // le branchement sur GET /api/v1/credits/applications se fait avec l'auth réelle.
 'use client';
 
-import { Badge, Card, DataTable, StatCard, type Column } from '../../../components/ui';
+import { useState } from 'react';
+
+import { Badge, Button, Card, DataTable, Modal, StatCard, type Column } from '../../../components/ui';
+import { DetailGrid, ViewAction } from '../../../components/ui/DetailGrid';
 
 interface Application {
   id: string;
@@ -77,31 +80,39 @@ const DEMO_APPLICATIONS: Application[] = [
   },
 ];
 
-const columns: Column<Application>[] = [
-  {
-    key: 'id',
-    header: 'N° demande',
-    render: row => <span className="font-medium text-slate-800">{row.id}</span>,
-  },
-  { key: 'client', header: 'Client', render: row => row.client },
-  { key: 'produit', header: 'Produit', render: row => row.produit },
-  {
-    key: 'montant',
-    header: 'Montant',
-    render: row => row.montant.toLocaleString('fr-FR') + ' FCFA',
-  },
-  { key: 'duree', header: 'Durée', render: row => `${row.duree} mois` },
-  {
-    key: 'statut',
-    header: 'Statut',
-    render: row => (
-      <Badge tone={STATUS_TONE[row.statut] ?? 'neutral'}>{STATUS_LABEL[row.statut]}</Badge>
-    ),
-  },
-  { key: 'date', header: 'Déposée le', render: row => row.date },
-];
-
 export default function DemandesPage() {
+  const [selected, setSelected] = useState<Application | null>(null);
+
+  const columns: Column<Application>[] = [
+    {
+      key: 'id',
+      header: 'N° demande',
+      render: row => <span className="font-medium text-slate-800">{row.id}</span>,
+    },
+    { key: 'client', header: 'Client', render: row => row.client },
+    { key: 'produit', header: 'Produit', render: row => row.produit },
+    {
+      key: 'montant',
+      header: 'Montant',
+      render: row => row.montant.toLocaleString('fr-FR') + ' FCFA',
+    },
+    { key: 'duree', header: 'Durée', render: row => `${row.duree} mois` },
+    {
+      key: 'statut',
+      header: 'Statut',
+      render: row => (
+        <Badge tone={STATUS_TONE[row.statut] ?? 'neutral'}>{STATUS_LABEL[row.statut]}</Badge>
+      ),
+    },
+    { key: 'date', header: 'Déposée le', render: row => row.date },
+    {
+      key: 'actions',
+      header: '',
+      align: 'right',
+      render: row => <ViewAction label={`Voir la demande ${row.id}`} onClick={() => setSelected(row)} />,
+    },
+  ];
+
   const pipeline = DEMO_APPLICATIONS.reduce<Record<string, number>>((acc, a) => {
     acc[a.statut] = (acc[a.statut] ?? 0) + 1;
     return acc;
@@ -125,6 +136,41 @@ export default function DemandesPage() {
       <Card title="File des demandes">
         <DataTable columns={columns} data={DEMO_APPLICATIONS} rowKey={r => r.id} />
       </Card>
+
+      {/* Détail de la demande */}
+      <Modal
+        open={selected !== null}
+        onClose={() => setSelected(null)}
+        title={selected ? `Demande ${selected.id}` : 'Demande'}
+        description={selected ? `${selected.client} · déposée le ${selected.date}` : undefined}
+        footer={
+          selected ? (
+            <>
+              <Button variant="secondary" onClick={() => setSelected(null)}>
+                Fermer
+              </Button>
+              <Button disabled={selected.statut !== 'en_comite'}>
+                {selected.statut === 'en_comite' ? 'Passer au vote' : 'Suivre la demande'}
+              </Button>
+            </>
+          ) : null
+        }
+      >
+        {selected ? (
+          <DetailGrid
+            items={[
+              ['N° demande', selected.id],
+              ['Client', selected.client],
+              ['Produit', selected.produit],
+              ['Montant', selected.montant.toLocaleString('fr-FR') + ' FCFA'],
+              ['Durée', `${selected.duree} mois`],
+              ['Statut', STATUS_LABEL[selected.statut]],
+              ['Déposée le', selected.date],
+              ['Évaluation', selected.statut === 'en_evaluation' || selected.statut === 'en_comite' ? 'En cours' : '—'],
+            ]}
+          />
+        ) : null}
+      </Modal>
     </div>
   );
 }
