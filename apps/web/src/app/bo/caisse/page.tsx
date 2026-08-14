@@ -100,7 +100,12 @@ export default function CaissePage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Caisse</h1>
+          <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
+          Back-office · IMF Dakar
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+            Caisse
+          </h1>
           <p className="mt-1 text-sm text-slate-500">
             Journal de caisse — opérations du jour, fonds, comptage et clôture (US-O-01 → 11).
           </p>
@@ -122,7 +127,7 @@ export default function CaissePage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Clôture de journée (US-O-08)">
           <DataTable columns={countColumns} data={DEMO_COUNTS} rowKey={r => r.denomination} />
-          <div className="mt-4 flex items-center justify-between rounded-lg bg-slate-50 px-4 py-3">
+          <div className="mt-4 flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
             <div>
               <p className="text-sm text-slate-500">Solde théorique</p>
               <p className="text-lg font-semibold text-slate-900">1 925 000 FCFA</p>

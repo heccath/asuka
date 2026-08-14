@@ -322,7 +322,7 @@ export default function LoginPage() {
               {error ? (
                 <p
                   role="alert"
-                  className="rounded-md border border-danger/20 bg-danger-bg px-3 py-2.5 text-sm font-medium text-danger"
+                  className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2.5 text-sm font-medium text-danger"
                 >
                   {error}
                 </p>
@@ -346,7 +346,7 @@ export default function LoginPage() {
                       value={identifier}
                       onChange={e => setIdentifier(e.target.value)}
                       placeholder="Email ou téléphone"
-                      className="h-11 w-full rounded-md border border-slate-300 bg-white pr-3 pl-10 text-sm text-slate-900 transition-colors placeholder:text-slate-400 hover:border-slate-400 focus:border-primary-500 focus:ring-primary-100 focus:ring-2 focus:outline-none"
+                      className="h-11 w-full rounded-xl border border-slate-300 bg-white pr-3 pl-10 text-sm text-slate-900 transition-colors placeholder:text-slate-400 hover:border-slate-400 focus:border-primary-500 focus:ring-primary-100 focus:ring-2 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -370,13 +370,14 @@ export default function LoginPage() {
                       value={password}
                       onChange={e => setPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="h-11 w-full rounded-md border border-slate-300 bg-white pr-11 pl-10 text-sm text-slate-900 transition-colors placeholder:text-slate-400 hover:border-slate-400 focus:border-primary-500 focus:ring-primary-100 focus:ring-2 focus:outline-none"
+                      className="h-11 w-full rounded-xl border border-slate-300 bg-white pr-11 pl-10 text-sm text-slate-900 transition-colors placeholder:text-slate-400 hover:border-slate-400 focus:border-primary-500 focus:ring-primary-100 focus:ring-2 focus:outline-none"
                     />
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
                       onClick={() => setShowPassword(v => !v)}
-                      className="text-slate-400 absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-md hover:bg-slate-100 hover:text-slate-600"
+                      className="text-slate-400 absolute top-1/2 right-2 grid !h-7 !w-7 -translate-y-1/2 place-items-center !p-0 hover:bg-slate-100 hover:text-slate-600"
                     >
                       {showPassword ? (
                         <svg aria-hidden className="size-4.5" viewBox="0 0 20 20" fill="currentColor">
@@ -397,7 +398,7 @@ export default function LoginPage() {
                           />
                         </svg>
                       )}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>
@@ -426,12 +427,12 @@ export default function LoginPage() {
                   </p>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {DEV_PROFILES.map(profile => (
-                      <button
+                      <Button
                         key={profile.email}
-                        type="button"
+                        variant="secondary"
                         disabled={busy}
                         onClick={() => handleQuickLogin(profile)}
-                        className="group flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left transition-colors hover:border-primary-300 hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="group flex !h-auto !w-full items-center justify-between gap-2 !border-slate-200 !bg-slate-50 !px-3 !py-2 text-left hover:!border-primary-300 hover:!bg-primary-50 disabled:cursor-not-allowed"
                       >
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-medium text-slate-800">
@@ -453,7 +454,7 @@ export default function LoginPage() {
                             clipRule="evenodd"
                           />
                         </svg>
-                      </button>
+                      </Button>
                     ))}
                   </div>
                   <p className="mt-2 text-center text-[11px] text-slate-400">
@@ -479,7 +480,7 @@ export default function LoginPage() {
               {error ? (
                 <p
                   role="alert"
-                  className="rounded-md border border-danger/20 bg-danger-bg px-3 py-2.5 text-sm font-medium text-danger"
+                  className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2.5 text-sm font-medium text-danger"
                 >
                   {error}
                 </p>
@@ -510,7 +511,7 @@ export default function LoginPage() {
                     value={code}
                     onChange={e => setCode(e.target.value.replace(/\D/g, ''))}
                     placeholder="••••••"
-                    className="tabular h-11 w-full rounded-md border border-slate-300 bg-white pr-3 pl-10 text-center text-lg tracking-[0.5em] text-slate-900 transition-colors placeholder:text-slate-300 hover:border-slate-400 focus:border-primary-500 focus:ring-primary-100 focus:ring-2 focus:outline-none"
+                    className="tabular h-11 w-full rounded-xl border border-slate-300 bg-white pr-3 pl-10 text-center text-lg tracking-[0.5em] text-slate-900 transition-colors placeholder:text-slate-300 hover:border-slate-400 focus:border-primary-500 focus:ring-primary-100 focus:ring-2 focus:outline-none"
                   />
                 </div>
                 <p className="mt-1.5 text-xs text-slate-500" aria-live="polite">

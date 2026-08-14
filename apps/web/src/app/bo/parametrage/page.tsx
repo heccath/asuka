@@ -3,6 +3,7 @@
 'use client';
 
 import { Badge, Card, DataTable, type Column } from '../../../components/ui';
+import { DetailGrid } from '../../../components/ui/DetailGrid';
 
 interface ProduitRow {
   id: string;
@@ -88,37 +89,27 @@ export default function ParametragePage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card title="Préférences générales">
-          <dl className="space-y-3 text-sm">
-            {[
+          <DetailGrid
+            items={[
               ['Devise', 'FCFA (XOF)'],
               ['Pays', 'Sénégal'],
               ['Fuseau horaire', 'UTC+0 (Dakar)'],
               ['Format de date', 'JJ/MM/AAAA'],
               ['Seuil double validation', '250 000 FCFA'],
-            ].map(([k, v]) => (
-              <div key={k} className="flex items-center justify-between border-b border-slate-100 pb-2">
-                <dt className="text-slate-500">{k}</dt>
-                <dd className="font-medium text-slate-800">{v}</dd>
-              </div>
-            ))}
-          </dl>
+            ]}
+          />
         </Card>
 
         <Card title="Règles métier">
-          <dl className="space-y-3 text-sm">
-            {[
+          <DetailGrid
+            items={[
               ['Plafond de caisse', '3 000 000 FCFA'],
               ['Relance impayé J+1', 'SMS automatique'],
               ['Escalade recouvrement', 'J+1 SMS · J+3 appel · J+7 lettre'],
               ['Grille 5 C', 'Actif (évaluation indicative)'],
               ['Double validation OTP', 'Obligatoire'],
-            ].map(([k, v]) => (
-              <div key={k} className="flex items-center justify-between border-b border-slate-100 pb-2">
-                <dt className="text-slate-500">{k}</dt>
-                <dd className="font-medium text-slate-800">{v}</dd>
-              </div>
-            ))}
-          </dl>
+            ]}
+          />
         </Card>
       </div>
     </div>

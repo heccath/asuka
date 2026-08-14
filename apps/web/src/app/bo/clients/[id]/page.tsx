@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { use, useState } from 'react';
 
 import { Badge, Button, Card, Input, Modal, Tabs } from '../../../../components/ui';
+import { DetailGrid } from '../../../../components/ui/DetailGrid';
 import {
   CLIENT_STATUS_LABEL,
   findDossier,
@@ -106,16 +107,7 @@ export default function ClientDetailPage({ params }: PageProps) {
               {
                 id: 'identite',
                 label: 'Identité',
-                content: (
-                  <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    {identite.map(([k, v]) => (
-                      <div key={k} className="border-b border-slate-100 pb-2">
-                        <dt className="text-xs font-medium text-slate-400 uppercase">{k}</dt>
-                        <dd className="mt-0.5 text-sm font-medium text-slate-800">{v}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                ),
+                content: <DetailGrid items={identite} />,
               },
               {
                 id: 'pieces',

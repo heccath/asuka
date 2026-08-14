@@ -39,7 +39,12 @@ export default function PortailPage() {
   return (
     <div className="space-y-6">
       <section>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Portail self-service</h1>
+        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
+        Back-office · IMF Dakar
+      </p>
+      <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+        Portail self-service
+      </h1>
         <p className="mt-1 text-sm text-slate-500">
           Identité de l&apos;opérateur, paramètres du tenant, feature flags et utilisateurs
           (US-P-12 → 14, 17, 18).
@@ -66,8 +71,8 @@ export default function PortailPage() {
                   subtitle="Couleurs, logo et nom affichés dans vos espaces (US-P-13)"
                 >
                   <div className="space-y-3 text-sm">
-                    <div className="flex items-center gap-3 rounded-md border border-slate-100 bg-slate-50 p-3">
-                      <div className="grid size-10 place-items-center rounded-md bg-[#0e7490] font-bold text-white">
+                    <div className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                      <div className="grid size-10 place-items-center rounded-xl bg-[#0e7490] font-bold text-white">
                         I
                       </div>
                       <div>
@@ -79,7 +84,7 @@ export default function PortailPage() {
                       {['#0e7490', '#155e75', '#f59e0b', '#f8fafc'].map(c => (
                         <span
                           key={c}
-                          className="inline-flex items-center gap-2 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700"
+                          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700"
                         >
                           <span className="size-3 rounded-full border border-slate-200" style={{ backgroundColor: c }} />
                           {c}
@@ -100,7 +105,7 @@ export default function PortailPage() {
                       ['Fuseau', 'Africa/Dakar'],
                       ['Canal OTP', 'SMS · e-mail'],
                     ].map(([k, v]) => (
-                      <div key={String(k)} className="flex items-center justify-between gap-3 rounded-md border border-slate-100 bg-slate-50 px-3 py-2.5">
+                      <div key={String(k)} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
                         <span className="text-slate-500">{String(k)}</span>
                         <span className="font-medium text-slate-800">
                           {Array.isArray(v) ? v.join(', ') : String(v)}
@@ -127,7 +132,7 @@ export default function PortailPage() {
                   {features.map(([flag, on]) => (
                     <div
                       key={String(flag)}
-                      className="flex items-center justify-between gap-3 rounded-md border border-slate-100 bg-slate-50 px-3 py-2.5"
+                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5"
                     >
                       <span className="text-sm font-medium text-slate-800">{String(flag)}</span>
                       <span

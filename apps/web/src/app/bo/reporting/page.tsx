@@ -159,13 +159,18 @@ const defColumns: Column<ReportDefRow>[] = [
 export default function ReportingPage() {
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Reporting</h1>
+      <section>
+        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
+          Back-office · IMF Dakar
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+          Reporting
+        </h1>
         <p className="mt-1 text-sm text-slate-500">
           Tour de contrôle du réseau : KPIs, consolidé siège multi-agences, LCB-FT, performance
           sociale et rapports programmés (US-O-33 → 36).
         </p>
-      </div>
+      </section>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Encours réseau" value="48,8 M FCFA" />

@@ -183,13 +183,18 @@ export default function RecouvrementPage() {
   const total = DEMO_ARREARS.reduce((s, a) => s + a.montant, 0);
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Recouvrement</h1>
+      <section>
+        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
+          Back-office · IMF Dakar
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+          Recouvrement
+        </h1>
         <p className="mt-1 text-sm text-slate-500">
           File des impayés, escalade J+1 → J+90, contentieux, radiation et KPIs PAR 30/90
           (US-O-24 → 32, US-C-37/38).
         </p>
-      </div>
+      </section>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Dossiers en impayé" value={String(DEMO_ARREARS.length)} />

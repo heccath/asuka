@@ -81,12 +81,17 @@ export default function CreditsPage() {
   const volume = DEMO_CREDITS.filter(c => c.statut === 'actif').reduce((s, c) => s + c.montant, 0);
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Crédits</h1>
-        <p className="mt-1 text-sm text-slate-500">
+      <section>
+        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
+          Back-office · IMF Dakar
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+          Crédits
+        </h1>
+        <p className="mt-1 max-w-2xl text-sm text-slate-500">
           Contrats actifs, échéanciers et décaissements (US-C-23 → 28).
         </p>
-      </div>
+      </section>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Contrats actifs" value={String(encours)} />

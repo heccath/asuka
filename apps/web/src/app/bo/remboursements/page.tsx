@@ -115,17 +115,18 @@ export default function RemboursementsPage() {
       align: 'right',
       render: row =>
         row.statut === 'payee' ? null : (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => openEncaisser(row)}
             aria-label={`Encaisser ${row.client} — ${row.contractNo}`}
             title="Encaisser cette échéance"
-            className="text-primary-600 grid size-8 place-items-center rounded-xl transition-colors hover:bg-primary-50"
+            className="text-primary-600 grid !h-8 !w-8 place-items-center !p-0 hover:bg-primary-50"
           >
             <svg aria-hidden className="size-4.5" viewBox="0 0 20 20" fill="currentColor">
               <path d="M10.75 2.75a.75.75 0 0 0-1.5 0v8.44L6.44 8.34a.75.75 0 1 0-1.06 1.06l4.25 4.25a.75.75 0 0 0 1.06 0l4.25-4.25a.75.75 0 1 0-1.06-1.06l-2.81 2.81V2.75ZM4.75 16.25a.75.75 0 0 0 0 1.5h10.5a.75.75 0 0 0 0-1.5H4.75Z" />
             </svg>
-          </button>
+          </Button>
         ),
     },
   ];
@@ -137,12 +138,17 @@ export default function RemboursementsPage() {
   const enRetard = DEMO_REPAYMENTS.filter(r => r.statut !== 'payee').length;
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Remboursements</h1>
+      <section>
+        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
+          Back-office · IMF Dakar
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+          Remboursements
+        </h1>
         <p className="mt-1 text-sm text-slate-500">
           Échéances, imputation exacte et intérêts de retard (US-C-29 → 33).
         </p>
-      </div>
+      </section>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Encaissé (mois)" value={recouvre.toLocaleString('fr-FR') + ' FCFA'} />

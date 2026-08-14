@@ -27,7 +27,12 @@ export default function FacturationPage() {
   return (
     <div className="space-y-6">
       <section>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Facturation</h1>
+        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
+        Back-office · IMF Dakar
+      </p>
+      <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+        Facturation
+      </h1>
         <p className="mt-1 text-sm text-slate-500">
           Abonnement, consommation SMS et transactions, règlements (US-P-19 → 21).
         </p>
@@ -90,7 +95,7 @@ export default function FacturationPage() {
                     {consumption.map(([label, qty, amount]) => (
                       <div
                         key={String(label)}
-                        className={`flex items-center justify-between gap-3 rounded-md border px-3 py-2.5 ${
+                        className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 ${
                           label === 'Total'
                             ? 'border-slate-200 bg-slate-800 font-semibold text-white'
                             : 'border-slate-100 bg-slate-50 text-slate-700'
@@ -111,7 +116,7 @@ export default function FacturationPage() {
                     {byStructure.map(([name, qty, amount]) => (
                       <div
                         key={String(name)}
-                        className="flex items-center justify-between gap-3 rounded-md border border-slate-100 bg-slate-50 px-3 py-2.5"
+                        className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5"
                       >
                         <span className="text-slate-700">{String(name)}</span>
                         <span className="tabular-nums text-slate-500">
@@ -139,7 +144,7 @@ export default function FacturationPage() {
                   ].map(([date, amount, method, ref, status]) => (
                     <div
                       key={ref}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-100 bg-slate-50 px-3 py-2.5"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5"
                     >
                       <div>
                         <p className="font-medium text-slate-800">{date} · {amount} F</p>

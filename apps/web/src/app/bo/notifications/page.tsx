@@ -121,7 +121,12 @@ export default function NotificationsPage() {
   return (
     <div className="space-y-6">
       <section>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Notifications</h1>
+        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
+        Back-office · IMF Dakar
+      </p>
+      <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+        Notifications
+      </h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-500">
           Centre de notifications (SC-BO-47) — moteur multi-canaux SP2-T4 : SMS, email, in-app,
           WhatsApp. Traçabilité complète des envois et des coûts.

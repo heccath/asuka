@@ -124,12 +124,17 @@ export default function DemandesPage() {
   }, {});
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Demandes de crédit</h1>
-        <p className="mt-1 text-sm text-slate-500">
+      <section>
+        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
+          Back-office · IMF Dakar
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+          Demandes de crédit
+        </h1>
+        <p className="mt-1 max-w-2xl text-sm text-slate-500">
           Pipeline des demandes — évaluation, comité et décision (US-C-12 → 22).
         </p>
-      </div>
+      </section>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="En attente" value={String(pipeline.en_evaluation ?? 0)} />

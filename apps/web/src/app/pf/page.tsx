@@ -18,6 +18,7 @@ import {
   type BadgeTone,
   type Column,
 } from '../../components/ui';
+import { DetailGrid } from '../../components/ui/DetailGrid';
 
 // ---------------------------------------------------------------------------
 // Données de démonstration
@@ -442,9 +443,13 @@ export default function PlatformConsolePage() {
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
       <header className="mb-6">
-        <p className="text-sm font-medium uppercase tracking-wide text-brand-600">Console plateforme</p>
-        <h1 className="text-2xl font-semibold text-slate-900">Opérateurs & onboarding</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
+          Console plateforme
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+          Opérateurs & onboarding
+        </h1>
+        <p className="mt-1 max-w-2xl text-sm text-slate-500">
           Créer et piloter les IMF de la plateforme : tenants, configuration initiale, facturation.
         </p>
       </header>
@@ -511,28 +516,15 @@ export default function PlatformConsolePage() {
                     </ul>
                   </Card>
                   <Card title={`Opérateur : ${selected}`}>
-                    <dl className="space-y-3 text-sm">
-                      <div className="flex justify-between">
-                        <dt className="text-slate-500">Devise fonctionnelle</dt>
-                        <dd className="font-medium">XOF</dd>
-                      </div>
-                      <div className="flex justify-between">
-                        <dt className="text-slate-500">Structure siège</dt>
-                        <dd className="font-medium">Créée</dd>
-                      </div>
-                      <div className="flex justify-between">
-                        <dt className="text-slate-500">Profils pré-configurés</dt>
-                        <dd className="font-medium">8 / 8</dd>
-                      </div>
-                      <div className="flex justify-between">
-                        <dt className="text-slate-500">Produits standards</dt>
-                        <dd className="font-medium">MCI · EPN · TON</dd>
-                      </div>
-                      <div className="flex justify-between">
-                        <dt className="text-slate-500">Super admin opérateur</dt>
-                        <dd className="font-medium text-emerald-600">Provisionné</dd>
-                      </div>
-                    </dl>
+                    <DetailGrid
+                      items={[
+                        ['Devise fonctionnelle', 'XOF'],
+                        ['Structure siège', 'Créée'],
+                        ['Profils pré-configurés', '8 / 8'],
+                        ['Produits standards', 'MCI · EPN · TON'],
+                        ['Super admin opérateur', 'Provisionné'],
+                      ]}
+                    />
                     <p className="mt-4 text-xs text-slate-400">
                       Chaque étape est sauvegardable et reprenable — le wizard n&apos;est pas bloquant (US-P-02).
                     </p>

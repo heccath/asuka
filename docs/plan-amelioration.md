@@ -133,14 +133,14 @@
 
 ## 5. Backlog détaillé (à suivre dans l'ordre)
 
-### Phase A — Harmonisation design (quick wins) · ~1 j
+### Phase A — Harmonisation design (quick wins) · ✅ FAIT (14/08/2026)
 
-| # | Tâche | DoD |
-| --- | --- | --- |
-| A1 | Remplacer les 7 `<button>` bruts + 24 `rounded-*` de `bo/comptabilite` par `Button`/composants UI | lint/typecheck verts, rendu identique en mieux |
-| A2 | Nettoyer `rounded-md/lg` + boutons bruts : `portail`, `facturation`, `profil`, `caisse`, `remboursements`, `login` | grep `rounded-md|rounded-lg|<button` = 0 hors `components/ui` |
-| A3 | Uniformiser les en-têtes de page sur `/bo/*` et `/pf/*` (eyebrow + titre + actions) | toutes les pages au même gabarit |
-| A4 | Remplacer les `<dl>` de détail par `DetailGrid` partout | une seule implémentation du pattern |
+| # | Tâche | DoD | État |
+| --- | --- | --- | --- |
+| A1 | Remplacer les 7 `<button>` bruts + 24 `rounded-*` de `bo/comptabilite` par `Button`/composants UI | lint/typecheck verts, rendu identique en mieux | ✅ |
+| A2 | Nettoyer `rounded-md/lg` + boutons bruts : `portail`, `facturation`, `profil`, `caisse`, `remboursements`, `login` | grep `rounded-md|rounded-lg|<button` = 0 hors `components/ui` | ✅ |
+| A3 | Uniformiser les en-têtes de page sur `/bo/*` et `/pf/*` (eyebrow + titre + actions) | toutes les pages au même gabarit | ✅ |
+| A4 | Remplacer les `<dl>` de détail par `DetailGrid` partout | une seule implémentation du pattern | ✅ |
 
 ### Phase B — Console plateforme en vrai dashboard · ~2-3 j
 
