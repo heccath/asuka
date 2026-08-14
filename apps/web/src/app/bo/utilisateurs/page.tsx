@@ -72,10 +72,33 @@ export default function UtilisateursPage() {
             Équipe, rôles et accès — les permissions sont gérées par le serveur (RBAC).
           </p>
         </div>
-        <Button size="sm" onClick={() => setInviteOpen(true)}>
-          Inviter un utilisateur
-        </Button>
+        <div className="flex items-center gap-2">
+          <a
+            href="/pf"
+            className="text-violet-600 inline-flex h-8 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold shadow-sm transition-colors hover:bg-slate-50"
+          >
+            <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+              <path d="M2.75 4.5A1.75 1.75 0 0 1 4.5 2.75h11a1.75 1.75 0 0 1 1.75 1.75v6a1.75 1.75 0 0 1-1.75 1.75h-7.25a1 1 0 0 0-.7.3l-2.05 2.04a1 1 0 0 1-1.7-.7V13h-.3A1.75 1.75 0 0 1 2.75 11.25v-6.75Z" />
+            </svg>
+            Console plateforme
+          </a>
+          <Button size="sm" onClick={() => setInviteOpen(true)}>
+            Inviter un utilisateur
+          </Button>
+        </div>
       </section>
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <p className="text-sm text-slate-600">
+          <span className="font-semibold text-slate-800">Super admin plateforme</span> : rôle
+          global (sans tenant) qui configure la plateforme et crée tous les opérateurs et leurs
+          utilisateurs initiaux — géré depuis la{' '}
+          <a href="/pf" className="font-semibold text-violet-600 hover:underline">
+            Console plateforme
+          </a>
+          . Ici, vous gérez uniquement l&apos;équipe de votre opérateur (RBAC par rôle).
+        </p>
+      </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Utilisateurs actifs" value="42" delta={{ value: '+3', direction: 'up', positive: true }} hint="ce mois" tone="brand" />

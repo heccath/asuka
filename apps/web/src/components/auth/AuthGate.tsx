@@ -120,6 +120,7 @@ function groupServerMenu(
 function roleLabel(level: string): string {
   switch (level) {
     case 'superadmin':
+    case 'plateforme':
       return 'Super admin plateforme';
     case 'admin':
       return 'Admin opérateur';
@@ -179,6 +180,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
       try {
         const me = await apiFetch<MePayload>('/api/v1/me');
         if (cancelled) return;
+        // Super admin plateforme (sans tenant) : sa place est la console /pf.
+        // On pose la session AVANT de rediriger — sinon le statut reste
+        // 'loading' et l'écran de chargement (logo centré) reste affiché.
         setUser({
           name: me.user.email,
           roleLabel: roleLabel(me.user.level),
@@ -190,6 +194,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
         setTenant(me.tenant ? { name: me.tenant.name, code: me.tenant.code } : null);
         setPermissions(me.permissions);
         setStatus('ready');
+        if (me.user.level === 'plateforme') {
+          router.replace('/pf');
+        }
+        return;
       } catch (err) {
         if (cancelled) return;
         if (err instanceof ApiError && err.status === 401) {
@@ -213,7 +221,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     if (status === 'anonymous') router.replace('/login');

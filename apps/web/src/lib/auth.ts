@@ -5,7 +5,7 @@
 //   POST /api/v1/auth/logout     → 204
 // Le jeton est stocké par session.ts ; apiFetch l'attache ensuite (Bearer).
 import { API_URL } from './api';
-import { clearToken, getToken, setToken } from './session';
+import { clearSession, getToken, setToken } from './session';
 
 export interface OtpChallenge {
   requiresOtp: true;
@@ -67,7 +67,9 @@ export async function verifyOtp(identifier: string, code: string): Promise<Sessi
   return result;
 }
 
-/** Déconnexion — invalide la session côté API (best effort) puis locale. */
+/** Déconnexion — invalide la session côté API (best effort) puis locale
+ * (jeton ET mode démo : sans cela, impossible de revenir à la page de login
+ * depuis le mode « Explorer la démo »). */
 export async function logout(): Promise<void> {
   const token = getToken();
   try {
@@ -80,5 +82,5 @@ export async function logout(): Promise<void> {
   } catch {
     // réseau indisponible : on nettoie quand même la session locale
   }
-  clearToken();
+  clearSession();
 }

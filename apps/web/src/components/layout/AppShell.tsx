@@ -119,6 +119,17 @@ export function AppShell({
             ) : null}
           </div>
 
+          {/* Console plateforme — super admin (onboarding opérateurs, supervision) */}
+          <Link
+            href="/pf"
+            className="text-violet-600 hidden items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-semibold transition-colors hover:bg-primary-50 md:inline-flex"
+          >
+            <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+              <path d="M2.75 4.5A1.75 1.75 0 0 1 4.5 2.75h11a1.75 1.75 0 0 1 1.75 1.75v6a1.75 1.75 0 0 1-1.75 1.75h-7.25a1 1 0 0 0-.7.3l-2.05 2.04a1 1 0 0 1-1.7-.7V13h-.3A1.75 1.75 0 0 1 2.75 11.25v-6.75Z" />
+            </svg>
+            Console plateforme
+          </Link>
+
           {/* État de l'API (NEXT_PUBLIC_API_URL → port 4004) */}
           <ApiStatus />
 

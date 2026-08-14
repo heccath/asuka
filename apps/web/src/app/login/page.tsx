@@ -30,6 +30,12 @@ interface DevProfile {
 
 const DEV_PROFILES: DevProfile[] = [
   {
+    role: 'Super admin plateforme',
+    email: 'recit-pf@test.test',
+    password: 'Asuka2026!Recette',
+    desc: 'Plateforme · configure & crée tout',
+  },
+  {
     role: 'Directeur général',
     email: 'dg@soleil.imf',
     password: 'Soleil2026!DG',

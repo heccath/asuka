@@ -50,6 +50,11 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(page).toHaveURL(/\/bo$/);
       await expect(page.getByRole('heading', { name: 'Tableau de bord' })).toBeVisible();
       await expect(page.getByText('Mamadou Ndiaye')).toBeVisible();
+      // Déconnexion depuis le mode démo → retour à la page de connexion.
+      await page.getByRole('button', { name: /Mamadou Ndiaye/ }).click();
+      await page.getByRole('menuitem', { name: 'Se déconnecter' }).click();
+      await expect(page).toHaveURL(/\/login$/);
+      await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible();
     });
 
     test('connexion rapide (dev) : bouton « Directeur général » → back-office', async ({ page }) => {
