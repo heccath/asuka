@@ -346,10 +346,20 @@ describe('Remboursements & Recouvrement (SP7–8)', () => {
     if (!reachable) return;
     // Échéance passée NON payée (les tests précédents ont soldé la 1ʳᵉ) —
     // insérée côté admin avant la transaction, visible après auto-commit.
+    // ⚠️ due_date est une colonne DATE : le JS Date est stocké à sa date
+    // LOCALE (fuseau du process) puis relu à minuit UTC par le modèle Drizzle.
+    // daysOverdue dépend donc du fuseau local (CI = UTC, local = Europe/Paris) :
+    // on dérive la valeur attendue avec le même modèle pour rester déterministe.
+    const due = new Date(Date.now() - 5 * 86_400_000);
+    const dueDay = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, '0')}-${String(due.getDate()).padStart(2, '0')}`;
+    const expectedDays = Math.max(
+      0,
+      Math.floor((Date.now() - new Date(`${dueDay}T00:00:00Z`).getTime()) / 86_400_000)
+    );
     const extra = await admin.query<{ id: string }>(
       `INSERT INTO installments (tenant_id, schedule_id, due_date, principal, interest, fees, total, status)
-       VALUES ($1, $2, now() - interval '5 days', 50000, 2000, 0, 52000, 'impayee') RETURNING id`,
-      [tenantId, scheduleId]
+       VALUES ($1, $2, $3::date, 50000, 2000, 0, 52000, 'impayee') RETURNING id`,
+      [tenantId, scheduleId, dueDay]
     );
     const extraId = extra.rows[0].id;
     await asRequest({ tenantId, structureId: agenceId, userId: agentId }, async () => {
@@ -357,7 +367,7 @@ describe('Remboursements & Recouvrement (SP7–8)', () => {
       expect(arrears.length).toBeGreaterThan(0);
       const first = arrears.find(a => a.installmentId === extraId);
       expect(first).toBeTruthy();
-      expect(first?.daysOverdue).toBeGreaterThanOrEqual(5);
+      expect(first?.daysOverdue).toBeGreaterThanOrEqual(expectedDays);
       expect(first?.collectionScore).toBeGreaterThanOrEqual(0);
       expect(first?.nextAction).toBeTruthy();
       // Exécution d'une relance (US-O-25)

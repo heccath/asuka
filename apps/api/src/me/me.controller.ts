@@ -2,13 +2,28 @@
 // l'utilisateur connecté + permissions effectives + menu dynamique (actors.md
 // §6.1 — le menu est un reflet SERVEUR des permissions).
 import { Controller, Get, Req } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
 import { getPermissions } from '../common/auth/permissions.js';
 import { getDb } from '../db/context.js';
 import { structures, tenants, users } from '../db/schema.js';
+
+interface MeRow {
+  id: string;
+  email: string | null;
+  phone: string | null;
+  level: string;
+  status: string;
+  mfaEnabled: boolean;
+  structureId: string | null;
+  structureName: string | null;
+  structureType: string | null;
+  tenantId: string | null;
+  tenantName: string | null;
+  tenantCode: string | null;
+}
 
 interface MenuEntry {
   module: string;
@@ -55,30 +70,61 @@ export class MeController {
     const db = getDb();
 
     // Profil : user + structure + tenant (requêtes scopées RLS).
-    const [userRow] = await db
-      .select({
-        id: users.id,
-        email: users.email,
-        phone: users.phone,
-        level: users.level,
-        status: users.status,
-        mfaEnabled: users.mfaEnabled,
-        structureId: users.structureId,
-        structureName: structures.name,
-        structureType: structures.type,
-        tenantId: users.tenantId,
-        tenantName: tenants.name,
-        tenantCode: tenants.code,
-      })
-      .from(users)
-      .leftJoin(structures, eq(structures.id, users.structureId))
-      .leftJoin(tenants, eq(tenants.id, users.tenantId))
-      .where(eq(users.id, req.auth.sub))
-      .limit(1);
+    // Super admin plateforme (level 'plateforme', sans tenant) : invisible
+    // pour la RLS tenant → lecture via app_me_get (SECURITY DEFINER, 0018).
+    const row: Record<string, unknown> | undefined =
+      req.auth.lvl === 'plateforme'
+        ? (
+            await db.execute<Record<string, unknown>>(
+              sql`SELECT id, email, phone, level, status, mfa_enabled,
+                         structure_id AS "structureId", structure_name AS "structureName",
+                         structure_type AS "structureType", tenant_id AS "tenantId",
+                         tenant_name AS "tenantName", tenant_code AS "tenantCode"
+                  FROM app_me_get(${req.auth.sub}::uuid)`
+            )
+          ).rows[0]
+        : (
+            await db
+              .select({
+                id: users.id,
+                email: users.email,
+                phone: users.phone,
+                level: users.level,
+                status: users.status,
+                mfaEnabled: users.mfaEnabled,
+                structureId: users.structureId,
+                structureName: structures.name,
+                structureType: structures.type,
+                tenantId: users.tenantId,
+                tenantName: tenants.name,
+                tenantCode: tenants.code,
+              })
+              .from(users)
+              .leftJoin(structures, eq(structures.id, users.structureId))
+              .leftJoin(tenants, eq(tenants.id, users.tenantId))
+              .where(eq(users.id, req.auth.sub))
+              .limit(1)
+          )[0];
 
-    if (!userRow) {
+    if (!row) {
       throw new AuthError('unauthorized', 'Utilisateur introuvable.');
     }
+
+    const map = (r: Record<string, unknown>): MeRow => ({
+      id: String(r.id),
+      email: r.email == null ? null : String(r.email),
+      phone: r.phone == null ? null : String(r.phone),
+      level: String(r.level),
+      status: String(r.status),
+      mfaEnabled: Boolean(r.mfaEnabled),
+      structureId: r.structureId == null ? null : String(r.structureId),
+      structureName: r.structureName == null ? null : String(r.structureName),
+      structureType: r.structureType == null ? null : String(r.structureType),
+      tenantId: r.tenantId == null ? null : String(r.tenantId),
+      tenantName: r.tenantName == null ? null : String(r.tenantName),
+      tenantCode: r.tenantCode == null ? null : String(r.tenantCode),
+    });
+    const userRow = map(row);
 
     // Permissions + menu dynamique (reflet serveur — actors.md §6.1).
     const permissions = await getPermissions(req.auth.sub);
