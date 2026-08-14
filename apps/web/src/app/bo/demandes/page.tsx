@@ -41,6 +41,9 @@ const STATUS_LABEL: Record<string, string> = {
   annulee: 'Annulée',
 };
 
+/** Ordre du pipeline — l'étape courante est mise en évidence dans la modale. */
+const PIPELINE_STEPS = ['soumise', 'en_evaluation', 'en_comite', 'approuvee'];
+
 const DEMO_APPLICATIONS: Application[] = [
   {
     id: 'D-2301',
@@ -82,6 +85,8 @@ const DEMO_APPLICATIONS: Application[] = [
 
 export default function DemandesPage() {
   const [selected, setSelected] = useState<Application | null>(null);
+  const [vote, setVote] = useState<'pour' | 'contre' | null>(null);
+  const [voteSent, setVoteSent] = useState(false);
 
   const columns: Column<Application>[] = [
     {
@@ -137,38 +142,115 @@ export default function DemandesPage() {
         <DataTable columns={columns} data={DEMO_APPLICATIONS} rowKey={r => r.id} />
       </Card>
 
-      {/* Détail de la demande */}
+      {/* Détail de la demande — pipeline + vote intégrés */}
       <Modal
         open={selected !== null}
         onClose={() => setSelected(null)}
+        size="lg"
         title={selected ? `Demande ${selected.id}` : 'Demande'}
         description={selected ? `${selected.client} · déposée le ${selected.date}` : undefined}
         footer={
           selected ? (
-            <>
-              <Button variant="secondary" onClick={() => setSelected(null)}>
-                Fermer
-              </Button>
-              <Button disabled={selected.statut !== 'en_comite'}>
-                {selected.statut === 'en_comite' ? 'Passer au vote' : 'Suivre la demande'}
-              </Button>
-            </>
+            <Button variant="secondary" onClick={() => setSelected(null)}>
+              Fermer
+            </Button>
           ) : null
         }
       >
         {selected ? (
-          <DetailGrid
-            items={[
-              ['N° demande', selected.id],
-              ['Client', selected.client],
-              ['Produit', selected.produit],
-              ['Montant', selected.montant.toLocaleString('fr-FR') + ' FCFA'],
-              ['Durée', `${selected.duree} mois`],
-              ['Statut', STATUS_LABEL[selected.statut]],
-              ['Déposée le', selected.date],
-              ['Évaluation', selected.statut === 'en_evaluation' || selected.statut === 'en_comite' ? 'En cours' : '—'],
-            ]}
-          />
+          <div className="space-y-6">
+            <DetailGrid
+              items={[
+                ['N° demande', selected.id],
+                ['Client', selected.client],
+                ['Produit', selected.produit],
+                ['Montant', selected.montant.toLocaleString('fr-FR') + ' FCFA'],
+                ['Durée', `${selected.duree} mois`],
+                ['Statut', STATUS_LABEL[selected.statut]],
+                ['Déposée le', selected.date],
+                ['Évaluation', selected.statut === 'en_evaluation' || selected.statut === 'en_comite' ? 'En cours' : '—'],
+              ]}
+            />
+
+            {/* Pipeline — étapes avec l'étape courante */}
+            <div>
+              <p className="mb-3 text-sm font-semibold text-slate-900">Parcours de la demande</p>
+              <ol className="space-y-2">
+                {PIPELINE_STEPS.map((step, i) => {
+                  const idx = PIPELINE_STEPS.indexOf(selected.statut);
+                  const done = i < idx;
+                  const current = i === idx;
+                  return (
+                    <li key={step} className="flex items-center gap-3">
+                      <span
+                        className={`grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-bold ${
+                          done
+                            ? 'bg-success text-white'
+                            : current
+                              ? 'bg-primary-600 text-white shadow-lg shadow-primary-600/25'
+                              : 'bg-slate-100 text-slate-400'
+                        }`}
+                      >
+                        {done ? '✓' : i + 1}
+                      </span>
+                      <span
+                        className={`text-[13px] ${
+                          current ? 'font-semibold text-slate-900' : done ? 'text-slate-600' : 'text-slate-400'
+                        }`}
+                      >
+                        {STATUS_LABEL[step]}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+
+            {/* Vote du comité — action intégrée à la modale */}
+            {selected.statut === 'en_comite' ? (
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                {voteSent ? (
+                  <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2.5 text-sm font-medium">
+                    Vote enregistré — la demande reste au comité jusqu&apos;à 2 votes distincts (US-C-21).
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    <p className="text-sm font-semibold text-slate-900">Vote du comité</p>
+                    <p className="text-sm text-slate-500">
+                      Double validation requise : 2 personnes distinctes doivent voter.
+                    </p>
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="success" onClick={() => setVote('pour')}>
+                        Pour
+                      </Button>
+                      <Button size="sm" variant="secondary" onClick={() => setVote('contre')}>
+                        Contre
+                      </Button>
+                    </div>
+                    {vote ? (
+                      <p className="text-sm text-slate-600">
+                        Avis {vote === 'pour' ? 'favorable' : 'défavorable'} — confirmer le vote.
+                      </p>
+                    ) : null}
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        disabled={vote === null}
+                        onClick={() => setVoteSent(true)}
+                      >
+                        Enregistrer le vote
+                      </Button>
+                      {vote ? (
+                        <Button variant="ghost" size="sm" onClick={() => setVote(null)}>
+                          Annuler
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </div>
         ) : null}
       </Modal>
     </div>

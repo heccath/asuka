@@ -4,7 +4,7 @@
 
 import { useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Modal, StatCard, type Column } from '../../../components/ui';
+import { Badge, Button, Card, DataTable, Modal, StatCard, Tabs, type Column } from '../../../components/ui';
 import { DetailGrid, ViewAction } from '../../../components/ui/DetailGrid';
 
 interface Credit {
@@ -102,34 +102,74 @@ export default function CreditsPage() {
         <DataTable columns={columns} data={DEMO_CREDITS} rowKey={r => r.id} />
       </Card>
 
-      {/* Détail du contrat */}
+      {/* Détail du contrat — échéancier intégré (onglet) */}
       <Modal
         open={selected !== null}
         onClose={() => setSelected(null)}
+        size="lg"
         title={selected ? `Contrat ${selected.contractNo}` : 'Contrat'}
         description={selected ? `${selected.client} · ${selected.statut === 'actif' ? 'en cours' : 'soldé'}` : undefined}
         footer={
           selected ? (
-            <>
-              <Button variant="secondary" onClick={() => setSelected(null)}>
-                Fermer
-              </Button>
-              <Button disabled={selected.statut !== 'actif'}>Voir l&apos;échéancier</Button>
-            </>
+            <Button variant="secondary" onClick={() => setSelected(null)}>
+              Fermer
+            </Button>
           ) : null
         }
       >
         {selected ? (
-          <DetailGrid
-            items={[
-              ['Contrat', selected.contractNo],
-              ['Client', selected.client],
-              ['Montant', selected.montant.toLocaleString('fr-FR') + ' FCFA'],
-              ['Taux', selected.taux],
-              ['Prochaine échéance', selected.prochaineEcheance],
-              ['Statut', selected.statut === 'actif' ? 'Actif' : 'Soldé'],
-              ['Échéances restantes', selected.statut === 'actif' ? '4' : '0'],
-              ['Retards', 'Aucun'],
+          <Tabs
+            ariaLabel="Détails du contrat"
+            tabs={[
+              {
+                id: 'details',
+                label: 'Détails',
+                content: (
+                  <DetailGrid
+                    items={[
+                      ['Contrat', selected.contractNo],
+                      ['Client', selected.client],
+                      ['Montant', selected.montant.toLocaleString('fr-FR') + ' FCFA'],
+                      ['Taux', selected.taux],
+                      ['Prochaine échéance', selected.prochaineEcheance],
+                      ['Statut', selected.statut === 'actif' ? 'Actif' : 'Soldé'],
+                      ['Échéances restantes', selected.statut === 'actif' ? '4' : '0'],
+                      ['Retards', 'Aucun'],
+                    ]}
+                  />
+                ),
+              },
+              {
+                id: 'echeancier',
+                label: 'Échéancier',
+                content:
+                  selected.statut === 'actif' ? (
+                    <div className="space-y-2">
+                      {[
+                        ['1', '15 sept. 2026', '150 000', '30 000', '180 000', 'Payée'],
+                        ['2', '15 oct. 2026', '150 000', '30 000', '180 000', 'Payée'],
+                        ['3', '15 nov. 2026', '150 000', '30 000', '180 000', 'À venir'],
+                        ['4', '15 déc. 2026', '150 000', '30 000', '180 000', 'À venir'],
+                      ].map(([num, date, principal, interets, total, statut]) => (
+                        <div
+                          key={num}
+                          className="flex items-center justify-between rounded-xl border border-slate-100 px-3 py-2.5 text-[13px]"
+                        >
+                          <span className="tabular w-8 text-slate-400">{num}</span>
+                          <span className="w-28 text-slate-700">{date}</span>
+                          <span className="tabular hidden text-slate-500 sm:block">P {principal}</span>
+                          <span className="tabular hidden text-slate-500 sm:block">I {interets}</span>
+                          <span className="tabular w-24 text-right font-medium">{total} FCFA</span>
+                          <Badge tone={statut === 'Payée' ? 'success' : 'neutral'}>{statut}</Badge>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-500">
+                      Contrat soldé — aucune échéance en cours. Le remboursement est complet.
+                    </p>
+                  ),
+              },
             ]}
           />
         ) : null}

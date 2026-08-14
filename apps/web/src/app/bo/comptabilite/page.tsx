@@ -4,6 +4,8 @@
 // branchement sur /api/v1/accounting/* avec l'auth réelle.
 'use client';
 
+import { useState } from 'react';
+
 import { Badge, Card, DataTable, StatCard, Tabs, type Column } from '../../../components/ui';
 
 // ---------------------------------------------------------------------------
@@ -298,6 +300,14 @@ const provisionColumns: Column<ProvisionRow>[] = [
 // États financiers (SC-BO-29 — US-O-21)
 // ---------------------------------------------------------------------------
 export default function ComptabilitePage() {
+  const [brouillonCree, setBrouillonCree] = useState(false);
+  const [csvImporte, setCsvImporte] = useState(false);
+  const [clotureFaite, setClotureFaite] = useState(false);
+  const [immobilisationAjoutee, setImmobilisationAjoutee] = useState(false);
+  const [provisionsCalculees, setProvisionsCalculees] = useState(false);
+  const [dotationValidee, setDotationValidee] = useState(false);
+  const [fecExporte, setFecExporte] = useState(false);
+
   return (
     <div className="space-y-6">
       <div>
@@ -378,9 +388,18 @@ export default function ComptabilitePage() {
                         </div>
                       ))}
                     </div>
-                    <button className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700">
+                    <button
+                      type="button"
+                      onClick={() => setBrouillonCree(true)}
+                      className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700"
+                    >
                       Créer le brouillon (contrôle d&apos;équilibre)
                     </button>
+                    {brouillonCree ? (
+                      <p role="status" className="bg-success-bg text-success rounded-lg px-3 py-2 text-sm font-medium">
+                        Brouillon créé (BR-2026-014) — équilibre vérifié, en attente de validation.
+                      </p>
+                    ) : null}
                   </div>
                   <Card title="Contrôles (US-O-16)">
                     <ul className="space-y-2 text-sm text-slate-600">
@@ -407,9 +426,18 @@ export default function ComptabilitePage() {
                         Solde banque 3 340 000 FCFA · Relevé 3 314 500 FCFA
                       </p>
                     </div>
-                    <button className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50">
+                    <button
+                      type="button"
+                      onClick={() => setCsvImporte(true)}
+                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                    >
                       Import CSV (date;libellé;montant;réf)
                     </button>
+                    {csvImporte ? (
+                      <p role="status" className="bg-success-bg text-success rounded-lg px-3 py-2 text-sm font-medium">
+                        Relevé BQ-0001 importé — 24 lignes lettrées automatiquement.
+                      </p>
+                    ) : null}
                   </div>
                   <DataTable columns={reconColumns} data={DEMO_RECON} rowKey={r => r.date + r.label} />
                 </div>
@@ -433,9 +461,18 @@ export default function ComptabilitePage() {
                         Préalables : provisions du mois validées · contrôles des comptes de transit
                       </p>
                     </div>
-                    <button className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700">
+                    <button
+                      type="button"
+                      onClick={() => setClotureFaite(true)}
+                      className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700"
+                    >
                       Clôturer août
                     </button>
+                    {clotureFaite ? (
+                      <p role="status" className="bg-success-bg text-success rounded-lg px-3 py-2 text-sm font-medium">
+                        Mois d&apos;août 2026 clôturé — écriture de clôture passée, comptes verrouillés.
+                      </p>
+                    ) : null}
                   </div>
                   <DataTable columns={periodColumns} data={DEMO_PERIODS} rowKey={r => r.year + r.month} />
                   <div className="rounded-lg bg-amber-50 px-4 py-3">
@@ -460,9 +497,18 @@ export default function ComptabilitePage() {
                         dotation D 681 | C 281/283 (US-O-22)
                       </p>
                     </div>
-                    <button className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50">
+                    <button
+                      type="button"
+                      onClick={() => setImmobilisationAjoutee(true)}
+                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                    >
                       + Nouvelle immobilisation
                     </button>
+                    {immobilisationAjoutee ? (
+                      <p role="status" className="bg-success-bg text-success rounded-lg px-3 py-2 text-sm font-medium">
+                        Immobilisation enregistrée — plan d&apos;amortissement généré (linéaire).
+                      </p>
+                    ) : null}
                   </div>
                   <DataTable columns={assetColumns} data={DEMO_ASSETS} rowKey={r => r.name} />
                 </div>
@@ -488,13 +534,32 @@ export default function ComptabilitePage() {
                       </p>
                     </div>
                     <div className="flex gap-2">
-                      <button className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50">
+                      <button
+                        type="button"
+                        onClick={() => setProvisionsCalculees(true)}
+                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                      >
                         Calculer
                       </button>
-                      <button className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700">
+                      <button
+                        type="button"
+                        onClick={() => setDotationValidee(true)}
+                        disabled={!provisionsCalculees}
+                        className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
                         Valider (dotation comptabilisée)
                       </button>
                     </div>
+                    {provisionsCalculees && !dotationValidee ? (
+                      <p role="status" className="bg-info-bg text-info rounded-lg px-3 py-2 text-sm font-medium">
+                        Calcul terminé — dotation du mois : + 215 000 FCFA. Valider pour comptabiliser.
+                      </p>
+                    ) : null}
+                    {dotationValidee ? (
+                      <p role="status" className="bg-success-bg text-success rounded-lg px-3 py-2 text-sm font-medium">
+                        Dotation comptabilisée (D 681 | C 491) — écriture n° AC-2026-088.
+                      </p>
+                    ) : null}
                   </div>
                   <DataTable columns={provisionColumns} data={DEMO_PROVISIONS} rowKey={r => r.category} />
                 </div>
@@ -538,9 +603,18 @@ export default function ComptabilitePage() {
                     </div>
                   </Card>
                   <div className="lg:col-span-2">
-                    <button className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50">
+                    <button
+                      type="button"
+                      onClick={() => setFecExporte(true)}
+                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                    >
                       ⬇ Export FEC (CSV normalisé — cabinets comptables)
                     </button>
+                    {fecExporte ? (
+                      <p role="status" className="bg-success-bg text-success mt-2 rounded-lg px-3 py-2 text-sm font-medium">
+                        FEC exporté — 128 écritures (JournalCode, CompteNum, DatePiece, PieceNum, Debit, Credit, Devise).
+                      </p>
+                    ) : null}
                   </div>
                 </div>
               ),

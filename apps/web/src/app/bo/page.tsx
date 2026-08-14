@@ -1,7 +1,10 @@
+'use client';
+
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { BarChart, DonutChart } from '../../components/dashboard/Charts';
-import { Avatar, Button, Card, StatCard } from '../../components/ui';
+import { Avatar, Button, Card, Input, Modal, Select, StatCard } from '../../components/ui';
 
 const fmt = (n: number): string =>
   new Intl.NumberFormat('fr-FR', {
@@ -97,6 +100,12 @@ function ToneBadge({ tone, children }: { tone: string; children: ReactNode }) {
 }
 
 export default function DashboardPage() {
+  const [creditOpen, setCreditOpen] = useState(false);
+  const [creditMontant, setCreditMontant] = useState('');
+  const [creditSent, setCreditSent] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportSent, setExportSent] = useState(false);
+
   return (
     <div className="space-y-8">
       {/* Titre de page */}
@@ -113,10 +122,12 @@ export default function DashboardPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm">
+          <Button variant="secondary" size="sm" onClick={() => setExportOpen(true)}>
             Exporter
           </Button>
-          <Button size="sm">Nouveau crédit</Button>
+          <Button size="sm" onClick={() => setCreditOpen(true)}>
+            Nouveau crédit
+          </Button>
         </div>
       </section>
 
@@ -239,6 +250,133 @@ export default function DashboardPage() {
           ))}
         </ul>
       </Card>
+
+      {/* Nouvelle demande de crédit */}
+      <Modal
+        open={creditOpen}
+        onClose={() => setCreditOpen(false)}
+        title="Nouvelle demande de crédit"
+        description="La demande passera par l'évaluation, puis le comité (double validation + OTP)."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setCreditOpen(false)}>
+              Annuler
+            </Button>
+            <Button
+              disabled={!creditMontant || Number(creditMontant) <= 0}
+              onClick={() => {
+                setCreditSent(true);
+                setTimeout(() => setCreditOpen(false), 1200);
+              }}
+            >
+              Créer la demande
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Select
+              label="Client"
+              defaultValue="awa-diallo"
+              options={[
+                { value: 'awa-diallo', label: 'DIALLO Awa' },
+                { value: 'sarr-oumar', label: 'SARR Oumar' },
+                { value: 'ba-fatou', label: 'BA Fatou' },
+                { value: 'fall-ndeye', label: 'FALL Ndèye' },
+              ]}
+            />
+            <Select
+              label="Produit"
+              defaultValue="commerce"
+              options={[
+                { value: 'commerce', label: 'Crédit commerce' },
+                { value: 'groupe', label: 'Crédit groupe' },
+                { value: 'micro', label: 'Micro-entreprise' },
+                { value: 'equipement', label: 'Crédit équipement' },
+              ]}
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label="Montant demandé"
+              type="number"
+              min={0}
+              prefix="FCFA"
+              value={creditMontant}
+              onChange={e => setCreditMontant(e.target.value)}
+              placeholder="250 000"
+            />
+            <Select
+              label="Durée"
+              defaultValue="12"
+              options={[
+                { value: '6', label: '6 mois' },
+                { value: '9', label: '9 mois' },
+                { value: '12', label: '12 mois' },
+                { value: '18', label: '18 mois' },
+              ]}
+            />
+          </div>
+          {creditSent ? (
+            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+              Demande D-2302 créée — en attente d&apos;évaluation.
+            </p>
+          ) : null}
+        </div>
+      </Modal>
+
+      {/* Export du portefeuille */}
+      <Modal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        title="Exporter le portefeuille"
+        description="Export consolidé des indicateurs et du portefeuille."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setExportOpen(false)}>
+              Annuler
+            </Button>
+            <Button
+              onClick={() => {
+                setExportSent(true);
+                setTimeout(() => setExportOpen(false), 1200);
+              }}
+            >
+              Générer l&apos;export
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Select
+              label="Période"
+              defaultValue="mois"
+              options={[
+                { value: 'mois', label: 'Ce mois' },
+                { value: 'trimestre', label: 'Ce trimestre' },
+                { value: 'annee', label: 'Année en cours' },
+                { value: 'tout', label: 'Tout l&apos;historique' },
+              ]}
+            />
+            <Select
+              label="Format"
+              defaultValue="csv"
+              options={[
+                { value: 'csv', label: 'CSV' },
+                { value: 'excel', label: 'Excel (XLSX)' },
+                { value: 'pdf', label: 'PDF' },
+              ]}
+            />
+          </div>
+          {exportSent ? (
+            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+              Export généré — téléchargement du fichier en cours.
+            </p>
+          ) : null}
+        </div>
+      </Modal>
     </div>
   );
 }
