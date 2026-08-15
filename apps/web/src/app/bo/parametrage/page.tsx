@@ -1,22 +1,35 @@
-// Paramètres (SC-BO-paramétrage — Phase C) : configuration de l'opérateur,
-// accessible au DG ET au super admin plateforme (RG-1 du plan). Produits
-// (créer/modifier/suspendre/versionner), paramètres financiers, structures et
-// règles métier éditables en modale. Données de démonstration — branchement
-// sur /api/v1/products/* en Phase E.
+// Paramètres (SC-BO-paramétrage — Phases C + E) : configuration de l'opérateur,
+// accessible au DG ET au super admin plateforme (RG-1 du plan). Les produits
+// sont branchés sur l'API réelle /api/v1/products/* (créer, modifier, statut,
+// versionnage automatique) ; en mode démo, l'état local prend le relais.
+// Structures, préférences et règles métier restent interactifs en démo
+// (branchement Phase E2).
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Badge, Button, Card, DataTable, Input, Modal, Select, type Column } from '../../../components/ui';
 import { DetailGrid, IconAction } from '../../../components/ui/DetailGrid';
+import { useSession } from '../../../components/auth/AuthGate';
+import { ApiError } from '../../../lib/api';
+import {
+  createProductApi,
+  fetchProducts,
+  setProductStatusApi,
+  updateProductApi,
+  type ApiProduct,
+} from '../../../lib/products';
 
 interface ProduitRow {
   id: string;
   code: string;
   nom: string;
-  taux: string;
-  duree: string;
+  type: string;
+  tauxValeur: number | null;
+  dureeMin: number;
+  dureeMax: number;
   statut: 'actif' | 'inactif';
+  version: number;
 }
 
 interface StructureRow {
@@ -27,11 +40,20 @@ interface StructureRow {
   equipe: number;
 }
 
-const PRODUITS_INITIAUX: ProduitRow[] = [
-  { id: 'PRD-1', code: 'MCI-01', nom: 'Crédit commerce', taux: '24 % dégressif', duree: '1 à 12 mois', statut: 'actif' },
-  { id: 'PRD-2', code: 'MCI-02', nom: 'Micro-entreprise', taux: '22 % dégressif', duree: '1 à 18 mois', statut: 'actif' },
-  { id: 'PRD-3', code: 'GRP-01', nom: 'Crédit groupe', taux: '20 % dégressif', duree: '1 à 12 mois', statut: 'actif' },
-  { id: 'PRD-4', code: 'EPG-01', nom: 'Épargne garantie', taux: '—', duree: '6 à 24 mois', statut: 'inactif' },
+const TYPE_OPTIONS = [
+  { value: 'credit_individuel', label: 'Crédit individuel' },
+  { value: 'credit_groupe', label: 'Crédit groupe' },
+  { value: 'credit_micro_entreprise', label: 'Micro-entreprise' },
+  { value: 'epargne', label: 'Épargne' },
+  { value: 'tontine', label: 'Tontine' },
+  { value: 'compose', label: 'Composé' },
+];
+
+const PRODUITS_DEMO: ProduitRow[] = [
+  { id: 'PRD-1', code: 'MCI-01', nom: 'Crédit commerce', type: 'credit_individuel', tauxValeur: 24, dureeMin: 1, dureeMax: 12, statut: 'actif', version: 1 },
+  { id: 'PRD-2', code: 'MCI-02', nom: 'Micro-entreprise', type: 'credit_micro_entreprise', tauxValeur: 22, dureeMin: 1, dureeMax: 18, statut: 'actif', version: 1 },
+  { id: 'PRD-3', code: 'GRP-01', nom: 'Crédit groupe', type: 'credit_groupe', tauxValeur: 20, dureeMin: 1, dureeMax: 12, statut: 'actif', version: 1 },
+  { id: 'PRD-4', code: 'EPG-01', nom: 'Épargne garantie', type: 'epargne', tauxValeur: null, dureeMin: 6, dureeMax: 24, statut: 'inactif', version: 1 },
 ];
 
 const STRUCTURES_INITIALES: StructureRow[] = [
@@ -41,7 +63,7 @@ const STRUCTURES_INITIALES: StructureRow[] = [
   { id: 'ST-4', nom: 'Agence Thiès', type: 'Agence', zone: 'Thiès', equipe: 7 },
 ];
 
-const PREFERENCES_INITIALES: [string, string][] = [
+const PREFERENCES: [string, string][] = [
   ['Devise', 'FCFA (XOF)'],
   ['Pays', 'Sénégal'],
   ['Fuseau horaire', 'UTC+0 (Dakar)'],
@@ -49,7 +71,7 @@ const PREFERENCES_INITIALES: [string, string][] = [
   ['Seuil double validation', '250 000 FCFA'],
 ];
 
-const REGLES_INITIALES: [string, string][] = [
+const REGLES: [string, string][] = [
   ['Plafond de caisse', '3 000 000 FCFA'],
   ['Relance impayé J+1', 'SMS automatique'],
   ['Escalade recouvrement', 'J+1 SMS · J+3 appel · J+7 lettre'],
@@ -57,24 +79,64 @@ const REGLES_INITIALES: [string, string][] = [
   ['Double validation OTP', 'Obligatoire'],
 ];
 
+function tauxDisplay(row: ProduitRow): string {
+  return row.tauxValeur == null ? '—' : `${row.tauxValeur} % dégressif`;
+}
+
+function dureeDisplay(row: ProduitRow): string {
+  return `${row.dureeMin} à ${row.dureeMax} mois`;
+}
+
+function fromApi(p: ApiProduct): ProduitRow {
+  const taux = p.parameters.taux as { mode?: string; valeur?: number } | undefined;
+  const dureeMin = (p.parameters.duree_min as { v?: number } | undefined)?.v ?? 1;
+  const dureeMax = (p.parameters.duree_max as { v?: number } | undefined)?.v ?? 12;
+  return {
+    id: p.id,
+    code: p.code,
+    nom: p.name,
+    type: p.type,
+    tauxValeur: typeof taux?.valeur === 'number' ? taux.valeur : null,
+    dureeMin,
+    dureeMax,
+    statut: p.status === 'actif' ? 'actif' : 'inactif',
+    version: p.version,
+  };
+}
+
+function buildParameters(tauxVal: number | null, dMin: number, dMax: number): Record<string, unknown> {
+  const parameters: Record<string, unknown> = {
+    duree_min: { v: dMin },
+    duree_max: { v: dMax },
+    echeances: { frequence: 'mensuel', amortissement: 'constant' },
+  };
+  if (tauxVal != null) parameters.taux = { mode: 'degressif', valeur: tauxVal };
+  return parameters;
+}
+
 type ProductModal =
   | { mode: 'create' }
   | { mode: 'edit' | 'version'; row: ProduitRow }
   | null;
 
 export default function ParametragePage() {
-  const [produits, setProduits] = useState<ProduitRow[]>(PRODUITS_INITIAUX);
+  const { isDemo } = useSession();
+
+  const [produits, setProduits] = useState<ProduitRow[]>(PRODUITS_DEMO);
   const [structures, setStructures] = useState<StructureRow[]>(STRUCTURES_INITIALES);
-  const preferences = PREFERENCES_INITIALES;
-  const regles = REGLES_INITIALES;
 
   const [productModal, setProductModal] = useState<ProductModal>(null);
+  const [productBusy, setProductBusy] = useState(false);
   const [productSent, setProductSent] = useState(false);
+  const [productError, setProductError] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [nom, setNom] = useState('');
+  const [type, setType] = useState('credit_individuel');
   const [taux, setTaux] = useState('');
-  const [duree, setDuree] = useState('');
+  const [dureeMin, setDureeMin] = useState('');
+  const [dureeMax, setDureeMax] = useState('');
   const [versionNote, setVersionNote] = useState('');
+  const [lastVersion, setLastVersion] = useState<string | null>(null);
 
   const [structureModal, setStructureModal] = useState<'create' | StructureRow | null>(null);
   const [structureSent, setStructureSent] = useState(false);
@@ -87,59 +149,128 @@ export default function ParametragePage() {
   const [prefSent, setPrefSent] = useState(false);
   const [regleSent, setRegleSent] = useState(false);
 
+  // Branchement API (Phase E1) — hors mode démo : la liste vient du serveur.
+  useEffect(() => {
+    if (isDemo) return;
+    let cancelled = false;
+    fetchProducts()
+      .then(list => {
+        if (!cancelled) setProduits(list.map(fromApi));
+      })
+      .catch(() => {
+        // API injoignable : on garde les données de démonstration.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isDemo]);
+
   const openProductModal = (m: ProductModal) => {
     setProductModal(m);
     setProductSent(false);
+    setProductError(null);
     setVersionNote('');
+    setLastVersion(null);
     if (m?.mode === 'create') {
       setCode('');
       setNom('');
+      setType('credit_individuel');
       setTaux('');
-      setDuree('');
+      setDureeMin('1');
+      setDureeMax('12');
     } else if (m && m.mode === 'edit') {
       setCode(m.row.code);
       setNom(m.row.nom);
-      setTaux(m.row.taux);
-      setDuree(m.row.duree);
+      setType(m.row.type);
+      setTaux(m.row.tauxValeur == null ? '' : String(m.row.tauxValeur));
+      setDureeMin(String(m.row.dureeMin));
+      setDureeMax(String(m.row.dureeMax));
     }
   };
 
-  const saveProduct = () => {
-    if (productModal?.mode === 'create') {
-      setProduits(prev => [
-        ...prev,
-        {
-          id: `PRD-${prev.length + 1}`,
-          code: code || `PRD-${prev.length + 1}`,
-          nom: nom || 'Nouveau produit',
-          taux: taux || '—',
-          duree: duree || '—',
-          statut: 'actif',
-        },
-      ]);
-    } else if (productModal?.mode === 'edit') {
-      setProduits(prev =>
-        prev.map(p =>
-          p.id === productModal.row.id
-            ? {
-                ...p,
-                code: code || p.code,
-                nom: nom || p.nom,
-                taux: taux || p.taux,
-                duree: duree || p.duree,
-              }
-            : p
-        )
-      );
+  const saveProduct = async () => {
+    if (!productModal) return;
+    setProductBusy(true);
+    setProductError(null);
+    const tauxVal = taux.trim() === '' ? null : Number(taux);
+    const dMin = Number(dureeMin) || 1;
+    const dMax = Number(dureeMax) || 12;
+    try {
+      if (productModal.mode === 'create') {
+        if (isDemo) {
+          setProduits(prev => [
+            ...prev,
+            {
+              id: `PRD-${prev.length + 1}`,
+              code: code || `PRD-${prev.length + 1}`,
+              nom: nom || 'Nouveau produit',
+              type,
+              tauxValeur: tauxVal,
+              dureeMin: dMin,
+              dureeMax: dMax,
+              statut: 'actif',
+              version: 1,
+            },
+          ]);
+        } else {
+          const created = await createProductApi({
+            code: code || `PRD-${Date.now()}`,
+            name: nom,
+            type,
+            parameters: buildParameters(tauxVal, dMin, dMax),
+          });
+          setProduits(prev => [...prev, fromApi(created)]);
+        }
+      } else if (productModal.mode === 'edit') {
+        if (isDemo) {
+          setProduits(prev =>
+            prev.map(p =>
+              p.id === productModal.row.id
+                ? { ...p, code: code || p.code, nom: nom || p.nom, type, tauxValeur: tauxVal, dureeMin: dMin, dureeMax: dMax }
+                : p
+            )
+          );
+        } else {
+          const updated = await updateProductApi(productModal.row.id, {
+            name: nom || productModal.row.nom,
+            parameters: buildParameters(tauxVal, dMin, dMax),
+          });
+          setProduits(prev => prev.map(p => (p.id === productModal.row.id ? fromApi(updated) : p)));
+        }
+      } else {
+        // Versionner : l'API incrémente la version à chaque modification.
+        if (!isDemo) {
+          const versioned = await updateProductApi(productModal.row.id, {
+            name: productModal.row.nom,
+            parameters: buildParameters(productModal.row.tauxValeur, productModal.row.dureeMin, productModal.row.dureeMax),
+          });
+          setLastVersion(`V${versioned.version}`);
+          setProduits(prev => prev.map(p => (p.id === productModal.row.id ? fromApi(versioned) : p)));
+        } else {
+          setLastVersion('V2');
+        }
+      }
+      setProductSent(true);
+      setTimeout(() => setProductModal(null), 1400);
+    } catch (err) {
+      setProductError(err instanceof ApiError ? err.message : 'Enregistrement impossible — réessayez.');
+    } finally {
+      setProductBusy(false);
     }
-    setProductSent(true);
-    setTimeout(() => setProductModal(null), 1200);
   };
 
-  const toggleProduit = (row: ProduitRow) => {
-    setProduits(prev =>
-      prev.map(p => (p.id === row.id ? { ...p, statut: p.statut === 'actif' ? 'inactif' : 'actif' } : p))
-    );
+  const toggleProduit = async (row: ProduitRow) => {
+    const next = row.statut === 'actif' ? 'suspendu' : 'actif';
+    if (isDemo) {
+      setProduits(prev => prev.map(p => (p.id === row.id ? { ...p, statut: p.statut === 'actif' ? 'inactif' : 'actif' } : p)));
+      return;
+    }
+    try {
+      const updated = await setProductStatusApi(row.id, next);
+      setProduits(prev => prev.map(p => (p.id === row.id ? fromApi(updated) : p)));
+    } catch {
+      // statut inchangé si l'API refuse
+    }
   };
 
   const openStructureModal = (m: 'create' | StructureRow) => {
@@ -183,15 +314,15 @@ export default function ParametragePage() {
   const produitColumns: Column<ProduitRow>[] = [
     { key: 'code', header: 'Code', render: row => <span className="tabular text-xs">{row.code}</span> },
     { key: 'nom', header: 'Produit', sortable: true, render: row => <span className="font-medium">{row.nom}</span> },
-    { key: 'taux', header: 'Taux', render: row => row.taux },
-    { key: 'duree', header: 'Durée', render: row => row.duree },
+    { key: 'taux', header: 'Taux', render: row => tauxDisplay(row) },
+    { key: 'duree', header: 'Durée', render: row => dureeDisplay(row) },
     {
       key: 'statut',
       header: 'Statut',
       align: 'center',
       render: row => (
         <Badge tone={row.statut === 'actif' ? 'success' : 'neutral'}>
-          {row.statut === 'actif' ? 'Actif' : 'Inactif'}
+          {row.statut === 'actif' ? `Actif · V${row.version}` : `Suspendu · V${row.version}`}
         </Badge>
       ),
     },
@@ -208,7 +339,7 @@ export default function ParametragePage() {
           </IconAction>
           <IconAction
             label={row.statut === 'actif' ? `Suspendre ${row.nom}` : `Réactiver ${row.nom}`}
-            onClick={() => toggleProduit(row)}
+            onClick={() => void toggleProduit(row)}
           >
             <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
               <path
@@ -260,7 +391,7 @@ export default function ParametragePage() {
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Paramètres</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-500">
           Configuration de l&apos;opérateur — produits, structures, préférences et règles métier
-          (accessible au directeur et au super admin).
+          (accessible au directeur et au super admin). {isDemo ? 'Mode démo : données fictives.' : 'Produits synchronisés avec l’API.'}
         </p>
       </section>
 
@@ -300,7 +431,7 @@ export default function ParametragePage() {
             </Button>
           }
         >
-          <DetailGrid items={preferences} />
+          <DetailGrid items={PREFERENCES} />
         </Card>
 
         <Card
@@ -312,7 +443,7 @@ export default function ParametragePage() {
             </Button>
           }
         >
-          <DetailGrid items={regles} />
+          <DetailGrid items={REGLES} />
         </Card>
       </div>
 
@@ -329,7 +460,9 @@ export default function ParametragePage() {
         }
         description={
           productModal?.mode === 'version'
-            ? 'Une version ne casse jamais les contrats existants (products.md).'
+            ? isDemo
+              ? 'Version V2 de démonstration.'
+              : 'La version est incrémentée automatiquement par l’API — les contrats existants restent sur l’ancienne version.'
             : 'Le catalogue est configurable par le directeur et le super admin.'
         }
         footer={
@@ -338,8 +471,9 @@ export default function ParametragePage() {
               Annuler
             </Button>
             <Button
-              disabled={productModal?.mode !== 'version' && !nom.trim()}
-              onClick={saveProduct}
+              disabled={(productModal?.mode !== 'version' && !nom.trim()) || productBusy}
+              loading={productBusy}
+              onClick={() => void saveProduct()}
             >
               {productModal?.mode === 'version' ? 'Créer la version' : 'Enregistrer'}
             </Button>
@@ -348,10 +482,15 @@ export default function ParametragePage() {
       >
         {productModal ? (
           <div className="space-y-4">
+            {productError ? (
+              <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+                {productError}
+              </p>
+            ) : null}
             {productSent ? (
               <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
                 {productModal.mode === 'version'
-                  ? `Version V2 créée pour ${productModal.row.nom} — contrats existants conservés sur V1.`
+                  ? `Version ${lastVersion ?? 'suivante'} créée pour ${productModal.row.nom} — contrats existants conservés.`
                   : productModal.mode === 'create'
                     ? 'Produit créé — disponible pour les prochaines demandes.'
                     : 'Produit modifié — changement tracé dans l’audit.'}
@@ -362,9 +501,9 @@ export default function ParametragePage() {
                 <DetailGrid
                   items={[
                     ['Produit', productModal.row.nom],
-                    ['Version actuelle', 'V1'],
-                    ['Taux actuel', productModal.row.taux],
-                    ['Durée actuelle', productModal.row.duree],
+                    ['Version actuelle', `V${productModal.row.version}`],
+                    ['Taux actuel', tauxDisplay(productModal.row)],
+                    ['Durée actuelle', dureeDisplay(productModal.row)],
                   ]}
                 />
                 <Input
@@ -380,9 +519,24 @@ export default function ParametragePage() {
                   <Input label="Code" placeholder="ex. MCI-03" value={code} onChange={e => setCode(e.target.value)} />
                   <Input label="Nom du produit" placeholder="ex. Crédit équipement" value={nom} onChange={e => setNom(e.target.value)} />
                 </div>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Input label="Taux" placeholder="ex. 24 % dégressif" value={taux} onChange={e => setTaux(e.target.value)} />
-                  <Input label="Durée" placeholder="ex. 1 à 12 mois" value={duree} onChange={e => setDuree(e.target.value)} />
+                <Select
+                  label="Type"
+                  value={type}
+                  onChange={e => setType(e.target.value)}
+                  options={TYPE_OPTIONS}
+                />
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <Input
+                    label="Taux (%)"
+                    type="number"
+                    min={0}
+                    value={taux}
+                    onChange={e => setTaux(e.target.value)}
+                    placeholder={type === 'epargne' ? '—' : '24'}
+                    hint={type === 'epargne' ? 'Sans taux' : 'Dégressif'}
+                  />
+                  <Input label="Durée min (mois)" type="number" min={1} value={dureeMin} onChange={e => setDureeMin(e.target.value)} />
+                  <Input label="Durée max (mois)" type="number" min={1} value={dureeMax} onChange={e => setDureeMax(e.target.value)} />
                 </div>
               </div>
             )}
@@ -482,7 +636,6 @@ export default function ParametragePage() {
             defaultValue="UTC+0"
             options={[
               { value: 'UTC+0', label: 'UTC+0 (Dakar)' },
-              { value: 'UTC+0', label: 'UTC+0 (Abidjan)' },
               { value: 'UTC+1', label: 'UTC+1' },
             ]}
           />
@@ -528,10 +681,7 @@ export default function ParametragePage() {
               { value: 'manuel', label: 'Manuelle' },
             ]}
           />
-          <Input
-            label="Escalade de recouvrement"
-            defaultValue="J+1 SMS · J+3 appel · J+7 lettre"
-          />
+          <Input label="Escalade de recouvrement" defaultValue="J+1 SMS · J+3 appel · J+7 lettre" />
           <Select
             label="Double validation OTP"
             defaultValue="obligatoire"

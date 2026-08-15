@@ -172,15 +172,15 @@
 | D3 | Suppression : modale de confirmation + **motif obligatoire**, **double confirmation pour un DG** (RG-2), interdiction de s'auto-supprimer (RG-3) | flux complet en démo | ✅ |
 | D4 | Note d'information sur `/bo/utilisateurs` : « la gestion des comptes est centralisée sur la Console plateforme » | le rôle DG comprend la règle | ✅ (bannière + seed 0003 : retiré `utilisateurs.configurer/approuver` au DG) |
 
-### Phase E — Branchement API réel + tests · ~3-4 j
+### Phase E — Branchement API réel + tests · 🔶 EN COURS
 
-| # | Tâche | DoD |
-| --- | --- | --- |
-| E1 | Produits : brancher sur `/api/v1/products/*` (DTOs `ProductDto`, `ProductVersionDto` existants) — CRUD + versions | E2E produit réel |
-| E2 | Paramètres financiers : brancher sur le service `products`/`platform` (paramètres par tenant) | tests Vitest + E2E |
-| E3 | Utilisateurs plateforme : endpoints super admin (création/suppression — fonctions `0014`/`0017` à étendre si nécessaire) | tests Vitest (RLS : seul le super admin peut supprimer un DG) |
-| E4 | Supervision/facturation : brancher `/api/v1/platform/*` et `/api/v1/billing/*` sur les pages `/pf/*` | pages alimentées par l'API |
-| E5 | Mettre à jour `docs/` (actors.md, architecture.md) + seeds `0003` si la matrice change | docs synchronisées |
+| # | Tâche | DoD | État |
+| --- | --- | --- | --- |
+| E1 | Produits : brancher sur `/api/v1/products/*` (DTOs `ProductDto`, `ProductVersionDto` existants) — CRUD + versions | E2E produit réel | ✅ (liste/création/modification/statut/versionnage via l'API, E2E « création réelle ») |
+| E2 | Paramètres financiers : brancher sur le service `products`/`platform` (paramètres par tenant) | tests Vitest + E2E | ⬜ restant |
+| E3 | Utilisateurs plateforme : endpoints super admin (création/désactivation — migration **0019** : `app_platform_list_users`, `app_platform_create_user`, `app_platform_disable_user`) | tests Vitest (RLS : seul le super admin peut désactiver un DG) | ✅ (routes `/api/v1/platform/users`, 6 tests Vitest, page `/pf/utilisateurs` branchée) |
+| E4 | Supervision/facturation : brancher `/api/v1/platform/*` et `/api/v1/billing/*` sur les pages `/pf/*` | pages alimentées par l'API | ⬜ restant |
+| E5 | Mettre à jour `docs/` (actors.md, architecture.md) + seeds `0003` si la matrice change | docs synchronisées | 🔶 partiel (seeds 0003 mis à jour, docs à compléter avec E2/E4) |
 
 ### Phase F — Finitions & qualité · ~1 j
 

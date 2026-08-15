@@ -2,7 +2,7 @@
 // (SP16 — US-P-01 → 06, SP20 — US-P-25/26).
 // Gate : compte « plateforme » (claim lvl du jeton). Les fonctions SQL
 // SECURITY DEFINER re-vérifient l'autorisation en profondeur.
-import { Body, Controller, Get, Param, Post, Put, Query, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
@@ -25,6 +25,11 @@ import {
   supervision,
   tenantHealth,
 } from './supervision.js';
+import {
+  createPlatformUser,
+  disablePlatformUser,
+  listPlatformUsers,
+} from './users.js';
 
 const STEP_KEYS = new Set([
   'identite_localisation',
@@ -226,5 +231,47 @@ export class PlatformController {
     const userId = requirePlatform(req);
     const tenantId = typeof query.tenantId === 'string' ? query.tenantId : undefined;
     return { sessions: await listSupportSessions(userId, tenantId) };
+  }
+
+  // ---- Utilisateurs plateforme (Phase E3, migration 0019) ------------------
+
+  // Tous les utilisateurs de la plateforme (tous tenants + comptes plateforme).
+  @Get('users')
+  async users(@Req() req: Request): Promise<Record<string, unknown>> {
+    const userId = requirePlatform(req);
+    return { users: await listPlatformUsers(userId) };
+  }
+
+  // Création d'un compte plateforme (super_admin | support).
+  @Post('users')
+  async createUser(
+    @Req() req: Request,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const userId = requirePlatform(req);
+    const email = typeof body.email === 'string' ? body.email : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    const roleCode = typeof body.roleCode === 'string' ? body.roleCode : '';
+    if (!email || !password || !roleCode) {
+      throw new HttpError('email, password et roleCode sont requis.', 400, 'bad_request');
+    }
+    const id = await createPlatformUser(userId, { email, password, roleCode });
+    return { user: { id } };
+  }
+
+  // Désactivation définitive d'un utilisateur (motif obligatoire, RG-2/RG-3).
+  @Delete('users/:id')
+  async deleteUser(
+    @Req() req: Request,
+    @Param('id') userId: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const operatorId = requirePlatform(req);
+    const motif = typeof body.motif === 'string' ? body.motif : '';
+    if (!motif) {
+      throw new HttpError('motif est requis (désactivation tracée).', 400, 'bad_request');
+    }
+    await disablePlatformUser(operatorId, userId, motif);
+    return { user: { id: userId, status: 'desactive' } };
   }
 }

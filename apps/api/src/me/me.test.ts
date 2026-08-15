@@ -4,8 +4,8 @@
 //   - app_me_get (SECURITY DEFINER) doit renvoyer son profil malgré la RLS —
 //     c'est la brique qui permet à l'app web d'aiguiller le super admin vers
 //     la console /pf.
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Client, Pool } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const ADMIN_URL = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/asuka';
 const APP_URL =
@@ -49,7 +49,13 @@ describe('me — super admin plateforme (0018)', () => {
   });
 
   it('app_me_get (SECURITY DEFINER) renvoie le profil malgré la RLS', async () => {
-    const res = await appPool.query(
+    const res = await appPool.query<{
+      id: string;
+      level: string;
+      status: string;
+      tenant_id: string | null;
+      structure_id: string | null;
+    }>(
       `SELECT id, level, status, tenant_id, structure_id FROM app_me_get($1::uuid)`,
       [platformUserId]
     );

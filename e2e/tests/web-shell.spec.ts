@@ -149,6 +149,20 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(dialog).toHaveCount(0);
     });
 
+    test('paramétrage : produits chargés depuis l’API + création réelle (Phase E)', async ({ page }) => {
+      await page.goto('/bo/parametrage');
+      await expect(page.getByRole('heading', { name: 'Paramètres' })).toBeVisible();
+      // Produit du tenant E2E (support.ts) listé depuis /api/v1/products.
+      await expect(page.getByText('E2E-CREDIT')).toBeVisible({ timeout: 10_000 });
+      // Création via l'API (POST /api/v1/products).
+      await page.getByRole('button', { name: 'Nouveau produit' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel('Code').fill('E2E-NEW');
+      await dialog.getByLabel('Nom du produit').fill('Crédit test E2E');
+      await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+      await expect(page.getByText('E2E-NEW')).toBeVisible({ timeout: 10_000 });
+    });
+
     test('crédits : contrats actifs et encours (US-C-23 → 28)', async ({ page }) => {
       await page.goto('/bo/credits');
       await expect(page.getByRole('heading', { name: 'Crédits', exact: true })).toBeVisible();
