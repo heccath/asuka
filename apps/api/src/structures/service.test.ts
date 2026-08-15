@@ -178,6 +178,20 @@ describe('structures & agences (S1/S2)', () => {
     ).rejects.toThrow(/hors de votre périmètre/);
   });
 
+  it.skipIf(!reachable)('un chef d’agence ne voit que son agence (S5.3)', async () => {
+    const chef = await admin.query<{ id: string }>(
+      `INSERT INTO users (tenant_id, structure_id, level, email, password_hash, status)
+       VALUES ($1, $2, 'operateur', 'chef-st@test.test', $3, 'actif') RETURNING id`,
+      [tenantId, agenceId, await hashPassword('Asuka2026!StChef')]
+    );
+    let rows!: Awaited<ReturnType<typeof listStructures>>;
+    await asRequest({ tenantId: tenantId!, structureId: agenceId, userId: chef.rows[0].id }, async () => {
+      rows = await listStructures();
+    });
+    // Le sous-arbre de l'agence — le siège (parent) reste invisible.
+    expect(rows.map(r => r.id)).toEqual([agenceId]);
+  });
+
   it.skipIf(!reachable)('modifie une agence', async () => {
     let updated!: Awaited<ReturnType<typeof updateStructure>>;
     await asRequest({ tenantId: tenantId!, structureId: siegeId, userId: dgId }, async () => {

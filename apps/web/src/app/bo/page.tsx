@@ -1,10 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { BarChart, DonutChart } from '../../components/dashboard/Charts';
 import { Avatar, Button, Card, Input, Modal, Select, StatCard } from '../../components/ui';
+import { useSession } from '../../components/auth/AuthGate';
+import { DEMO_STRUCTURES, getScopeStructure } from '../../components/layout/ScopeSelector';
+import { fetchStructures } from '../../lib/structures';
 
 const fmt = (n: number): string =>
   new Intl.NumberFormat('fr-FR', {
@@ -99,12 +102,39 @@ function ToneBadge({ tone, children }: { tone: string; children: ReactNode }) {
   );
 }
 
+// KPIs par agence (S4.2 — plan-structures-agences.md) : en mode démo, le
+// tableau de bord suit le sélecteur de périmètre du header.
+const SCOPE_KPIS: Record<string, { portefeuille: number; epargne: number; impayes: number; taux: string }> = {
+  'demo-siege': { portefeuille: 3_650_000, epargne: 2_180_000, impayes: 450_000, taux: '96,4 %' },
+  'demo-dakar': { portefeuille: 1_520_000, epargne: 980_000, impayes: 210_000, taux: '95,1 %' },
+  'demo-pikine': { portefeuille: 1_180_000, epargne: 640_000, impayes: 130_000, taux: '97,2 %' },
+  'demo-thies': { portefeuille: 950_000, epargne: 560_000, impayes: 110_000, taux: '96,8 %' },
+};
+
 export default function DashboardPage() {
+  const { isDemo } = useSession();
   const [creditOpen, setCreditOpen] = useState(false);
   const [creditMontant, setCreditMontant] = useState('');
   const [creditSent, setCreditSent] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportSent, setExportSent] = useState(false);
+
+  // Périmètre courant (S4.2) : le sélecteur du header porte l'agence choisie ;
+  // les KPIs et le bandeau de titre suivent.
+  const [scopeId] = useState<string>(() => getScopeStructure() ?? 'all');
+  const [scopeName, setScopeName] = useState<string | null>(() => {
+    const demo = DEMO_STRUCTURES.find(s => s.id === getScopeStructure());
+    return demo?.name ?? null;
+  });
+
+  useEffect(() => {
+    if (scopeId === 'all' || isDemo) return;
+    fetchStructures()
+      .then(list => setScopeName(list.find(s => s.id === scopeId)?.name ?? null))
+      .catch(() => setScopeName(null));
+  }, [isDemo, scopeId]);
+
+  const kpis = SCOPE_KPIS[scopeId] ?? SCOPE_KPIS['demo-siege'];
 
   return (
     <div className="space-y-8">
@@ -118,7 +148,7 @@ export default function DashboardPage() {
             Tableau de bord
           </h1>
           <p className="mt-1.5 text-sm text-slate-500">
-            Vue consolidée du portefeuille — données de démonstration.
+            Vue : {scopeName ?? 'Toutes les agences'} — données de démonstration.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -138,7 +168,7 @@ export default function DashboardPage() {
       >
         <StatCard
           label="Portefeuille en cours"
-          value={fmt(3_650_000)}
+          value={fmt(kpis.portefeuille)}
           delta={{ value: '4,2 %', direction: 'up', positive: true }}
           hint="vs mois dernier"
           tone="brand"
@@ -146,7 +176,7 @@ export default function DashboardPage() {
         />
         <StatCard
           label="Épargne collectée"
-          value={fmt(2_180_000)}
+          value={fmt(kpis.epargne)}
           delta={{ value: '1,8 %', direction: 'up', positive: true }}
           hint="ce mois"
           tone="success"
@@ -154,7 +184,7 @@ export default function DashboardPage() {
         />
         <StatCard
           label="Impayés > 30 j"
-          value={fmt(450_000)}
+          value={fmt(kpis.impayes)}
           delta={{ value: '2 dossiers', direction: 'up', positive: false }}
           hint="à relancer"
           tone="danger"
@@ -162,7 +192,7 @@ export default function DashboardPage() {
         />
         <StatCard
           label="Taux de remboursement"
-          value="96,4 %"
+          value={kpis.taux}
           delta={{ value: '0,6 pt', direction: 'up', positive: true }}
           hint="objectif 95 %"
           tone="neutral"

@@ -29,13 +29,18 @@ function rowToView(row: typeof structures.$inferSelect): StructureView {
   };
 }
 
-/** Structures visibles par l'utilisateur (RLS tenant) — triées type puis nom. */
+/** Structures visibles par l'utilisateur (RLS tenant + sous-arbre structure).
+ *  Un chef d'agence ne voit que sa propre agence (et ses éventuels points de
+ *  service) — S5.3 ; le DG au siège voit tout le réseau. */
 export async function listStructures(): Promise<StructureView[]> {
   const db = getDb();
   const rows = await db
     .select()
     .from(structures)
-    .where(sql`${structures.deletedAt} IS NULL`)
+    .where(sql`${structures.deletedAt} IS NULL AND (
+      app_current_structure() IS NULL
+      OR ${structures.id} = ANY(app_visible_structures())
+    )`)
     .orderBy(structures.type, structures.name);
   return rows.map(rowToView);
 }

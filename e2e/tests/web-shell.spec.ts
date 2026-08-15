@@ -6,8 +6,9 @@
 // Actif uniquement avec E2E_WEB=1 (le serveur web 3004 démarre alors via
 // webServer dans playwright.config.ts) — prévu pour la CI nightly.
 import { expect, test } from '@playwright/test';
+import bcrypt from 'bcryptjs';
 
-import { cleanupTenant, loginHttp, setupTenant, type TenantFixture } from './support';
+import { cleanupTenant, E2E_PASSWORD, loginHttp, setupTenant, type TenantFixture } from './support';
 
 const RUN_WEB = process.env.E2E_WEB === '1';
 const API_URL = process.env.API_URL ?? 'http://localhost:4004';
@@ -309,6 +310,63 @@ test.describe('Refonte web — connexion + back-office', () => {
       await dialog.getByText('Fermer', { exact: true }).click();
       // Fermeture = soft delete : l'agence disparaît de la liste (RG-S4).
       await expect(page.getByRole('row', { name: /Agence E2E Nord/ })).toHaveCount(0);
+    });
+
+    test('chef d’agence : périmètre limité à son agence (S5.3)', async ({ page, request }) => {
+      // Agence dédiée + utilisateur chef_agence rattaché (SQL direct).
+      const created = await request.post(`${API_URL}/api/v1/structures`, {
+        headers: { Authorization: `Bearer ${token}` },
+        data: { name: 'Agence E2E Chef', type: 'agence', zone: 'Rufisque' },
+      });
+      expect(created.status()).toBe(201);
+      const { structure } = (await created.json()) as { structure: { id: string } };
+      const chefRes = await fixture.admin.query<{ id: string }>(
+        `INSERT INTO users (tenant_id, structure_id, level, email, password_hash, status)
+         VALUES ($1, $2, 'operateur', 'chef@e2e.test', $3, 'actif') RETURNING id`,
+        [fixture.tenantId, structure.id, await bcrypt.hash(E2E_PASSWORD, 10)]
+      );
+      await fixture.admin.query(
+        `INSERT INTO user_roles (user_id, role_id)
+         SELECT $1::uuid, r.id FROM roles r WHERE r.tenant_id = $2::uuid AND r.code = 'chef_agence'`,
+        [chefRes.rows[0].id, fixture.tenantId]
+      );
+
+      // Le chef ne voit QUE son agence (app_visible_structures).
+      const chefToken = await loginHttp(API_URL, 'chef@e2e.test');
+      const structuresRes = await request.get(`${API_URL}/api/v1/structures`, {
+        headers: { Authorization: `Bearer ${chefToken}` },
+      });
+      expect(structuresRes.status()).toBe(200);
+      const { structures } = (await structuresRes.json()) as { structures: Array<{ id: string }> };
+      expect(structures.map(s => s.id)).toEqual([structure.id]);
+
+      // Consulter le siège (X-Structure hors périmètre) → 403.
+      const forbidden = await request.get(`${API_URL}/api/v1/structures`, {
+        headers: { Authorization: `Bearer ${chefToken}`, 'X-Structure': fixture.structureId },
+      });
+      expect(forbidden.status()).toBe(403);
+
+      // Web : le sélecteur multi-agences n'apparaît pas pour le chef.
+      await page.addInitScript(t => window.localStorage.setItem('asuka.auth.token', t), chefToken);
+      await page.goto('/bo');
+      await expect(page.getByRole('heading', { name: 'Tableau de bord' })).toBeVisible();
+      await expect(page.getByLabel('Périmètre de consultation')).toHaveCount(0);
+    });
+
+    test('tableau de bord par agence : les KPIs suivent le sélecteur (S4.2, démo)', async ({ page }) => {
+      // Attention : addInitScript s'exécute à CHAQUE navigation — ne pas
+      // effacer localStorage (le périmètre choisi doit survivre au reload).
+      await page.addInitScript(() => {
+        window.localStorage.removeItem('asuka.auth.token');
+        window.localStorage.setItem('asuka.auth.demo', '1');
+      });
+      await page.goto('/bo');
+      await expect(page.getByText(/Vue : Toutes les agences/)).toBeVisible();
+      const before = await page.getByLabel('Indicateurs clés').innerText();
+      await page.getByLabel('Périmètre de consultation').selectOption('demo-pikine');
+      await expect(page.getByText(/Vue : Agence Pikine/)).toBeVisible();
+      const after = await page.getByLabel('Indicateurs clés').innerText();
+      expect(after).not.toBe(before);
     });
   });
 

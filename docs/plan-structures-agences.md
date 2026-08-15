@@ -70,7 +70,7 @@ le siège voit tout, une agence se voit elle-même + ses points de service), mai
 | # | Tâche | DoD | État |
 | --- | --- | --- | --- |
 | S4.1 | Filtre structure sur les listes : clients, prospects, demandes, crédits, caisse, remboursements, recouvrement, reporting | chaque liste filtre par le périmètre courant | 🔶 partiel — l'en-tête `X-Structure` est validé serveur (S3) ; les listes du back-office restent démo |
-| S4.2 | **Tableau de bord par agence** : KPIs (portefeuille, épargne, impayés, taux de remboursement) recalculés selon le périmètre | le dashboard suit le sélecteur | ⬜ restant |
+| S4.2 | **Tableau de bord par agence** : KPIs (portefeuille, épargne, impayés, taux de remboursement) recalculés selon le périmètre | le dashboard suit le sélecteur | ✅ (bandeau « Vue : … » + KPIs par agence, démo) |
 | S4.3 | Page « Agences » (back-office) : vue consolidée par agence (portefeuille, encaissements, équipe) — accès DG | page dédiée avec cartes par agence | ✅ (page `/bo/agences` : création, rattachement, fermeture) |
 
 ### Phase S5 — Gestion d'agence (RG-S5) · 🔶 PARTIEL (14/08/2026)
@@ -79,7 +79,7 @@ le siège voit tout, une agence se voit elle-même + ses points de service), mai
 | --- | --- | --- | --- |
 | S5.1 | API : `PATCH /api/v1/users/:id/structure` (transfert de membre, gate super admin ou DG) + affectation du **responsable** (rôle `chef_agence` s'il n'existe pas : ajout seed 0003) | transfert tracé (audit) | ✅ (via `POST /api/v1/structures/:id/members`) |
 | S5.2 | Web : page Agences → actions « Affecter un responsable », « Transférer un membre », « Fermer l'agence » (motif obligatoire) | flux complets en modale | ✅ (page `/bo/agences` + E2E transfert/fermeture) |
-| S5.3 | Le périmètre d'un **chef d'agence** se limite à son agence (RLS existante) — vérifié E2E | un chef d'agence ne voit ni le sélecteur multi-agences ni les autres agences | ⬜ restant |
+| S5.3 | Le périmètre d'un **chef d'agence** se limite à son agence (RLS existante) — vérifié E2E | un chef d'agence ne voit ni le sélecteur multi-agences ni les autres agences | ✅ (rôle `chef_agence` seed + migration 0024, `listStructures` scopé au sous-arbre, E2E dédié) |
 
 ### Phase S6 — Tests & documentation · ✅ FAIT (14/08/2026)
 

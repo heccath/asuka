@@ -13,6 +13,7 @@ CROSS JOIN (VALUES
   ('caissier',    'Caissier'),
   ('comite',      'Comité de crédit'),
   ('agent',       'Agent de terrain'),
+  ('chef_agence', 'Chef d’agence'),
   ('recouvrement','Agent de recouvrement'),
   ('super_admin', 'Administrateur plateforme')
 ) AS r(code, name)

@@ -162,3 +162,28 @@ CROSS JOIN (VALUES
 ) AS p(module, action)
 WHERE t.code = 'DEMO' AND r.code = 'recouvrement'
 ON CONFLICT (role_id, module, action) DO NOTHING;
+
+-- 9. chef_agence — pilotage d'une agence (S5.3 — plan-structures-agences.md).
+-- Le périmètre est limité à son agence par la RLS (migration 0005) ; pas de
+-- parametrage.configurer (création/fermeture d'agence = DG).
+INSERT INTO role_permissions (role_id, module, action)
+SELECT r.id, p.module, p.action
+FROM roles r
+JOIN tenants t ON t.id = r.tenant_id
+CROSS JOIN (VALUES
+  ('tableau_de_bord','lire'),
+  ('prospects','lire'), ('prospects','creer'), ('prospects','modifier'),
+  ('clients','lire'), ('clients','creer'), ('clients','modifier'),
+  ('demandes','lire'), ('demandes','creer'),
+  ('credits','lire'), ('credits','creer'), ('credits','evaluer'), ('credits','decider'),
+  ('groupes','lire'), ('groupes','creer'), ('groupes','modifier'),
+  ('tontines','lire'), ('tontines','creer'), ('tontines','executer'),
+  ('epargne','lire'), ('epargne','creer'), ('epargne','executer'),
+  ('caisse','lire'), ('caisse','creer'), ('caisse','executer'),
+  ('recouvrement','lire'), ('recouvrement','executer'),
+  ('parametrage','lire'),
+  ('utilisateurs','lire'),
+  ('notifications','lire'), ('notifications','envoyer')
+) AS p(module, action)
+WHERE t.code = 'DEMO' AND r.code = 'chef_agence'
+ON CONFLICT (role_id, module, action) DO NOTHING;

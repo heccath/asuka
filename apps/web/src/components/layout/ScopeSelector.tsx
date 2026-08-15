@@ -28,6 +28,8 @@ const DEMO_STRUCTURES: ApiStructure[] = [
   { id: 'demo-thies', parentId: 'demo-siege', type: 'agence', name: 'Agence Thiès', zone: 'Thiès', active: true },
 ];
 
+export { DEMO_STRUCTURES };
+
 export function ScopeSelector() {
   const { isDemo } = useSession();
   const [structures, setStructures] = useState<ApiStructure[]>(isDemo ? DEMO_STRUCTURES : []);

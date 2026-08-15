@@ -129,6 +129,7 @@ export async function setupTenant(): Promise<TenantFixture> {
      FROM (VALUES
        ('agent', 'Agent de terrain'),
        ('caissier', 'Caissier'),
+       ('chef_agence', 'Chef d’agence'),
        ('dg', 'Directeur général')
      ) AS r(code, name)
      ON CONFLICT (tenant_id, code) DO NOTHING`,
