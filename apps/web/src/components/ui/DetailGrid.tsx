@@ -38,3 +38,26 @@ export function ViewAction({ label, onClick }: { label: string; onClick: () => v
     </button>
   );
 }
+
+/** Bouton d'action de ligne (icône générique : crayon, version, etc.). */
+export function IconAction({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="text-slate-400 grid size-8 place-items-center rounded-xl transition-colors hover:bg-primary-50 hover:text-primary-600"
+    >
+      {children}
+    </button>
+  );
+}

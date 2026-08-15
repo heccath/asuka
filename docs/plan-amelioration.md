@@ -152,16 +152,16 @@
 | B4 | Header console identique au back-office (breadcrumb, état API, profil) | cohérence visuelle /bo ↔ /pf | ✅ |
 | B5 | E2E : navigation console + anti-404 sur le menu console | suite verte | ✅ |
 
-### Phase C — Module Configuration (interactif) · ~3-4 j
+### Phase C — Module Configuration (interactif) · ✅ FAIT (14/08/2026)
 
-| # | Tâche | DoD |
-| --- | --- | --- |
-| C1 | `parametrage` : « Nouveau produit » + **Modifier** en modale (code, nom, type, taux, durée, frais) | CRUD démo complet avec confirmations |
-| C2 | Actions produits : **Suspendre / Réactiver / Versionner** (modale de version : note de version, plage de validité) | états visibles (badges) et tracés |
-| C3 | **Paramètres financiers** éditables (plafond caisse, seuil double validation, taux retard, escalade, objectif) | formulaires + succès inline |
-| C4 | **Structures** : ajouter / modifier une agence (nom, type, zone) | liste + modale, cohérente avec `/bo/utilisateurs` |
-| C5 | **Règles métier** éditables (relances, gel AML, pièces obligatoires) | formulaires + succès inline |
-| C6 | Visibilité par rôle : DG voit/édite la configuration de SON tenant ; les autres rôles ne voient pas la section (menu serveur existant — vérifier seeds `0003`) | test de menu par rôle |
+| # | Tâche | DoD | État |
+| --- | --- | --- | --- |
+| C1 | `parametrage` : « Nouveau produit » + **Modifier** en modale (code, nom, type, taux, durée, frais) | CRUD démo complet avec confirmations | ✅ |
+| C2 | Actions produits : **Suspendre / Réactiver / Versionner** (modale de version : note de version, plage de validité) | états visibles (badges) et tracés | ✅ |
+| C3 | **Paramètres financiers** éditables (plafond caisse, seuil double validation, taux retard, escalade, objectif) | formulaires + succès inline | ✅ |
+| C4 | **Structures** : ajouter / modifier une agence (nom, type, zone) | liste + modale, cohérente avec `/bo/utilisateurs` | ✅ |
+| C5 | **Règles métier** éditables (relances, gel AML, pièces obligatoires) | formulaires + succès inline | ✅ |
+| C6 | Visibilité par rôle : DG voit/édite la configuration de SON tenant ; les autres rôles ne voient pas la section (menu serveur existant — vérifier seeds `0003`) | test de menu par rôle | ✅ (seed 0003 : retiré `parametrage.configurer` au comptable ; DG conserve `lire + configurer`) |
 
 ### Phase D — Gestion des utilisateurs (super admin) · ~2 j
 

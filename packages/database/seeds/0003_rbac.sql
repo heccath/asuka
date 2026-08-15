@@ -81,7 +81,7 @@ CROSS JOIN (VALUES
   ('comptabilite','lire'), ('comptabilite','creer'), ('comptabilite','modifier'),
   ('comptabilite','exporter'), ('comptabilite','configurer'),
   ('reporting','lire'), ('reporting','exporter'),
-  ('parametrage','lire'), ('parametrage','configurer'),
+  ('parametrage','lire'),
   ('utilisateurs','lire')
 ) AS p(module, action)
 WHERE t.code = 'DEMO' AND r.code = 'comptable'
