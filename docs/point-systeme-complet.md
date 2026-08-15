@@ -132,7 +132,7 @@
 
 | # | Écart majeur | Plan |
 | --- | --- | --- |
-| E1 | Structures & agences (consultation, filtres, gestion) | plan-structures-agences.md (S1-S6) — S1-S3, S5.1, S6 faits ✅ |
+| E1 | Structures & agences (consultation, filtres, gestion) | plan-structures-agences.md — S1-S3, S4.2, S4.3, S5.1-S5.3, S6 faits ✅ ; S4.1 partiel (périmètre serveur validé, listes démo non filtrées) |
 | E2 | Groupes solidaires + tontines (API complète) | ✅ fait (P2 tontines + groupes solidaires) |
 | E3 | Épargne complète (retrait, comptes, journaux) | ✅ fait (P3) |
 | E4 | Éditeur de rôles & permissions | ✅ fait (P4) |
