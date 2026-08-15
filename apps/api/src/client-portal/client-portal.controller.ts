@@ -7,10 +7,10 @@
 // exclusivement via les fonctions SECURITY DEFINER de la migration 0023.
 import { Body, Controller, Get, Headers, Post } from '@nestjs/common';
 
-import { pool } from '../db/client.js';
-
 import { AuthError } from '../auth/errors.js';
 import { hashOtpCode } from '../auth/otp.js';
+import { pool } from '../db/client.js';
+
 import { verifyClientToken } from './client-tokens.js';
 
 export class ClientPortalService {

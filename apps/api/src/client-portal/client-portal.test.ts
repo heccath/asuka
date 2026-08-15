@@ -6,8 +6,9 @@ import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { hashOtpCode } from '../auth/otp.js';
-import { verifyClientToken } from './client-tokens.js';
+
 import { ClientPortalService } from './client-portal.controller.js';
+import { verifyClientToken } from './client-tokens.js';
 
 const ADMIN_URL = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/asuka';
 
