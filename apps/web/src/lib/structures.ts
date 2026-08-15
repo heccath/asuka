@@ -59,3 +59,18 @@ export async function attachMemberApi(structureId: string, userId: string): Prom
     body: JSON.stringify({ userId }),
   });
 }
+
+/** Utilisateurs du tenant (gate utilisateurs.lire) — pour le transfert S5.2. */
+export interface ApiTenantUser {
+  id: string;
+  email: string | null;
+  phone: string | null;
+  structure: string | null;
+  roles: string[];
+  status: string;
+}
+
+export async function fetchTenantUsers(): Promise<ApiTenantUser[]> {
+  const res = await apiFetch<{ users: ApiTenantUser[] }>('/api/v1/portal/users');
+  return res.users;
+}

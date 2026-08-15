@@ -60,6 +60,7 @@ const MENU_DEFINITION: MenuEntry[] = [
     group: 'Administration',
   },
   { module: 'roles', label: 'Rôles & permissions', route: '/bo/roles', group: 'Administration' },
+  { module: 'parametrage', label: 'Agences', route: '/bo/agences', group: 'Administration' },
   { module: 'parametrage', label: 'Paramètres', route: '/bo/parametrage', group: 'Administration' },
 ];
 

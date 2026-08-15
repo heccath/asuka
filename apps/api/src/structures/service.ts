@@ -71,11 +71,20 @@ export async function createStructure(input: StructureInput): Promise<StructureV
   ).rows[0]?.id;
   if (!tenantId) throw new HttpError('Tenant non résolu (requête hors contexte tenant).', 400, 'bad_request');
 
+  // Sans parent explicite, l'agence se rattache à la structure courante de
+  // l'utilisateur (le siège pour un DG) — sinon elle serait hors de l'arbre
+  // visible et inutilisable (RLS 0005).
+  const parentId =
+    input.parentId ??
+    (await db.execute<{ id: string | null }>(sql`SELECT app_current_structure()::text AS id`)).rows[0]
+      ?.id ??
+    null;
+
   const inserted = await db
     .insert(structures)
     .values({
       tenantId,
-      parentId: input.parentId ?? null,
+      parentId,
       type: input.type as typeof structures.$inferSelect.type,
       name: input.name.trim(),
       zone: input.zone?.trim() || null,
@@ -167,6 +176,11 @@ export async function attachMember(
     .where(eq(structures.id, structureId))
     .limit(1);
   if (!structure) throw new HttpError('Structure introuvable.', 404, 'not_found');
+  // Garde explicite : sans elle, l'update des users échouerait sur le
+  // WITH CHECK RLS (structure hors de l'arbre visible) → 500 brut.
+  if (!(await structureInScope(structureId))) {
+    throw new HttpError('Structure hors de votre périmètre de consultation.', 400, 'bad_request');
+  }
 
   const updated = await db
     .update(users)

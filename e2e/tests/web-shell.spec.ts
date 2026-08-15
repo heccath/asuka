@@ -265,6 +265,51 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(dialog.getByText('3 membre(s) · caution solidaire')).toBeVisible();
       await expect(dialog.getByText(/Groupe E2E 1/).first()).toBeVisible();
     });
+
+    test('agences : création via API + transfert de membre + fermeture avec motif (S5.2)', async ({ page, request }) => {
+      const created = await request.post(`${API_URL}/api/v1/structures`, {
+        headers: { Authorization: `Bearer ${token}` },
+        data: { name: 'Agence E2E Nord', type: 'agence', zone: 'Dakar Nord' },
+      });
+      expect(created.status()).toBe(201);
+
+      // Identifiant de l'agent (à transférer) — gate utilisateurs.lire (DG).
+      const usersRes = await request.get(`${API_URL}/api/v1/portal/users`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      expect(usersRes.status()).toBe(200);
+      const { users } = (await usersRes.json()) as {
+        users: Array<{ id: string; email: string | null }>;
+      };
+      const agent = users.find(u => u.email === fixture.emails.agent);
+      expect(agent).toBeTruthy();
+
+      await page.goto('/bo/agences');
+      await expect(page.getByRole('heading', { name: 'Agences', exact: true })).toBeVisible();
+      await expect(page.getByText('Agence E2E Nord', { exact: true })).toBeVisible({ timeout: 10_000 });
+
+      // Transfert d'un membre depuis la modale.
+      await page.getByRole('row', { name: /Agence E2E Nord/ }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('button', { name: 'Transférer un membre' }).click();
+      const select = dialog.getByLabel('Utilisateur à rattacher');
+      const option = select.locator('option', { hasText: fixture.emails.agent });
+      await select.selectOption((await option.getAttribute('value')) ?? '');
+      await dialog.getByRole('button', { name: 'Rattacher le membre' }).click();
+      await expect(dialog.getByText(/Membre rattaché à Agence E2E Nord/)).toBeVisible();
+
+      // Fermeture avec motif obligatoire.
+      await dialog.getByRole('button', { name: 'Fermer l’agence' }).click();
+      await dialog.getByRole('button', { name: 'Confirmer la fermeture' }).click();
+      await expect(dialog.getByText('Le motif de fermeture est obligatoire.')).toBeVisible();
+      await dialog.getByLabel('Motif de fermeture (obligatoire)').fill('Fusion avec le siège');
+      await dialog.getByRole('button', { name: 'Confirmer la fermeture' }).click();
+      await expect(dialog.getByText(/Agence E2E Nord fermée/)).toBeVisible();
+      await dialog.getByText('Fermer', { exact: true }).click();
+      // Fermeture = soft delete : l'agence disparaît de la liste (RG-S4).
+      await expect(page.getByRole('row', { name: /Agence E2E Nord/ })).toHaveCount(0);
+    });
   });
 
   test.describe('Espace client (E6)', () => {

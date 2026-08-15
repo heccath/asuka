@@ -153,6 +153,31 @@ describe('structures & agences (S1/S2)', () => {
     expect(created.active).toBe(true);
   });
 
+  it.skipIf(!reachable)('rattache une agence sans parent explicite à la structure courante', async () => {
+    let created!: Awaited<ReturnType<typeof createStructure>>;
+    await asRequest({ tenantId: tenantId!, structureId: siegeId, userId: dgId }, async () => {
+      created = await createStructure({ name: 'Agence auto TESTST', type: 'agence', zone: 'Rufisque' });
+    });
+    expect(created.parentId).toBe(siegeId);
+  });
+
+  it.skipIf(!reachable)('refuse le transfert vers une structure hors périmètre', async () => {
+    // Agence orpheline (parent null) : hors de l'arbre visible du siège.
+    await admin.query(
+      `INSERT INTO structures (tenant_id, type, name, parent_id) VALUES ($1, 'agence', 'Agence hors arbre', NULL)`,
+      [tenantId]
+    );
+    const orphan = await admin.query<{ id: string }>(
+      `SELECT id FROM structures WHERE tenant_id = $1 AND name = 'Agence hors arbre'`,
+      [tenantId]
+    );
+    await expect(
+      asRequest({ tenantId: tenantId!, structureId: siegeId, userId: dgId }, async () => {
+        await attachMember(orphan.rows[0].id, agentId);
+      })
+    ).rejects.toThrow(/hors de votre périmètre/);
+  });
+
   it.skipIf(!reachable)('modifie une agence', async () => {
     let updated!: Awaited<ReturnType<typeof updateStructure>>;
     await asRequest({ tenantId: tenantId!, structureId: siegeId, userId: dgId }, async () => {

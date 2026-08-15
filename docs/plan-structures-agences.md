@@ -65,20 +65,20 @@ le siège voit tout, une agence se voit elle-même + ses points de service), mai
 | S3.2 | Le périmètre courant est stocké en `localStorage` et envoyé en en-tête `X-Structure` par `apiFetch` | toutes les requêtes portent le périmètre | ✅ |
 | S3.3 | Badge du périmètre courant dans les pages (eyebrow : « IMF Dakar · Agence Thiès ») | contexte toujours lisible | ✅ (le sélecteur affiche en permanence le périmètre actif) |
 
-### Phase S4 — Web : filtres + vues par agence · ~2 j
+### Phase S4 — Web : filtres + vues par agence · 🔶 PARTIEL (15/08/2026)
 
-| # | Tâche | DoD |
-| --- | --- | --- |
-| S4.1 | Filtre structure sur les listes : clients, prospects, demandes, crédits, caisse, remboursements, recouvrement, reporting | chaque liste filtre par le périmètre courant |
-| S4.2 | **Tableau de bord par agence** : KPIs (portefeuille, épargne, impayés, taux de remboursement) recalculés selon le périmètre | le dashboard suit le sélecteur |
-| S4.3 | Page « Agences » (back-office) : vue consolidée par agence (portefeuille, encaissements, équipe) — accès DG | page dédiée avec cartes par agence |
+| # | Tâche | DoD | État |
+| --- | --- | --- | --- |
+| S4.1 | Filtre structure sur les listes : clients, prospects, demandes, crédits, caisse, remboursements, recouvrement, reporting | chaque liste filtre par le périmètre courant | 🔶 partiel — l'en-tête `X-Structure` est validé serveur (S3) ; les listes du back-office restent démo |
+| S4.2 | **Tableau de bord par agence** : KPIs (portefeuille, épargne, impayés, taux de remboursement) recalculés selon le périmètre | le dashboard suit le sélecteur | ⬜ restant |
+| S4.3 | Page « Agences » (back-office) : vue consolidée par agence (portefeuille, encaissements, équipe) — accès DG | page dédiée avec cartes par agence | ✅ (page `/bo/agences` : création, rattachement, fermeture) |
 
 ### Phase S5 — Gestion d'agence (RG-S5) · 🔶 PARTIEL (14/08/2026)
 
 | # | Tâche | DoD | État |
 | --- | --- | --- | --- |
 | S5.1 | API : `PATCH /api/v1/users/:id/structure` (transfert de membre, gate super admin ou DG) + affectation du **responsable** (rôle `chef_agence` s'il n'existe pas : ajout seed 0003) | transfert tracé (audit) | ✅ (via `POST /api/v1/structures/:id/members`) |
-| S5.2 | Web : page Agences → actions « Affecter un responsable », « Transférer un membre », « Fermer l'agence » (motif obligatoire) | flux complets en modale | ⬜ restant |
+| S5.2 | Web : page Agences → actions « Affecter un responsable », « Transférer un membre », « Fermer l'agence » (motif obligatoire) | flux complets en modale | ✅ (page `/bo/agences` + E2E transfert/fermeture) |
 | S5.3 | Le périmètre d'un **chef d'agence** se limite à son agence (RLS existante) — vérifié E2E | un chef d'agence ne voit ni le sélecteur multi-agences ni les autres agences | ⬜ restant |
 
 ### Phase S6 — Tests & documentation · ✅ FAIT (14/08/2026)
