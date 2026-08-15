@@ -177,10 +177,10 @@
 | # | Tâche | DoD | État |
 | --- | --- | --- | --- |
 | E1 | Produits : brancher sur `/api/v1/products/*` (DTOs `ProductDto`, `ProductVersionDto` existants) — CRUD + versions | E2E produit réel | ✅ (liste/création/modification/statut/versionnage via l'API, E2E « création réelle ») |
-| E2 | Paramètres financiers : brancher sur le service `products`/`platform` (paramètres par tenant) | tests Vitest + E2E | ⬜ restant |
+| E2 | Paramètres financiers : brancher sur le service `products`/`platform` (paramètres par tenant) | tests Vitest + E2E | ✅ (endpoint `/api/v1/tenant/settings` GET/PATCH sur `tenants.config`, page paramétrage synchronisée — E2E « préférences enregistrées ») |
 | E3 | Utilisateurs plateforme : endpoints super admin (création/désactivation — migration **0019** : `app_platform_list_users`, `app_platform_create_user`, `app_platform_disable_user`) | tests Vitest (RLS : seul le super admin peut désactiver un DG) | ✅ (routes `/api/v1/platform/users`, 6 tests Vitest, page `/pf/utilisateurs` branchée) |
-| E4 | Supervision/facturation : brancher `/api/v1/platform/*` et `/api/v1/billing/*` sur les pages `/pf/*` | pages alimentées par l'API | ⬜ restant |
-| E5 | Mettre à jour `docs/` (actors.md, architecture.md) + seeds `0003` si la matrice change | docs synchronisées | 🔶 partiel (seeds 0003 mis à jour, docs à compléter avec E2/E4) |
+| E4 | Supervision/facturation : brancher `/api/v1/platform/*` et `/api/v1/billing/*` sur les pages `/pf/*` | pages alimentées par l'API | ✅ supervision (liste + sessions support via l'API) ; ⬜ facturation console (l'API billing est scopée par tenant — vue plateforme à créer en v2) |
+| E5 | Mettre à jour `docs/` (actors.md, architecture.md) + seeds `0003` si la matrice change | docs synchronisées | 🔶 seeds 0003 à jour ; docs actors/architecture à compléter en Phase F |
 
 ### Phase F — Finitions & qualité · ~1 j
 

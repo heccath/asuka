@@ -222,10 +222,20 @@ describe('portail self-service (SP18)', () => {
   });
 
   it.skipIf(!reachable)('désactive un utilisateur mais refuse l’auto-désactivation (US-P-12)', async () => {
-    const db = await admin.query<{ id: string }>(
-      `SELECT id FROM users WHERE email = 'caisse2@test.test'`
-    );
-    const targetId = db.rows[0].id;
+    // Auto-suffisant : crée sa propre cible (la suite tourne en parallèle,
+    // dépendre de l'utilisateur du test précédent rendait ce test flaky).
+    let targetId!: string;
+    await asRequest({ tenantId, structureId, userId }, async () => {
+      targetId = (
+        await createUser(userId, {
+          email: 'caisse3@test.test',
+          phone: '+221770000113',
+          password: 'MotDePasse123!',
+          structureId,
+          roleCodes: ['caissier'],
+        })
+      ).id;
+    });
 
     let status!: string;
     await asRequest({ tenantId, structureId, userId }, async () => {

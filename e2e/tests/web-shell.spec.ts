@@ -161,6 +161,13 @@ test.describe('Refonte web — connexion + back-office', () => {
       await dialog.getByLabel('Nom du produit').fill('Crédit test E2E');
       await dialog.getByRole('button', { name: 'Enregistrer' }).click();
       await expect(page.getByText('E2E-NEW')).toBeVisible({ timeout: 10_000 });
+      // Préférences : chargées depuis /api/v1/tenant/settings + mise à jour API.
+      await page.getByRole('button', { name: 'Modifier', exact: true }).first().click();
+      const prefDialog = page.getByRole('dialog');
+      await prefDialog.getByLabel('Seuil de double validation').fill('300 000');
+      await prefDialog.getByRole('button', { name: 'Enregistrer' }).click();
+      await expect(page.getByText('Préférences enregistrées')).toBeVisible();
+      await expect(page.getByText('300 000 FCFA')).toBeVisible();
     });
 
     test('crédits : contrats actifs et encours (US-C-23 → 28)', async ({ page }) => {

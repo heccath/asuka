@@ -19,6 +19,7 @@ import {
   updateProductApi,
   type ApiProduct,
 } from '../../../lib/products';
+import { fetchTenantSettings, updateTenantSettings } from '../../../lib/tenant-settings';
 
 interface ProduitRow {
   id: string;
@@ -124,6 +125,12 @@ export default function ParametragePage() {
 
   const [produits, setProduits] = useState<ProduitRow[]>(PRODUITS_DEMO);
   const [structures, setStructures] = useState<StructureRow[]>(STRUCTURES_INITIALES);
+  const [preferences, setPreferences] = useState<[string, string][]>(PREFERENCES);
+  const [prefDevise, setPrefDevise] = useState('XOF');
+  const [prefFuseau, setPrefFuseau] = useState('UTC+0');
+  const [prefSeuil, setPrefSeuil] = useState('250 000');
+  const [prefBusy, setPrefBusy] = useState(false);
+  const [prefError, setPrefError] = useState<string | null>(null);
 
   const [productModal, setProductModal] = useState<ProductModal>(null);
   const [productBusy, setProductBusy] = useState(false);
@@ -149,13 +156,31 @@ export default function ParametragePage() {
   const [prefSent, setPrefSent] = useState(false);
   const [regleSent, setRegleSent] = useState(false);
 
-  // Branchement API (Phase E1) — hors mode démo : la liste vient du serveur.
+  // Branchement API (Phase E1/E2) — hors mode démo : produits + paramètres du
+  // tenant viennent du serveur.
   useEffect(() => {
     if (isDemo) return;
     let cancelled = false;
-    fetchProducts()
-      .then(list => {
-        if (!cancelled) setProduits(list.map(fromApi));
+    Promise.all([fetchProducts(), fetchTenantSettings()])
+      .then(([list, settings]) => {
+        if (cancelled) return;
+        setProduits(list.map(fromApi));
+        const devise = typeof settings.devise === 'string' ? settings.devise : 'XOF';
+        const fuseau = typeof settings.fuseau === 'string' ? settings.fuseau : 'UTC+0';
+        const seuil =
+          typeof settings.seuil_double_validation === 'string'
+            ? settings.seuil_double_validation
+            : '250 000';
+        setPrefDevise(devise);
+        setPrefFuseau(fuseau);
+        setPrefSeuil(seuil);
+        setPreferences([
+          ['Devise', devise === 'XOF' ? 'FCFA (XOF)' : devise],
+          ['Pays', 'Sénégal'],
+          ['Fuseau horaire', fuseau],
+          ['Format de date', 'JJ/MM/AAAA'],
+          ['Seuil double validation', `${seuil} FCFA`],
+        ]);
       })
       .catch(() => {
         // API injoignable : on garde les données de démonstration.
@@ -164,6 +189,33 @@ export default function ParametragePage() {
       cancelled = true;
     };
   }, [isDemo]);
+
+  const savePreferences = async () => {
+    setPrefBusy(true);
+    setPrefError(null);
+    try {
+      if (!isDemo) {
+        await updateTenantSettings({
+          devise: prefDevise,
+          fuseau: prefFuseau,
+          seuil_double_validation: prefSeuil,
+        });
+        setPreferences([
+          ['Devise', prefDevise === 'XOF' ? 'FCFA (XOF)' : prefDevise],
+          ['Pays', 'Sénégal'],
+          ['Fuseau horaire', prefFuseau],
+          ['Format de date', 'JJ/MM/AAAA'],
+          ['Seuil double validation', `${prefSeuil} FCFA`],
+        ]);
+      }
+      setPrefSent(true);
+      setTimeout(() => setPrefModal(false), 1400);
+    } catch (err) {
+      setPrefError(err instanceof ApiError ? err.message : 'Enregistrement impossible — réessayez.');
+    } finally {
+      setPrefBusy(false);
+    }
+  };
 
   const openProductModal = (m: ProductModal) => {
     setProductModal(m);
@@ -431,7 +483,7 @@ export default function ParametragePage() {
             </Button>
           }
         >
-          <DetailGrid items={PREFERENCES} />
+          <DetailGrid items={preferences} />
         </Card>
 
         <Card
@@ -605,26 +657,27 @@ export default function ParametragePage() {
             <Button variant="secondary" onClick={() => setPrefModal(false)}>
               Annuler
             </Button>
-            <Button
-              onClick={() => {
-                setPrefSent(true);
-                setTimeout(() => setPrefModal(false), 1200);
-              }}
-            >
+            <Button loading={prefBusy} onClick={() => void savePreferences()}>
               Enregistrer
             </Button>
           </>
         }
       >
         <div className="space-y-4">
+          {prefError ? (
+            <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+              {prefError}
+            </p>
+          ) : null}
           {prefSent ? (
             <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
-              Préférences enregistrées — audit tracé.
+              Préférences enregistrées — {isDemo ? 'audit tracé.' : 'synchronisées avec le serveur.'}
             </p>
           ) : null}
           <Select
             label="Devise"
-            defaultValue="XOF"
+            value={prefDevise}
+            onChange={e => setPrefDevise(e.target.value)}
             options={[
               { value: 'XOF', label: 'XOF — Franc CFA' },
               { value: 'XAF', label: 'XAF — Franc CFA' },
@@ -633,13 +686,19 @@ export default function ParametragePage() {
           />
           <Select
             label="Fuseau horaire"
-            defaultValue="UTC+0"
+            value={prefFuseau}
+            onChange={e => setPrefFuseau(e.target.value)}
             options={[
               { value: 'UTC+0', label: 'UTC+0 (Dakar)' },
               { value: 'UTC+1', label: 'UTC+1' },
             ]}
           />
-          <Input label="Seuil de double validation" prefix="FCFA" defaultValue="250 000" />
+          <Input
+            label="Seuil de double validation"
+            prefix="FCFA"
+            value={prefSeuil}
+            onChange={e => setPrefSeuil(e.target.value)}
+          />
         </div>
       </Modal>
 

@@ -1,41 +1,122 @@
-// Supervision plateforme (Phase B — super admin) : santé des opérateurs,
-// sessions de support et KPI d'usage. Données de démonstration — branchement
-// sur /api/v1/platform/supervision + tenant-health en Phase E.
+// Supervision plateforme (Phases B + E4 — super admin) : santé des opérateurs
+// et sessions de support. Branché sur l'API réelle /api/v1/platform/supervision
+// + support-sessions (fonctions SECURITY DEFINER, gate jeton plateforme) hors
+// mode démo. Données de démonstration en repli.
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Modal, StatCard, type Column } from '../../../components/ui';
+import { Badge, Button, Card, DataTable, Input, Modal, Select, StatCard, type Column } from '../../../components/ui';
 import { DetailGrid, ViewAction } from '../../../components/ui/DetailGrid';
+import { useSession } from '../../../components/auth/AuthGate';
+import { ApiError } from '../../../lib/api';
+import {
+  fetchSupervision,
+  fetchSupportSessions,
+  openSupportSessionApi,
+  type SupervisionRow,
+  type SupportSessionRow,
+} from '../../../lib/supervision';
 
-interface TenantHealthRow {
+interface HealthRow {
   id: string;
   tenant: string;
   statut: 'ok' | 'alerte' | 'critique';
   usersActifs: number;
-  ca: string;
+  detail: string;
   derniereActivite: string;
 }
 
-const DEMO_HEALTH: TenantHealthRow[] = [
-  { id: 'T-1', tenant: 'PILOT1 · IMF Soleil', statut: 'ok', usersActifs: 42, ca: '4,8 M', derniereActivite: 'il y a 5 min' },
-  { id: 'T-2', tenant: 'DEMO · IMF Dakar', statut: 'ok', usersActifs: 28, ca: '3,1 M', derniereActivite: 'il y a 12 min' },
-  { id: 'T-3', tenant: 'RECIT2 · IMF Nord', statut: 'alerte', usersActifs: 9, ca: '0,9 M', derniereActivite: 'il y a 2 h' },
-  { id: 'T-4', tenant: 'SOLEIL · Microfinance SA', statut: 'critique', usersActifs: 0, ca: '—', derniereActivite: 'il y a 3 j' },
+const DEMO_HEALTH: HealthRow[] = [
+  { id: 'T-1', tenant: 'PILOT1 · IMF Soleil', statut: 'ok', usersActifs: 42, detail: 'CA 4,8 M', derniereActivite: 'il y a 5 min' },
+  { id: 'T-2', tenant: 'DEMO · IMF Dakar', statut: 'ok', usersActifs: 28, detail: 'CA 3,1 M', derniereActivite: 'il y a 12 min' },
+  { id: 'T-3', tenant: 'RECIT2 · IMF Nord', statut: 'alerte', usersActifs: 9, detail: 'CA 0,9 M', derniereActivite: 'il y a 2 h' },
+  { id: 'T-4', tenant: 'SOLEIL · Microfinance SA', statut: 'critique', usersActifs: 0, detail: 'CA —', derniereActivite: 'il y a 3 j' },
 ];
 
-const STATUS_META: Record<TenantHealthRow['statut'], { label: string; tone: 'success' | 'warning' | 'danger' }> = {
+const STATUS_META: Record<HealthRow['statut'], { label: string; tone: 'success' | 'warning' | 'danger' }> = {
   ok: { label: 'Sain', tone: 'success' },
   alerte: { label: 'Alerte', tone: 'warning' },
   critique: { label: 'Critique', tone: 'danger' },
 };
 
-export default function PfSupervisionPage() {
-  const [selected, setSelected] = useState<TenantHealthRow | null>(null);
-  const [sessionOpen, setSessionOpen] = useState(false);
-  const [sessionSent, setSessionSent] = useState(false);
+function fromApi(row: SupervisionRow): HealthRow {
+  const statut: HealthRow['statut'] =
+    row.status !== 'actif'
+      ? 'critique'
+      : row.wizard_done < row.wizard_total || row.impaye_facturation > 0
+        ? 'alerte'
+        : 'ok';
+  return {
+    id: row.id,
+    tenant: `${row.code} · ${row.name}`,
+    statut,
+    usersActifs: row.users,
+    detail: `Wizard ${row.wizard_done}/${row.wizard_total} · Produits ${row.products}`,
+    derniereActivite: row.derniere_activite ?? '—',
+  };
+}
 
-  const columns: Column<TenantHealthRow>[] = [
+export default function PfSupervisionPage() {
+  const { isDemo } = useSession();
+
+  const [liveRows, setLiveRows] = useState<SupervisionRow[] | null>(null);
+  const [liveSessions, setLiveSessions] = useState<SupportSessionRow[]>([]);
+  const [liveError, setLiveError] = useState<string | null>(null);
+
+  const [selected, setSelected] = useState<HealthRow | null>(null);
+  const [sessionOpen, setSessionOpen] = useState(false);
+  const [sessionTenant, setSessionTenant] = useState('');
+  const [sessionReason, setSessionReason] = useState('');
+  const [sessionBusy, setSessionBusy] = useState(false);
+  const [sessionSent, setSessionSent] = useState(false);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isDemo) return;
+    (async () => {
+      try {
+        const [rows, sessions] = await Promise.all([fetchSupervision(), fetchSupportSessions()]);
+        setLiveRows(rows);
+        setLiveSessions(sessions);
+        setLiveError(null);
+      } catch (err) {
+        setLiveError(err instanceof ApiError ? err.message : 'Impossible de charger la supervision.');
+      }
+    })();
+  }, [isDemo]);
+
+  const shown = liveRows ? liveRows.map(fromApi) : DEMO_HEALTH;
+
+  const openSessionModal = () => {
+    setSessionOpen(true);
+    setSessionTenant(shown[0]?.id ?? '');
+    setSessionReason('');
+    setSessionSent(false);
+    setSessionError(null);
+  };
+
+  const submitSession = async () => {
+    setSessionBusy(true);
+    setSessionError(null);
+    try {
+      if (!isDemo) {
+        await openSupportSessionApi({
+          tenantId: sessionTenant,
+          reason: sessionReason || 'Assistance demandée par le super admin.',
+        });
+        setLiveSessions(await fetchSupportSessions());
+      }
+      setSessionSent(true);
+      setTimeout(() => setSessionOpen(false), 1400);
+    } catch (err) {
+      setSessionError(err instanceof ApiError ? err.message : 'Ouverture impossible — réessayez.');
+    } finally {
+      setSessionBusy(false);
+    }
+  };
+
+  const columns: Column<HealthRow>[] = [
     { key: 'tenant', header: 'Opérateur', sortable: true, render: row => <span className="font-medium">{row.tenant}</span> },
     {
       key: 'statut',
@@ -44,7 +125,7 @@ export default function PfSupervisionPage() {
       render: row => <Badge tone={STATUS_META[row.statut].tone}>{STATUS_META[row.statut].label}</Badge>,
     },
     { key: 'usersActifs', header: 'Utilisateurs actifs', align: 'center', render: row => row.usersActifs },
-    { key: 'ca', header: 'CA (mois)', align: 'right', render: row => <span className="tabular">{row.ca}</span> },
+    { key: 'detail', header: 'Détail', render: row => <span className="text-xs text-slate-500">{row.detail}</span> },
     { key: 'derniereActivite', header: 'Dernière activité', align: 'right', render: row => row.derniereActivite },
     {
       key: 'actions',
@@ -63,23 +144,34 @@ export default function PfSupervisionPage() {
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Supervision</h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-500">
-            Santé des opérateurs, KPI d&apos;usage et sessions de support.
+            Santé des opérateurs, KPI d&apos;usage et sessions de support.{' '}
+            {liveRows ? 'Synchronisé avec l’API.' : isDemo ? 'Mode démo : données fictives.' : 'Chargement…'}
           </p>
         </div>
-        <Button size="sm" onClick={() => setSessionOpen(true)}>
+        <Button size="sm" onClick={openSessionModal}>
           Ouvrir une session de support
         </Button>
       </section>
 
+      {liveError ? (
+        <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+          {liveError}
+        </p>
+      ) : null}
+
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Opérateurs sains" value="10" tone="success" />
-        <StatCard label="En alerte" value="1" tone="warning" />
-        <StatCard label="Critiques" value="1" tone="danger" />
-        <StatCard label="Sessions support (mois)" value="7" tone="neutral" />
+        <StatCard label="Opérateurs sains" value={String(shown.filter(r => r.statut === 'ok').length)} tone="success" />
+        <StatCard label="En alerte" value={String(shown.filter(r => r.statut === 'alerte').length)} tone="warning" />
+        <StatCard label="Critiques" value={String(shown.filter(r => r.statut === 'critique').length)} tone="danger" />
+        <StatCard
+          label="Sessions support actives"
+          value={String(liveRows ? liveSessions.filter(s => s.status_effectif === 'active').length : 7)}
+          tone="neutral"
+        />
       </div>
 
-      <Card title="Santé des opérateurs" subtitle="4 opérateurs de démonstration">
-        <DataTable columns={columns} data={DEMO_HEALTH} rowKey={r => r.id} />
+      <Card title="Santé des opérateurs" subtitle={`${shown.length} opérateur(s)`}>
+        <DataTable columns={columns} data={shown} rowKey={r => r.id} />
       </Card>
 
       {/* Détail santé */}
@@ -102,10 +194,8 @@ export default function PfSupervisionPage() {
               ['Opérateur', selected.tenant],
               ['Santé', STATUS_META[selected.statut].label],
               ['Utilisateurs actifs', String(selected.usersActifs)],
-              ['CA du mois', selected.ca + ' FCFA'],
+              ['Détail', selected.detail],
               ['Dernière activité', selected.derniereActivite],
-              ['Disponibilité API', selected.statut === 'ok' ? '99,9 %' : '95,2 %'],
-              ['Dernier incident', selected.statut === 'ok' ? 'Aucun' : 'J−3 · latence p95 dégradée'],
             ]}
           />
         ) : null}
@@ -123,26 +213,46 @@ export default function PfSupervisionPage() {
               Annuler
             </Button>
             <Button
-              onClick={() => {
-                setSessionSent(true);
-                setTimeout(() => setSessionOpen(false), 1200);
-              }}
+              disabled={(!isDemo && !sessionTenant) || sessionBusy}
+              loading={sessionBusy}
+              onClick={() => void submitSession()}
             >
               Ouvrir la session
             </Button>
           </>
         }
       >
-        {sessionSent ? (
-          <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
-            Session de support ouverte (SPT-2026-008) — expirera dans 30 minutes.
-          </p>
-        ) : (
-          <p className="text-sm text-slate-600">
-            Choisissez un opérateur et confirmez — chaque action de la session est journalisée dans
-            l&apos;audit (migration 0017).
-          </p>
-        )}
+        <div className="space-y-4">
+          {sessionError ? (
+            <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+              {sessionError}
+            </p>
+          ) : null}
+          {sessionSent ? (
+            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+              Session de support ouverte — expirera dans 30 minutes, chaque action est journalisée.
+            </p>
+          ) : null}
+          {!isDemo ? (
+            <Select
+              label="Opérateur"
+              value={sessionTenant}
+              onChange={e => setSessionTenant(e.target.value)}
+              options={shown.map(r => ({ value: r.id, label: r.tenant }))}
+            />
+          ) : (
+            <p className="text-sm text-slate-600">
+              Choisissez un opérateur et confirmez — chaque action de la session est journalisée dans
+              l&apos;audit (migration 0017).
+            </p>
+          )}
+          <Input
+            label="Motif (optionnel)"
+            placeholder="ex. Aide à la clôture de caisse"
+            value={sessionReason}
+            onChange={e => setSessionReason(e.target.value)}
+          />
+        </div>
       </Modal>
     </div>
   );

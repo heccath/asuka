@@ -32,7 +32,7 @@ export interface Session {
   status: 'loading' | 'ready' | 'anonymous';
   user: SessionUser | null;
   groups: MenuGroup[];
-  tenant: { name: string; code: string } | null;
+  tenant: { id: string; name: string; code: string } | null;
   permissions: { module: string; action: string }[];
   isDemo: boolean;
   /** Avertissement affiché quand on est en repli démo (API injoignable). */
@@ -165,14 +165,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
         setIsDemo(true);
         setUser(DEMO_USER);
         setGroups(filterMenu(DEMO_PERMISSIONS));
-        setTenant({ name: 'IMF Dakar', code: 'DEMO' });
+        setTenant({ id: 'demo', name: 'IMF Dakar', code: 'DEMO' });
         setPermissions(DEMO_PERMISSIONS);
         setStatus('ready');
         return;
       }
 
-      const token = getToken();
-      if (!token) {
+      const token = getToken();      if (!token) {
         setStatus('anonymous');
         return;
       }
@@ -191,7 +190,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         setGroups(
           me.menu.length > 0 ? groupServerMenu(me.menu) : filterMenu(me.permissions)
         );
-        setTenant(me.tenant ? { name: me.tenant.name, code: me.tenant.code } : null);
+        setTenant(me.tenant ? { id: me.tenant.id, name: me.tenant.name, code: me.tenant.code } : null);
         setPermissions(me.permissions);
         setStatus('ready');
         if (me.user.level === 'plateforme') {
@@ -210,7 +209,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         setDemoNotice('Mode démo — API injoignable : les données affichées sont fictives.');
         setUser(DEMO_USER);
         setGroups(filterMenu(DEMO_PERMISSIONS));
-        setTenant({ name: 'IMF Dakar', code: 'DEMO' });
+        setTenant({ id: 'demo', name: 'IMF Dakar', code: 'DEMO' });
         setPermissions(DEMO_PERMISSIONS);
         setStatus('ready');
       }
