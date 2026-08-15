@@ -33,6 +33,7 @@ export interface Session {
   user: SessionUser | null;
   groups: MenuGroup[];
   tenant: { id: string; name: string; code: string } | null;
+  structure: { id: string; name: string; type: string } | null;
   permissions: { module: string; action: string }[];
   isDemo: boolean;
   /** Avertissement affiché quand on est en repli démo (API injoignable). */
@@ -45,6 +46,7 @@ const EMPTY_SESSION: Session = {
   user: null,
   groups: [],
   tenant: null,
+  structure: null,
   permissions: [],
   isDemo: false,
   demoNotice: null,
@@ -153,6 +155,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [groups, setGroups] = useState<MenuGroup[]>([]);
   const [tenant, setTenant] = useState<Session['tenant']>(null);
+  const [structure, setStructure] = useState<Session['structure']>(null);
   const [permissions, setPermissions] = useState<Session['permissions']>([]);
   const [isDemo, setIsDemo] = useState(false);
   const [demoNotice, setDemoNotice] = useState<string | null>(null);
@@ -166,6 +169,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         setUser(DEMO_USER);
         setGroups(filterMenu(DEMO_PERMISSIONS));
         setTenant({ id: 'demo', name: 'IMF Dakar', code: 'DEMO' });
+        setStructure({ id: 'demo-siege', name: 'Siège — IMF Dakar', type: 'siege' });
         setPermissions(DEMO_PERMISSIONS);
         setStatus('ready');
         return;
@@ -191,6 +195,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
           me.menu.length > 0 ? groupServerMenu(me.menu) : filterMenu(me.permissions)
         );
         setTenant(me.tenant ? { id: me.tenant.id, name: me.tenant.name, code: me.tenant.code } : null);
+        setStructure(
+          me.structure
+            ? { id: me.structure.id, name: me.structure.name, type: me.structure.type }
+            : null
+        );
         setPermissions(me.permissions);
         setStatus('ready');
         if (me.user.level === 'plateforme') {
@@ -210,6 +219,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         setUser(DEMO_USER);
         setGroups(filterMenu(DEMO_PERMISSIONS));
         setTenant({ id: 'demo', name: 'IMF Dakar', code: 'DEMO' });
+        setStructure({ id: 'demo-siege', name: 'Siège — IMF Dakar', type: 'siege' });
         setPermissions(DEMO_PERMISSIONS);
         setStatus('ready');
       }
@@ -237,12 +247,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
       user,
       groups,
       tenant,
+      structure,
       permissions,
       isDemo,
       demoNotice,
       logout: handleLogout,
     }),
-    [status, user, groups, tenant, permissions, isDemo, demoNotice, handleLogout]
+    [status, user, groups, tenant, structure, permissions, isDemo, demoNotice, handleLogout]
   );
 
   if (status === 'loading') return <Splash />;

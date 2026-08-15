@@ -20,6 +20,13 @@ import {
   type ApiProduct,
 } from '../../../lib/products';
 import { fetchTenantSettings, updateTenantSettings } from '../../../lib/tenant-settings';
+import {
+  createStructureApi,
+  fetchStructures,
+  setStructureStatusApi,
+  updateStructureApi,
+  type ApiStructure,
+} from '../../../lib/structures';
 
 interface ProduitRow {
   id: string;
@@ -125,6 +132,7 @@ export default function ParametragePage() {
 
   const [produits, setProduits] = useState<ProduitRow[]>(PRODUITS_DEMO);
   const [structures, setStructures] = useState<StructureRow[]>(STRUCTURES_INITIALES);
+  const [structuresLive, setStructuresLive] = useState(false);
   const [preferences, setPreferences] = useState<[string, string][]>(PREFERENCES);
   const [prefDevise, setPrefDevise] = useState('XOF');
   const [prefFuseau, setPrefFuseau] = useState('UTC+0');
@@ -147,6 +155,8 @@ export default function ParametragePage() {
 
   const [structureModal, setStructureModal] = useState<'create' | StructureRow | null>(null);
   const [structureSent, setStructureSent] = useState(false);
+  const [structureBusy, setStructureBusy] = useState(false);
+  const [structureError, setStructureError] = useState<string | null>(null);
   const [structureNom, setStructureNom] = useState('');
   const [structureType, setStructureType] = useState('agence');
   const [structureZone, setStructureZone] = useState('');
@@ -156,15 +166,25 @@ export default function ParametragePage() {
   const [prefSent, setPrefSent] = useState(false);
   const [regleSent, setRegleSent] = useState(false);
 
-  // Branchement API (Phase E1/E2) — hors mode démo : produits + paramètres du
-  // tenant viennent du serveur.
+  // Branchement API (Phase E1/E2 + S2.3) — hors mode démo : produits, structures
+  // et paramètres du tenant viennent du serveur.
   useEffect(() => {
     if (isDemo) return;
     let cancelled = false;
-    Promise.all([fetchProducts(), fetchTenantSettings()])
-      .then(([list, settings]) => {
+    Promise.all([fetchProducts(), fetchTenantSettings(), fetchStructures()])
+      .then(([list, settings, structs]) => {
         if (cancelled) return;
         setProduits(list.map(fromApi));
+        setStructures(
+          structs.map((s: ApiStructure) => ({
+            id: s.id,
+            nom: s.name,
+            type: s.type === 'siege' ? 'Siège' : s.type === 'point_de_service' ? 'Point de service' : 'Agence',
+            zone: s.zone ?? '—',
+            equipe: 0,
+          }))
+        );
+        setStructuresLive(true);
         const devise = typeof settings.devise === 'string' ? settings.devise : 'XOF';
         const fuseau = typeof settings.fuseau === 'string' ? settings.fuseau : 'UTC+0';
         const seuil =
@@ -333,34 +353,92 @@ export default function ParametragePage() {
     setStructureZone(m === 'create' ? '' : m.zone);
   };
 
-  const saveStructure = () => {
-    if (structureModal === 'create') {
-      setStructures(prev => [
-        ...prev,
-        {
-          id: `ST-${prev.length + 1}`,
-          nom: structureNom || 'Nouvelle structure',
-          type: structureType === 'siege' ? 'Siège' : structureType === 'point' ? 'Point de service' : 'Agence',
-          zone: structureZone || '—',
-          equipe: 0,
-        },
-      ]);
-    } else if (structureModal) {
-      setStructures(prev =>
-        prev.map(s =>
-          s.id === structureModal.id
-            ? {
-                ...s,
-                nom: structureNom || s.nom,
-                type: structureType === 'siege' ? 'Siège' : structureType === 'point' ? 'Point de service' : 'Agence',
-                zone: structureZone || s.zone,
-              }
-            : s
-        )
-      );
+  const saveStructure = async () => {
+    setStructureBusy(true);
+    setStructureError(null);
+    try {
+      if (!isDemo && structuresLive) {
+        const type = structureType === 'siege' ? 'siege' : structureType === 'point' ? 'point_de_service' : 'agence';
+        if (structureModal === 'create') {
+          const created = await createStructureApi({
+            name: structureNom || 'Nouvelle structure',
+            type,
+            zone: structureZone || undefined,
+          });
+          setStructures(prev => [
+            ...prev,
+            {
+              id: created.id,
+              nom: created.name,
+              type: created.type === 'siege' ? 'Siège' : created.type === 'point_de_service' ? 'Point de service' : 'Agence',
+              zone: created.zone ?? '—',
+              equipe: 0,
+            },
+          ]);
+        } else if (structureModal) {
+          const updated = await updateStructureApi(structureModal.id, {
+            name: structureNom || undefined,
+            type,
+            zone: structureZone || undefined,
+          });
+          setStructures(prev =>
+            prev.map(s =>
+              s.id === structureModal.id
+                ? {
+                    ...s,
+                    nom: updated.name,
+                    type: updated.type === 'siege' ? 'Siège' : updated.type === 'point_de_service' ? 'Point de service' : 'Agence',
+                    zone: updated.zone ?? '—',
+                  }
+                : s
+            )
+          );
+        }
+      } else if (structureModal === 'create') {
+        setStructures(prev => [
+          ...prev,
+          {
+            id: `ST-${prev.length + 1}`,
+            nom: structureNom || 'Nouvelle structure',
+            type: structureType === 'siege' ? 'Siège' : structureType === 'point' ? 'Point de service' : 'Agence',
+            zone: structureZone || '—',
+            equipe: 0,
+          },
+        ]);
+      } else if (structureModal) {
+        setStructures(prev =>
+          prev.map(s =>
+            s.id === structureModal.id
+              ? {
+                  ...s,
+                  nom: structureNom || s.nom,
+                  type: structureType === 'siege' ? 'Siège' : structureType === 'point' ? 'Point de service' : 'Agence',
+                  zone: structureZone || s.zone,
+                }
+              : s
+          )
+        );
+      }
+      setStructureSent(true);
+      setTimeout(() => setStructureModal(null), 1400);
+    } catch (err) {
+      setStructureError(err instanceof ApiError ? err.message : 'Enregistrement impossible — réessayez.');
+    } finally {
+      setStructureBusy(false);
     }
-    setStructureSent(true);
-    setTimeout(() => setStructureModal(null), 1200);
+  };
+
+  const closeStructure = async (row: StructureRow) => {
+    if (!isDemo && structuresLive) {
+      try {
+        await setStructureStatusApi(row.id, 'fermee', 'Fermée depuis les paramètres.');
+        setStructures(prev => prev.filter(s => s.id !== row.id));
+      } catch {
+        // statut inchangé si l'API refuse
+      }
+    } else {
+      setStructures(prev => prev.filter(s => s.id !== row.id));
+    }
   };
 
   const produitColumns: Column<ProduitRow>[] = [
@@ -425,11 +503,22 @@ export default function ParametragePage() {
       header: '',
       align: 'right',
       render: row => (
-        <IconAction label={`Modifier ${row.nom}`} onClick={() => openStructureModal(row)}>
-          <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
-            <path d="m5.43 12.26 7.24-7.24a1.5 1.5 0 0 1 2.12 0l1.19 1.19a1.5 1.5 0 0 1 0 2.12l-7.24 7.24a1.5 1.5 0 0 1-.9.44l-2.8.46a.5.5 0 0 1-.58-.58l.46-2.8c.04-.34.18-.65.4-.9l.11.07Z" />
-          </svg>
-        </IconAction>
+        <span className="flex items-center justify-end gap-0.5">
+          <IconAction label={`Modifier ${row.nom}`} onClick={() => openStructureModal(row)}>
+            <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+              <path d="m5.43 12.26 7.24-7.24a1.5 1.5 0 0 1 2.12 0l1.19 1.19a1.5 1.5 0 0 1 0 2.12l-7.24 7.24a1.5 1.5 0 0 1-.9.44l-2.8.46a.5.5 0 0 1-.58-.58l.46-2.8c.04-.34.18-.65.4-.9l.11.07Z" />
+            </svg>
+          </IconAction>
+          <IconAction label={`Fermer ${row.nom}`} onClick={() => void closeStructure(row)}>
+            <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+              <path
+                fillRule="evenodd"
+                d="M7.5 3.75A1.5 1.5 0 0 1 9 2.25h2a1.5 1.5 0 0 1 1.5 1.5v.75H16a.75.75 0 0 1 0 1.5h-.75l-.72 10.1a2.25 2.25 0 0 1-2.25 2.15h-6.56a2.25 2.25 0 0 1-2.25-2.15l-.72-10.1H4a.75.75 0 0 1 0-1.5h3.5v-.75ZM9.75 6.75a.75.75 0 0 1 .75.75v6a.75.75 0 0 1-1.5 0v-6a.75.75 0 0 1 .75-.75Zm2.25.75v6a.75.75 0 0 0 1.5 0v-6a.75.75 0 0 0-1.5 0Z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </IconAction>
+        </span>
       ),
     },
   ];
@@ -607,13 +696,18 @@ export default function ParametragePage() {
             <Button variant="secondary" onClick={() => setStructureModal(null)}>
               Annuler
             </Button>
-            <Button disabled={!structureNom.trim()} onClick={saveStructure}>
+            <Button disabled={!structureNom.trim() || structureBusy} loading={structureBusy} onClick={() => void saveStructure()}>
               Enregistrer
             </Button>
           </>
         }
       >
         <div className="space-y-4">
+          {structureError ? (
+            <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+              {structureError}
+            </p>
+          ) : null}
           {structureSent ? (
             <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
               Structure enregistrée — changement tracé dans l&apos;audit.

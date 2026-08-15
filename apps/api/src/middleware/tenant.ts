@@ -23,7 +23,30 @@ export function tenantMiddleware(pool: Pool) {
       // Scopage par structure (migration 0005) : dérivé du jeton (claim sid),
       // jamais du client. Sans sid (compte plateforme / dev), le filtre
       // structure reste inactif (repli tenant seul).
-      const structureId = req.auth?.sid ?? null;
+      let structureId = req.auth?.sid ?? null;
+
+      // Périmètre de consultation (plan-structures-agences.md S1.3) : l'en-tête
+      // X-Structure permet au DG de se placer en vue d'une agence — validé
+      // contre app_visible_structures() de l'utilisateur, sinon 403.
+      const requested = req.header('x-structure');
+      if (requested && req.auth?.sub) {
+        const scoped = await client.query<{ ok: boolean }>(
+          `SELECT EXISTS (
+             SELECT 1 FROM unnest(app_visible_structures()) s WHERE s = $1::uuid
+           ) AS ok`,
+          [requested]
+        );
+        if (!scoped.rows[0]?.ok) {
+          res.status(403).json({
+            error: 'forbidden',
+            message: 'Structure hors périmètre de consultation.',
+          });
+          await client.query('COMMIT').catch(() => undefined);
+          return;
+        }
+        structureId = requested;
+      }
+
       if (structureId) {
         await client.query('SELECT app_set_current_structure($1)', [structureId]);
       }

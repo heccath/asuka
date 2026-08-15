@@ -20,6 +20,7 @@ import { PortalModule } from './portal/portal.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { RepaymentsModule } from './repayments/repayments.module.js';
 import { ReportingModule } from './reporting/reporting.module.js';
+import { StructuresModule } from './structures/structures.module.js';
 import { TenantSettingsModule } from './tenant-settings/tenant-settings.module.js';
 
 @Module({
@@ -43,6 +44,7 @@ import { TenantSettingsModule } from './tenant-settings/tenant-settings.module.j
     IntegrationsModule,
     ImportsModule,
     TenantSettingsModule,
+    StructuresModule,
   ],
 })
 export class AppModule {}

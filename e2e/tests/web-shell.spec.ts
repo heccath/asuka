@@ -180,6 +180,28 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(page.getByText('300 000 FCFA')).toBeVisible();
     });
 
+    test('périmètre de consultation : sélecteur d’agence + switch (Phase S3)', async ({ page, request }) => {
+      // Création d'une 2ᵉ agence via l'API (le sélecteur apparaît à partir de 2).
+      const created = await request.post('http://localhost:4004/api/v1/structures', {
+        headers: { Authorization: `Bearer ${token}` },
+        data: { name: 'Agence E2E Sud', type: 'agence', zone: 'Dakar Sud' },
+      });
+      expect(created.status()).toBe(201);
+
+      await page.goto('/bo/clients');
+      const selector = page.getByLabel('Périmètre de consultation');
+      await expect(selector).toBeVisible({ timeout: 10_000 });
+      await selector.selectOption({ label: 'Agence E2E Sud · Agence' });
+      // Le switch recharge la page avec l'en-tête X-Structure validé par l'API.
+      await expect(page.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible();
+      await expect(page.getByText('API connectée')).toBeVisible();
+      const value = await selector.inputValue();
+      expect(value).toBeTruthy();
+      // Retour « Toutes les agences ».
+      await selector.selectOption({ label: 'Toutes les agences' });
+      await expect(page.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible();
+    });
+
     test('crédits : contrats actifs et encours (US-C-23 → 28)', async ({ page }) => {
       await page.goto('/bo/credits');
       await expect(page.getByRole('heading', { name: 'Crédits', exact: true })).toBeVisible();

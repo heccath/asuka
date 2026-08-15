@@ -24,11 +24,17 @@ export class ApiError extends Error {
 /** Fetch typé vers l'API. Jette un ApiError si la réponse n'est pas 2xx. */
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getToken();
+  // Périmètre de consultation (plan-structures-agences.md S3) : la structure
+  // sélectionnée dans le header est portée en en-tête X-Structure — le serveur
+  // la valide contre app_visible_structures(), sinon 403.
+  const scopeStructure =
+    typeof window !== 'undefined' ? window.localStorage.getItem('asuka.scope.structure') : null;
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(scopeStructure ? { 'X-Structure': scopeStructure } : {}),
       ...init?.headers,
     },
   });

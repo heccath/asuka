@@ -7,6 +7,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import type { MenuGroup } from '../../lib/menu';
 import { Avatar } from '../ui';
 import { ApiStatus } from './ApiStatus';
+import { ScopeSelector } from './ScopeSelector';
 import { Sidebar } from './Sidebar';
 
 export interface AppShellProps {
@@ -132,6 +133,9 @@ export function AppShell({
 
           {/* État de l'API (NEXT_PUBLIC_API_URL → port 4004) */}
           <ApiStatus />
+
+          {/* Périmètre de consultation (plan-structures-agences.md S3) */}
+          <ScopeSelector />
 
           {/* Notifications */}
           <Link

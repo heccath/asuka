@@ -1,7 +1,7 @@
 // Controller « moi » (SP21, ADR-006) — reproduit routes/me.ts : profil de
 // l'utilisateur connecté + permissions effectives + menu dynamique (actors.md
 // §6.1 — le menu est un reflet SERVEUR des permissions).
-import { Controller, Get, Req } from '@nestjs/common';
+import { Body, Controller, Get, Post, Req } from '@nestjs/common';
 import { eq, sql } from 'drizzle-orm';
 import type { Request } from 'express';
 
@@ -9,6 +9,8 @@ import { AuthError } from '../auth/errors.js';
 import { getPermissions } from '../common/auth/permissions.js';
 import { getDb } from '../db/context.js';
 import { structures, tenants, users } from '../db/schema.js';
+import { HttpError } from '../http-errors.js';
+import { structureInScope } from '../structures/service.js';
 
 interface MeRow {
   id: string;
@@ -62,6 +64,24 @@ const MENU_DEFINITION: MenuEntry[] = [
 
 @Controller('api/v1')
 export class MeController {
+  // Validation du périmètre de consultation (plan-structures-agences.md S1.2) :
+  // la structure demandée doit appartenir au sous-arbre visible de l'utilisateur.
+  // Le périmètre est porté par le client (en-tête X-Structure) à chaque requête,
+  // jamais persisté côté serveur.
+  @Post('me/scope')
+  async scope(
+    @Req() req: Request,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    const structureId = typeof body.structureId === 'string' ? body.structureId : '';
+    if (!structureId) throw new HttpError('structureId est requis.', 400, 'bad_request');
+    if (!(await structureInScope(structureId))) {
+      throw new HttpError('Structure hors périmètre de consultation.', 403, 'forbidden');
+    }
+    return { structureId };
+  }
+
   @Get('me')
   async me(@Req() req: Request): Promise<Record<string, unknown>> {
     if (!req.auth) {

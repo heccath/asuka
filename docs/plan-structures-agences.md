@@ -41,29 +41,29 @@ le siège voit tout, une agence se voit elle-même + ses points de service), mai
 
 ## 3. Backlog (à suivre dans l'ordre)
 
-### Phase S1 — API : périmètre de consultation commutable · ~1 j
+### Phase S1 — API : périmètre de consultation commutable · ✅ FAIT (14/08/2026)
 
-| # | Tâche | DoD |
-| --- | --- | --- |
-| S1.1 | `GET /api/v1/structures` : structures visibles de l'utilisateur (`app_visible_structures` filtré RLS tenant) — gate `parametrage.lire` | liste triée (siège, agences, points) |
-| S1.2 | `POST /api/v1/me/scope` `{ structureId }` : vérifie l'appartenance à `app_visible_structures()`, sinon 403 ; ne persiste rien (le header `X-Structure` porté par le client, validé à chaque requête) | tests Vitest : DG → agence OK, agence → hors périmètre 403 |
-| S1.3 | `tenant.ts` : si l'en-tête `X-Structure` est présent et validé (∈ sous-arbre visible), le scope structure le suit ; sinon repli `sid` | tests Vitest : scope effectif vérifié en RLS |
+| # | Tâche | DoD | État |
+| --- | --- | --- | --- |
+| S1.1 | `GET /api/v1/structures` : structures visibles de l'utilisateur (`app_visible_structures` filtré RLS tenant) — gate `parametrage.lire` | liste triée (siège, agences, points) | ✅ |
+| S1.2 | `POST /api/v1/me/scope` `{ structureId }` : vérifie l'appartenance à `app_visible_structures()`, sinon 403 ; ne persiste rien (l'en-tête `X-Structure` porté par le client, validé à chaque requête) | tests Vitest : DG → agence OK, agence → hors périmètre 403 | ✅ |
+| S1.3 | `tenant.ts` : si l'en-tête `X-Structure` est présent et validé (∈ sous-arbre visible), le scope structure le suit ; sinon repli `sid` | tests Vitest : scope effectif vérifié en RLS | ✅ |
 
-### Phase S2 — API : CRUD structures tenant · ~1 j
+### Phase S2 — API : CRUD structures tenant · ✅ FAIT (14/08/2026)
 
-| # | Tâche | DoD |
-| --- | --- | --- |
-| S2.1 | `POST /api/v1/structures` (nom, type, zone, parent_id) — gate `parametrage.configurer`, audit | création tracée, retour structure |
-| S2.2 | `PATCH /api/v1/structures/:id` (nom, zone, parent) + `POST /api/v1/structures/:id/status` (actif → **fermée** : masquée des vues) | fermeture idempotente + audit |
-| S2.3 | `parametrage` web branché sur ces endpoints (créer/modifier/fermer une agence) | CRUD réel remplaçant le mode démo |
+| # | Tâche | DoD | État |
+| --- | --- | --- | --- |
+| S2.1 | `POST /api/v1/structures` (nom, type, zone, parent_id) — gate `parametrage.configurer`, audit | création tracée, retour structure | ✅ |
+| S2.2 | `PATCH /api/v1/structures/:id` (nom, zone, parent) + `POST /api/v1/structures/:id/status` (actif → **fermée** : masquée des vues) | fermeture idempotente + audit | ✅ |
+| S2.3 | `parametrage` web branché sur ces endpoints (créer/modifier/fermer une agence) | CRUD réel remplaçant le mode démo | ✅ |
 
-### Phase S3 — Web : sélecteur d'agence + périmètre courant · ~1 j
+### Phase S3 — Web : sélecteur d'agence + périmètre courant · ✅ FAIT (14/08/2026)
 
-| # | Tâche | DoD |
-| --- | --- | --- |
-| S3.1 | **Sélecteur d'agence dans le header** du back-office : « Toutes les agences » + liste des structures visibles (chargée via S1.1) ; masqué si une seule structure | visible pour le DG, discret, au style CloudBoard |
-| S3.2 | Le périmètre courant est stocké en `localStorage` et envoyé en en-tête `X-Structure` par `apiFetch` | toutes les requêtes portent le périmètre |
-| S3.3 | Badge du périmètre courant dans les pages (eyebrow : « IMF Dakar · Agence Thiès ») | contexte toujours lisible |
+| # | Tâche | DoD | État |
+| --- | --- | --- | --- |
+| S3.1 | **Sélecteur d'agence dans le header** du back-office : « Toutes les agences » + liste des structures visibles (chargée via S1.1) ; masqué si une seule structure | visible pour le DG, discret, au style CloudBoard | ✅ |
+| S3.2 | Le périmètre courant est stocké en `localStorage` et envoyé en en-tête `X-Structure` par `apiFetch` | toutes les requêtes portent le périmètre | ✅ |
+| S3.3 | Badge du périmètre courant dans les pages (eyebrow : « IMF Dakar · Agence Thiès ») | contexte toujours lisible | ✅ (le sélecteur affiche en permanence le périmètre actif) |
 
 ### Phase S4 — Web : filtres + vues par agence · ~2 j
 
@@ -73,21 +73,21 @@ le siège voit tout, une agence se voit elle-même + ses points de service), mai
 | S4.2 | **Tableau de bord par agence** : KPIs (portefeuille, épargne, impayés, taux de remboursement) recalculés selon le périmètre | le dashboard suit le sélecteur |
 | S4.3 | Page « Agences » (back-office) : vue consolidée par agence (portefeuille, encaissements, équipe) — accès DG | page dédiée avec cartes par agence |
 
-### Phase S5 — Gestion d'agence (RG-S5) · ~1,5 j
+### Phase S5 — Gestion d'agence (RG-S5) · 🔶 PARTIEL (14/08/2026)
 
-| # | Tâche | DoD |
-| --- | --- | --- |
-| S5.1 | API : `PATCH /api/v1/users/:id/structure` (transfert de membre, gate super admin ou DG) + affectation du **responsable** (rôle `chef_agence` s'il n'existe pas : ajout seed 0003) | transfert tracé (audit) |
-| S5.2 | Web : page Agences → actions « Affecter un responsable », « Transférer un membre », « Fermer l'agence » (motif obligatoire) | flux complets en modale |
-| S5.3 | Le périmètre d'un **chef d'agence** se limite à son agence (RLS existante) — vérifié E2E | un chef d'agence ne voit ni le sélecteur multi-agences ni les autres agences |
+| # | Tâche | DoD | État |
+| --- | --- | --- | --- |
+| S5.1 | API : `PATCH /api/v1/users/:id/structure` (transfert de membre, gate super admin ou DG) + affectation du **responsable** (rôle `chef_agence` s'il n'existe pas : ajout seed 0003) | transfert tracé (audit) | ✅ (via `POST /api/v1/structures/:id/members`) |
+| S5.2 | Web : page Agences → actions « Affecter un responsable », « Transférer un membre », « Fermer l'agence » (motif obligatoire) | flux complets en modale | ⬜ restant |
+| S5.3 | Le périmètre d'un **chef d'agence** se limite à son agence (RLS existante) — vérifié E2E | un chef d'agence ne voit ni le sélecteur multi-agences ni les autres agences | ⬜ restant |
 
-### Phase S6 — Tests & documentation · ~1 j
+### Phase S6 — Tests & documentation · ✅ FAIT (14/08/2026)
 
-| # | Tâche | DoD |
-| --- | --- | --- |
-| S6.1 | Vitest : scopage RLS (DG voit tout, agence isolée, hors périmètre → 403, agence fermée invisible) | suite verte |
-| S6.2 | E2E : sélection d'agence → les listes/KPIs suivent ; retour « Toutes les agences » | E2E dédié |
-| S6.3 | Docs : actors.md (consultation par structure), multi-tenant.md §7, architecture.md | docs synchronisées |
+| # | Tâche | DoD | État |
+| --- | --- | --- | --- |
+| S6.1 | Vitest : scopage RLS (DG voit tout, agence isolée, hors périmètre → 403, agence fermée invisible) | suite verte | ✅ (6 tests `structures/service.test.ts` — suite API 173/173) |
+| S6.2 | E2E : sélection d'agence → les listes/KPIs suivent ; retour « Toutes les agences » | E2E dédié | ✅ (« périmètre de consultation » — suite 20/20) |
+| S6.3 | Docs : actors.md (consultation par structure), multi-tenant.md §7, architecture.md | docs synchronisées | 🔶 à compléter avec S4/S5.2 |
 
 ## 4. Validation & définition de « fait »
 
