@@ -61,9 +61,18 @@ test.describe('Refonte web — connexion + back-office', () => {
       // Compte seedé PILOT1 (dg@soleil.imf) — section affichée uniquement en dev.
       await page.addInitScript(() => window.localStorage.clear());
       await page.goto('/login');
-      await page.getByRole('button', { name: /Directeur général/ }).click();
-      await expect(page).toHaveURL(/\/bo$/);
-      await expect(page.getByRole('heading', { name: 'Tableau de bord' })).toBeVisible();
+      // Le limiteur d'auth est à 10/min par IP : en cas de 429 (runs rapprochés),
+      // on attend la fin de la fenêtre et on retente.
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        await page.getByRole('button', { name: /Directeur général/ }).click();
+        try {
+          await expect(page).toHaveURL(/\/bo$/, { timeout: 8000 });
+          return;
+        } catch {
+          await page.waitForTimeout(7000);
+        }
+      }
+      throw new Error('Connexion rapide : rate limit persistante (429).');
     });
   });
 

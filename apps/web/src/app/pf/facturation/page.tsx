@@ -32,7 +32,18 @@ const STATUS_META: Record<InvoiceRow['statut'], { label: string; tone: 'success'
 const fmt = (n: number): string => n.toLocaleString('fr-FR') + ' FCFA';
 
 export default function PfFacturationPage() {
+  const [invoices, setInvoices] = useState<InvoiceRow[]>(DEMO_INVOICES);
   const [selected, setSelected] = useState<InvoiceRow | null>(null);
+  const [paymentSent, setPaymentSent] = useState(false);
+
+  const recordPayment = () => {
+    if (!selected) return;
+    setInvoices(prev =>
+      prev.map(i => (i.id === selected.id ? { ...i, statut: 'payee' as const } : i))
+    );
+    setPaymentSent(true);
+    setTimeout(() => setSelected(null), 1400);
+  };
 
   const columns: Column<InvoiceRow>[] = [
     { key: 'id', header: 'Facture', render: row => <span className="font-medium">{row.id}</span> },
@@ -54,7 +65,15 @@ export default function PfFacturationPage() {
       key: 'actions',
       header: '',
       align: 'right',
-      render: row => <ViewAction label={`Voir la facture ${row.id}`} onClick={() => setSelected(row)} />,
+      render: row => (
+        <ViewAction
+          label={`Voir la facture ${row.id}`}
+          onClick={() => {
+            setPaymentSent(false);
+            setSelected(row);
+          }}
+        />
+      ),
     },
   ];
 
@@ -78,7 +97,7 @@ export default function PfFacturationPage() {
       </div>
 
       <Card title="Factures des opérateurs" subtitle="4 factures de démonstration">
-        <DataTable columns={columns} data={DEMO_INVOICES} rowKey={r => r.id} />
+        <DataTable columns={columns} data={invoices} rowKey={r => r.id} />
       </Card>
 
       {/* Détail facture */}
@@ -93,24 +112,33 @@ export default function PfFacturationPage() {
               <Button variant="secondary" onClick={() => setSelected(null)}>
                 Fermer
               </Button>
-              <Button disabled={selected.statut === 'payee'}>Enregistrer un règlement</Button>
+              <Button disabled={selected.statut === 'payee' || paymentSent} onClick={recordPayment}>
+                Enregistrer un règlement
+              </Button>
             </>
           ) : null
         }
       >
         {selected ? (
-          <DetailGrid
-            items={[
-              ['N° facture', selected.id],
-              ['Opérateur', selected.tenant],
-              ['Période', selected.periode],
-              ['Abonnement', fmt(150_000)],
-              ['Consommation SMS', fmt(selected.montant - 150_000)],
-              ['Total TTC', fmt(selected.montant)],
-              ['Statut', STATUS_META[selected.statut].label],
-              ['Échéance', '15 sept. 2026'],
-            ]}
-          />
+          <div className="space-y-4">
+            {paymentSent ? (
+              <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+                Règlement enregistré — facture marquée payée, solde à jour.
+              </p>
+            ) : null}
+            <DetailGrid
+              items={[
+                ['N° facture', selected.id],
+                ['Opérateur', selected.tenant],
+                ['Période', selected.periode],
+                ['Abonnement', fmt(150_000)],
+                ['Consommation SMS', fmt(selected.montant - 150_000)],
+                ['Total TTC', fmt(selected.montant)],
+                ['Statut', STATUS_META[selected.statut].label],
+                ['Échéance', '15 sept. 2026'],
+              ]}
+            />
+          </div>
         ) : null}
       </Modal>
     </div>

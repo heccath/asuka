@@ -56,7 +56,12 @@ Règles :
 
 | Acteur                     | Rôle                   | Responsabilités                                                                            |
 | -------------------------- | ---------------------- | ------------------------------------------------------------------------------------------ |
-| **Super admin plateforme** | Administration globale | Créer/gérer les opérateurs (IMF), gérer leurs abonnements, paramètres globaux, supervision |
+| **Super admin plateforme** | Administration globale | Créer/gérer les opérateurs (IMF), gérer leurs abonnements, paramètres globaux, supervision, **gérer tous les utilisateurs de la plateforme (créer, désactiver — y compris un DG, motif obligatoire)** |
+
+> **Matrice de configuration (plan-amelioration.md §3)** : la configuration
+> (produits, paramètres financiers, structures, règles métier) est accessible au
+> **DG** (son tenant) ET au **super admin plateforme**. La différence : la gestion
+> des utilisateurs est réservée au super admin (le DG a une vue en lecture seule).
 
 ### 3.2 Gouvernance de l'IMF (opérateur)
 

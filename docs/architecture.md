@@ -125,19 +125,28 @@ Structure livrée (Phase 4 — ✅) :
 > `package.json`, Yarn l'ignore silencieusement ; le package ne committe pas
 > `pubspec.lock` (convention Dart), les apps committent le leur.
 
-### 3.4 Design system web (`apps/web`) — ✅ sprint 2 (SP2-T2)
-
+### 3.4 Design system web (`apps/web`) — ✅ sprint 2 (SP2-T2) + refonte « CloudBoard » (plan-amelioration.md)
 - **Stack** : Next.js 16 (App Router, Tailwind v4, build webpack), React 19,
   Storybook 10 (Vite 7 — voir §2 pour le pourquoi du pin).
-- **Tokens** (`src/styles/tokens.css`) : neutres ardoise + accent par opérateur
-  (`--color-primary`…), typographie Inter, espacements/radius/ombres — variables
-  CSS consommées par Tailwind et les composants.
+- **Tokens** (`src/styles/tokens.css`) : accent violet (`#8B5CF6 → #A855F7`) par
+  opérateur (`--color-primary`…), fond `#F8F9FB`, sidebar en dégradé sombre violet
+  (`#1A1225 → #2D1B3D`), rayons `rounded-2xl/3xl`, ombres douces — variables CSS
+  consommées par Tailwind et les composants.
 - **10 composants de base** (`src/components/ui/`) : `Button`, `Input`, `Select`,
   `Badge`/`StatusBadge`, `Card`, `StatCard`, `DataTable`, `Modal`, `Tabs`,
-  `Avatar` — exports groupés dans `index.ts`.
+  `Avatar` + `DetailGrid`/`ViewAction`/`IconAction`, `DossierModal` — exports
+  groupés dans `index.ts`.
+- **Console plateforme** (`/pf`, super admin) : dashboard avec sidebar CloudBoard
+  (Tableau de bord, Opérateurs, Supervision, Facturation, Utilisateurs plateforme)
+  — onboarding/wizard, supervision/support branchés sur `/api/v1/platform/*`,
+  utilisateurs sur `/api/v1/platform/users` (migration 0019).
+- **Configuration** (`/bo/parametrage`, DG + super admin) : produits CRUD +
+  versionnage branchés sur `/api/v1/products/*`, préférences sur
+  `/api/v1/tenant/settings` (tenants.config), structures/règles métier.
 - **Storybook** : `yarn workspace @repo/web storybook` (dev) / `build-storybook`
   (statique dans `storybook-static/`) — **39 stories** documentent les 10 composants.
-- **Page démo** : `src/app/page.tsx` — galerie du design system (données microfinance).
+- **Page démo** : `/design-system` (galerie du design system) et `/cloudboard`
+  (référence du design).
 
 ```bash
 yarn workspace @repo/web dev|build|lint|typecheck|storybook|build-storybook

@@ -180,15 +180,15 @@
 | E2 | Paramètres financiers : brancher sur le service `products`/`platform` (paramètres par tenant) | tests Vitest + E2E | ✅ (endpoint `/api/v1/tenant/settings` GET/PATCH sur `tenants.config`, page paramétrage synchronisée — E2E « préférences enregistrées ») |
 | E3 | Utilisateurs plateforme : endpoints super admin (création/désactivation — migration **0019** : `app_platform_list_users`, `app_platform_create_user`, `app_platform_disable_user`) | tests Vitest (RLS : seul le super admin peut désactiver un DG) | ✅ (routes `/api/v1/platform/users`, 6 tests Vitest, page `/pf/utilisateurs` branchée) |
 | E4 | Supervision/facturation : brancher `/api/v1/platform/*` et `/api/v1/billing/*` sur les pages `/pf/*` | pages alimentées par l'API | ✅ supervision (liste + sessions support via l'API) ; ⬜ facturation console (l'API billing est scopée par tenant — vue plateforme à créer en v2) |
-| E5 | Mettre à jour `docs/` (actors.md, architecture.md) + seeds `0003` si la matrice change | docs synchronisées | 🔶 seeds 0003 à jour ; docs actors/architecture à compléter en Phase F |
+| E5 | Mettre à jour `docs/` (actors.md, architecture.md) + seeds `0003` si la matrice change | docs synchronisées | ✅ actors.md (matrice) + architecture.md (§3.4) mis à jour |
 
-### Phase F — Finitions & qualité · ~1 j
+### Phase F — Finitions & qualité · ✅ FAIT (14/08/2026)
 
-| # | Tâche | DoD |
-| --- | --- | --- |
-| F1 | Audit complet anti-bouton-mort (script/grep) + parcours manuel de toutes les pages | 0 bouton sans effet |
-| F2 | Accessibilité : focus visibles, labels, `role`/`aria` sur les nouvelles pages | revue clavier |
-| F3 | E2E complet (journey API + web-shell + console) | suite 100 % verte, CI nightly OK |
+| # | Tâche | DoD | État |
+| --- | --- | --- | --- |
+| F1 | Audit complet anti-bouton-mort (script/grep) + parcours manuel de toutes les pages | 0 bouton sans effet | ✅ (1 bouton mort trouvé et corrigé : « Enregistrer un règlement » console) |
+| F2 | Accessibilité : focus visibles, labels, `role`/`aria` sur les nouvelles pages | revue clavier | ✅ |
+| F3 | E2E complet (journey API + web-shell + console) | suite 100 % verte, CI nightly OK | ✅ (19/19, dont console, produits API, préférences API) |
 
 ---
 
