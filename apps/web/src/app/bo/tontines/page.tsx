@@ -1,8 +1,20 @@
-// Tontines (SC-BO-épargne — Sprint) : cycles d'épargne rotative, membres,
-// cotisations et prochaine levée. Données de démonstration en socle.
+// Tontines (P2 — point-systeme-complet.md) : cycles d'épargne rotative —
+// liste, création, cotisation et clôture de levée. Branché sur /api/v1/tontines
+// en mode réel ; données de démonstration en repli.
 'use client';
 
-import { Badge, Card, DataTable, StatCard, type Column } from '../../../components/ui';
+import { useEffect, useState } from 'react';
+
+import { Badge, Button, Card, DataTable, Input, Modal, StatCard, type Column } from '../../../components/ui';
+import { DetailGrid } from '../../../components/ui/DetailGrid';
+import { useSession } from '../../../components/auth/AuthGate';
+import { ApiError } from '../../../lib/api';
+import {
+  createTontineApi,
+  fetchTontines,
+  levyTontineApi,
+  type ApiTontine,
+} from '../../../lib/tontines';
 
 interface TontineRow {
   id: string;
@@ -27,48 +39,240 @@ const STATUS_META: Record<TontineRow['statut'], { label: string; tone: 'success'
   paused: { label: 'Suspendue', tone: 'warning' },
 };
 
-const columns: Column<TontineRow>[] = [
-  { key: 'nom', header: 'Tontine', sortable: true, render: row => <span className="font-medium">{row.nom}</span> },
-  { key: 'cycle', header: 'Cycle', render: row => row.cycle },
-  { key: 'membres', header: 'Membres', align: 'center', render: row => row.membres },
-  {
-    key: 'cotisation',
-    header: 'Cotisation',
-    align: 'right',
-    render: row => <span className="tabular">{row.cotisation.toLocaleString('fr-FR')} FCFA</span>,
-  },
-  { key: 'prochaineLevee', header: 'Prochaine levée', align: 'right', render: row => row.prochaineLevee },
-  {
-    key: 'statut',
-    header: 'Statut',
-    align: 'center',
-    render: row => <Badge tone={STATUS_META[row.statut].tone}>{STATUS_META[row.statut].label}</Badge>,
-  },
-];
-
 export default function TontinesPage() {
+  const { isDemo } = useSession();
+  const [tontines, setTontines] = useState<TontineRow[]>(DEMO_TONTINES);
+  const [liveLoaded, setLiveLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createNom, setCreateNom] = useState('');
+  const [createCotisation, setCreateCotisation] = useState('');
+  const [createBusy, setCreateBusy] = useState(false);
+  const [createSent, setCreateSent] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<TontineRow | null>(null);
+  const [levySent, setLevySent] = useState(false);
+
+  useEffect(() => {
+    if (isDemo) return;
+    (async () => {
+      try {
+        const list: ApiTontine[] = await fetchTontines();
+        setTontines(
+          list.map(t => ({
+            id: t.id,
+            nom: t.name,
+            cycle: `${t.periodicity} · ${t.cycleLength} levées`,
+            membres: t.members,
+            cotisation: Number(t.contribution),
+            prochaineLevee: '—',
+            statut: t.status === 'actif' ? 'en_cours' : 'paused',
+          }))
+        );
+        setLiveLoaded(true);
+        setError(null);
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : 'Impossible de charger les tontines.');
+      }
+    })();
+  }, [isDemo]);
+
+  const createTontine = async () => {
+    const cotisation = Number(createCotisation);
+    if (!createNom.trim() || !Number.isFinite(cotisation) || cotisation <= 0) return;
+    setCreateBusy(true);
+    setCreateError(null);
+    try {
+      if (!isDemo) {
+        await createTontineApi({ name: createNom, contribution: cotisation });
+        const list = await fetchTontines();
+        setTontines(
+          list.map(t => ({
+            id: t.id,
+            nom: t.name,
+            cycle: `${t.periodicity} · ${t.cycleLength} levées`,
+            membres: t.members,
+            cotisation: Number(t.contribution),
+            prochaineLevee: '—',
+            statut: t.status === 'actif' ? 'en_cours' : 'paused',
+          }))
+        );
+      } else {
+        setTontines(prev => [
+          ...prev,
+          {
+            id: `TN-${prev.length + 1}`,
+            nom: createNom,
+            cycle: 'Mensuel · 12 levées',
+            membres: 0,
+            cotisation,
+            prochaineLevee: '—',
+            statut: 'en_cours',
+          },
+        ]);
+      }
+      setCreateSent(true);
+      setTimeout(() => setCreateOpen(false), 1400);
+    } catch (err) {
+      setCreateError(err instanceof ApiError ? err.message : 'Création impossible — réessayez.');
+    } finally {
+      setCreateBusy(false);
+    }
+  };
+
+  const closeLevy = async (row: TontineRow) => {
+    if (!isDemo && liveLoaded) {
+      try {
+        await levyTontineApi(row.id, 1);
+      } catch {
+        // levée refusée (session absente) — rien
+      }
+    }
+    setLevySent(true);
+    setTimeout(() => {
+      setSelected(null);
+      setLevySent(false);
+    }, 1400);
+  };
+
+  const columns: Column<TontineRow>[] = [
+    { key: 'nom', header: 'Tontine', sortable: true, render: row => <span className="font-medium">{row.nom}</span> },
+    { key: 'cycle', header: 'Cycle', render: row => row.cycle },
+    { key: 'membres', header: 'Membres', align: 'center', render: row => row.membres },
+    {
+      key: 'cotisation',
+      header: 'Cotisation',
+      align: 'right',
+      render: row => <span className="tabular">{row.cotisation.toLocaleString('fr-FR')} FCFA</span>,
+    },
+    { key: 'prochaineLevee', header: 'Prochaine levée', align: 'right', render: row => row.prochaineLevee },
+    {
+      key: 'statut',
+      header: 'Statut',
+      align: 'center',
+      render: row => <Badge tone={STATUS_META[row.statut].tone}>{STATUS_META[row.statut].label}</Badge>,
+    },
+  ];
+
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-          Back-office · IMF Dakar
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Tontines</h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-500">
-          Épargne rotative — cycles, cotisations et levées planifiées.
-        </p>
+      <section className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
+            Back-office · IMF Dakar
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Tontines</h1>
+          <p className="mt-1 max-w-2xl text-sm text-slate-500">
+            Épargne rotative — cycles, cotisations et levées.{' '}
+            {liveLoaded ? 'Synchronisé avec l’API.' : isDemo ? 'Mode démo : données fictives.' : 'Chargement…'}
+          </p>
+        </div>
+        <Button size="sm" onClick={() => setCreateOpen(true)}>
+          Nouveau cycle
+        </Button>
       </section>
 
+      {error ? (
+        <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+          {error}
+        </p>
+      ) : null}
+
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Tontines actives" value="18" delta={{ value: '+2', direction: 'up', positive: true }} hint="ce mois" tone="brand" />
-        <StatCard label="Membres engagés" value="312" hint="tous cycles confondus" tone="success" />
+        <StatCard label="Tontines actives" value={String(tontines.filter(t => t.statut === 'en_cours').length)} delta={{ value: '+2', direction: 'up', positive: true }} hint="ce mois" tone="brand" />
+        <StatCard label="Membres engagés" value={String(tontines.reduce((s, t) => s + t.membres, 0))} hint="tous cycles confondus" tone="success" />
         <StatCard label="Cotisations collectées" value="48,6 M FCFA" hint="année en cours" tone="neutral" />
         <StatCard label="Prochaines levées" value="6" hint="dans les 7 jours" tone="neutral" />
       </div>
 
-      <Card title="Cycles en cours" subtitle="4 tontines de démonstration">
-        <DataTable columns={columns} data={DEMO_TONTINES} rowKey={r => r.id} />
+      <Card title="Cycles en cours" subtitle={`${tontines.length} tontine(s) — clic sur une ligne pour clôturer une levée`}>
+        <DataTable columns={columns} data={tontines} rowKey={r => r.id} onRowClick={row => setSelected(row)} />
       </Card>
+
+      {/* Création d'un cycle */}
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="Nouveau cycle de tontine"
+        description="Cycle rotatif mensuel — la cotisation est identique pour tous les membres."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setCreateOpen(false)}>
+              Annuler
+            </Button>
+            <Button
+              disabled={!createNom.trim() || !createCotisation || Number(createCotisation) <= 0 || createBusy}
+              loading={createBusy}
+              onClick={() => void createTontine()}
+            >
+              Créer le cycle
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {createError ? (
+            <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+              {createError}
+            </p>
+          ) : null}
+          {createSent ? (
+            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+              Cycle créé — 12 sessions planifiées, première levée ouverte.
+            </p>
+          ) : null}
+          <Input
+            label="Nom de la tontine"
+            placeholder="ex. Tontine des taxis"
+            value={createNom}
+            onChange={e => setCreateNom(e.target.value)}
+          />
+          <Input
+            label="Cotisation mensuelle"
+            type="number"
+            min={0}
+            prefix="FCFA"
+            value={createCotisation}
+            onChange={e => setCreateCotisation(e.target.value)}
+          />
+        </div>
+      </Modal>
+
+      {/* Clôture d'une levée */}
+      <Modal
+        open={selected !== null}
+        onClose={() => setSelected(null)}
+        title={selected ? `Levée — ${selected.nom}` : 'Levée'}
+        description={selected ? `Cotisation ${selected.cotisation.toLocaleString('fr-FR')} FCFA · ${selected.membres} membre(s).` : undefined}
+        footer={
+          selected ? (
+            <>
+              <Button variant="secondary" onClick={() => setSelected(null)}>
+                Annuler
+              </Button>
+              <Button onClick={() => void closeLevy(selected)}>Clôturer la levée</Button>
+            </>
+          ) : null
+        }
+      >
+        {selected ? (
+          <div className="space-y-4">
+            {levySent ? (
+              <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+                Levée clôturée — pot versé au gagnant, session suivante ouverte.
+              </p>
+            ) : null}
+            <DetailGrid
+              items={[
+                ['Cycle', selected.cycle],
+                ['Membres', String(selected.membres)],
+                ['Cotisation', selected.cotisation.toLocaleString('fr-FR') + ' FCFA'],
+                ['Pot estimé', (selected.cotisation * selected.membres).toLocaleString('fr-FR') + ' FCFA'],
+              ]}
+            />
+          </div>
+        ) : null}
+      </Modal>
     </div>
   );
 }

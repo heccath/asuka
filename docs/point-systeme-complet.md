@@ -62,11 +62,9 @@
 | --- | --- | --- |
 | Caisse : ouverture, opérations, plafonds + double validation OTP, transferts, clôture + PV, écart | ✅ | API cash + `/bo/caisse` |
 | Remboursements : imputation exacte, intérêts de retard, anticipation, moratoire, rééchelonnement | ✅ | API repayments + `/bo/remboursements` |
-| Épargne : dépôt, transfert interne | 🔶 | API `savings/deposit` + `savings/transfer` |
-| **Retrait d'épargne** | ✗ | aucun endpoint |
+| Épargne : dépôt, transfert interne, **retrait**, **comptes & journal** | ✅ | API `savings/*` + `/bo/epargne` branché (P3) |
 | **Groupes solidaires (cycle complet : constitution, caution, suivi)** | ✗ | UI démo `/bo/groupes` — aucune API |
-| **Tontines (rotation, levées)** | ✗ | UI démo `/bo/tontines` — aucune API |
-| **Journal des comptes épargne par client** | ✗ | pas de listing/solde API |
+| Tontines : cycles, cotisations, levées | ✅ | API `tontines/*` + `/bo/tontines` branché (P2) |
 
 ## 7. Recouvrement & contentieux
 
@@ -134,9 +132,9 @@
 
 | # | Écart majeur | Plan |
 | --- | --- | --- |
-| E1 | Structures & agences (consultation, filtres, gestion) | plan-structures-agences.md (S1-S6) |
-| E2 | Groupes solidaires + tontines (API complète) | nouveau plan G |
-| E3 | Épargne complète (retrait, comptes, journaux) | nouveau plan E |
+| E1 | Structures & agences (consultation, filtres, gestion) | plan-structures-agences.md (S1-S6) — S1-S3, S5.1, S6 faits ✅ |
+| E2 | Groupes solidaires + tontines (API complète) | ✅ tontines faites (P2) ; **groupes solidaires restants** |
+| E3 | Épargne complète (retrait, comptes, journaux) | ✅ fait (P3) |
 | E4 | Éditeur de rôles & permissions | nouveau plan R |
 | E5 | Délégations par montant | nouveau plan D |
 | E6 | Espace client self-service + simulateur public | nouveau plan C |

@@ -1556,3 +1556,76 @@ export const billingPayments = pgTable(
   },
   table => [index('idx_billing_payments_invoice').on(table.invoiceId)]
 );
+
+// --- Domaine 12 — Tontines (migration 0001, plan P2) ------------------------
+export const tontines = pgTable(
+  'tontines',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    name: varchar('name', { length: 120 }).notNull(),
+    type: varchar('type', { length: 20 }).notNull().default('rotative'),
+    periodicity: varchar('periodicity', { length: 20 }).notNull().default('mensuelle'),
+    contribution: numeric('contribution', { precision: 19, scale: 2 }).notNull(),
+    cycleLength: smallint('cycle_length').notNull().default(12),
+    management: varchar('management', { length: 20 }).notNull().default('imf'),
+    status: varchar('status', { length: 20 }).notNull().default('actif'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [index('idx_tontines_tenant').on(table.tenantId)]
+);
+
+export const tontineMembers = pgTable(
+  'tontine_members',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tontineId: uuid('tontine_id')
+      .notNull()
+      .references(() => tontines.id, { onDelete: 'cascade' }),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => clients.id),
+    rotationOrder: smallint('rotation_order'),
+    status: varchar('status', { length: 20 }).notNull().default('actif'),
+  },
+  table => [
+    unique('uq_tontine_members_tontine_client').on(table.tontineId, table.clientId),
+    index('idx_tontine_members_tontine').on(table.tontineId),
+  ]
+);
+
+export const tontineSessions = pgTable(
+  'tontine_sessions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tontineId: uuid('tontine_id')
+      .notNull()
+      .references(() => tontines.id, { onDelete: 'cascade' }),
+    sessionNo: smallint('session_no').notNull(),
+    date: date('date', { mode: 'date' }).notNull(),
+    potAmount: numeric('pot_amount', { precision: 19, scale: 2 }),
+    winnerId: uuid('winner_id').references(() => tontineMembers.id),
+    status: varchar('status', { length: 20 }).notNull().default('planifiee'),
+  },
+  table => [unique('uq_tontine_sessions_no').on(table.tontineId, table.sessionNo)]
+);
+
+export const tontineContributions = pgTable(
+  'tontine_contributions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => tontineSessions.id, { onDelete: 'cascade' }),
+    memberId: uuid('member_id')
+      .notNull()
+      .references(() => tontineMembers.id),
+    amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
+    cashOperationId: uuid('cash_operation_id'),
+    penalty: numeric('penalty', { precision: 19, scale: 2 }).notNull().default('0'),
+    status: varchar('status', { length: 20 }).notNull().default('payee'),
+  },
+  table => [index('idx_tontine_contributions_session').on(table.sessionId)]
+);
