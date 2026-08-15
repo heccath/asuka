@@ -1,75 +1,352 @@
-// Groupes solidaires (US-C-08 → 10) : groupes de crédit avec caution solidaire,
-// membres, montant garanti et statut. Données de démonstration en socle.
+// Groupes solidaires (E2 — point-systeme-complet.md) : constitution du groupe
+// (3-20 membres, caution solidaire), suivi des membres et clôture. Branché sur
+// /api/v1/groups en mode réel ; données de démonstration en repli.
 'use client';
 
-import { Badge, Card, DataTable, StatCard, type Column } from '../../../components/ui';
+import { useEffect, useState } from 'react';
+
+import { Badge, Button, Card, DataTable, Input, Modal, Select, StatCard, type Column } from '../../../components/ui';
+import { useSession } from '../../../components/auth/AuthGate';
+import { ApiError } from '../../../lib/api';
+import {
+  closeGroupApi,
+  createGroupApi,
+  fetchGroupDetail,
+  fetchGroups,
+  type ApiGroup,
+  type ApiGroupMember,
+} from '../../../lib/groups';
+import { fetchProducts, type ApiProduct } from '../../../lib/products';
 
 interface GroupeRow {
   id: string;
   nom: string;
-  president: string;
   membres: number;
-  montant: number;
-  echeance: string;
-  statut: 'actif' | 'en_retard' | 'solde';
+  statut: 'actif' | 'cloture';
 }
 
 const DEMO_GROUPES: GroupeRow[] = [
-  { id: 'GR-201', nom: 'Solidarité Médina', president: 'DIALLO Awa', membres: 8, montant: 2_400_000, echeance: '12/08/2026', statut: 'actif' },
-  { id: 'GR-202', nom: 'Femmes de Pikine', president: 'SARR Aïssatou', membres: 10, montant: 3_000_000, echeance: '05/09/2026', statut: 'actif' },
-  { id: 'GR-203', nom: 'Entrepreneurs Guédiawaye', president: 'FALL Ibrahima', membres: 6, montant: 1_800_000, echeance: '02/07/2026', statut: 'en_retard' },
-  { id: 'GR-204', nom: 'Tisserands Thiès', president: 'KANE Moussa', membres: 7, montant: 2_100_000, echeance: '18/05/2026', statut: 'solde' },
+  { id: 'GR-201', nom: 'Solidarité Médina', membres: 8, statut: 'actif' },
+  { id: 'GR-202', nom: 'Femmes de Pikine', membres: 10, statut: 'actif' },
+  { id: 'GR-203', nom: 'Entrepreneurs Guédiawaye', membres: 6, statut: 'actif' },
+  { id: 'GR-204', nom: 'Tisserands Thiès', membres: 7, statut: 'cloture' },
 ];
 
-const STATUS_META: Record<GroupeRow['statut'], { label: string; tone: 'success' | 'danger' | 'neutral' }> = {
+const STATUS_META: Record<GroupeRow['statut'], { label: string; tone: 'success' | 'neutral' }> = {
   actif: { label: 'Actif', tone: 'success' },
-  en_retard: { label: 'En retard', tone: 'danger' },
-  solde: { label: 'Soldé', tone: 'neutral' },
+  cloture: { label: 'Clôturé', tone: 'neutral' },
 };
 
-const columns: Column<GroupeRow>[] = [
-  { key: 'nom', header: 'Groupe', sortable: true, render: row => <span className="font-medium">{row.nom}</span> },
-  { key: 'president', header: 'Président', render: row => row.president },
-  { key: 'membres', header: 'Membres', align: 'center', render: row => row.membres },
-  {
-    key: 'montant',
-    header: 'Montant garanti',
-    align: 'right',
-    sortable: true,
-    render: row => <span className="tabular font-medium">{row.montant.toLocaleString('fr-FR')} FCFA</span>,
-  },
-  { key: 'echeance', header: 'Prochaine échéance', align: 'right', render: row => row.echeance },
-  {
-    key: 'statut',
-    header: 'Statut',
-    align: 'center',
-    render: row => <Badge tone={STATUS_META[row.statut].tone}>{STATUS_META[row.statut].label}</Badge>,
-  },
-];
-
 export default function GroupesPage() {
+  const { isDemo, permissions } = useSession();
+  const canCreate = permissions.some(p => p.module === 'groupes' && p.action === 'creer');
+  const canModify = permissions.some(p => p.module === 'groupes' && p.action === 'modifier');
+  const [groupes, setGroupes] = useState<GroupeRow[]>(DEMO_GROUPES);
+  const [liveLoaded, setLiveLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Modale de constitution.
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createNom, setCreateNom] = useState('');
+  const [products, setProducts] = useState<ApiProduct[]>([]);
+  const [productId, setProductId] = useState('');
+  const [membersText, setMembersText] = useState('');
+  const [createBusy, setCreateBusy] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+
+  // Modale de détail.
+  const [selected, setSelected] = useState<GroupeRow | null>(null);
+  const [detail, setDetail] = useState<{ members: ApiGroupMember[]; cycles: number } | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isDemo) return;
+    (async () => {
+      try {
+        const list: ApiGroup[] = await fetchGroups();
+        setGroupes(
+          list.map(g => ({
+            id: g.id,
+            nom: g.name,
+            membres: g.members,
+            statut: g.status === 'actif' ? 'actif' : 'cloture',
+          }))
+        );
+        setLiveLoaded(true);
+        setError(null);
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : 'Impossible de charger les groupes.');
+      }
+    })();
+  }, [isDemo]);
+
+  const openCreate = async () => {
+    setCreateOpen(true);
+    setCreateError(null);
+    setMembersText('');
+    setProductId('');
+    setCreateNom('');
+    if (!isDemo && products.length === 0) {
+      try {
+        const all = await fetchProducts();
+        setProducts(all.filter(p => p.type === 'credit_groupe' && p.status === 'actif'));
+      } catch (err) {
+        setCreateError(err instanceof ApiError ? err.message : 'Impossible de charger les produits.');
+      }
+    }
+  };
+
+  const createGroup = async () => {
+    if (isDemo) {
+      setGroupes(prev => [{ id: `GR-${Math.random().toString(16).slice(2, 6)}`, nom: createNom, membres: 3, statut: 'actif' }, ...prev]);
+      setCreateOpen(false);
+      return;
+    }
+    const ids = membersText
+      .split(/[\s,;]+/)
+      .map(s => s.trim())
+      .filter(Boolean);
+    if (!createNom.trim()) {
+      setCreateError('Le nom du groupe est requis.');
+      return;
+    }
+    if (!productId) {
+      setCreateError('Choisissez un produit de crédit groupe.');
+      return;
+    }
+    if (ids.length < 3) {
+      setCreateError('Un groupe solidaire compte au moins 3 membres (identifiants clients).');
+      return;
+    }
+    setCreateBusy(true);
+    setCreateError(null);
+    try {
+      await createGroupApi({
+        name: createNom.trim(),
+        productId,
+        members: ids.map(clientId => ({ clientId })),
+      });
+      setCreateOpen(false);
+      const list = await fetchGroups();
+      setGroupes(
+        list.map(g => ({
+          id: g.id,
+          nom: g.name,
+          membres: g.members,
+          statut: g.status === 'actif' ? 'actif' : 'cloture',
+        }))
+      );
+    } catch (err) {
+      setCreateError(err instanceof ApiError ? err.message : 'Création impossible.');
+    } finally {
+      setCreateBusy(false);
+    }
+  };
+
+  const openDetail = async (row: GroupeRow) => {
+    setSelected(row);
+    setDetail(null);
+    setDetailError(null);
+    if (isDemo) {
+      setDetail({
+        members: [
+          { id: 'm1', clientId: 'c1', role: 'president', joinedAt: '2026-01-05', status: 'actif', lastName: 'DIALLO', firstName: 'Awa', phone: '+221 77 111 11 11' },
+          { id: 'm2', clientId: 'c2', role: 'tresorier', joinedAt: '2026-01-05', status: 'actif', lastName: 'SARR', firstName: 'Aïssatou', phone: '+221 77 222 22 22' },
+          { id: 'm3', clientId: 'c3', role: null, joinedAt: '2026-01-05', status: 'actif', lastName: 'FALL', firstName: 'Ibrahima', phone: '+221 77 333 33 33' },
+        ],
+        cycles: 1,
+      });
+      return;
+    }
+    try {
+      const g = await fetchGroupDetail(row.id);
+      setDetail({ members: g.memberRows, cycles: g.cycles.length });
+    } catch (err) {
+      setDetailError(err instanceof ApiError ? err.message : 'Détail indisponible.');
+    }
+  };
+
+  const closeGroup = async () => {
+    if (!selected || isDemo) return;
+    try {
+      await closeGroupApi(selected.id);
+      setSelected(null);
+      const list = await fetchGroups();
+      setGroupes(
+        list.map(g => ({
+          id: g.id,
+          nom: g.name,
+          membres: g.members,
+          statut: g.status === 'actif' ? 'actif' : 'cloture',
+        }))
+      );
+    } catch (err) {
+      setDetailError(err instanceof ApiError ? err.message : 'Clôture impossible.');
+    }
+  };
+
+  const actifs = groupes.filter(g => g.statut === 'actif').length;
+  const membresTotal = groupes.reduce((sum, g) => sum + g.membres, 0);
+
+  const columns: Column<GroupeRow>[] = [
+    { key: 'nom', header: 'Groupe', sortable: true, render: row => <span className="font-medium">{row.nom}</span> },
+    { key: 'membres', header: 'Membres', align: 'center', render: row => row.membres },
+    {
+      key: 'statut',
+      header: 'Statut',
+      align: 'center',
+      render: row => <Badge tone={STATUS_META[row.statut].tone}>{STATUS_META[row.statut].label}</Badge>,
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <section>
         <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-          Back-office · IMF Dakar
+          Back-office · Groupes solidaires
         </p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Groupes solidaires</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-500">
-          Crédits de groupe avec caution solidaire — membres, montant garanti et suivi des échéances (US-C-08 → 10).
+          Crédits de groupe avec caution solidaire — constitution (3 à 20 membres), rôles et suivi (US-C-08 → 10).
         </p>
       </section>
 
+      {error ? (
+        <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+          {error}
+        </p>
+      ) : null}
+
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Groupes actifs" value="42" delta={{ value: '+4', direction: 'up', positive: true }} hint="ce mois" tone="brand" />
-        <StatCard label="Membres couverts" value="318" delta={{ value: '+2,6 %', direction: 'up', positive: true }} hint="vs trimestre dernier" tone="success" />
-        <StatCard label="Encours groupe" value="96,8 M FCFA" hint="tous groupes confondus" tone="neutral" />
-        <StatCard label="Groupes en retard" value="3" delta={{ value: 'à relancer', direction: 'down', positive: false }} tone="danger" />
+        <StatCard label="Groupes actifs" value={String(actifs)} hint={liveLoaded ? 'API' : 'démo'} tone="brand" />
+        <StatCard label="Membres couverts" value={String(membresTotal)} tone="success" />
+        <StatCard label="Groupes clôturés" value={String(groupes.length - actifs)} tone="neutral" />
+        <StatCard label="Caution solidaire" value="Oui" hint="règle du groupe" tone="warning" />
       </div>
 
-      <Card title="Groupes en cours" subtitle="4 groupes de démonstration">
-        <DataTable columns={columns} data={DEMO_GROUPES} rowKey={r => r.id} />
+      <Card
+        title="Groupes en cours"
+        subtitle={liveLoaded ? 'Données API' : '4 groupes de démonstration'}
+        actions={
+          (isDemo || canCreate) && (
+            <Button size="sm" onClick={() => void openCreate()}>
+              Nouveau groupe
+            </Button>
+          )
+        }
+      >
+        <DataTable
+          columns={columns}
+          data={groupes}
+          rowKey={r => r.id}
+          emptyMessage="Aucun groupe solidaire."
+          onRowClick={row => void openDetail(row)}
+        />
       </Card>
+
+      {/* Constitution du groupe */}
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="Constituer un groupe solidaire"
+        description={
+          isDemo
+            ? 'Mode démo : le groupe est ajouté à la liste locale.'
+            : 'Choisissez un produit de crédit groupe et listez les identifiants des clients (3 à 20).'
+        }
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setCreateOpen(false)}>
+              Annuler
+            </Button>
+            <Button loading={createBusy} disabled={createBusy} onClick={() => void createGroup()}>
+              Créer le groupe
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {createError ? (
+            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+              {createError}
+            </p>
+          ) : null}
+          <Input
+            label="Nom du groupe"
+            value={createNom}
+            onChange={e => setCreateNom(e.target.value)}
+            placeholder="Solidarité Médina"
+          />
+          {!isDemo && (
+            <Select
+              label="Produit crédit groupe"
+              value={productId}
+              onChange={e => setProductId(e.target.value)}
+              placeholder={products.length === 0 ? 'Aucun produit credit_groupe actif' : 'Choisir un produit'}
+              options={products.map(p => ({ label: `${p.code} · ${p.name}`, value: p.id }))}
+            />
+          )}
+          <Input
+            label="Membres (identifiants clients, un par ligne)"
+            value={membersText}
+            onChange={e => setMembersText(e.target.value)}
+            placeholder={'3 à 20 identifiants clients'}
+            hint="Les identifiants sont visibles dans le dossier client."
+          />
+        </div>
+      </Modal>
+
+      {/* Détail du groupe */}
+      <Modal
+        open={selected !== null}
+        onClose={() => setSelected(null)}
+        title={selected ? `Groupe ${selected.nom}` : ''}
+        description={selected ? `${selected.membres} membre(s) · caution solidaire` : ''}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setSelected(null)}>
+              Fermer
+            </Button>
+            {!isDemo && canModify && selected?.statut === 'actif' && (
+              <Button variant="danger" onClick={() => void closeGroup()}>
+                Clôturer le groupe
+              </Button>
+            )}
+          </>
+        }
+      >
+        <div className="space-y-3">
+          {detailError ? (
+            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+              {detailError}
+            </p>
+          ) : null}
+          {detail ? (
+            <>
+              <p className="text-xs text-slate-500">
+                {detail.cycles} cycle(s) · {detail.members.length} membre(s) actif(s)
+              </p>
+              <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                {detail.members.map(m => (
+                  <li key={m.id} className="flex items-center justify-between px-3 py-2">
+                    <div>
+                      <p className="text-sm font-medium text-slate-900">
+                        {m.lastName} {m.firstName}
+                      </p>
+                      <p className="text-xs text-slate-500">{m.phone}</p>
+                    </div>
+                    <span className="text-xs text-slate-500">
+                      {m.role === 'president' ? 'Président·e' : m.role === 'tresorier' ? 'Trésorier·ère' : m.role === 'secretaire' ? 'Secrétaire' : 'Membre'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="text-sm text-slate-500">Chargement du détail…</p>
+          )}
+        </div>
+      </Modal>
     </div>
   );
 }

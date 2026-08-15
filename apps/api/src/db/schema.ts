@@ -1630,6 +1630,59 @@ export const tontineContributions = pgTable(
   table => [index('idx_tontine_contributions_session').on(table.sessionId)]
 );
 
+// --- Groupes solidaires (E2, migration 0001) ---------------------------------
+export const solidaryGroups = pgTable(
+  'solidary_groups',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    name: varchar('name', { length: 120 }).notNull(),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.id),
+    status: varchar('status', { length: 20 }).notNull().default('actif'),
+    rules: jsonb('rules').notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [index('idx_solidary_groups_tenant').on(table.tenantId)]
+);
+
+export const groupMembers = pgTable(
+  'group_members',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    groupId: uuid('group_id')
+      .notNull()
+      .references(() => solidaryGroups.id, { onDelete: 'cascade' }),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => clients.id),
+    role: varchar('role', { length: 40 }),
+    joinedAt: date('joined_at', { mode: 'date' }).notNull().defaultNow(),
+    leftAt: date('left_at', { mode: 'date' }),
+    status: varchar('status', { length: 20 }).notNull().default('actif'),
+  },
+  table => [unique('uq_group_members').on(table.groupId, table.clientId)]
+);
+
+export const groupCycles = pgTable(
+  'group_cycles',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    groupId: uuid('group_id')
+      .notNull()
+      .references(() => solidaryGroups.id, { onDelete: 'cascade' }),
+    cycleNo: smallint('cycle_no').notNull(),
+    startAt: date('start_at', { mode: 'date' }),
+    endAt: date('end_at', { mode: 'date' }),
+    amountTotal: numeric('amount_total', { precision: 19, scale: 2 }),
+    status: varchar('status', { length: 20 }).notNull().default('actif'),
+  },
+  table => [unique('uq_group_cycles_no').on(table.groupId, table.cycleNo)]
+);
+
 // --- Domaine 13 — Délégations par montant (P5, migration 0021) --------------
 export const roleDelegations = pgTable(
   'role_delegations',

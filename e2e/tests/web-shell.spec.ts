@@ -225,6 +225,46 @@ test.describe('Refonte web — connexion + back-office', () => {
       await page.getByRole('tab', { name: 'Clôtures' }).click();
       await expect(page.getByText("Clôture du mois d'août 2026")).toBeVisible();
     });
+
+    test('groupes solidaires : constitution via API (agent) + liste et détail', async ({ page, request }) => {
+      // Produit credit_groupe + 3 clients pour le tenant E2E (SQL direct).
+      const p = await fixture.admin.query<{ id: string }>(
+        `INSERT INTO products (tenant_id, code, name, type, status)
+         VALUES ($1, 'E2E-GROUPE', 'Credit groupe E2E', 'credit_groupe', 'actif') RETURNING id`,
+        [fixture.tenantId]
+      );
+      const clientIds: string[] = [];
+      for (let i = 1; i <= 3; i += 1) {
+        const c = await fixture.admin.query<{ id: string }>(
+          `INSERT INTO clients (tenant_id, structure_id, last_name, first_name, phone, status)
+           VALUES ($1, $2, 'Groupe', 'E2E ' || $3, '77 999 00 0' || $3, 'client') RETURNING id`,
+          [fixture.tenantId, fixture.structureId, String(i)]
+        );
+        clientIds.push(c.rows[0].id);
+      }
+
+      // L'agent a groupes.creer (copié du template DEMO) — constitution via API.
+      const agentToken = await loginHttp(API_URL, fixture.emails.agent);
+      const created = await request.post(`${API_URL}/api/v1/groups`, {
+        headers: { Authorization: `Bearer ${agentToken}` },
+        data: {
+          name: 'Groupe solidaire E2E',
+          productId: p.rows[0].id,
+          members: clientIds.map(clientId => ({ clientId })),
+        },
+      });
+      expect(created.status()).toBe(201);
+
+      // Le DG (groupes.lire) voit le groupe dans la liste et son détail.
+      await page.goto('/bo/groupes');
+      await expect(page.getByRole('heading', { name: 'Groupes solidaires' })).toBeVisible();
+      await expect(page.getByText('Groupe solidaire E2E')).toBeVisible({ timeout: 10_000 });
+      await page.getByRole('row', { name: /Groupe solidaire E2E/ }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByText('3 membre(s) · caution solidaire')).toBeVisible();
+      await expect(dialog.getByText(/Groupe E2E 1/).first()).toBeVisible();
+    });
   });
 
   test.describe('Espace client (E6)', () => {

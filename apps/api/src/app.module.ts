@@ -11,6 +11,7 @@ import { CollectionsModule } from './collections/collections.module.js';
 import { LitigationModule } from './collections/litigation.module.js';
 import { CreditsModule } from './credits/credits.module.js';
 import { DelegationsModule } from './delegations/delegations.module.js';
+import { GroupsModule } from './groups/groups.module.js';
 import { HealthModule } from './health/health.module.js';
 import { ImportsModule } from './imports/imports.module.js';
 import { IntegrationsModule } from './integrations/integrations.module.js';
@@ -54,6 +55,7 @@ import { TontinesModule } from './tontines/tontines.module.js';
     TontinesModule,
     RolesModule,
     DelegationsModule,
+    GroupsModule,
   ],
   controllers: [ClientPortalController],
 })

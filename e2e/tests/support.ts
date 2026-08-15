@@ -323,6 +323,8 @@ export async function cleanupTenant(admin: Client, tenantId: string): Promise<vo
     [tenantId]
   );
   await admin.query(`DELETE FROM contracts WHERE tenant_id = $1::uuid`, [tenantId]);
+  // Groupes solidaires (E2) : membres/cycles en cascade, avant les clients.
+  await admin.query(`DELETE FROM solidary_groups WHERE tenant_id = $1::uuid`, [tenantId]);
   await admin.query(`DELETE FROM clients WHERE tenant_id = $1::uuid`, [tenantId]);
   await admin.query(
     `DELETE FROM product_fees WHERE product_id IN
