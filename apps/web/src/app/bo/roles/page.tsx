@@ -5,10 +5,11 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Modal, type Column } from '../../../components/ui';
+import { Badge, Button, Card, DataTable, Input, Modal, Select, type Column } from '../../../components/ui';
 import { DetailGrid, IconAction } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
+import { fetchDelegations, upsertDelegationApi, type ApiDelegation } from '../../../lib/delegations';
 import {
   createRoleApi,
   deleteRoleApi,
@@ -58,6 +59,51 @@ export default function RolesPage() {
   const [editorError, setEditorError] = useState<string | null>(null);
   const [detail, setDetail] = useState<RoleRow | null>(null);
 
+  // Délégations (P5) — plafonds de validation par rôle.
+  const [delegations, setDelegations] = useState<ApiDelegation[]>([]);
+  const [delegationOpen, setDelegationOpen] = useState(false);
+  const [delegationRole, setDelegationRole] = useState('');
+  const [delegationAction, setDelegationAction] = useState('credits.decider');
+  const [delegationMontant, setDelegationMontant] = useState('');
+  const [delegationBusy, setDelegationBusy] = useState(false);
+  const [delegationSent, setDelegationSent] = useState(false);
+  const [delegationError, setDelegationError] = useState<string | null>(null);
+
+  const DELEGATION_ACTIONS = [
+    { value: 'credits.decider', label: 'Décider un crédit' },
+    { value: 'credits.approuver', label: 'Approuver une demande' },
+    { value: 'caisse.encaisser', label: 'Encaisser en caisse' },
+    { value: 'caisse.decaisser', label: 'Décaisser en caisse' },
+  ];
+
+  const loadDelegations = async () => {
+    if (isDemo) return;
+    try {
+      setDelegations(await fetchDelegations());
+    } catch {
+      setDelegations([]);
+    }
+  };
+
+  const saveDelegation = async () => {
+    const montant = Number(delegationMontant);
+    if (!delegationRole || !delegationAction || !Number.isFinite(montant) || montant <= 0) return;
+    setDelegationBusy(true);
+    setDelegationError(null);
+    try {
+      if (!isDemo) {
+        await upsertDelegationApi({ roleId: delegationRole, action: delegationAction, maxAmount: montant });
+        setDelegations(await fetchDelegations());
+      }
+      setDelegationSent(true);
+      setTimeout(() => setDelegationOpen(false), 1400);
+    } catch (err) {
+      setDelegationError(err instanceof ApiError ? err.message : 'Enregistrement impossible — réessayez.');
+    } finally {
+      setDelegationBusy(false);
+    }
+  };
+
   const load = async () => {
     try {
       const list: ApiRole[] = await fetchRoles();
@@ -82,7 +128,9 @@ export default function RolesPage() {
     if (isDemo) return;
     (async () => {
       await load();
+      await loadDelegations();
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDemo]);
 
   const createRole = async () => {
@@ -232,6 +280,106 @@ export default function RolesPage() {
       <Card title="Rôles de l'opérateur" subtitle={`${roles.length} rôle(s) — clic sur une ligne pour voir le détail`}>
         <DataTable columns={columns} data={roles} rowKey={r => r.id} onRowClick={row => setDetail(row)} />
       </Card>
+
+      {/* Délégations par montant (P5) */}
+      <Card
+        title="Délégations de validation"
+        subtitle="Plafonds par rôle et par action — au-delà, l'action remonte au comité ou au DG."
+        actions={
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setDelegationOpen(true);
+              setDelegationRole(roles[0]?.id ?? '');
+              setDelegationMontant('');
+              setDelegationSent(false);
+              setDelegationError(null);
+            }}
+          >
+            Ajouter une délégation
+          </Button>
+        }
+      >
+        {delegations.length > 0 || isDemo ? (
+          <ul className="divide-y divide-slate-100">
+            {(isDemo
+              ? [
+                  { id: 'D1', roleId: 'R4', action: 'credits.decider', maxAmount: '500000' },
+                  { id: 'D2', roleId: 'R3', action: 'caisse.encaisser', maxAmount: '250000' },
+                ]
+              : delegations
+            ).map(d => {
+              const role = roles.find(r => r.id === d.roleId);
+              const action = DELEGATION_ACTIONS.find(a => a.value === d.action);
+              return (
+                <li key={d.id} className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 hover:bg-slate-50">
+                  <span className="text-[13px] font-medium text-slate-800">{role?.nom ?? d.roleId}</span>
+                  <span className="text-[13px] text-slate-500">{action?.label ?? d.action}</span>
+                  <Badge tone="brand">{Number(d.maxAmount).toLocaleString('fr-FR')} FCFA</Badge>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="text-sm text-slate-500">Aucune délégation — les validations suivent les règles par défaut (comité, double validation).</p>
+        )}
+      </Card>
+
+      {/* Ajouter une délégation */}
+      <Modal
+        open={delegationOpen}
+        onClose={() => setDelegationOpen(false)}
+        title="Délégation de validation"
+        description="Plafond par rôle et par action — tracé dans l'audit."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDelegationOpen(false)}>
+              Annuler
+            </Button>
+            <Button
+              disabled={!delegationRole || !delegationMontant || Number(delegationMontant) <= 0 || delegationBusy}
+              loading={delegationBusy}
+              onClick={() => void saveDelegation()}
+            >
+              Enregistrer
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {delegationError ? (
+            <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+              {delegationError}
+            </p>
+          ) : null}
+          {delegationSent ? (
+            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+              Délégation enregistrée — audit tracé.
+            </p>
+          ) : null}
+          <Select
+            label="Rôle"
+            value={delegationRole}
+            onChange={e => setDelegationRole(e.target.value)}
+            options={roles.map(r => ({ value: r.id, label: r.nom }))}
+          />
+          <Select
+            label="Action"
+            value={delegationAction}
+            onChange={e => setDelegationAction(e.target.value)}
+            options={DELEGATION_ACTIONS}
+          />
+          <Input
+            label="Plafond"
+            type="number"
+            min={0}
+            prefix="FCFA"
+            value={delegationMontant}
+            onChange={e => setDelegationMontant(e.target.value)}
+          />
+        </div>
+      </Modal>
 
       {/* Créer un rôle */}
       <Modal

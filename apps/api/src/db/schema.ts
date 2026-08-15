@@ -1629,3 +1629,22 @@ export const tontineContributions = pgTable(
   },
   table => [index('idx_tontine_contributions_session').on(table.sessionId)]
 );
+
+// --- Domaine 13 — Délégations par montant (P5, migration 0021) --------------
+export const roleDelegations = pgTable(
+  'role_delegations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    roleId: uuid('role_id')
+      .notNull()
+      .references(() => roles.id),
+    action: varchar('action', { length: 40 }).notNull(),
+    maxAmount: numeric('max_amount', { precision: 19, scale: 2 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [unique('uq_role_delegations_role_action').on(table.roleId, table.action)]
+);

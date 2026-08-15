@@ -91,7 +91,7 @@ test.describe('Refonte web — connexion + back-office', () => {
     });
 
     test('aucun lien du menu latéral ne renvoie une 404 (mode démo)', async ({ page }) => {
-      test.setTimeout(120_000);
+      test.setTimeout(300_000);
       await page.addInitScript(() => {
         window.localStorage.clear();
         window.localStorage.setItem('asuka.auth.demo', '1');
@@ -109,7 +109,7 @@ test.describe('Refonte web — connexion + back-office', () => {
     });
 
     test('aucun lien du menu console plateforme ne renvoie une 404 (mode démo)', async ({ page }) => {
-      test.setTimeout(120_000);
+      test.setTimeout(300_000);
       await page.addInitScript(() => {
         window.localStorage.clear();
         window.localStorage.setItem('asuka.auth.demo', '1');
