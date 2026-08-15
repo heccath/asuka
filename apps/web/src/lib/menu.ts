@@ -46,6 +46,7 @@ export const MENU_DEFINITION: MenuEntry[] = [
     route: '/bo/utilisateurs',
     group: 'Administration',
   },
+  { module: 'roles', label: 'Rôles & permissions', route: '/bo/roles', group: 'Administration' },
   { module: 'parametrage', label: 'Paramètres', route: '/bo/parametrage', group: 'Administration' },
   { module: 'parametrage', label: 'Portail', route: '/bo/portail', group: 'Administration' },
   { module: 'facturation', label: 'Facturation', route: '/bo/facturation', group: 'Finances' },

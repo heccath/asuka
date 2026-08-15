@@ -16,7 +16,7 @@ JOIN tenants t ON t.id = r.tenant_id
 CROSS JOIN (VALUES
   ('tableau_de_bord'), ('prospects'), ('clients'), ('demandes'), ('credits'),
   ('groupes'), ('tontines'), ('epargne'), ('caisse'), ('comptabilite'),
-  ('reporting'), ('parametrage'), ('utilisateurs'), ('notifications')
+  ('reporting'), ('parametrage'), ('utilisateurs'), ('notifications'), ('roles')
 ) AS m(module)
 CROSS JOIN (VALUES
   ('lire'), ('creer'), ('modifier'), ('supprimer'), ('approuver'),
@@ -44,6 +44,7 @@ CROSS JOIN (VALUES
   ('reporting','lire'), ('reporting','exporter'), ('reporting','configurer'),
   ('parametrage','lire'), ('parametrage','configurer'),
   ('utilisateurs','lire'),
+  ('roles','lire'), ('roles','creer'), ('roles','modifier'),
   ('notifications','lire'), ('notifications','envoyer')
 ) AS p(module, action)
 WHERE t.code = 'DEMO' AND r.code = 'dg'

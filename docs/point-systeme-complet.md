@@ -22,7 +22,7 @@
 | RBAC par module/action, héritage de rôles, menu serveur | ✅ | seeds 0003, `app_user_permissions` |
 | Gestion des utilisateurs par le super admin (créer/désactiver, motif, DG inclus) | ✅ | `/pf/utilisateurs`, migration 0019 |
 | Utilisateurs en lecture seule pour le DG | ✅ | `/bo/utilisateurs` |
-| **Éditeur de rôles & permissions (UI)** | ✗ | `role_permissions` existent en DB — aucune UI/endpoint pour créer un rôle ou modifier ses permissions |
+| **Éditeur de rôles & permissions (UI)** | ✅ | `/bo/roles` branché sur `/api/v1/roles` (P4) — créer, renommer, permissions, supprimer (template/membres protégés) |
 | **Délégations par montant** (« valide selon délégation », actors.md) | ✗ | aucun mécanisme de délégation/seuils par rôle |
 
 ## 3. Multi-tenant & plateforme
@@ -135,7 +135,7 @@
 | E1 | Structures & agences (consultation, filtres, gestion) | plan-structures-agences.md (S1-S6) — S1-S3, S5.1, S6 faits ✅ |
 | E2 | Groupes solidaires + tontines (API complète) | ✅ tontines faites (P2) ; **groupes solidaires restants** |
 | E3 | Épargne complète (retrait, comptes, journaux) | ✅ fait (P3) |
-| E4 | Éditeur de rôles & permissions | nouveau plan R |
+| E4 | Éditeur de rôles & permissions | ✅ fait (P4) |
 | E5 | Délégations par montant | nouveau plan D |
 | E6 | Espace client self-service + simulateur public | nouveau plan C |
 | E7 | Réinitialisation de mot de passe | nouveau plan A |

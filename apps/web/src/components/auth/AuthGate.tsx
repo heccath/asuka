@@ -75,6 +75,7 @@ const DEMO_MODULES = [
   'reporting',
   'notifications',
   'utilisateurs',
+  'roles',
   'parametrage',
 ];
 const DEMO_PERMISSIONS = DEMO_MODULES.flatMap(module =>
