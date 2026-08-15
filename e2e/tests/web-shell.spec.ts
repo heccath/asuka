@@ -145,7 +145,8 @@ test.describe('Refonte web — connexion + back-office', () => {
     test('détail en modale depuis une liste (clients)', async ({ page }) => {
       await page.goto('/bo/clients');
       await expect(page.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible();
-      await page.getByRole('button', { name: /Voir le dossier de DIALLO Awa/ }).click();
+      // Un simple clic sur la ligne ouvre le dossier.
+      await page.getByRole('row', { name: /DIALLO Awa/ }).click();
       const dialog = page.getByRole('dialog');
       await expect(dialog).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Dossier DIALLO Awa' })).toBeVisible();

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 
 import { Badge, Button, Card, DataTable, Modal, type Column } from '../../../components/ui';
-import { DetailGrid, ViewAction } from '../../../components/ui/DetailGrid';
+import { DetailGrid } from '../../../components/ui/DetailGrid';
 
 interface NotificationRow {
   id: string;
@@ -110,12 +110,6 @@ export default function NotificationsPage() {
       align: 'right',
       render: row => <span className="tabular">{row.sentAt}</span>,
     },
-    {
-      key: 'actions',
-      header: '',
-      align: 'right',
-      render: row => <ViewAction label={`Voir la notification ${row.id}`} onClick={() => setSelected(row)} />,
-    },
   ];
 
   return (
@@ -134,7 +128,7 @@ export default function NotificationsPage() {
       </section>
 
       <Card title="Envois récents" subtitle="5 notifications · filtrables par canal et statut">
-        <DataTable columns={columns} data={notifications} rowKey={r => r.id} />
+        <DataTable columns={columns} data={notifications} rowKey={r => r.id} onRowClick={row => setSelected(row)} />
       </Card>
 
       {/* Détail de la notification */}

@@ -359,7 +359,6 @@ const SUPPORT_COLUMNS: Column<SupportSessionRow>[] = [
 export default function PlatformConsolePage() {
   const { isDemo } = useSession();
   const [showForm, setShowForm] = useState(false);
-  const [selected, setSelected] = useState('KAFO');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [country, setCountry] = useState('SN');
@@ -465,34 +464,22 @@ export default function PlatformConsolePage() {
       header: '',
       align: 'right',
       render: row => (
-        <span className="flex items-center justify-end gap-0.5">
-          <IconAction label={`Détail de ${row.name}`} onClick={() => void openDetail(row)}>
-            <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
-              <path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
-              <path
-                fillRule="evenodd"
-                d="M.664 10.59a1.65 1.65 0 0 1 0-1.18C2.425 5.08 5.96 3 10 3c4.04 0 7.575 2.08 9.336 6.41.144.363.144.777 0 1.18C17.575 14.92 14.04 17 10 17c-4.04 0-7.575-2.08-9.336-6.41Zm8.885 4.16a5.75 5.75 0 0 1-5.4-4.75 4.5 4.5 0 0 1 5.4-6.36 4.5 4.5 0 0 1 0 9.36 5.74 5.74 0 0 0 0 1.75Z"
-                clipRule="evenodd"
-              />
-            </svg>
-          </IconAction>
-          <IconAction
-            label={row.status === 'suspendu' ? `Réactiver ${row.name}` : `Suspendre ${row.name}`}
-            onClick={() => {
-              setStatusTarget(row);
-              setStatusSent(false);
-              setStatusError(null);
-            }}
-          >
-            <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
-              <path
-                fillRule="evenodd"
-                d="M10 2a.75.75 0 0 1 .75.75v6.94l1.97-1.97a.75.75 0 1 1 1.06 1.06l-3.25 3.25a.75.75 0 0 1-1.06 0L6.22 8.78a.75.75 0 1 1 1.06-1.06l1.97 1.97V2.75A.75.75 0 0 1 10 2ZM4 13.25a.75.75 0 0 1 .75.75v1.25c0 .14.11.25.25.25h10a.25.25 0 0 0 .25-.25V14a.75.75 0 0 1 1.5 0v1.25A1.75 1.75 0 0 1 15 17H5a1.75 1.75 0 0 1-1.75-1.75V14A.75.75 0 0 1 4 13.25Z"
-                clipRule="evenodd"
-              />
-            </svg>
-          </IconAction>
-        </span>
+        <IconAction
+          label={row.status === 'suspendu' ? `Réactiver ${row.name}` : `Suspendre ${row.name}`}
+          onClick={() => {
+            setStatusTarget(row);
+            setStatusSent(false);
+            setStatusError(null);
+          }}
+        >
+          <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+            <path
+              fillRule="evenodd"
+              d="M10 2a.75.75 0 0 1 .75.75v6.94l1.97-1.97a.75.75 0 1 1 1.06 1.06l-3.25 3.25a.75.75 0 0 1-1.06 0L6.22 8.78a.75.75 0 1 1 1.06-1.06l1.97 1.97V2.75A.75.75 0 0 1 10 2ZM4 13.25a.75.75 0 0 1 .75.75v1.25c0 .14.11.25.25.25h10a.25.25 0 0 0 .25-.25V14a.75.75 0 0 1 1.5 0v1.25A1.75 1.75 0 0 1 15 17H5a1.75 1.75 0 0 1-1.75-1.75V14A.75.75 0 0 1 4 13.25Z"
+              clipRule="evenodd"
+            />
+          </svg>
+        </IconAction>
       ),
     },
   ];
@@ -608,7 +595,9 @@ export default function PlatformConsolePage() {
                       columns={tenantColumns}
                       data={tenants}
                       rowKey={r => r.id}
-                      onRowClick={row => setSelected(row.code)}
+                      onRowClick={row => {
+                        void openDetail(row);
+                      }}
                     />
                   </Card>
                 </div>
@@ -640,7 +629,7 @@ export default function PlatformConsolePage() {
                       ))}
                     </ul>
                   </Card>
-                  <Card title={`Opérateur : ${selected}`}>
+                  <Card title={`Opérateur : ${detailTarget?.code ?? '—'}`}>
                     <DetailGrid
                       items={[
                         ['Devise fonctionnelle', 'XOF'],

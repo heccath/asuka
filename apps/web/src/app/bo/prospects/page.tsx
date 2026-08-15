@@ -6,7 +6,6 @@
 import { useState } from 'react';
 
 import { Badge, Card, DataTable, type Column } from '../../../components/ui';
-import { ViewAction } from '../../../components/ui/DetailGrid';
 import { DossierModal } from '../../../components/ui/DossierModal';
 import { DEMO_PROSPECTS, PROSPECT_STATUS_LABEL, type DemoProspect } from '../../../lib/demo-data';
 
@@ -39,12 +38,6 @@ const columns: Column<DemoProspect>[] = [
       return <Badge tone={tone}>{meta}</Badge>;
       },
     },
-    {
-      key: 'actions',
-      header: '',
-      align: 'right',
-      render: row => <ViewAction label={`Voir le dossier de ${row.nom}`} onClick={() => setSelected(row)} />,
-    },
   ];
 
   return (
@@ -60,7 +53,7 @@ const columns: Column<DemoProspect>[] = [
       </section>
 
       <Card title="Prospects en attente" subtitle="4 dossiers · filtrables par statut">
-        <DataTable columns={columns} data={DEMO_PROSPECTS} rowKey={r => r.id} />
+        <DataTable columns={columns} data={DEMO_PROSPECTS} rowKey={r => r.id} onRowClick={row => setSelected(row)} />
       </Card>
 
       {/* Dossier complet dans la modale — identité, pièces, décision */}

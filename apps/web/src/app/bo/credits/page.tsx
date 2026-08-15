@@ -5,7 +5,7 @@
 import { useState } from 'react';
 
 import { Badge, Button, Card, DataTable, Modal, StatCard, Tabs, type Column } from '../../../components/ui';
-import { DetailGrid, ViewAction } from '../../../components/ui/DetailGrid';
+import { DetailGrid } from '../../../components/ui/DetailGrid';
 
 interface Credit {
   id: string;
@@ -69,12 +69,6 @@ export default function CreditsPage() {
         </Badge>
       ),
     },
-    {
-      key: 'actions',
-      header: '',
-      align: 'right',
-      render: row => <ViewAction label={`Voir le contrat ${row.contractNo}`} onClick={() => setSelected(row)} />,
-    },
   ];
 
   const encours = DEMO_CREDITS.filter(c => c.statut === 'actif').length;
@@ -104,7 +98,7 @@ export default function CreditsPage() {
       </div>
 
       <Card title="Contrats de crédit">
-        <DataTable columns={columns} data={DEMO_CREDITS} rowKey={r => r.id} />
+        <DataTable columns={columns} data={DEMO_CREDITS} rowKey={r => r.id} onRowClick={row => setSelected(row)} />
       </Card>
 
       {/* Détail du contrat — échéancier intégré (onglet) */}

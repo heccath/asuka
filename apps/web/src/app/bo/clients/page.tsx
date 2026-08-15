@@ -5,7 +5,6 @@
 import { useState } from 'react';
 
 import { Badge, Card, DataTable, StatCard, type Column } from '../../../components/ui';
-import { ViewAction } from '../../../components/ui/DetailGrid';
 import { DossierModal } from '../../../components/ui/DossierModal';
 import {
   CLIENT_STATUS_LABEL,
@@ -28,11 +27,7 @@ export default function ClientsPage() {
       key: 'nom',
       header: 'Client',
       sortable: true,
-      render: row => (
-        <a href={`/bo/clients/${row.id}`} className="font-medium text-primary-700 hover:underline">
-          {row.nom}
-        </a>
-      ),
+      render: row => <span className="font-medium text-slate-800">{row.nom}</span>,
     },
     { key: 'telephone', header: 'Téléphone', render: row => row.telephone },
     { key: 'agence', header: 'Agence', sortable: true, render: row => row.agence },
@@ -48,12 +43,6 @@ export default function ClientsPage() {
       header: 'Statut',
       align: 'center',
       render: row => <Badge tone={STATUS_TONE[row.statut]}>{CLIENT_STATUS_LABEL[row.statut]}</Badge>,
-    },
-    {
-      key: 'actions',
-      header: '',
-      align: 'right',
-      render: row => <ViewAction label={`Voir le dossier de ${row.nom}`} onClick={() => setSelected(row)} />,
     },
   ];
 
@@ -77,7 +66,7 @@ export default function ClientsPage() {
       </div>
 
       <Card title="Portefeuille clients" subtitle="6 dossiers de démonstration — cliquer sur un nom ouvre le dossier">
-        <DataTable columns={columns} data={DEMO_CLIENTS} rowKey={r => r.id} />
+        <DataTable columns={columns} data={DEMO_CLIENTS} rowKey={r => r.id} onRowClick={row => setSelected(row)} />
       </Card>
 
       {/* Dossier complet dans la modale — identité, pièces, décision */}

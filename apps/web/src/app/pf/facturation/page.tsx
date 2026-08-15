@@ -6,7 +6,7 @@
 import { useState } from 'react';
 
 import { Badge, Button, Card, DataTable, Modal, StatCard, type Column } from '../../../components/ui';
-import { DetailGrid, ViewAction } from '../../../components/ui/DetailGrid';
+import { DetailGrid } from '../../../components/ui/DetailGrid';
 
 interface InvoiceRow {
   id: string;
@@ -61,20 +61,6 @@ export default function PfFacturationPage() {
       align: 'center',
       render: row => <Badge tone={STATUS_META[row.statut].tone}>{STATUS_META[row.statut].label}</Badge>,
     },
-    {
-      key: 'actions',
-      header: '',
-      align: 'right',
-      render: row => (
-        <ViewAction
-          label={`Voir la facture ${row.id}`}
-          onClick={() => {
-            setPaymentSent(false);
-            setSelected(row);
-          }}
-        />
-      ),
-    },
   ];
 
   return (
@@ -97,7 +83,15 @@ export default function PfFacturationPage() {
       </div>
 
       <Card title="Factures des opérateurs" subtitle="4 factures de démonstration">
-        <DataTable columns={columns} data={invoices} rowKey={r => r.id} />
+        <DataTable
+          columns={columns}
+          data={invoices}
+          rowKey={r => r.id}
+          onRowClick={row => {
+            setPaymentSent(false);
+            setSelected(row);
+          }}
+        />
       </Card>
 
       {/* Détail facture */}

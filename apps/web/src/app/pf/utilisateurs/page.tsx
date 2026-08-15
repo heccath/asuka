@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react';
 
 import { Badge, Button, Card, DataTable, Input, Modal, Select, StatCard, type Column } from '../../../components/ui';
-import { DetailGrid, IconAction, ViewAction } from '../../../components/ui/DetailGrid';
+import { DetailGrid, IconAction } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import {
@@ -233,12 +233,6 @@ export default function PfUtilisateursPage() {
       render: row => <Badge tone={row.statut === 'actif' ? 'success' : 'danger'}>{row.statut === 'actif' ? 'Actif' : 'Désactivé'}</Badge>,
     },
     { key: 'dernierAcces', header: 'Dernier accès', align: 'right', render: row => row.dernierAcces },
-    {
-      key: 'actions',
-      header: '',
-      align: 'right',
-      render: row => <ViewAction label={`Voir ${row.nom}`} onClick={() => setSelected(row)} />,
-    },
   ];
 
   const tenantColumns: Column<TenantUserRow>[] = [
@@ -304,7 +298,7 @@ export default function PfUtilisateursPage() {
       </div>
 
       <Card title="Comptes plateforme" subtitle="Super admins et support — sans tenant">
-        <DataTable columns={pfColumns} data={shownPfAccounts} rowKey={r => r.id} />
+        <DataTable columns={pfColumns} data={shownPfAccounts} rowKey={r => r.id} onRowClick={row => setSelected(row)} />
       </Card>
 
       <Card

@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react';
 
 import { Badge, Button, Card, DataTable, Input, Modal, Select, StatCard, type Column } from '../../../components/ui';
-import { DetailGrid, IconAction, ViewAction } from '../../../components/ui/DetailGrid';
+import { DetailGrid, IconAction } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import {
@@ -137,12 +137,6 @@ export default function PfSupervisionPage() {
     { key: 'usersActifs', header: 'Utilisateurs actifs', align: 'center', render: row => row.usersActifs },
     { key: 'detail', header: 'Détail', render: row => <span className="text-xs text-slate-500">{row.detail}</span> },
     { key: 'derniereActivite', header: 'Dernière activité', align: 'right', render: row => row.derniereActivite },
-    {
-      key: 'actions',
-      header: '',
-      align: 'right',
-      render: row => <ViewAction label={`Santé de ${row.tenant}`} onClick={() => setSelected(row)} />,
-    },
   ];
 
   return (
@@ -181,7 +175,7 @@ export default function PfSupervisionPage() {
       </div>
 
       <Card title="Santé des opérateurs" subtitle={`${shown.length} opérateur(s)`}>
-        <DataTable columns={columns} data={shown} rowKey={r => r.id} />
+        <DataTable columns={columns} data={shown} rowKey={r => r.id} onRowClick={row => setSelected(row)} />
       </Card>
 
       {/* Sessions de support actives */}
