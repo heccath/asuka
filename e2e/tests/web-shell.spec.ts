@@ -99,6 +99,27 @@ test.describe('Refonte web — connexion + back-office', () => {
       }
     });
 
+    test('aucun lien du menu console plateforme ne renvoie une 404 (mode démo)', async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.addInitScript(() => {
+        window.localStorage.clear();
+        window.localStorage.setItem('asuka.auth.demo', '1');
+      });
+      await page.goto('/pf');
+      await expect(page.getByRole('heading', { name: 'Tableau de bord', exact: true })).toBeVisible();
+      const links = page
+        .getByRole('navigation', { name: 'Navigation console plateforme' })
+        .getByRole('link');
+      const count = await links.count();
+      expect(count).toBe(5);
+      for (let i = 0; i < count; i += 1) {
+        const href = await links.nth(i).getAttribute('href');
+        expect(href, `lien ${i} sans href`).toBeTruthy();
+        const response = await page.goto(href!, { waitUntil: 'domcontentloaded' });
+        expect(response?.status(), `route ${href} → 404`).toBeLessThan(400);
+      }
+    });
+
     test('pastille d’état : API connectée (4004 répond)', async ({ page }) => {
       await page.goto('/bo');
       await expect(page.getByText('API connectée')).toBeVisible({ timeout: 10_000 });

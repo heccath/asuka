@@ -142,15 +142,15 @@
 | A3 | Uniformiser les en-têtes de page sur `/bo/*` et `/pf/*` (eyebrow + titre + actions) | toutes les pages au même gabarit | ✅ |
 | A4 | Remplacer les `<dl>` de détail par `DetailGrid` partout | une seule implémentation du pattern | ✅ |
 
-### Phase B — Console plateforme en vrai dashboard · ~2-3 j
+### Phase B — Console plateforme en vrai dashboard · ✅ FAIT (14/08/2026)
 
-| # | Tâche | DoD |
-| --- | --- | --- |
-| B1 | **Sidebar console** (style CloudBoard) : Tableau de bord, Opérateurs, Supervision, Facturation, Utilisateurs plateforme — rail d'icônes, actif en violet | navigation `/pf/*` sans 404 |
-| B2 | **`/pf` tableau de bord** : KPIs plateforme (opérateurs actifs, CA abonnements, utilisateurs, santé), files (onboarding en cours, tickets support), activité récente | rendu dashboard, données de démo cohérentes |
-| B3 | Pages `/pf/operateurs`, `/pf/supervision`, `/pf/facturation`, `/pf/utilisateurs` (démo, puis branchement API en Phase E) | chaque page complète (listes + modales d'action) |
-| B4 | Header console identique au back-office (breadcrumb, état API, profil) | cohérence visuelle /bo ↔ /pf |
-| B5 | E2E : navigation console + anti-404 sur le menu console | suite verte |
+| # | Tâche | DoD | État |
+| --- | --- | --- | --- |
+| B1 | **Sidebar console** (style CloudBoard) : Tableau de bord, Opérateurs, Supervision, Facturation, Utilisateurs plateforme — rail d'icônes, actif en violet | navigation `/pf/*` sans 404 | ✅ |
+| B2 | **`/pf` tableau de bord** : KPIs plateforme (opérateurs actifs, CA abonnements, utilisateurs, santé), files (onboarding en cours, tickets support), activité récente | rendu dashboard, données de démo cohérentes | ✅ |
+| B3 | Pages `/pf/operateurs`, `/pf/supervision`, `/pf/facturation`, `/pf/utilisateurs` (démo, puis branchement API en Phase E) | chaque page complète (listes + modales d'action) | ✅ |
+| B4 | Header console identique au back-office (breadcrumb, état API, profil) | cohérence visuelle /bo ↔ /pf | ✅ |
+| B5 | E2E : navigation console + anti-404 sur le menu console | suite verte | ✅ |
 
 ### Phase C — Module Configuration (interactif) · ~3-4 j
 
