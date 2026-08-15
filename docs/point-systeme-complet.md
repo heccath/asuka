@@ -43,8 +43,8 @@
 | --- | --- | --- |
 | Inscription prospect (publique), pièces + OCR, décision KYC, refus motivé, gel AML | ✅ | API kyc + web `/bo/prospects`, `/bo/clients` |
 | Liste clients + dossier complet en modale (décision intégrée) | ✅ | `/bo/clients` |
-| **Espace client (self-service)** : le client consulte ses contrats, échéances, opérations | ✗ | aucune UI client (docs client-portal.md uniquement) |
-| **Simulateur public de crédit** | ✗ | simulation API staff uniquement |
+| **Espace client (self-service)** : le client consulte ses contrats, échéances, opérations | ✅ | `/client` — connexion téléphone + OTP (migration 0023), portefeuille (contrats/échéances/épargne) |
+| **Simulateur public de crédit** | ✅ | `/client/simulateur` — échéancier indicatif sans engagement |
 | **Archivage documentaire** (validité, expiration, relance des pièces expirées) | 🔶 | index `valid_until` + blocage ; pas d'UI de relance/archivage |
 
 ## 5. Crédits (cœur métier)
@@ -137,7 +137,7 @@
 | E3 | Épargne complète (retrait, comptes, journaux) | ✅ fait (P3) |
 | E4 | Éditeur de rôles & permissions | ✅ fait (P4) |
 | E5 | Délégations par montant | nouveau plan D |
-| E6 | Espace client self-service + simulateur public | nouveau plan C |
+| E6 | Espace client self-service + simulateur public | ✅ fait (P6) |
 | E7 | Réinitialisation de mot de passe | ✅ fait (P7) |
 | E8 | Vue facturation console + wizard par opérateur | v2 (noté) |
 | E9 | UI sauvegardes/DRP + campagnes de relance | v2 |

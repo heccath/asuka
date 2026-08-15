@@ -1,0 +1,143 @@
+// Espace client (E6) — session dédiée aux clients finaux (jeton avec claim
+// cid, distinct du jeton utilisateur du back-office) + accès au portefeuille.
+import { API_URL } from './api';
+
+const CLIENT_TOKEN_KEY = 'asuka_client_token';
+
+export function getClientToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return window.localStorage.getItem(CLIENT_TOKEN_KEY);
+}
+
+export function setClientToken(token: string): void {
+  window.localStorage.setItem(CLIENT_TOKEN_KEY, token);
+}
+
+export function clearClientSession(): void {
+  window.localStorage.removeItem(CLIENT_TOKEN_KEY);
+}
+
+function errorFrom(body: unknown, fallback: string): Error {
+  if (body && typeof body === 'object') {
+    const { error, message } = body as { error?: unknown; message?: unknown };
+    if (typeof message === 'string' && message.length > 0) return new Error(message);
+    if (typeof error === 'string' && error.length > 0) return new Error(error);
+  }
+  return new Error(fallback);
+}
+
+async function postJson<T>(path: string, payload: Record<string, unknown>): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const body = (await res.json().catch(() => null)) as unknown;
+  if (!res.ok) throw errorFrom(body, `API ${res.status} sur ${path}`);
+  return body as T;
+}
+
+/** Demande de code de connexion par téléphone. */
+export async function clientRequestOtp(phone: string): Promise<void> {
+  await postJson('/api/v1/client/auth/request', { phone });
+}
+
+/** Vérifie le code et stocke le jeton client. */
+export async function clientVerifyOtp(phone: string, code: string): Promise<void> {
+  const result = await postJson<{ token: string }>('/api/v1/client/auth/verify', { phone, code });
+  if (typeof result.token !== 'string' || !result.token) {
+    throw new Error('Réponse de connexion invalide.');
+  }
+  setClientToken(result.token);
+}
+
+/** Portefeuille du client connecté (contrats, échéances, épargne). */
+export async function clientPortfolio(): Promise<ClientPortfolio> {
+  const token = getClientToken();
+  const res = await fetch(`${API_URL}/api/v1/client/me`, {
+    headers: { Authorization: `Bearer ${token ?? ''}` },
+  });
+  const body = (await res.json().catch(() => null)) as unknown;
+  if (!res.ok) throw errorFrom(body, `API ${res.status} sur /api/v1/client/me`);
+  return body as ClientPortfolio;
+}
+
+export interface ClientPortfolio {
+  client: { id: string; name: string; phone: string };
+  contracts: Array<{
+    id: string;
+    no: string;
+    type: string;
+    status: string;
+    amount: number;
+    interestRate: number;
+    maturityDate: string | null;
+  }>;
+  installments: Array<{
+    id: string;
+    contractId: string;
+    dueDate: string;
+    total: number;
+    paidAmount: number;
+    status: string;
+  }>;
+  savings: Array<{
+    id: string;
+    accountNo: string;
+    balance: number;
+    blockedAmount: number;
+    status: string;
+  }>;
+}
+
+/** Données de démonstration (mode démo — aucune API requise). */
+export const demoClientPortfolio: ClientPortfolio = {
+  client: { id: 'demo', name: 'Awa Diop', phone: '+221 77 123 45 67' },
+  contracts: [
+    {
+      id: 'demo-c1',
+      no: 'CT-2025-0184',
+      type: 'credit_individuel',
+      status: 'actif',
+      amount: 350000,
+      interestRate: 12,
+      maturityDate: '2026-11-30',
+    },
+    {
+      id: 'demo-c2',
+      no: 'CT-2024-0412',
+      type: 'credit_individuel',
+      status: 'cloture',
+      amount: 120000,
+      interestRate: 12,
+      maturityDate: '2025-06-30',
+    },
+  ],
+  installments: [
+    {
+      id: 'demo-i1',
+      contractId: 'demo-c1',
+      dueDate: '2026-08-31',
+      total: 27500,
+      paidAmount: 0,
+      status: 'en_retard',
+    },
+    {
+      id: 'demo-i2',
+      contractId: 'demo-c1',
+      dueDate: '2026-09-30',
+      total: 27500,
+      paidAmount: 0,
+      status: 'planifiee',
+    },
+  ],
+  savings: [
+    {
+      id: 'demo-s1',
+      accountNo: 'EP-000231',
+      balance: 184500,
+      blockedAmount: 25000,
+      status: 'actif',
+    },
+  ],
+};

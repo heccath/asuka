@@ -226,4 +226,46 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(page.getByText("Clôture du mois d'août 2026")).toBeVisible();
     });
   });
+
+  test.describe('Espace client (E6)', () => {
+    test('lien depuis la page de connexion → login téléphone + OTP', async ({ page }) => {
+      await page.addInitScript(() => window.localStorage.clear());
+      await page.goto('/login');
+      await page.getByRole('link', { name: /Accéder à l.espace client/ }).click();
+      await expect(page).toHaveURL(/\/client\/login$/);
+      await expect(page.getByRole('heading', { name: 'Bienvenue' })).toBeVisible();
+      await expect(page.getByLabel('Téléphone')).toBeVisible();
+      await page.getByRole('button', { name: 'Recevoir un code' }).click();
+      // Téléphone vide → message d'erreur de validation (pas d'appel API).
+      // Re-clic si le serveur dev était en recompilation (le 1er clic se perd).
+      await expect
+        .poll(
+          async () => {
+            const visible = await page.getByText('Numéro de téléphone invalide.').isVisible();
+            if (!visible) {
+              await page.getByRole('button', { name: 'Recevoir un code' }).click().catch(() => undefined);
+            }
+            return visible;
+          },
+          { timeout: 15_000 }
+        )
+        .toBe(true);
+    });
+
+    test('mode démo → portefeuille + simulateur', async ({ page }) => {
+      await page.addInitScript(() => window.localStorage.clear());
+      await page.goto('/client/login');
+      await page.getByRole('button', { name: 'Explorer en démo' }).click();
+      await expect(page).toHaveURL(/\/client\/portefeuille$/);
+      await expect(page.getByRole('heading', { name: 'Bonjour Awa Diop' })).toBeVisible();
+      await expect(page.getByText('CT-2025-0184')).toBeVisible();
+      await expect(page.getByText('EP-000231')).toBeVisible();
+      // Navigation vers le simulateur + calcul d'un échéancier.
+      await page.getByRole('link', { name: 'Simulateur' }).click();
+      await expect(page.getByRole('heading', { name: 'Simulateur de crédit' })).toBeVisible();
+      await page.getByRole('button', { name: 'Calculer' }).click();
+      await expect(page.getByText('Mensualité estimée')).toBeVisible();
+      await expect(page.getByText('Solde restant')).toBeVisible();
+    });
+  });
 });

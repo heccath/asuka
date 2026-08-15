@@ -326,6 +326,12 @@ export default function LoginPage() {
         </div>
 
         <p className="relative text-xs text-slate-500">© 2026 Asuka · Plateforme multi-opérateur</p>
+        <p className="relative mt-1 text-xs text-slate-500">
+          Vous êtes client ?{' '}
+          <a href="/client/login" className="font-medium text-primary-400 hover:underline">
+            Accéder à l&apos;espace client
+          </a>
+        </p>
       </aside>
 
       {/* Panneau formulaire */}

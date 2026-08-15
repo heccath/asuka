@@ -6,6 +6,7 @@ import { AccountingModule } from './accounting/accounting.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { BillingModule } from './billing/billing.module.js';
 import { CashModule } from './cash/cash.module.js';
+import { ClientPortalController } from './client-portal/client-portal.controller.js';
 import { CollectionsModule } from './collections/collections.module.js';
 import { LitigationModule } from './collections/litigation.module.js';
 import { CreditsModule } from './credits/credits.module.js';
@@ -54,5 +55,6 @@ import { TontinesModule } from './tontines/tontines.module.js';
     RolesModule,
     DelegationsModule,
   ],
+  controllers: [ClientPortalController],
 })
 export class AppModule {}

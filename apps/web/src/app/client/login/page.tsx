@@ -1,0 +1,131 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+
+import { Button, Card, Input } from '../../../components/ui';
+import { clientRequestOtp, clientVerifyOtp } from '../../../lib/client-portal';
+
+// Connexion à l'espace client (E6) : téléphone + code OTP (pas de mot de
+// passe pour les clients finaux). Mode démo : entrée directe sans API.
+export default function ClientLoginPage() {
+  const router = useRouter();
+  const [step, setStep] = useState<'phone' | 'code'>('phone');
+  const [phone, setPhone] = useState('');
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const handleRequest = async () => {
+    if (phone.replace(/\D/g, '').length < 8) {
+      setError('Numéro de téléphone invalide.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await clientRequestOtp(phone.trim());
+      setStep('code');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Demande impossible — réessayez.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleVerify = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await clientVerifyOtp(phone.trim(), code);
+      router.replace('/client/portefeuille');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Code invalide — réessayez.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+      <div className="w-full max-w-md">
+        <div className="mb-6 flex items-center justify-center gap-2">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-600 text-base font-bold text-white">
+            A
+          </span>
+          <span className="text-lg font-semibold text-slate-900">Espace client</span>
+        </div>
+        <Card>
+          <div className="space-y-4 p-6">
+            <div>
+              <h1 className="text-base font-semibold text-slate-900">Bienvenue</h1>
+              <p className="mt-1 text-sm text-slate-500">
+                {step === 'phone'
+                  ? 'Connectez-vous avec votre numéro de téléphone.'
+                  : `Un code à 6 chiffres a été envoyé à ${phone} (valide 5 minutes).`}
+              </p>
+            </div>
+            {error ? (
+              <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+                {error}
+              </p>
+            ) : null}
+            {step === 'phone' ? (
+              <>
+                <Input
+                  label="Téléphone"
+                  placeholder="+221 77 123 45 67"
+                  value={phone}
+                  onChange={e => setPhone(e.target.value)}
+                  autoComplete="tel"
+                />
+                <Button className="w-full" loading={busy} disabled={busy} onClick={() => void handleRequest()}>
+                  Recevoir un code
+                </Button>
+              </>
+            ) : (
+              <>
+                <Input
+                  label="Code à 6 chiffres"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={code}
+                  onChange={e => setCode(e.target.value.replace(/\D/g, ''))}
+                  placeholder="••••••"
+                />
+                <Button
+                  className="w-full"
+                  loading={busy}
+                  disabled={busy || code.length < 6}
+                  onClick={() => void handleVerify()}
+                >
+                  Se connecter
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setStep('phone')}
+                  className="w-full text-center text-xs font-medium text-slate-500 hover:underline"
+                >
+                  Modifier le numéro
+                </button>
+              </>
+            )}
+          </div>
+        </Card>
+        <button
+          type="button"
+          onClick={() => {
+            window.localStorage.setItem('asuka_client_demo', '1');
+            router.replace('/client/portefeuille');
+          }}
+          className="mx-auto mt-4 block text-sm font-medium text-primary-700 hover:underline"
+        >
+          Explorer en démo
+        </button>
+        <p className="mt-6 text-center text-xs text-slate-400">
+          © 2026 Asuka · Espace client — vos contrats, échéances et épargne
+        </p>
+      </div>
+    </div>
+  );
+}
