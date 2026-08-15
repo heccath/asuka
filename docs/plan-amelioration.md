@@ -163,14 +163,14 @@
 | C5 | **Règles métier** éditables (relances, gel AML, pièces obligatoires) | formulaires + succès inline | ✅ |
 | C6 | Visibilité par rôle : DG voit/édite la configuration de SON tenant ; les autres rôles ne voient pas la section (menu serveur existant — vérifier seeds `0003`) | test de menu par rôle | ✅ (seed 0003 : retiré `parametrage.configurer` au comptable ; DG conserve `lire + configurer`) |
 
-### Phase D — Gestion des utilisateurs (super admin) · ~2 j
+### Phase D — Gestion des utilisateurs (super admin) · ✅ FAIT (14/08/2026)
 
-| # | Tâche | DoD |
-| --- | --- | --- |
-| D1 | `/bo/utilisateurs` : **lecture seule pour le DG** (badges rôles, aucune action de mutation) | le DG ne voit plus « Inviter un utilisateur » |
-| D2 | `/pf/utilisateurs` : liste de **tous** les utilisateurs de la plateforme (filtre par tenant), boutons **Créer** (super admin / support) et **Supprimer** | CRUD démo complet |
-| D3 | Suppression : modale de confirmation + **motif obligatoire**, **double confirmation pour un DG** (RG-2), interdiction de s'auto-supprimer (RG-3) | flux complet en démo |
-| D4 | Note d'information sur `/bo/utilisateurs` : « la gestion des comptes est centralisée sur la Console plateforme » | le rôle DG comprend la règle |
+| # | Tâche | DoD | État |
+| --- | --- | --- | --- |
+| D1 | `/bo/utilisateurs` : **lecture seule pour le DG** (badges rôles, aucune action de mutation) | le DG ne voit plus « Inviter un utilisateur » | ✅ |
+| D2 | `/pf/utilisateurs` : liste de **tous** les utilisateurs de la plateforme (filtre par tenant), boutons **Créer** (super admin / support) et **Supprimer** | CRUD démo complet | ✅ |
+| D3 | Suppression : modale de confirmation + **motif obligatoire**, **double confirmation pour un DG** (RG-2), interdiction de s'auto-supprimer (RG-3) | flux complet en démo | ✅ |
+| D4 | Note d'information sur `/bo/utilisateurs` : « la gestion des comptes est centralisée sur la Console plateforme » | le rôle DG comprend la règle | ✅ (bannière + seed 0003 : retiré `utilisateurs.configurer/approuver` au DG) |
 
 ### Phase E — Branchement API réel + tests · ~3-4 j
 
