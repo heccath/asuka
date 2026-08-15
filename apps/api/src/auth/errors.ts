@@ -7,6 +7,8 @@ export type AuthErrorCode =
   | 'otp_invalid'
   | 'otp_expired'
   | 'otp_attempts_exceeded'
+  | 'reset_failed'
+  | 'weak_password'
   | 'unauthorized';
 
 export class AuthError extends Error {

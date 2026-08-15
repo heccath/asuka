@@ -84,3 +84,17 @@ export async function logout(): Promise<void> {
   }
   clearSession();
 }
+
+/** « Mot de passe oublié » : demande un code de réinitialisation (OTP). */
+export async function forgotPassword(identifier: string): Promise<void> {
+  await postJson('/api/v1/auth/forgot-password', { identifier });
+}
+
+/** Réinitialise le mot de passe avec le code reçu et le nouveau mot de passe. */
+export async function resetPassword(
+  identifier: string,
+  otpCode: string,
+  newPassword: string
+): Promise<void> {
+  await postJson('/api/v1/auth/reset-password', { identifier, otpCode, newPassword });
+}

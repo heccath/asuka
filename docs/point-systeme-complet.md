@@ -13,7 +13,7 @@
 | Login identifiant + mot de passe, MFA/OTP, verrouillage 5 échecs, logout avec révocation | ✅ | API auth + page `/login` |
 | Connexion rapide dev (comptes seedés) + mode démo | ✅ | `/login` |
 | Sessions (jetons, révocation, historique) | ✅ | API `user_sessions` |
-| **Réinitialisation de mot de passe en self-service** | ✗ | « Contactez l'administrateur » — pas de flux oubli/mot de passe |
+| **Réinitialisation de mot de passe en self-service** | ✅ | « Mot de passe oublié ? » sur `/login` — OTP + nouveau mot de passe, sessions révoquées (migration 0022) |
 
 ## 2. Rôles, permissions, utilisateurs
 
@@ -138,7 +138,7 @@
 | E4 | Éditeur de rôles & permissions | ✅ fait (P4) |
 | E5 | Délégations par montant | nouveau plan D |
 | E6 | Espace client self-service + simulateur public | nouveau plan C |
-| E7 | Réinitialisation de mot de passe | nouveau plan A |
+| E7 | Réinitialisation de mot de passe | ✅ fait (P7) |
 | E8 | Vue facturation console + wizard par opérateur | v2 (noté) |
 | E9 | UI sauvegardes/DRP + campagnes de relance | v2 |
 

@@ -18,7 +18,7 @@ import {
   OTP_MAX_ATTEMPTS,
   OTP_TTL_SECONDS,
 } from './otp.js';
-import { getDummyHash, verifyPassword } from './password.js';
+import { getDummyHash, hashPassword, verifyPassword } from './password.js';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   createSession,
@@ -292,4 +292,46 @@ export async function verifyOtp(userId: string, purpose: string, code: string): 
 /** Déconnexion : révoque la session du jeton courant. */
 export async function logout(jti: string): Promise<void> {
   await revokeSession(jti);
+}
+
+/**
+ * « Mot de passe oublié » : émet un OTP purpose 'reset_password' si le compte
+ * existe et est actif. Réponse volontairement générique (pas d'énumération de
+ * comptes, security.md).
+ */
+export async function forgotPassword(identifier: string): Promise<{ expiresIn: number }> {
+  const user = await findUser(identifier);
+  if (user && user.status === 'actif') {
+    const recipient = user.email ?? user.phone ?? identifier;
+    return requestOtp(user.id, 'reset_password', recipient, user.tenantId);
+  }
+  // Compte inconnu ou désactivé : même forme de réponse.
+  return { expiresIn: OTP_TTL_SECONDS };
+}
+
+const PASSWORD_POLICY = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
+
+/**
+ * Réinitialisation du mot de passe (OTP vérifié) — révocation des sessions et
+ * audit via app_auth_reset_password (SECURITY DEFINER, migration 0022).
+ */
+export async function resetPassword(
+  identifier: string,
+  otpCode: string,
+  newPassword: string
+): Promise<void> {
+  const user = await findUser(identifier);
+  if (!user) {
+    throw new AuthError('reset_failed', 'Identifiant inconnu.', 400);
+  }
+  if (!PASSWORD_POLICY.test(newPassword)) {
+    throw new AuthError(
+      'weak_password',
+      'Le mot de passe doit contenir au moins 8 caractères, une majuscule, une minuscule et un chiffre.',
+      400
+    );
+  }
+  await verifyOtp(user.id, 'reset_password', otpCode);
+  const hash = await hashPassword(newPassword);
+  await pool.query('SELECT app_auth_reset_password($1::uuid, $2, NULL::uuid)', [user.id, hash]);
 }

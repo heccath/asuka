@@ -8,9 +8,9 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
-import { login, verifyOtp, type OtpChallenge } from '../../lib/auth';
+import { forgotPassword, login, resetPassword, verifyOtp, type OtpChallenge } from '../../lib/auth';
 import { getToken, isDemoSession, enterDemo } from '../../lib/session';
-import { Button } from '../../components/ui';
+import { Button, Input, Modal } from '../../components/ui';
 
 const BRAND_POINTS = [
   ['Crédits, épargne et tontines', 'Du prospect au remboursement, tout est suivi.'],
@@ -134,6 +134,49 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [remaining, setRemaining] = useState<number | null>(null);
+
+  // Réinitialisation de mot de passe (E7).
+  const [resetStep, setResetStep] = useState<'demande' | 'code'>('demande');
+  const [resetIdentifier, setResetIdentifier] = useState('');
+  const [resetCode, setResetCode] = useState('');
+  const [resetPasswordValue, setResetPasswordValue] = useState('');
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [resetSent, setResetSent] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+
+  const handleForgot = async () => {
+    if (!resetIdentifier.trim()) {
+      setResetError('Saisissez votre identifiant (email ou téléphone).');
+      return;
+    }
+    setResetBusy(true);
+    setResetError(null);
+    try {
+      await forgotPassword(resetIdentifier.trim());
+      setResetStep('code');
+    } catch (err) {
+      setResetError(err instanceof Error ? err.message : 'Demande impossible — réessayez.');
+    } finally {
+      setResetBusy(false);
+    }
+  };
+
+  const handleReset = async () => {
+    if (resetCode.length < 6 || !resetPasswordValue) {
+      setResetError('Code à 6 chiffres et nouveau mot de passe requis.');
+      return;
+    }
+    setResetBusy(true);
+    setResetError(null);
+    try {
+      await resetPassword(resetIdentifier.trim(), resetCode, resetPasswordValue);
+      setResetSent(true);
+    } catch (err) {
+      setResetError(err instanceof Error ? err.message : 'Réinitialisation impossible — réessayez.');
+    } finally {
+      setResetBusy(false);
+    }
+  };
 
   // Déjà connecté (jeton ou démo) → directement au back-office.
   useEffect(() => {
@@ -351,11 +394,21 @@ export default function LoginPage() {
                   </div>
                 </div>
                 <div>
-                  <div className="mb-1.5 flex items-center justify-between">
+                    <div className="mb-1.5 flex items-center justify-between">
                     <label htmlFor="password" className="block text-sm font-medium text-slate-700">
                       Mot de passe
                     </label>
-                    <span className="text-xs text-slate-400">Mot de passe oublié ? Contactez l&apos;administrateur.</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setResetStep('demande');
+                        setResetError(null);
+                        setResetSent(false);
+                      }}
+                      className="text-xs font-medium text-primary-700 hover:underline"
+                    >
+                      Mot de passe oublié ?
+                    </button>
                   </div>
                   <div className="relative">
                     <span className="text-slate-400 pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
@@ -547,6 +600,107 @@ export default function LoginPage() {
             © 2026 Asuka · Plateforme multi-opérateur
           </p>
         </div>
+
+        {/* Réinitialisation de mot de passe (E7) */}
+        <Modal
+          open={resetStep !== 'demande' || resetSent}
+          onClose={() => {
+            setResetStep('demande');
+            setResetSent(false);
+            setResetError(null);
+          }}
+          title="Mot de passe oublié"
+          description={
+            resetStep === 'demande'
+              ? 'Un code de réinitialisation sera envoyé par SMS ou email.'
+              : `Code envoyé à ${resetIdentifier} — il expire dans 5 minutes.`
+          }
+          footer={
+            resetStep === 'demande' ? (
+              <>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setResetStep('demande');
+                    setResetSent(false);
+                    setResetError(null);
+                  }}
+                >
+                  Annuler
+                </Button>
+                <Button disabled={!resetIdentifier.trim() || resetBusy} loading={resetBusy} onClick={() => void handleForgot()}>
+                  Envoyer le code
+                </Button>
+              </>
+            ) : resetSent ? (
+              <Button
+                onClick={() => {
+                  setResetStep('demande');
+                  setResetSent(false);
+                  setResetError(null);
+                  setResetIdentifier('');
+                  setResetCode('');
+                  setResetPasswordValue('');
+                }}
+              >
+                Retour à la connexion
+              </Button>
+            ) : (
+              <>
+                <Button variant="secondary" onClick={() => setResetStep('demande')}>
+                  Retour
+                </Button>
+                <Button
+                  disabled={resetCode.length < 6 || !resetPasswordValue || resetBusy}
+                  loading={resetBusy}
+                  onClick={() => void handleReset()}
+                >
+                  Réinitialiser
+                </Button>
+              </>
+            )
+          }
+        >
+          <div className="space-y-4">
+            {resetError ? (
+              <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+                {resetError}
+              </p>
+            ) : null}
+            {resetSent ? (
+              <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+                Mot de passe réinitialisé — connectez-vous avec le nouveau mot de passe.
+              </p>
+            ) : resetStep === 'demande' ? (
+              <Input
+                label="Identifiant"
+                placeholder="Email ou téléphone"
+                value={resetIdentifier}
+                onChange={e => setResetIdentifier(e.target.value)}
+                autoComplete="off"
+              />
+            ) : (
+              <>
+                <Input
+                  label="Code à 6 chiffres"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={resetCode}
+                  onChange={e => setResetCode(e.target.value.replace(/\D/g, ''))}
+                  placeholder="••••••"
+                />
+                <Input
+                  label="Nouveau mot de passe"
+                  type="password"
+                  value={resetPasswordValue}
+                  onChange={e => setResetPasswordValue(e.target.value)}
+                  autoComplete="new-password"
+                  hint="8 caractères minimum, une majuscule, une minuscule et un chiffre."
+                />
+              </>
+            )}
+          </div>
+        </Modal>
       </main>
     </div>
   );

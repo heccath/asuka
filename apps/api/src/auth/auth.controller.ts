@@ -15,7 +15,15 @@ import { getDb } from '../db/context.js';
 import { users } from '../db/schema.js';
 
 import { AuthError } from './errors.js';
-import { completeLoginWithOtp, login, logout, requestOtp, verifyOtp } from './service.js';
+import {
+  completeLoginWithOtp,
+  forgotPassword,
+  login,
+  logout,
+  requestOtp,
+  resetPassword,
+  verifyOtp,
+} from './service.js';
 
 function stringParam(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0;
@@ -30,6 +38,12 @@ interface OtpBody {
   identifier?: unknown;
   purpose?: unknown;
   code?: unknown;
+}
+
+interface ResetBody {
+  identifier?: unknown;
+  otpCode?: unknown;
+  newPassword?: unknown;
 }
 
 @Controller('api/v1/auth')
@@ -103,5 +117,31 @@ export class AuthController {
     const recipient = rows[0]?.phone ?? rows[0]?.email ?? 'utilisateur';
     const result = await requestOtp(req.auth.sub, purpose, recipient, req.auth.tid);
     res.json(result);
+  }
+
+  // « Mot de passe oublié » (public) — émet un OTP de réinitialisation.
+  @Post('forgot-password')
+  async forgotHandler(@Req() req: Request, @Body() body: LoginBody, @Res() res: Response): Promise<void> {
+    void req;
+    const { identifier } = body;
+    if (!stringParam(identifier)) {
+      res.status(400).json({ error: 'identifier est requis.' });
+      return;
+    }
+    const result = await forgotPassword(identifier.trim());
+    res.json(result);
+  }
+
+  // Réinitialisation du mot de passe (public) — OTP + nouveau mot de passe.
+  @Post('reset-password')
+  async resetHandler(@Req() req: Request, @Body() body: ResetBody, @Res() res: Response): Promise<void> {
+    void req;
+    const { identifier, otpCode, newPassword } = body;
+    if (!stringParam(identifier) || !stringParam(otpCode) || !stringParam(newPassword)) {
+      res.status(400).json({ error: 'identifier, otpCode et newPassword sont requis.' });
+      return;
+    }
+    await resetPassword(identifier.trim(), otpCode, newPassword);
+    res.json({ reset: true });
   }
 }
