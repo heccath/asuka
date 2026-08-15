@@ -192,8 +192,22 @@
 
 ---
 
-## 6. Validation & définition de « fait »
+## 5bis. Compléments — extension des pouvoirs du super admin ✅ (14/08/2026)
 
+Retour utilisateur : « l'admin est limité dans ses actions ». Ajouté après les
+phases A-F :
+
+| Capacité | Implémentation |
+| --- | --- |
+| **Suspendre / réactiver un opérateur** (action par ligne, confirmation + audit) | `PUT /api/v1/platform/tenants/:id/status` branché sur `/pf/operateurs` |
+| **Détail complet d'un opérateur** (structures, produits, avancement wizard) | `GET /api/v1/platform/tenants/:id` → modale détail |
+| **Journal d'audit plateforme** (trans-tenant, filtrable par opérateur, immuable) | migration **0020** `app_platform_list_audit` + `GET /api/v1/platform/audit` + page console `/pf/audit` (menu « Journal d'audit ») |
+| **Clôturer une session de support** | `POST /api/v1/platform/support-sessions/:id/close` branché sur `/pf/supervision` (liste des sessions actives + clôture) |
+| Liste des opérateurs **synchronisée avec l'API** (mode réel) | `/pf/operateurs` branché sur `GET /api/v1/platform/tenants` |
+
+Tests : 2 tests Vitest audit (167 au total), E2E console 6 liens sans 404.
+
+## 6. Validation & définition de « fait »
 - Chaque phase : `yarn workspace @repo/web lint && typecheck && test && build`
   puis `yarn e2e:ui` ; API : `yarn workspace @repo/api test`.
 - Un commit par phase (`feat(web): phase A — harmonisation design`, etc.).

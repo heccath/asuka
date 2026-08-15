@@ -7,10 +7,11 @@
 import { useEffect, useState } from 'react';
 
 import { Badge, Button, Card, DataTable, Input, Modal, Select, StatCard, type Column } from '../../../components/ui';
-import { DetailGrid, ViewAction } from '../../../components/ui/DetailGrid';
+import { DetailGrid, IconAction, ViewAction } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import {
+  closeSupportSessionApi,
   fetchSupervision,
   fetchSupportSessions,
   openSupportSessionApi,
@@ -71,6 +72,15 @@ export default function PfSupervisionPage() {
   const [sessionBusy, setSessionBusy] = useState(false);
   const [sessionSent, setSessionSent] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
+
+  const closeSession = async (sessionId: string) => {
+    try {
+      await closeSupportSessionApi(sessionId);
+      setLiveSessions(await fetchSupportSessions());
+    } catch {
+      // session déjà clôturée ou réseau — on ignore
+    }
+  };
 
   useEffect(() => {
     if (isDemo) return;
@@ -173,6 +183,39 @@ export default function PfSupervisionPage() {
       <Card title="Santé des opérateurs" subtitle={`${shown.length} opérateur(s)`}>
         <DataTable columns={columns} data={shown} rowKey={r => r.id} />
       </Card>
+
+      {/* Sessions de support actives */}
+      {liveRows && liveSessions.length > 0 ? (
+        <Card title="Sessions de support" subtitle="Sessions ouvertes par le support ou le super admin">
+          <DataTable
+            columns={[
+              { key: 'tenant_code', header: 'Opérateur', render: row => <Badge tone="brand">{row.tenant_code}</Badge> },
+              { key: 'opened_by_email', header: 'Ouverte par', render: row => row.opened_by_email },
+              { key: 'reason', header: 'Motif', render: row => row.reason },
+              { key: 'opened_at', header: 'Ouverte le', render: row => new Date(row.opened_at).toLocaleString('fr-FR') },
+              {
+                key: 'actions',
+                header: '',
+                align: 'right',
+                render: row =>
+                  row.status_effectif === 'active' ? (
+                    <IconAction label={`Clôturer la session ${row.id}`} onClick={() => void closeSession(row.id)}>
+                      <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+                        <path
+                          fillRule="evenodd"
+                          d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM8.28 7.22a.75.75 0 0 0-1.06 1.06L8.94 10l-1.72 1.72a.75.75 0 1 0 1.06 1.06L10 11.06l1.72 1.72a.75.75 0 1 0 1.06-1.06L11.06 10l1.72-1.72a.75.75 0 0 0-1.06-1.06L10 8.94 8.28 7.22Z"
+                          clipRule="evenodd"
+                        />
+                      </svg>
+                    </IconAction>
+                  ) : null,
+              },
+            ]}
+            data={liveSessions}
+            rowKey={r => r.id}
+          />
+        </Card>
+      ) : null}
 
       {/* Détail santé */}
       <Modal

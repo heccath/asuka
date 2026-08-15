@@ -120,7 +120,7 @@ test.describe('Refonte web — connexion + back-office', () => {
         .getByRole('navigation', { name: 'Navigation console plateforme' })
         .getByRole('link');
       const count = await links.count();
-      expect(count).toBe(5);
+      expect(count).toBe(6);
       for (let i = 0; i < count; i += 1) {
         const href = await links.nth(i).getAttribute('href');
         expect(href, `lien ${i} sans href`).toBeTruthy();

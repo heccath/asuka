@@ -8,6 +8,7 @@ import type { Request } from 'express';
 import { AuthError } from '../auth/errors.js';
 import { HttpError } from '../http-errors.js';
 
+import { listPlatformAudit } from './audit.js';
 import {
   createTenant,
   getTenant,
@@ -273,5 +274,17 @@ export class PlatformController {
     }
     await disablePlatformUser(operatorId, userId, motif);
     return { user: { id: userId, status: 'desactive' } };
+  }
+
+  // Journal d'audit plateforme (migration 0020) — trans-tenant, super admin.
+  @Get('audit')
+  async audit(
+    @Req() req: Request,
+    @Query() query: Record<string, string | undefined>
+  ): Promise<Record<string, unknown>> {
+    const userId = requirePlatform(req);
+    const tenantCode = typeof query.tenantCode === 'string' ? query.tenantCode : undefined;
+    const limit = typeof query.limit === 'string' ? Number(query.limit) || 100 : 100;
+    return { entries: await listPlatformAudit(userId, tenantCode, Math.min(limit, 500)) };
   }
 }

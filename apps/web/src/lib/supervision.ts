@@ -52,3 +52,11 @@ export async function openSupportSessionApi(input: {
   });
   return res.session;
 }
+
+export async function closeSupportSessionApi(sessionId: string): Promise<SupportSessionRow> {
+  const res = await apiFetch<{ session: SupportSessionRow }>(
+    `/api/v1/platform/support-sessions/${sessionId}/close`,
+    { method: 'POST' }
+  );
+  return res.session;
+}

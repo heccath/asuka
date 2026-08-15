@@ -4,7 +4,7 @@
 // branchement sur /api/v1/platform/* avec l'auth plateforme réelle.
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
   Badge,
@@ -12,13 +12,22 @@ import {
   Card,
   DataTable,
   Input,
+  Modal,
   Select,
   StatCard,
   Tabs,
   type BadgeTone,
   type Column,
 } from '../../../components/ui';
-import { DetailGrid } from '../../../components/ui/DetailGrid';
+import { DetailGrid, IconAction } from '../../../components/ui/DetailGrid';
+import { useSession } from '../../../components/auth/AuthGate';
+import { ApiError } from '../../../lib/api';
+import {
+  fetchTenantDetail,
+  fetchTenants,
+  updateTenantStatusApi,
+  type ApiTenantDetail,
+} from '../../../lib/platform-operators';
 
 // ---------------------------------------------------------------------------
 // Données de démonstration
@@ -82,24 +91,7 @@ const DEMO_TENANTS: TenantRow[] = [
   },
 ];
 
-const TENANT_COLUMNS: Column<TenantRow>[] = [
-  { key: 'code', header: 'Code', render: row => row.code },
-  { key: 'name', header: 'Opérateur', render: row => row.name },
-  { key: 'country', header: 'Pays', render: row => row.country },
-  { key: 'currency', header: 'Devise', render: row => row.currency },
-  {
-    key: 'status',
-    header: 'Statut',
-    render: row => (
-      <Badge tone={row.status === 'actif' ? 'success' : row.status === 'essai' ? 'warning' : 'danger'}>
-        {row.status}
-      </Badge>
-    ),
-  },
-  { key: 'wizard', header: 'Wizard', render: row => row.wizard },
-  { key: 'products', header: 'Produits', render: row => row.products },
-  { key: 'users', header: 'Utilisateurs', render: row => row.users },
-];
+
 
 const WIZARD_STEPS = [
   { key: 'identite_localisation', label: 'Identité & localisation', status: 'fait' },
@@ -365,6 +357,7 @@ const SUPPORT_COLUMNS: Column<SupportSessionRow>[] = [
 // Console plateforme
 // ---------------------------------------------------------------------------
 export default function PlatformConsolePage() {
+  const { isDemo } = useSession();
   const [showForm, setShowForm] = useState(false);
   const [selected, setSelected] = useState('KAFO');
   const [code, setCode] = useState('');
@@ -376,6 +369,133 @@ export default function PlatformConsolePage() {
   const [integrationsOpen, setIntegrationsOpen] = useState(false);
   const [importsOpen, setImportsOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
+
+  // Opérateurs — liste live (API) + actions par ligne (détail, statut).
+  const [tenants, setTenants] = useState<TenantRow[]>(DEMO_TENANTS);
+  const [liveLoaded, setLiveLoaded] = useState(false);
+  const [tenantsError, setTenantsError] = useState<string | null>(null);
+  const [detailTarget, setDetailTarget] = useState<TenantRow | null>(null);
+  const [detail, setDetail] = useState<ApiTenantDetail | null>(null);
+  const [detailBusy, setDetailBusy] = useState(false);
+  const [statusTarget, setStatusTarget] = useState<TenantRow | null>(null);
+  const [statusBusy, setStatusBusy] = useState(false);
+  const [statusSent, setStatusSent] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isDemo) return;
+    (async () => {
+      try {
+        const list = await fetchTenants();
+        setTenants(
+          list.map(t => ({
+            id: t.id,
+            code: t.code,
+            name: t.name,
+            country: t.country,
+            currency: t.base_currency,
+            status: (t.status as TenantRow['status']) ?? 'essai',
+            wizard: `${t.wizard_done}/${t.wizard_total}`,
+            products: t.products,
+            users: t.users,
+          }))
+        );
+        setLiveLoaded(true);
+        setTenantsError(null);
+      } catch (err) {
+        setTenantsError(err instanceof ApiError ? err.message : 'Impossible de charger les opérateurs.');
+      }
+    })();
+  }, [isDemo]);
+
+  const openDetail = async (row: TenantRow) => {
+    setDetailTarget(row);
+    setDetail(null);
+    if (isDemo) return;
+    setDetailBusy(true);
+    try {
+      setDetail(await fetchTenantDetail(row.id));
+    } catch {
+      setDetail(null);
+    } finally {
+      setDetailBusy(false);
+    }
+  };
+
+  const confirmStatus = async () => {
+    if (!statusTarget) return;
+    const next: 'actif' | 'suspendu' =
+      statusTarget.status === 'suspendu' ? 'actif' : 'suspendu';
+    setStatusBusy(true);
+    setStatusError(null);
+    try {
+      if (!isDemo) {
+        await updateTenantStatusApi(statusTarget.id, next);
+      }
+      setTenants(prev => prev.map(t => (t.id === statusTarget.id ? { ...t, status: next } : t)));
+      setStatusSent(true);
+      setTimeout(() => setStatusTarget(null), 1400);
+    } catch (err) {
+      setStatusError(err instanceof ApiError ? err.message : 'Changement de statut impossible — réessayez.');
+    } finally {
+      setStatusBusy(false);
+    }
+  };
+
+  const tenantColumns: Column<TenantRow>[] = [
+    { key: 'code', header: 'Code', render: row => row.code },
+    { key: 'name', header: 'Opérateur', sortable: true, render: row => <span className="font-medium">{row.name}</span> },
+    { key: 'country', header: 'Pays', render: row => row.country },
+    { key: 'currency', header: 'Devise', render: row => row.currency },
+    {
+      key: 'status',
+      header: 'Statut',
+      align: 'center',
+      render: row => (
+        <Badge tone={row.status === 'actif' ? 'success' : row.status === 'essai' ? 'warning' : 'danger'}>
+          {row.status}
+        </Badge>
+      ),
+    },
+    { key: 'wizard', header: 'Wizard', render: row => row.wizard },
+    { key: 'products', header: 'Produits', render: row => row.products },
+    { key: 'users', header: 'Utilisateurs', render: row => row.users },
+    {
+      key: 'actions',
+      header: '',
+      align: 'right',
+      render: row => (
+        <span className="flex items-center justify-end gap-0.5">
+          <IconAction label={`Détail de ${row.name}`} onClick={() => void openDetail(row)}>
+            <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+              <path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
+              <path
+                fillRule="evenodd"
+                d="M.664 10.59a1.65 1.65 0 0 1 0-1.18C2.425 5.08 5.96 3 10 3c4.04 0 7.575 2.08 9.336 6.41.144.363.144.777 0 1.18C17.575 14.92 14.04 17 10 17c-4.04 0-7.575-2.08-9.336-6.41Zm8.885 4.16a5.75 5.75 0 0 1-5.4-4.75 4.5 4.5 0 0 1 5.4-6.36 4.5 4.5 0 0 1 0 9.36 5.74 5.74 0 0 0 0 1.75Z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </IconAction>
+          <IconAction
+            label={row.status === 'suspendu' ? `Réactiver ${row.name}` : `Suspendre ${row.name}`}
+            onClick={() => {
+              setStatusTarget(row);
+              setStatusSent(false);
+              setStatusError(null);
+            }}
+          >
+            <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+              <path
+                fillRule="evenodd"
+                d="M10 2a.75.75 0 0 1 .75.75v6.94l1.97-1.97a.75.75 0 1 1 1.06 1.06l-3.25 3.25a.75.75 0 0 1-1.06 0L6.22 8.78a.75.75 0 1 1 1.06-1.06l1.97 1.97V2.75A.75.75 0 0 1 10 2ZM4 13.25a.75.75 0 0 1 .75.75v1.25c0 .14.11.25.25.25h10a.25.25 0 0 0 .25-.25V14a.75.75 0 0 1 1.5 0v1.25A1.75 1.75 0 0 1 15 17H5a1.75 1.75 0 0 1-1.75-1.75V14A.75.75 0 0 1 4 13.25Z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </IconAction>
+        </span>
+      ),
+    },
+  ];
 
   const handleCreate = () => {
     if (code && name && adminEmail) setCreated(true);
@@ -471,17 +591,22 @@ export default function PlatformConsolePage() {
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <p className="text-sm text-slate-500">
-                      {DEMO_TENANTS.length} opérateurs — cliquer sur une ligne pour ouvrir le wizard.
+                      {tenants.length} opérateurs — {liveLoaded ? 'synchronisés avec l’API.' : isDemo ? 'mode démo.' : 'chargement…'}
                     </p>
                     <Button variant="primary" onClick={() => setShowForm(v => !v)}>
                       {showForm ? 'Fermer' : '+ Nouvel opérateur'}
                     </Button>
                   </div>
+                  {tenantsError ? (
+                    <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+                      {tenantsError}
+                    </p>
+                  ) : null}
                   {showForm && createForm}
                   <Card>
                     <DataTable
-                      columns={TENANT_COLUMNS}
-                      data={DEMO_TENANTS}
+                      columns={tenantColumns}
+                      data={tenants}
                       rowKey={r => r.id}
                       onRowClick={row => setSelected(row.code)}
                     />
@@ -768,6 +893,136 @@ export default function PlatformConsolePage() {
           ]}
         />
       </div>
+
+      {/* Détail d'un opérateur (structures, produits, wizard) */}
+      <Modal
+        open={detailTarget !== null}
+        onClose={() => setDetailTarget(null)}
+        size="lg"
+        title={detailTarget ? `${detailTarget.name}` : 'Opérateur'}
+        description={detailTarget ? `${detailTarget.code} · statut ${detailTarget.status}` : undefined}
+        footer={
+          detailTarget ? (
+            <Button variant="secondary" onClick={() => setDetailTarget(null)}>
+              Fermer
+            </Button>
+          ) : null
+        }
+      >
+        {detailTarget ? (
+          <div className="space-y-4">
+            {detailBusy ? (
+              <p className="text-sm text-slate-500">Chargement du détail…</p>
+            ) : isDemo || !detail ? (
+              <DetailGrid
+                items={[
+                  ['Code', detailTarget.code],
+                  ['Pays', detailTarget.country],
+                  ['Devise', detailTarget.currency],
+                  ['Wizard', detailTarget.wizard],
+                  ['Produits', String(detailTarget.products)],
+                  ['Utilisateurs', String(detailTarget.users)],
+                ]}
+              />
+            ) : (
+              <>
+                <DetailGrid
+                  items={[
+                    ['Code', String(detail.code ?? detailTarget.code)],
+                    ['Statut', String(detail.status ?? detailTarget.status)],
+                    ['Structures', String(Array.isArray(detail.structures) ? detail.structures.length : 0)],
+                    ['Produits', String(Array.isArray(detail.products) ? detail.products.length : 0)],
+                    [
+                      'Étapes wizard',
+                      Array.isArray(detail.wizard)
+                        ? `${detail.wizard.filter(w => (w as { status?: string }).status === 'fait').length}/${detail.wizard.length}`
+                        : detailTarget.wizard,
+                    ],
+                  ]}
+                />
+                {Array.isArray(detail.structures) && detail.structures.length > 0 ? (
+                  <div>
+                    <p className="mb-2 text-sm font-semibold text-slate-900">Structures</p>
+                    <ul className="space-y-1.5">
+                      {(detail.structures as { id: string; type: string; name: string; zone: string | null }[]).map(s => (
+                        <li
+                          key={s.id}
+                          className="flex items-center justify-between rounded-xl border border-slate-100 px-3 py-2 text-[13px]"
+                        >
+                          <span className="font-medium text-slate-800">{s.name}</span>
+                          <span className="text-xs text-slate-500">
+                            {s.type} · {s.zone ?? '—'}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </>
+            )}
+          </div>
+        ) : null}
+      </Modal>
+
+      {/* Suspendre / réactiver un opérateur */}
+      <Modal
+        open={statusTarget !== null}
+        onClose={() => setStatusTarget(null)}
+        title={
+          statusTarget
+            ? statusTarget.status === 'suspendu'
+              ? `Réactiver ${statusTarget.name}`
+              : `Suspendre ${statusTarget.name}`
+            : 'Statut'
+        }
+        description={
+          statusTarget
+            ? statusTarget.status === 'suspendu'
+              ? 'L’opérateur retrouvera un accès complet à la plateforme.'
+              : 'Les utilisateurs de l’opérateur perdront immédiatement l’accès — action tracée (audit).'
+            : undefined
+        }
+        footer={
+          statusTarget ? (
+            <>
+              <Button variant="secondary" onClick={() => setStatusTarget(null)}>
+                Annuler
+              </Button>
+              <Button
+                variant={statusTarget.status === 'suspendu' ? 'primary' : 'danger'}
+                loading={statusBusy}
+                onClick={() => void confirmStatus()}
+              >
+                {statusTarget.status === 'suspendu' ? 'Réactiver' : 'Suspendre définitivement'}
+              </Button>
+            </>
+          ) : null
+        }
+      >
+        {statusTarget ? (
+          <div className="space-y-4">
+            {statusError ? (
+              <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+                {statusError}
+              </p>
+            ) : null}
+            {statusSent ? (
+              <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+                Statut mis à jour — audit tracé.
+              </p>
+            ) : null}
+            <DetailGrid
+              items={[
+                ['Opérateur', statusTarget.name],
+                ['Code', statusTarget.code],
+                ['Statut actuel', statusTarget.status],
+                ['Wizard', statusTarget.wizard],
+                ['Utilisateurs', String(statusTarget.users)],
+              ]}
+            />
+          </div>
+        ) : null}
+      </Modal>
     </div>
   );
 }
