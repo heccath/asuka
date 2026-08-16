@@ -15,6 +15,7 @@ import {
   listFeatureFlags,
   listUsers,
   setFeatureFlag,
+  setUserRoles,
   setUserStatus,
   updateBranding,
   updateSettings,
@@ -131,6 +132,20 @@ export class PortalController {
       throw new HttpError('status : actif | desactive.', 400, 'bad_request');
     }
     return setUserStatus(sub, userId, status);
+  }
+
+  // Changement de rôles (utilisateurs.configurer) — remplacement complet.
+  @Patch('users/:id/roles')
+  async setUserRolesHandler(
+    @Req() req: Request,
+    @Param('id') userId: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<unknown> {
+    const sub = await gate(req, 'utilisateurs', 'configurer');
+    const roleCodes = Array.isArray(body.roleCodes)
+      ? (body.roleCodes as unknown[]).filter((c): c is string => typeof c === 'string')
+      : [];
+    return setUserRoles(sub, userId, roleCodes);
   }
 }
 

@@ -597,6 +597,49 @@ export async function listRegisters(): Promise<unknown[]> {
   return db.select().from(cashRegisters);
 }
 
+export interface CreateRegisterInput {
+  name: string;
+  structureId: string;
+  type?: string;
+  fundFloor?: number;
+  cashCap?: number;
+  opCap?: number;
+  responsibleId?: string | null;
+}
+
+/** Création d'une caisse rattachée à une agence (test direction) — la caisse
+ *  démarre fermée ; l'ouverture se fait au guichet (caisse.ouvrir). */
+export async function createRegister(input: CreateRegisterInput): Promise<unknown> {
+  const db = getDb();
+  const tenantId = (
+    await db.execute<{ id: string }>(sql`SELECT app_current_tenant()::text AS id`)
+  ).rows[0]?.id;
+  if (!tenantId) throw new Error('Tenant non résolu (requête hors contexte tenant).');
+
+  const [created] = await db
+    .insert(cashRegisters)
+    .values({
+      tenantId,
+      structureId: input.structureId,
+      type: (input.type as typeof cashRegisters.$inferSelect.type) ?? 'agence',
+      name: input.name.trim(),
+      currencies: ['XOF'],
+      fundFloor: String(input.fundFloor ?? 0),
+      cashCap: String(input.cashCap ?? 0),
+      opCap: String(input.opCap ?? 0),
+      responsibleId: input.responsibleId ?? null,
+      status: 'fermee',
+    })
+    .returning();
+  await auditWrite({
+    action: 'cash.register_created',
+    entityType: 'cash_registers',
+    entityId: created.id,
+    after: { name: created.name, structureId: created.structureId },
+  });
+  return created;
+}
+
 export async function listOperations(registerId: string): Promise<unknown[]> {
   const db = getDb();
   return db

@@ -38,12 +38,12 @@ CROSS JOIN (VALUES
   ('demandes','lire'), ('demandes','approuver'),
   ('credits','lire'), ('credits','approuver'), ('credits','exporter'),
   ('groupes','lire'), ('tontines','lire'), ('epargne','lire'),
-  ('caisse','lire'), ('caisse','cloturer'),
+  ('caisse','lire'), ('caisse','cloturer'), ('caisse','creer'),
   ('recouvrement','lire'), ('recouvrement','exporter'),
   ('comptabilite','lire'), ('comptabilite','exporter'),
   ('reporting','lire'), ('reporting','exporter'), ('reporting','configurer'),
   ('parametrage','lire'), ('parametrage','configurer'),
-  ('utilisateurs','lire'),
+  ('utilisateurs','lire'), ('utilisateurs','configurer'),
   ('roles','lire'), ('roles','creer'), ('roles','modifier'),
   ('notifications','lire'), ('notifications','envoyer')
 ) AS p(module, action)

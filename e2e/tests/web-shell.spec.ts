@@ -353,6 +353,82 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(page.getByLabel('Périmètre de consultation')).toHaveCount(0);
     });
 
+    test('utilisateurs : le DG crée un caissier rattaché à une agence + change ses rôles (test direction)', async ({ page, request }) => {
+      // Agence dédiée pour le rattachement.
+      const created = await request.post(`${API_URL}/api/v1/structures`, {
+        headers: { Authorization: `Bearer ${token}` },
+        data: { name: 'Agence E2E RH', type: 'agence', zone: 'Dakar Ouest' },
+      });
+      expect(created.status()).toBe(201);
+
+      await page.goto('/bo/utilisateurs');
+      await expect(page.getByRole('heading', { name: 'Utilisateurs' })).toBeVisible();
+      await expect(page.getByText(fixture.emails.agent)).toBeVisible({ timeout: 10_000 });
+
+      // Création : caissier rattaché à l'agence.
+      await page.getByRole('button', { name: 'Nouvel utilisateur' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel('Email').fill('caissier-rh@e2e.test');
+      await dialog.getByLabel('Mot de passe provisoire').fill(E2E_PASSWORD);
+      await dialog.getByLabel('Agence de rattachement').selectOption({ label: 'Agence E2E RH · Agence' });
+      await dialog.getByRole('checkbox', { name: /Caissier/ }).check();
+      await dialog.getByRole('button', { name: 'Créer le compte' }).click();
+      await expect(page.getByText('caissier-rh@e2e.test')).toBeVisible({ timeout: 10_000 });
+
+      // Changement de rôles depuis le détail.
+      await page.getByRole('row', { name: /caissier-rh@e2e.test/ }).click();
+      const detail = page.getByRole('dialog');
+      await detail.getByRole('checkbox', { name: /Agent de terrain/ }).check();
+      await detail.getByRole('button', { name: 'Enregistrer les rôles' }).click();
+      await expect(detail.getByText('Rôles enregistrés.')).toBeVisible();
+      await detail.getByText('Fermer', { exact: true }).click();
+
+      // Désactivation.
+      await page.getByRole('row', { name: /caissier-rh@e2e.test/ }).click();
+      const detail2 = page.getByRole('dialog');
+      await detail2.getByRole('button', { name: 'Désactiver' }).click();
+      await expect(detail2.getByText('Statut mis à jour.')).toBeVisible();
+      await detail2.getByText('Fermer', { exact: true }).click();
+      await expect(page.getByRole('row', { name: /caissier-rh@e2e.test/ }).getByText('Désactivé')).toBeVisible();
+    });
+
+    test('caisses : le DG crée une caisse rattachée à une agence (test direction)', async ({ page, request }) => {
+      const created = await request.post(`${API_URL}/api/v1/structures`, {
+        headers: { Authorization: `Bearer ${token}` },
+        data: { name: 'Agence E2E Cash', type: 'agence', zone: 'Mbao' },
+      });
+      expect(created.status()).toBe(201);
+      const { structure } = (await created.json()) as { structure: { id: string } };
+
+      await page.goto('/bo/agences');
+      await expect(page.getByText('Agence E2E Cash', { exact: true })).toBeVisible({ timeout: 10_000 });
+      await page.getByRole('row', { name: /Agence E2E Cash/ }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByText('Caisses de l’agence')).toBeVisible();
+      await expect(dialog.getByText('Aucune caisse rattachée.')).toBeVisible();
+
+      await dialog.getByRole('button', { name: 'Nouvelle caisse' }).click();
+      await dialog.getByLabel('Nom de la caisse').fill('Caisse principale E2E');
+      await dialog.getByLabel('Fond de caisse (FCFA)', { exact: true }).fill('25000');
+      await dialog.getByLabel('Plafond de caisse (FCFA)', { exact: true }).fill('500000');
+      await dialog.getByRole('button', { name: 'Créer la caisse' }).click();
+      await expect(dialog.getByText('Caisse créée — ouverture au guichet (caisse.ouvrir).')).toBeVisible();
+      await expect(dialog.getByText('Caisse principale E2E')).toBeVisible();
+
+      // Vérification API : la caisse est bien rattachée à l'agence, fermée.
+      const registersRes = await request.get(`${API_URL}/api/v1/cash/registers`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      expect(registersRes.status()).toBe(200);
+      const { registers } = (await registersRes.json()) as {
+        registers: Array<{ name: string; structureId: string; status: string }>;
+      };
+      const caisse = registers.find(r => r.name === 'Caisse principale E2E');
+      expect(caisse).toBeTruthy();
+      expect(caisse?.structureId).toBe(structure.id);
+      expect(caisse?.status).toBe('fermee');
+    });
+
     test('tableau de bord par agence : les KPIs suivent le sélecteur (S4.2, démo)', async ({ page }) => {
       // Attention : addInitScript s'exécute à CHAQUE navigation — ne pas
       // effacer localStorage (le périmètre choisi doit survivre au reload).

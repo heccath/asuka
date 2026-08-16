@@ -5,8 +5,10 @@ import type { Request } from 'express';
 import { AuthError } from '../auth/errors.js';
 import { gatePermission } from '../common/auth/permissions.js';
 import { HttpError } from '../http-errors.js';
+import { structureInScope } from '../structures/service.js';
 
 import {
+  createRegister,
   listOperations,
   listRegisters,
   openRegister,
@@ -42,6 +44,33 @@ export class CashController {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     await gatePermission(req.auth.sub, 'caisse', 'lire');
     return { registers: await listRegisters() };
+  }
+
+  // Création d'une caisse rattachée à une agence — caisse.creer (DG).
+  @Post('registers')
+  async createRegisterHandler(
+    @Req() req: Request,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    await gatePermission(req.auth.sub, 'caisse', 'creer');
+    const name = str(body.name);
+    const structureId = str(body.structureId);
+    if (!name || !structureId) {
+      throw new HttpError('name et structureId sont requis.', 400, 'bad_request');
+    }
+    if (!(await structureInScope(structureId))) {
+      throw new HttpError('Structure hors de votre périmètre de consultation.', 400, 'bad_request');
+    }
+    const register = await createRegister({
+      name,
+      structureId,
+      type: str(body.type),
+      fundFloor: num(body.fundFloor),
+      cashCap: num(body.cashCap),
+      opCap: num(body.opCap),
+    });
+    return { register };
   }
 
   // Ouverture de journée — caisse.ouvrir.

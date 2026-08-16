@@ -1,6 +1,7 @@
 // Agences (S4.3/S5.2 — plan-structures-agences.md) : vue consolidée des
-// structures (DG), création, transfert de membre, fermeture avec motif.
-// Branché sur /api/v1/structures + /api/v1/portal/users ; démo en repli.
+// structures (DG), création, transfert de membre, fermeture avec motif,
+// caisses rattachées (test direction — caisse.creer). Branché sur
+// /api/v1/structures + /api/v1/portal/users + /api/v1/cash/registers.
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -8,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { Badge, Button, Card, DataTable, Input, Modal, Select, StatCard, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
+import { createCashRegisterApi, fetchCashRegisters, type ApiCashRegister } from '../../../lib/cash';
 import {
   attachMemberApi,
   createStructureApi,
@@ -32,6 +34,11 @@ const DEMO_AGENCES: AgenceRow[] = [
   { id: 'st-3', nom: 'Agence Thiès', type: 'agence', zone: 'Thiès', statut: 'fermee' },
 ];
 
+const DEMO_CAISSES: ApiCashRegister[] = [
+  { id: 'cr-1', name: 'Caisse principale — Siège', type: 'principale', structureId: 'st-1', status: 'ouverte', fundFloor: '50000', cashCap: '1000000', opCap: '300000' },
+  { id: 'cr-2', name: 'Caisse principale — Pikine', type: 'agence', structureId: 'st-2', status: 'fermee', fundFloor: '25000', cashCap: '500000', opCap: '200000' },
+];
+
 const TYPE_LABEL: Record<string, string> = {
   siege: 'Siège',
   agence: 'Agence',
@@ -46,6 +53,7 @@ const STATUS_META: Record<AgenceRow['statut'], { label: string; tone: 'success' 
 export default function AgencesPage() {
   const { isDemo, permissions } = useSession();
   const canConfigure = permissions.some(p => p.module === 'parametrage' && p.action === 'configurer');
+  const canCreateCaisse = permissions.some(p => p.module === 'caisse' && p.action === 'creer');
   const [agences, setAgences] = useState<AgenceRow[]>(DEMO_AGENCES);
   const [liveLoaded, setLiveLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +65,16 @@ export default function AgencesPage() {
   const [actionDone, setActionDone] = useState<string | null>(null);
   const [userId, setUserId] = useState('');
   const [motif, setMotif] = useState('');
+
+  // Caisses de l'agence (test direction — caisse.creer).
+  const [caisses, setCaisses] = useState<ApiCashRegister[]>([]);
+  const [caisseForm, setCaisseForm] = useState(false);
+  const [caisseName, setCaisseName] = useState('');
+  const [caisseFloor, setCaisseFloor] = useState('');
+  const [caisseCap, setCaisseCap] = useState('');
+  const [caisseBusy, setCaisseBusy] = useState(false);
+  const [caisseError, setCaisseError] = useState<string | null>(null);
+  const [caisseDone, setCaisseDone] = useState<string | null>(null);
 
   // Création d'agence.
   const [createOpen, setCreateOpen] = useState(false);
@@ -185,6 +203,79 @@ export default function AgencesPage() {
     }
   };
 
+  const openDetail = async (row: AgenceRow) => {
+    setSelected(row);
+    setAction(null);
+    setActionError(null);
+    setActionDone(null);
+    setCaisseForm(false);
+    setCaisseError(null);
+    setCaisseDone(null);
+    setCaisseName('');
+    setCaisseFloor('');
+    setCaisseCap('');
+    if (isDemo) {
+      setCaisses(DEMO_CAISSES.filter(c => c.structureId === row.id));
+      return;
+    }
+    try {
+      const all = await fetchCashRegisters();
+      setCaisses(all.filter(c => c.structureId === row.id));
+    } catch {
+      setCaisses([]);
+    }
+  };
+
+  const createCaisse = async () => {
+    if (!selected) return;
+    if (isDemo) {
+      setCaisses(prev => [
+        ...prev,
+        {
+          id: `cr-${prev.length + 1}`,
+          name: caisseName,
+          type: 'agence',
+          structureId: selected.id,
+          status: 'fermee',
+          fundFloor: caisseFloor || '0',
+          cashCap: caisseCap || '0',
+          opCap: '0',
+        },
+      ]);
+      setCaisseForm(false);
+      setCaisseDone('Caisse créée (démo).');
+      setCaisseName('');
+      setCaisseFloor('');
+      setCaisseCap('');
+      return;
+    }
+    if (!caisseName.trim()) {
+      setCaisseError('Le nom de la caisse est requis.');
+      return;
+    }
+    setCaisseBusy(true);
+    setCaisseError(null);
+    try {
+      await createCashRegisterApi({
+        name: caisseName.trim(),
+        structureId: selected.id,
+        fundFloor: Number(caisseFloor) || 0,
+        cashCap: Number(caisseCap) || 0,
+      });
+      const all = await fetchCashRegisters();
+      setCaisses(all.filter(c => c.structureId === selected.id));
+      setCaisseForm(false);
+      setCaisseDone('Caisse créée — ouverture au guichet (caisse.ouvrir).');
+      setCaisseName('');
+      setCaisseFloor('');
+      setCaisseCap('');
+    } catch (err) {
+      setCaisseError(err instanceof ApiError ? err.message : 'Création impossible.');
+    } finally {
+      setCaisseBusy(false);
+    }
+  };
+
   const actives = agences.filter(a => a.statut === 'active').length;
 
   const columns: Column<AgenceRow>[] = [
@@ -241,10 +332,7 @@ export default function AgencesPage() {
           rowKey={r => r.id}
           emptyMessage="Aucune structure."
           onRowClick={row => {
-            setSelected(row);
-            setAction(null);
-            setActionError(null);
-            setActionDone(null);
+            void openDetail(row);
           }}
         />
       </Card>
@@ -329,6 +417,76 @@ export default function AgencesPage() {
               onChange={e => setMotif(e.target.value)}
               placeholder="Ex. fusion avec l’agence X"
             />
+          ) : null}
+          {action === null ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-semibold text-slate-900">Caisses de l’agence</p>
+                {(isDemo || canCreateCaisse) && !caisseForm && selected?.statut === 'active' && (
+                  <Button size="sm" variant="secondary" onClick={() => setCaisseForm(true)}>
+                    Nouvelle caisse
+                  </Button>
+                )}
+              </div>
+              {caisseError ? (
+                <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+                  {caisseError}
+                </p>
+              ) : null}
+              {caisseDone ? (
+                <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+                  {caisseDone}
+                </p>
+              ) : null}
+              {caisses.length === 0 && !caisseForm ? (
+                <p className="text-sm text-slate-500">Aucune caisse rattachée.</p>
+              ) : null}
+              {caisses.length > 0 ? (
+                <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                  {caisses.map(c => (
+                    <li key={c.id} className="flex items-center justify-between px-3 py-2">
+                      <p className="text-sm font-medium text-slate-900">{c.name}</p>
+                      <span className="text-xs text-slate-500">
+                        {c.status === 'ouverte' ? 'Ouverte' : 'Fermée'} · plafond{' '}
+                        {Number(c.cashCap).toLocaleString('fr-FR')} FCFA
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {caisseForm ? (
+                <div className="space-y-3 rounded-xl border border-slate-200 p-3">
+                  <Input
+                    label="Nom de la caisse"
+                    value={caisseName}
+                    onChange={e => setCaisseName(e.target.value)}
+                    placeholder="Caisse principale"
+                  />
+                  <div className="grid grid-cols-2 gap-3">
+                    <Input
+                      label="Fond de caisse (FCFA)"
+                      type="number"
+                      value={caisseFloor}
+                      onChange={e => setCaisseFloor(e.target.value)}
+                    />
+                    <Input
+                      label="Plafond de caisse (FCFA)"
+                      type="number"
+                      value={caisseCap}
+                      onChange={e => setCaisseCap(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <Button size="sm" loading={caisseBusy} disabled={caisseBusy} onClick={() => void createCaisse()}>
+                      Créer la caisse
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setCaisseForm(false)}>
+                      Annuler
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
           ) : null}
         </div>
       </Modal>

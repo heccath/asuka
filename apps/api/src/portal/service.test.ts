@@ -7,7 +7,8 @@
 //  3. updateSettings : config.settings persistée (US-P-14) ;
 //  4. setFeatureFlag : activation persistée, flag inconnu refusé (US-P-17) ;
 //  5. createUser : compte + rôles rattachés, rôle inconnu refusé (US-P-12) ;
-//  6. setUserStatus : désactivation, auto-désactivation refusée (US-P-12).
+//  6. setUserStatus : désactivation, auto-désactivation refusée (US-P-12) ;
+//  7. setUserRoles : remplacement des rôles (test direction).
 import { Client, Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -18,6 +19,7 @@ import {
   getPortal,
   listFeatureFlags,
   setFeatureFlag,
+  setUserRoles,
   setUserStatus,
   updateBranding,
   updateSettings,
@@ -248,5 +250,51 @@ describe('portail self-service (SP18)', () => {
         await setUserStatus(userId, userId, 'desactive');
       })
     ).rejects.toThrow(/propre compte/);
+  });
+
+  it.skipIf(!reachable)('change les rôles d’un utilisateur (US-P-12, test direction)', async () => {
+    // Rôle agent + utilisateur cible créés pour ce test (la suite tourne en
+    // parallèle — pas de dépendance entre tests).
+    await admin.query(
+      `INSERT INTO roles (tenant_id, code, name) VALUES ($1, 'agent', 'Agent')
+       ON CONFLICT (tenant_id, code) DO NOTHING`,
+      [tenantId]
+    );
+    let targetId!: string;
+    await asRequest({ tenantId, structureId, userId }, async () => {
+      targetId = (
+        await createUser(userId, {
+          email: 'roles@test.test',
+          phone: '+221770000114',
+          password: 'MotDePasse123!',
+          structureId,
+          roleCodes: ['caissier'],
+        })
+      ).id;
+    });
+
+    let updated!: Awaited<ReturnType<typeof setUserRoles>>;
+    await asRequest({ tenantId, structureId, userId }, async () => {
+      updated = await setUserRoles(userId, targetId, ['caissier', 'agent']);
+    });
+    expect(updated.roles).toEqual(['caissier', 'agent']);
+
+    const link = await admin.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM user_roles WHERE user_id = $1::uuid`,
+      [targetId]
+    );
+    expect(Number(link.rows[0].count)).toBe(2);
+
+    // Rôle inconnu refusé ; aucun rôle refusé.
+    await expect(
+      asRequest({ tenantId, structureId, userId }, async () => {
+        await setUserRoles(userId, targetId, ['role_inexistant']);
+      })
+    ).rejects.toThrow(/Rôle/);
+    await expect(
+      asRequest({ tenantId, structureId, userId }, async () => {
+        await setUserRoles(userId, targetId, []);
+      })
+    ).rejects.toThrow(/Au moins un rôle/);
   });
 });

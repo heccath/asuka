@@ -1,39 +1,222 @@
-// Utilisateurs (Phase D — RG-1) : équipe de l'opérateur en LECTURE SEULE pour
-// le directeur. La création, la modification et la suppression des comptes —
-// y compris celle d'un DG — sont centralisées sur la Console plateforme /pf.
+// Utilisateurs (test direction) : le DG crée des utilisateurs du tenant avec
+// une agence de rattachement et des rôles (US-P-12), change leurs rôles et les
+// désactive. Branché sur /api/v1/portal/users/* ; démo en repli.
 'use client';
 
-import { Badge, Card, DataTable, StatCard, type Column } from '../../../components/ui';
+import { useEffect, useState } from 'react';
+
+import { Badge, Button, Card, DataTable, Input, Modal, Select, StatCard, type Column } from '../../../components/ui';
+import { useSession } from '../../../components/auth/AuthGate';
+import { ApiError } from '../../../lib/api';
+import { fetchRoles, type ApiRole } from '../../../lib/roles';
+import { fetchStructures, type ApiStructure } from '../../../lib/structures';
+import {
+  createTenantUserApi,
+  fetchTenantUsers,
+  setTenantUserRolesApi,
+  setTenantUserStatusApi,
+  type ApiTenantUser,
+} from '../../../lib/utilisateurs';
 
 interface UserRow {
   id: string;
-  nom: string;
-  email: string;
-  role: string;
+  identifiant: string;
+  roles: string;
   structure: string;
-  statut: 'actif' | 'invite' | 'suspendu';
+  roleCodes: string[];
+  statut: 'actif' | 'desactive';
 }
 
 const DEMO_USERS: UserRow[] = [
-  { id: 'US-501', nom: 'Mamadou Ndiaye', email: 'm.ndiaye@imf-dakar.sn', role: 'Directeur général', structure: 'Siège — Dakar Plateau', statut: 'actif' },
-  { id: 'US-502', nom: 'Awa Cissé', email: 'a.cisse@imf-dakar.sn', role: 'Comptable', structure: 'Siège — Dakar Plateau', statut: 'actif' },
-  { id: 'US-503', nom: 'Oumar Sarr', email: 'o.sarr@imf-dakar.sn', role: 'Caissier', structure: 'Agence Dakar — Médina', statut: 'actif' },
-  { id: 'US-504', nom: 'Fatou Ba', email: 'f.ba@imf-dakar.sn', role: 'Agent de crédit', structure: 'Agence Dakar — Médina', statut: 'actif' },
-  { id: 'US-505', nom: 'Ibrahima Fall', email: 'i.fall@imf-dakar.sn', role: 'Agent de recouvrement', structure: 'Agence Thiès', statut: 'invite' },
-  { id: 'US-506', nom: 'Ndèye Sy', email: 'n.sy@imf-dakar.sn', role: 'Caissier', structure: 'Agence Pikine', statut: 'suspendu' },
+  { id: 'US-501', identifiant: 'm.ndiaye@imf-dakar.sn', roles: 'Directeur général', structure: 'Siège — Dakar Plateau', roleCodes: ['dg'], statut: 'actif' },
+  { id: 'US-502', identifiant: 'a.cisse@imf-dakar.sn', roles: 'Comptable', structure: 'Siège — Dakar Plateau', roleCodes: ['comptable'], statut: 'actif' },
+  { id: 'US-503', identifiant: 'o.sarr@imf-dakar.sn', roles: 'Caissier', structure: 'Agence Dakar — Médina', roleCodes: ['caissier'], statut: 'actif' },
+  { id: 'US-504', identifiant: 'f.ba@imf-dakar.sn', roles: 'Agent de crédit', structure: 'Agence Dakar — Médina', roleCodes: ['agent'], statut: 'actif' },
+  { id: 'US-505', identifiant: 'n.sy@imf-dakar.sn', roles: 'Caissier', structure: 'Agence Pikine', roleCodes: ['caissier'], statut: 'desactive' },
 ];
 
-const STATUS_META: Record<UserRow['statut'], { label: string; tone: 'success' | 'info' | 'danger' }> = {
+const STATUS_META: Record<UserRow['statut'], { label: string; tone: 'success' | 'danger' }> = {
   actif: { label: 'Actif', tone: 'success' },
-  invite: { label: 'Invité', tone: 'info' },
-  suspendu: { label: 'Suspendu', tone: 'danger' },
+  desactive: { label: 'Désactivé', tone: 'danger' },
 };
 
 export default function UtilisateursPage() {
+  const { isDemo, permissions } = useSession();
+  const canConfigure = permissions.some(p => p.module === 'utilisateurs' && p.action === 'configurer');
+  const [users, setUsers] = useState<UserRow[]>(DEMO_USERS);
+  const [liveLoaded, setLiveLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [roles, setRoles] = useState<ApiRole[]>([]);
+  const [structures, setStructures] = useState<ApiStructure[]>([]);
+
+  // Création.
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createIdentifiant, setCreateIdentifiant] = useState('');
+  const [createPhone, setCreatePhone] = useState('');
+  const [createPassword, setCreatePassword] = useState('');
+  const [createStructureId, setCreateStructureId] = useState('');
+  const [createRoleCodes, setCreateRoleCodes] = useState<string[]>([]);
+  const [createBusy, setCreateBusy] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+
+  // Détail / rôles / statut.
+  const [selected, setSelected] = useState<UserRow | null>(null);
+  const [selectedRoleCodes, setSelectedRoleCodes] = useState<string[]>([]);
+  const [detailBusy, setDetailBusy] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailDone, setDetailDone] = useState<string | null>(null);
+
+  const reload = async (): Promise<void> => {
+    const list: ApiTenantUser[] = await fetchTenantUsers();
+    setUsers(
+      list.map(u => ({
+        id: u.id,
+        identifiant: u.email ?? u.phone ?? u.id,
+        roles: u.roles.length > 0 ? u.roles.join(', ') : '—',
+        structure: u.structure ?? '—',
+        roleCodes: u.roles,
+        statut: u.status === 'actif' ? 'actif' : 'desactive',
+      }))
+    );
+  };
+
+  useEffect(() => {
+    if (isDemo) return;
+    (async () => {
+      try {
+        await reload();
+        setLiveLoaded(true);
+        setError(null);
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : 'Impossible de charger les utilisateurs.');
+      }
+    })();
+  }, [isDemo]);
+
+  const openCreate = async () => {
+    setCreateOpen(true);
+    setCreateError(null);
+    setCreatePassword('');
+    setCreateIdentifiant('');
+    setCreatePhone('');
+    setCreateStructureId('');
+    setCreateRoleCodes([]);
+    if (isDemo) return;
+    try {
+      if (roles.length === 0) setRoles(await fetchRoles());
+      if (structures.length === 0) setStructures(await fetchStructures());
+    } catch (err) {
+      setCreateError(err instanceof ApiError ? err.message : 'Impossible de charger rôles/structures.');
+    }
+  };
+
+  const createUser = async () => {
+    if (isDemo) {
+      setUsers(prev => [
+        {
+          id: `US-${prev.length + 501}`,
+          identifiant: createIdentifiant || createPhone,
+          roles: createRoleCodes.join(', '),
+          structure: structures.find(s => s.id === createStructureId)?.name ?? '—',
+          roleCodes: createRoleCodes,
+          statut: 'actif',
+        },
+        ...prev,
+      ]);
+      setCreateOpen(false);
+      return;
+    }
+    if (!createIdentifiant.trim() && !createPhone.trim()) {
+      setCreateError('Email ou téléphone requis.');
+      return;
+    }
+    if (createPassword.length < 8) {
+      setCreateError('Mot de passe : 8 caractères minimum.');
+      return;
+    }
+    if (!createStructureId) {
+      setCreateError('Choisissez l’agence de rattachement.');
+      return;
+    }
+    if (createRoleCodes.length === 0) {
+      setCreateError('Choisissez au moins un rôle.');
+      return;
+    }
+    setCreateBusy(true);
+    setCreateError(null);
+    try {
+      await createTenantUserApi({
+        email: createIdentifiant.includes('@') ? createIdentifiant.trim() : undefined,
+        phone: createPhone.trim() || undefined,
+        password: createPassword,
+        structureId: createStructureId,
+        roleCodes: createRoleCodes,
+      });
+      setCreateOpen(false);
+      await reload();
+    } catch (err) {
+      setCreateError(err instanceof ApiError ? err.message : 'Création impossible.');
+    } finally {
+      setCreateBusy(false);
+    }
+  };
+
+  const openDetail = (row: UserRow) => {
+    setSelected(row);
+    setSelectedRoleCodes(row.roleCodes);
+    setDetailError(null);
+    setDetailDone(null);
+  };
+
+  const saveRoles = async () => {
+    if (!selected) return;
+    if (isDemo) {
+      setUsers(prev => prev.map(u => (u.id === selected.id ? { ...u, roleCodes: selectedRoleCodes, roles: selectedRoleCodes.join(', ') } : u)));
+      setDetailDone('Rôles enregistrés (démo).');
+      return;
+    }
+    if (selectedRoleCodes.length === 0) {
+      setDetailError('Au moins un rôle requis.');
+      return;
+    }
+    setDetailBusy(true);
+    setDetailError(null);
+    try {
+      await setTenantUserRolesApi(selected.id, selectedRoleCodes);
+      setDetailDone('Rôles enregistrés.');
+      await reload();
+    } catch (err) {
+      setDetailError(err instanceof ApiError ? err.message : 'Enregistrement impossible.');
+    } finally {
+      setDetailBusy(false);
+    }
+  };
+
+  const toggleStatus = async () => {
+    if (!selected) return;
+    if (isDemo) {
+      setUsers(prev => prev.map(u => (u.id === selected.id ? { ...u, statut: u.statut === 'actif' ? 'desactive' : 'actif' } : u)));
+      setDetailDone('Statut mis à jour (démo).');
+      return;
+    }
+    setDetailBusy(true);
+    setDetailError(null);
+    try {
+      await setTenantUserStatusApi(selected.id, selected.statut === 'actif' ? 'desactive' : 'actif');
+      setDetailDone('Statut mis à jour.');
+      await reload();
+    } catch (err) {
+      setDetailError(err instanceof ApiError ? err.message : 'Mise à jour impossible.');
+    } finally {
+      setDetailBusy(false);
+    }
+  };
+
+  const actifs = users.filter(u => u.statut === 'actif').length;
+
   const columns: Column<UserRow>[] = [
-    { key: 'nom', header: 'Utilisateur', sortable: true, render: row => <span className="font-medium">{row.nom}</span> },
-    { key: 'email', header: 'Email', render: row => row.email },
-    { key: 'role', header: 'Rôle', sortable: true, render: row => row.role },
+    { key: 'identifiant', header: 'Identifiant', sortable: true, render: row => <span className="font-medium">{row.identifiant}</span> },
+    { key: 'roles', header: 'Rôles', render: row => row.roles },
     { key: 'structure', header: 'Structure', render: row => row.structure },
     {
       key: 'statut',
@@ -43,41 +226,200 @@ export default function UtilisateursPage() {
     },
   ];
 
+  const assignableRoles = roles.filter(r => !r.isTemplate);
+  const roleOptions = (isDemo ? [
+    { label: 'Directeur général (dg)', value: 'dg' },
+    { label: 'Caissier (caissier)', value: 'caissier' },
+    { label: 'Agent de terrain (agent)', value: 'agent' },
+    { label: 'Chef d’agence (chef_agence)', value: 'chef_agence' },
+    { label: 'Comptable (comptable)', value: 'comptable' },
+  ] : (assignableRoles.length > 0 ? assignableRoles : roles).map(r => ({ label: `${r.name} (${r.code})`, value: r.code })));
+
+  const structureOptions = (isDemo ? [
+    { label: 'Siège — Dakar Plateau', value: 'st-siege' },
+    { label: 'Agence Dakar — Médina', value: 'st-dakar' },
+    { label: 'Agence Pikine', value: 'st-pikine' },
+  ] : structures.map(s => ({ label: `${s.name} · ${s.type === 'siege' ? 'Siège' : 'Agence'}`, value: s.id })));
+
+  const toggleRole = (code: string, list: string[], set: (v: string[]) => void) => {
+    set(list.includes(code) ? list.filter(c => c !== code) : [...list, code]);
+  };
+
   return (
     <div className="space-y-6">
       <section>
         <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-          Back-office · IMF Dakar
+          Back-office · Administration
         </p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Utilisateurs</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-500">
-          Équipe de l&apos;opérateur — consultation seule. Les permissions sont gérées par le serveur (RBAC).
+          Équipe de l&apos;opérateur — création avec agence de rattachement et rôles, changement de rôles,
+          désactivation. Les permissions effectives sont calculées par le serveur (RBAC).
         </p>
       </section>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <p className="text-sm text-slate-600">
-          <span className="font-semibold text-slate-800">Gestion centralisée</span> : la création, la
-          modification et la suppression des comptes — y compris celle d&apos;un directeur — sont
-          réservées au <span className="font-semibold text-slate-800">super admin plateforme</span>,
-          depuis la{' '}
-          <a href="/pf/utilisateurs" className="font-semibold text-violet-600 hover:underline">
-            Console plateforme
-          </a>
-          . Le directeur n&apos;a pas de droit de mutation sur les comptes.
+      {error ? (
+        <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+          {error}
         </p>
-      </div>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Utilisateurs actifs" value="42" delta={{ value: '+3', direction: 'up', positive: true }} hint="ce mois" tone="brand" />
-        <StatCard label="Agents de terrain" value="18" hint="dont 2 en congé" tone="neutral" />
-        <StatCard label="Caissiers" value="9" hint="sur 3 structures" tone="neutral" />
-        <StatCard label="Invitations en attente" value="2" hint="à relancer" tone="warning" />
+        <StatCard label="Utilisateurs" value={String(users.length)} hint={liveLoaded ? 'API' : 'démo'} tone="brand" />
+        <StatCard label="Actifs" value={String(actifs)} tone="success" />
+        <StatCard label="Désactivés" value={String(users.length - actifs)} tone="neutral" />
+        <StatCard label="Rôles disponibles" value={isDemo ? '4' : String(roles.length)} tone="warning" />
       </div>
 
-      <Card title="Membres de l'équipe" subtitle="6 comptes de démonstration — lecture seule">
-        <DataTable columns={columns} data={DEMO_USERS} rowKey={r => r.id} />
+      <Card
+        title="Membres de l'équipe"
+        subtitle={liveLoaded ? 'Données API' : '5 comptes de démonstration'}
+        actions={
+          (isDemo || canConfigure) && (
+            <Button size="sm" onClick={() => void openCreate()}>
+              Nouvel utilisateur
+            </Button>
+          )
+        }
+      >
+        <DataTable
+          columns={columns}
+          data={users}
+          rowKey={r => r.id}
+          emptyMessage="Aucun utilisateur."
+          onRowClick={row => openDetail(row)}
+        />
       </Card>
+
+      {/* Création */}
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="Nouvel utilisateur"
+        description={isDemo ? 'Mode démo : ajout à la liste locale.' : 'Compte actif, mot de passe provisoire à communiquer.'}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setCreateOpen(false)}>
+              Annuler
+            </Button>
+            <Button loading={createBusy} disabled={createBusy} onClick={() => void createUser()}>
+              Créer le compte
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {createError ? (
+            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+              {createError}
+            </p>
+          ) : null}
+          <Input
+            label="Email"
+            type="email"
+            value={createIdentifiant}
+            onChange={e => setCreateIdentifiant(e.target.value)}
+            placeholder="caissier@imf.sn"
+          />
+          <Input
+            label="Téléphone"
+            value={createPhone}
+            onChange={e => setCreatePhone(e.target.value)}
+            placeholder="+221 77 000 00 00"
+            hint="Email ou téléphone requis (les deux possibles)."
+          />
+          <Input
+            label="Mot de passe provisoire"
+            type="password"
+            value={createPassword}
+            onChange={e => setCreatePassword(e.target.value)}
+            autoComplete="new-password"
+            hint="8 caractères minimum."
+          />
+          <Select
+            label="Agence de rattachement"
+            value={createStructureId}
+            onChange={e => setCreateStructureId(e.target.value)}
+            placeholder="Choisir une structure"
+            options={structureOptions}
+          />
+          <div>
+            <p className="mb-1.5 text-sm font-medium text-slate-700">Rôles</p>
+            <div className="flex flex-wrap gap-2">
+              {roleOptions.map(o => (
+                <label key={o.value} className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-700 has-checked:border-primary-400 has-checked:bg-primary-50">
+                  <input
+                    type="checkbox"
+                    checked={createRoleCodes.includes(o.value)}
+                    onChange={() => toggleRole(o.value, createRoleCodes, setCreateRoleCodes)}
+                    className="accent-primary-600"
+                  />
+                  {o.label}
+                </label>
+              ))}
+            </div>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Détail : rôles + statut */}
+      <Modal
+        open={selected !== null}
+        onClose={() => setSelected(null)}
+        title={selected ? selected.identifiant : ''}
+        description={selected ? `${selected.structure} · ${selected.roles || 'aucun rôle'}` : ''}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setSelected(null)}>
+              Fermer
+            </Button>
+            {(isDemo || canConfigure) && (
+              <>
+                <Button variant="secondary" loading={detailBusy} disabled={detailBusy} onClick={() => void saveRoles()}>
+                  Enregistrer les rôles
+                </Button>
+                <Button
+                  variant={selected?.statut === 'actif' ? 'danger' : 'success'}
+                  loading={detailBusy}
+                  disabled={detailBusy}
+                  onClick={() => void toggleStatus()}
+                >
+                  {selected?.statut === 'actif' ? 'Désactiver' : 'Réactiver'}
+                </Button>
+              </>
+            )}
+          </>
+        }
+      >
+        <div className="space-y-3">
+          {detailError ? (
+            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+              {detailError}
+            </p>
+          ) : null}
+          {detailDone ? (
+            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+              {detailDone}
+            </p>
+          ) : null}
+          <div>
+            <p className="mb-1.5 text-sm font-medium text-slate-700">Rôles</p>
+            <div className="flex flex-wrap gap-2">
+              {roleOptions.map(o => (
+                <label key={o.value} className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-700 has-checked:border-primary-400 has-checked:bg-primary-50">
+                  <input
+                    type="checkbox"
+                    checked={selectedRoleCodes.includes(o.value)}
+                    onChange={() => toggleRole(o.value, selectedRoleCodes, setSelectedRoleCodes)}
+                    className="accent-primary-600"
+                  />
+                  {o.label}
+                </label>
+              ))}
+            </div>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

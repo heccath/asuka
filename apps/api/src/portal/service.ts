@@ -352,6 +352,57 @@ export async function createUser(_actor: string, input: CreateUserInput): Promis
 
 export type UserLifecycleStatus = 'actif' | 'desactive';
 
+/** Remplace les rôles d'un utilisateur (US-P-12, test direction) — le
+ *  rattachement à l'agence reste géré par POST /api/v1/structures/:id/members. */
+export async function setUserRoles(
+  actor: string,
+  userId: string,
+  roleCodes: string[]
+): Promise<UserView> {
+  const db = getDb();
+  const tenantId = await currentTenantId();
+  const row = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1)
+    .then(r => r[0]);
+  if (!row) throw new HttpError('Utilisateur introuvable.', 404, 'not_found');
+  if (roleCodes.length === 0) {
+    throw new HttpError('Au moins un rôle requis.', 400, 'bad_request');
+  }
+
+  const roleRows = await db
+    .select({ id: roles.id, code: roles.code })
+    .from(roles)
+    .where(and(eq(roles.tenantId, tenantId), inArray(roles.code, roleCodes)));
+  const foundCodes = new Set(roleRows.map(r => r.code));
+  const missing = roleCodes.filter(c => !foundCodes.has(c));
+  if (missing.length > 0) {
+    throw new HttpError(`Rôle(s) inconnu(s) : ${missing.join(', ')}`, 400, 'bad_request');
+  }
+
+  const before = await db
+    .select({ code: roles.code })
+    .from(userRoles)
+    .innerJoin(roles, eq(roles.id, userRoles.roleId))
+    .where(eq(userRoles.userId, userId));
+
+  await db.delete(userRoles).where(eq(userRoles.userId, userId));
+  await db.insert(userRoles).values(roleRows.map(role => ({ userId, roleId: role.id })));
+
+  await auditWrite({
+    action: 'portal.user_roles_updated',
+    entityType: 'users',
+    entityId: userId,
+    before: { roles: before.map(r => r.code) },
+    after: { roles: roleCodes },
+  });
+
+  void actor;
+  return { id: userId, email: null, phone: null, structure: null, roles: roleCodes, status: 'actif' };
+}
+
 export async function setUserStatus(actor: string, userId: string, status: UserLifecycleStatus): Promise<UserView> {
   const db = getDb();
   const row = await db
