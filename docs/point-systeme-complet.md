@@ -136,7 +136,7 @@
 | E2 | Groupes solidaires + tontines (API complète) | ✅ fait (P2 tontines + groupes solidaires) |
 | E3 | Épargne complète (retrait, comptes, journaux) | ✅ fait (P3) |
 | E4 | Éditeur de rôles & permissions | ✅ fait (P4) |
-| E5 | Délégations par montant | nouveau plan D |
+| E5 | Délégations par montant | ✅ fait (P5 — migration 0021, UI /bo/roles) |
 | E6 | Espace client self-service + simulateur public | ✅ fait (P6) |
 | E7 | Réinitialisation de mot de passe | ✅ fait (P7) |
 | E8 | Vue facturation console + wizard par opérateur | v2 (noté) |
