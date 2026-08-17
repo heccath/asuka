@@ -10,6 +10,7 @@ import { HttpError } from '../http-errors.js';
 import {
   depositSavings,
   internalTransfer,
+  listRepayments,
   partialEarlyRepayment,
   quoteEarlyRepayment,
   recordRepayment,
@@ -27,6 +28,14 @@ function str(v: unknown): string | undefined {
 
 @Controller('api/v1')
 export class RepaymentsController {
+  // Liste des remboursements (back-office) — remboursements.lire.
+  @Get('repayments')
+  async list(@Req() req: Request): Promise<Record<string, unknown>> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    await gatePermission(req.auth.sub, 'remboursements', 'lire');
+    return { repayments: await listRepayments() };
+  }
+
   // Encaissement d'un paiement (US-C-32) — caisse.encaisser.
   @Post('repayments')
   async repay(

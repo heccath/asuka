@@ -40,6 +40,7 @@ const MENU_DEFINITION: MenuEntry[] = [
   { module: 'clients', label: 'Clients', route: '/bo/clients', group: 'Clients' },
   { module: 'demandes', label: 'Demandes de crédit', route: '/bo/demandes', group: 'Crédits' },
   { module: 'credits', label: 'Crédits', route: '/bo/credits', group: 'Crédits' },
+  { module: 'remboursements', label: 'Remboursements', route: '/bo/remboursements', group: 'Crédits' },
   { module: 'groupes', label: 'Groupes solidaires', route: '/bo/groupes', group: 'Crédits' },
   { module: 'tontines', label: 'Tontines', route: '/bo/tontines', group: 'Épargne' },
   { module: 'epargne', label: 'Épargne', route: '/bo/epargne', group: 'Épargne' },

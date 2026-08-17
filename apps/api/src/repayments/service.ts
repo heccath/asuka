@@ -28,6 +28,43 @@ import {
 } from '../db/schema.js';
 
 // ---------------------------------------------------------------------------
+// Liste des remboursements (back-office) — remboursements.lire
+// ---------------------------------------------------------------------------
+export interface RepaymentRow {
+  id: string;
+  contractId: string;
+  contractNo: string | null;
+  amount: number;
+  channel: string;
+  lateInterest: number;
+  createdAt: Date;
+}
+
+export async function listRepayments(limit = 200): Promise<RepaymentRow[]> {
+  const db = getDb();
+  const rows = await db
+    .select({
+      id: repayments.id,
+      contractId: repayments.contractId,
+      contractNo: contracts.contractNo,
+      amount: repayments.amount,
+      channel: repayments.channel,
+      lateInterest: repayments.lateInterest,
+      createdAt: repayments.createdAt,
+    })
+    .from(repayments)
+    .innerJoin(contracts, eq(contracts.id, repayments.contractId))
+    .orderBy(sql`${repayments.createdAt} desc`)
+    .limit(limit);
+  return rows.map(r => ({
+    ...r,
+    amount: Number(r.amount),
+    lateInterest: Number(r.lateInterest),
+    createdAt: new Date(r.createdAt),
+  }));
+}
+
+// ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 function roundMoney(v: number): number {
