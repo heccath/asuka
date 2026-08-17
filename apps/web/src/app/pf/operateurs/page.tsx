@@ -23,10 +23,14 @@ import { DetailGrid, IconAction } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import {
+  createOperatorApi,
   fetchTenantDetail,
   fetchTenants,
+  fetchWizardApi,
   updateTenantStatusApi,
+  updateWizardApi,
   type ApiTenantDetail,
+  type ApiWizardStep,
 } from '../../../lib/platform-operators';
 
 // ---------------------------------------------------------------------------
@@ -364,10 +368,19 @@ export default function PlatformConsolePage() {
   const [country, setCountry] = useState('SN');
   const [currency, setCurrency] = useState('XOF');
   const [adminEmail, setAdminEmail] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
   const [created, setCreated] = useState(false);
+  const [createBusy, setCreateBusy] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [integrationsOpen, setIntegrationsOpen] = useState(false);
   const [importsOpen, setImportsOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
+
+  // Wizard (US-P-02) — étapes réelles d'un opérateur.
+  const [wizardTenantId, setWizardTenantId] = useState('');
+  const [wizardSteps, setWizardSteps] = useState<ApiWizardStep[] | null>(null);
+  const [wizardBusy, setWizardBusy] = useState(false);
+  const [wizardError, setWizardError] = useState<string | null>(null);
 
   // Opérateurs — liste live (API) + actions par ligne (détail, statut).
   const [tenants, setTenants] = useState<TenantRow[]>(DEMO_TENANTS);
@@ -484,8 +497,92 @@ export default function PlatformConsolePage() {
     },
   ];
 
-  const handleCreate = () => {
-    if (code && name && adminEmail) setCreated(true);
+  const handleCreate = async () => {
+    if (isDemo) {
+      setCreated(true);
+      return;
+    }
+    setCreateBusy(true);
+    setCreateError(null);
+    try {
+      await createOperatorApi({
+        code: code.trim(),
+        name: name.trim(),
+        country,
+        currency,
+        adminEmail: adminEmail.trim(),
+        adminPassword,
+      });
+      setCreated(true);
+      setCode('');
+      setName('');
+      setAdminEmail('');
+      setAdminPassword('');
+      setShowForm(false);
+      const list = await fetchTenants();
+      setTenants(
+        list.map(t => ({
+          id: t.id,
+          code: t.code,
+          name: t.name,
+          country: t.country,
+          currency: t.base_currency,
+          status: (t.status as TenantRow['status']) ?? 'essai',
+          wizard: `${t.wizard_done}/${t.wizard_total}`,
+          products: t.products,
+          users: t.users,
+        }))
+      );
+    } catch (err) {
+      setCreateError(err instanceof ApiError ? err.message : 'Création impossible — réessayez.');
+    } finally {
+      setCreateBusy(false);
+    }
+  };
+
+  const loadWizard = async (tenantId: string) => {
+    setWizardTenantId(tenantId);
+    if (isDemo) {
+      setWizardSteps(
+        WIZARD_STEPS.map(s => ({ step_key: s.key, label: s.label, status: s.status }))
+      );
+      return;
+    }
+    if (!tenantId) {
+      setWizardSteps(null);
+      return;
+    }
+    setWizardBusy(true);
+    setWizardError(null);
+    try {
+      setWizardSteps(await fetchWizardApi(tenantId));
+    } catch (err) {
+      setWizardError(err instanceof ApiError ? err.message : 'Wizard indisponible.');
+      setWizardSteps(null);
+    } finally {
+      setWizardBusy(false);
+    }
+  };
+
+  const toggleWizardStep = async (step: ApiWizardStep) => {
+    if (!wizardTenantId) return;
+    if (isDemo) {
+      setWizardSteps(prev =>
+        (prev ?? []).map(s => (s.step_key === step.step_key ? { ...s, status: 'fait' } : s))
+      );
+      return;
+    }
+    const next: 'a_faire' | 'en_cours' | 'fait' = step.status === 'fait' ? 'en_cours' : 'fait';
+    setWizardBusy(true);
+    setWizardError(null);
+    try {
+      await updateWizardApi(wizardTenantId, step.step_key, next);
+      setWizardSteps(await fetchWizardApi(wizardTenantId));
+    } catch (err) {
+      setWizardError(err instanceof ApiError ? err.message : 'Mise à jour impossible.');
+    } finally {
+      setWizardBusy(false);
+    }
   };
 
   const createForm = (
@@ -533,16 +630,36 @@ export default function PlatformConsolePage() {
             onChange={e => setAdminEmail(e.target.value)}
           />
         </div>
+        <div className="md:col-span-2">
+          <Input
+            label="Mot de passe administrateur"
+            type="password"
+            placeholder="8 caractères minimum"
+            value={adminPassword}
+            onChange={e => setAdminPassword(e.target.value)}
+            hint="Compte super admin de l'opérateur (connexion sur le portail)."
+          />
+        </div>
       </div>
       <div className="mt-4 flex items-center gap-3">
-        <Button variant="primary" onClick={handleCreate} disabled={!code || !name || !adminEmail}>
+        <Button
+          variant="primary"
+          loading={createBusy}
+          disabled={createBusy || !code || !name || !adminEmail || !adminPassword}
+          onClick={() => void handleCreate()}
+        >
           Créer l&apos;environnement
         </Button>
-        {created && (
+        {createError ? (
+          <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+            {createError}
+          </p>
+        ) : null}
+        {created && !createError ? (
           <p className="text-sm text-emerald-600">
             ✓ Tenant créé en mode essai — l&apos;accès super admin et le wizard 10 étapes sont provisionnés.
           </p>
-        )}
+        ) : null}
       </div>
     </Card>
   );
@@ -609,30 +726,60 @@ export default function PlatformConsolePage() {
               content: (
                 <div className="grid gap-4 lg:grid-cols-3">
                   <Card title="Étapes de configuration" className="lg:col-span-2">
-                    <ul className="divide-y divide-slate-100">
-                      {WIZARD_STEPS.map((step, i) => (
-                        <li key={step.key} className="flex items-center gap-3 py-2.5">
-                          <span
-                            className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
-                              step.status === 'fait'
-                                ? 'bg-emerald-100 text-emerald-700'
-                                : step.status === 'en_cours'
-                                  ? 'bg-brand-100 text-brand-700'
-                                  : 'bg-slate-100 text-slate-500'
-                            }`}
-                          >
-                            {i + 1}
-                          </span>
-                          <span className="flex-1 text-sm text-slate-700">{step.label}</span>
-                          <Badge tone={stepTone(step.status)}>{step.status}</Badge>
-                        </li>
-                      ))}
-                    </ul>
+                    <div className="mb-3">
+                      <Select
+                        label="Opérateur"
+                        value={wizardTenantId}
+                        onChange={e => void loadWizard(e.target.value)}
+                        placeholder="Choisir un opérateur"
+                        options={tenants.map(t => ({ label: `${t.code} · ${t.name}`, value: t.id }))}
+                        className="w-full"
+                      />
+                    </div>
+                    {wizardError ? (
+                      <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+                        {wizardError}
+                      </p>
+                    ) : null}
+                    {wizardSteps ? (
+                      <ul className="divide-y divide-slate-100">
+                        {wizardSteps.map((step, i) => (
+                          <li key={step.step_key} className="flex items-center gap-3 py-2.5">
+                            <span
+                              className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
+                                step.status === 'fait'
+                                  ? 'bg-emerald-100 text-emerald-700'
+                                  : step.status === 'en_cours'
+                                    ? 'bg-brand-100 text-brand-700'
+                                    : 'bg-slate-100 text-slate-500'
+                              }`}
+                            >
+                              {i + 1}
+                            </span>
+                            <span className="flex-1 text-sm text-slate-700">{step.label ?? step.step_key}</span>
+                            <Badge tone={stepTone(step.status)}>{step.status}</Badge>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              loading={wizardBusy}
+                              disabled={wizardBusy}
+                              onClick={() => void toggleWizardStep(step)}
+                            >
+                              {step.status === 'fait' ? 'Rouvrir' : 'Marquer fait'}
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-sm text-slate-500">
+                        {wizardBusy ? 'Chargement…' : 'Sélectionnez un opérateur pour voir sa progression (US-P-02).'}
+                      </p>
+                    )}
                   </Card>
-                  <Card title={`Opérateur : ${detailTarget?.code ?? '—'}`}>
+                  <Card title={`Opérateur : ${tenants.find(t => t.id === wizardTenantId)?.code ?? '—'}`}>
                     <DetailGrid
                       items={[
-                        ['Devise fonctionnelle', 'XOF'],
+                        ['Devise fonctionnelle', currency],
                         ['Structure siège', 'Créée'],
                         ['Profils pré-configurés', '8 / 8'],
                         ['Produits standards', 'MCI · EPN · TON'],

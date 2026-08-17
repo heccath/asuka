@@ -28,42 +28,15 @@ interface DevProfile {
   desc: string;
 }
 
+// Connexion rapide (dev uniquement) : le compte plateforme qui crée et
+// configure tout. Les comptes d'opérateurs sont créés via la console
+// (/pf/operateurs) — plus aucune donnée seedée (migration 0026).
 const DEV_PROFILES: DevProfile[] = [
   {
     role: 'Super admin plateforme',
     email: 'recit-pf@test.test',
     password: 'Asuka2026!Recette',
     desc: 'Plateforme · configure & crée tout',
-  },
-  {
-    role: 'Directeur général',
-    email: 'dg@soleil.imf',
-    password: 'Soleil2026!DG',
-    desc: 'PILOT1 · vue consolidée',
-  },
-  {
-    role: 'Comptable',
-    email: 'comptable@soleil.imf',
-    password: 'Asuka2026!Pilote',
-    desc: 'PILOT1 · comptabilité',
-  },
-  {
-    role: 'Caissier',
-    email: 'caissier@soleil.imf',
-    password: 'Asuka2026!Pilote',
-    desc: 'PILOT1 · caisse siège',
-  },
-  {
-    role: 'Agent de crédit',
-    email: 'agent@soleil.imf',
-    password: 'Asuka2026!Pilote',
-    desc: 'PILOT1 · Dakar',
-  },
-  {
-    role: 'Agent de recouvrement',
-    email: 'recouvrement@soleil.imf',
-    password: 'Asuka2026!Pilote',
-    desc: 'PILOT1 · impayés',
   },
 ];
 
@@ -517,7 +490,7 @@ export default function LoginPage() {
                     ))}
                   </div>
                   <p className="mt-2 text-center text-[11px] text-slate-400">
-                    Nécessite l&apos;API (4004) et la base seedée PILOT1. Un clic = connexion immédiate.
+                    Nécessite l&apos;API (4004) et le compte plateforme provisionné. Un clic = connexion immédiate.
                   </p>
                 </div>
               ) : null}

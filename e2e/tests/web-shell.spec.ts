@@ -58,16 +58,16 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible();
     });
 
-    test('connexion rapide (dev) : bouton « Directeur général » → back-office', async ({ page }) => {
-      // Compte seedé PILOT1 (dg@soleil.imf) — section affichée uniquement en dev.
+    test('connexion rapide (dev) : bouton « Super admin plateforme » → console /pf', async ({ page }) => {
+      // Compte plateforme provisionné (recit-pf@test.test, migration 0026).
       await page.addInitScript(() => window.localStorage.clear());
       await page.goto('/login');
       // Le limiteur d'auth est à 10/min par IP : en cas de 429 (runs rapprochés),
       // on attend la fin de la fenêtre et on retente.
       for (let attempt = 0; attempt < 3; attempt += 1) {
-        await page.getByRole('button', { name: /Directeur général/ }).click();
+        await page.getByRole('button', { name: /Super admin plateforme/ }).click();
         try {
-          await expect(page).toHaveURL(/\/bo$/, { timeout: 8000 });
+          await expect(page).toHaveURL(/\/pf$/, { timeout: 8000 });
           return;
         } catch {
           await page.waitForTimeout(7000);

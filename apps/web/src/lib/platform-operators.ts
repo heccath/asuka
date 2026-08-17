@@ -48,3 +48,45 @@ export async function updateTenantStatusApi(
     body: JSON.stringify({ status }),
   });
 }
+
+/** Création d'un opérateur (US-P-01) — super admin plateforme. */
+export async function createOperatorApi(input: {
+  code: string;
+  name: string;
+  country: string;
+  currency: string;
+  adminEmail: string;
+  adminPassword: string;
+}): Promise<ApiTenant> {
+  const res = await apiFetch<{ tenant: ApiTenant }>('/api/v1/platform/tenants', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  return res.tenant;
+}
+
+export interface ApiWizardStep {
+  step_key: string;
+  label?: string;
+  status: string;
+  order?: number;
+}
+
+export async function fetchWizardApi(tenantId: string): Promise<ApiWizardStep[]> {
+  const res = await apiFetch<{ steps: ApiWizardStep[] }>(
+    `/api/v1/platform/tenants/${tenantId}/wizard`
+  );
+  return res.steps;
+}
+
+export async function updateWizardApi(
+  tenantId: string,
+  stepKey: string,
+  status: 'a_faire' | 'en_cours' | 'fait',
+  data?: Record<string, unknown>
+): Promise<unknown> {
+  return apiFetch(`/api/v1/platform/tenants/${tenantId}/wizard/${stepKey}`, {
+    method: 'PUT',
+    body: JSON.stringify({ status, data: data ?? {} }),
+  });
+}
