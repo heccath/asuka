@@ -1,132 +1,302 @@
-// Caisse (SC-BO-17 → 20 — Sprint 5–6) : journaux d'encaissement/décaissement,
-// fonds de caisse et indicateurs (US-O-01 → 07). Données de démonstration.
+// Caisse (SC-BO-17 → 20 — Sprint 5-6) : journaux d'encaissement/décaissement,
+// fonds de caisse et indicateurs (US-O-01 → 07). Branché sur /api/v1/cash/* en
+// mode réel : liste des caisses, ouverture de journée (caisse.ouvrir), journal
+// d'une caisse (caisse.lire), opération (caisse.encaisser). Le comptage et la
+// clôture de journée restent en démo.
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Badge, Button, Card, DataTable, Input, Modal, Select, StatCard, type Column } from '../../../components/ui';
+import { useSession } from '../../../components/auth/AuthGate';
+import { ApiError } from '../../../lib/api';
+import {
+  fetchCashOperations,
+  fetchCashRegisters,
+  openCashRegisterApi,
+  recordCashOperationApi,
+  type ApiCashOperation,
+  type ApiCashRegister,
+} from '../../../lib/cash';
 
-interface CashOp {
+interface CashOpRow {
   id: string;
   receiptNo: string;
-  type: string;
+  type: 'encaissement' | 'decaissement';
   category: string;
-  client: string;
   montant: number;
-  statut: string;
+  statut: 'validee' | 'en_attente';
 }
 
-const DEMO_OPS: CashOp[] = [
-  {
-    id: 'OP-1',
-    receiptNo: '000124',
-    type: 'encaissement',
-    category: 'Échéance',
-    client: 'Fatou Ndiaye',
-    montant: 120_000,
-    statut: 'validee',
-  },
-  {
-    id: 'OP-2',
-    receiptNo: '000125',
-    type: 'encaissement',
-    category: 'Épargne',
-    client: 'Aminata Sow',
-    montant: 25_000,
-    statut: 'validee',
-  },
-  {
-    id: 'OP-3',
-    receiptNo: '—',
-    type: 'décaissement',
-    category: 'Crédit',
-    client: 'Ibrahima Fall',
-    montant: 600_000,
-    statut: 'en_attente_double_validation',
-  },
+interface RegisterRow {
+  id: string;
+  name: string;
+  statut: 'ouverte' | 'fermee';
+}
+
+const DEMO_REGISTERS: RegisterRow[] = [
+  { id: 'cr-demo-1', name: 'Caisse principale — Siège', statut: 'ouverte' },
+  { id: 'cr-demo-2', name: 'Caisse principale — Médina', statut: 'ouverte' },
 ];
 
-const columns: Column<CashOp>[] = [
-  { key: 'receiptNo', header: 'Reçu', render: row => row.receiptNo },
-  {
-    key: 'type',
-    header: 'Type',
-    render: row => (
-      <Badge tone={row.type === 'encaissement' ? 'success' : 'warning'}>
-        {row.type === 'encaissement' ? 'Encaissement' : 'Décaissement'}
-      </Badge>
-    ),
-  },
-  { key: 'category', header: 'Catégorie', render: row => row.category },
-  { key: 'client', header: 'Client', render: row => row.client },
-
-  {
-    key: 'montant',
-    header: 'Montant',
-    render: row => row.montant.toLocaleString('fr-FR') + ' FCFA',
-  },
-  {
-    key: 'statut',
-    header: 'Statut',
-    render: row =>
-      row.statut === 'en_attente_double_validation' ? (
-        <Badge tone="warning">Double validation requise</Badge>
-      ) : (
-        <Badge tone="success">Validée</Badge>
-      ),
-  },
+const DEMO_OPS: CashOpRow[] = [
+  { id: 'OP-1', receiptNo: '000124', type: 'encaissement', category: 'echeance', montant: 120_000, statut: 'validee' },
+  { id: 'OP-2', receiptNo: '000125', type: 'encaissement', category: 'epargne', montant: 25_000, statut: 'validee' },
+  { id: 'OP-3', receiptNo: '—', type: 'decaissement', category: 'credit', montant: 600_000, statut: 'en_attente' },
 ];
 
-const DEMO_COUNTS = [
+const CATEGORY_LABEL: Record<string, string> = {
+  echeance: 'Échéance',
+  epargne: 'Épargne',
+  tontine: 'Tontine',
+  caution: 'Caution',
+  frais: 'Frais',
+  credit: 'Décaissement crédit',
+  autre: 'Autre',
+};
+
+const COUNT_DEMO = [
   { denomination: '10 000', quantity: 120, montant: '1 200 000' },
   { denomination: '5 000', quantity: 90, montant: '450 000' },
   { denomination: '1 000', quantity: 200, montant: '200 000' },
   { denomination: '500', quantity: 150, montant: '75 000' },
 ];
 
-const countColumns: Column<(typeof DEMO_COUNTS)[number]>[] = [
-  { key: 'denomination', header: 'Coupure', render: row => row.denomination + ' FCFA' },
-  { key: 'quantity', header: 'Quantité', render: row => row.quantity },
-  { key: 'montant', header: 'Montant', render: row => row.montant + ' FCFA' },
-];
-
 export default function CaissePage() {
+  const { isDemo, permissions } = useSession();
+  const canOuvrir = permissions.some(p => p.module === 'caisse' && p.action === 'ouvrir');
+  const canEncaisser = permissions.some(p => p.module === 'caisse' && p.action === 'encaisser');
+
+  const [registers, setRegisters] = useState<RegisterRow[]>(DEMO_REGISTERS);
+  const [registerId, setRegisterId] = useState(DEMO_REGISTERS[0].id);
+  const [ops, setOps] = useState<CashOpRow[]>(DEMO_OPS);
+  const [liveLoaded, setLiveLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Ouverture de journée.
+  const [openOpen, setOpenOpen] = useState(false);
+  const [openFund, setOpenFund] = useState('');
+  const [openError, setOpenError] = useState<string | null>(null);
+
+  // Nouvelle opération.
   const [operationOpen, setOperationOpen] = useState(false);
   const [opType, setOpType] = useState('encaissement');
+  const [opCategory, setOpCategory] = useState('echeance');
   const [opMontant, setOpMontant] = useState('');
-  const [opSent, setOpSent] = useState(false);
+  const [opError, setOpError] = useState<string | null>(null);
+  const [opDone, setOpDone] = useState<string | null>(null);
+
+  // Confirmation visible au niveau de la page (la modale se referme).
+  const [pageNote, setPageNote] = useState<string | null>(null);
+
+  const loadRegister = async (id: string): Promise<void> => {
+    const rows: ApiCashOperation[] = await fetchCashOperations(id);
+    setOps(
+      rows.map(o => ({
+        id: o.id,
+        receiptNo: o.receiptNo ?? '—',
+        type: o.type === 'decaissement' ? 'decaissement' : 'encaissement',
+        category: o.category,
+        montant: Number(o.amount),
+        statut: o.status === 'validee' ? 'validee' : 'en_attente',
+      }))
+    );
+  };
+
+  useEffect(() => {
+    if (isDemo) return;
+    (async () => {
+      try {
+        const list: ApiCashRegister[] = await fetchCashRegisters();
+        const rows: RegisterRow[] = list.map(r => ({
+          id: r.id,
+          name: r.name,
+          statut: r.status === 'ouverte' ? 'ouverte' : 'fermee',
+        }));
+        setRegisters(rows);
+        setLiveLoaded(true);
+        setError(null);
+        if (rows.length > 0) {
+          setRegisterId(rows[0].id);
+          await loadRegister(rows[0].id);
+        }
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : 'Impossible de charger les caisses.');
+      }
+    })();
+  }, [isDemo]);
+
+  const selectRegister = async (id: string) => {
+    setRegisterId(id);
+    if (isDemo) return;
+    try {
+      await loadRegister(id);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Journal indisponible.');
+    }
+  };
+
+  const runOpen = async () => {
+    if (!registerId) return;
+    if (isDemo) {
+      setRegisters(prev => prev.map(r => (r.id === registerId ? { ...r, statut: 'ouverte' as const } : r)));
+      setPageNote('Journée ouverte (démo).');
+      setOpenOpen(false);
+      return;
+    }
+    setBusy(true);
+    setOpenError(null);
+    try {
+      await openCashRegisterApi(registerId, Number(openFund) || 0);
+      setRegisters(prev => prev.map(r => (r.id === registerId ? { ...r, statut: 'ouverte' as const } : r)));
+      setPageNote('Journée ouverte — la caisse accepte les opérations.');
+      setOpenOpen(false);
+    } catch (err) {
+      setOpenError(err instanceof ApiError ? err.message : 'Ouverture impossible.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const runOperation = async () => {
+    if (!registerId) return;
+    if (isDemo) {
+      setOps(prev => [
+        { id: `OP-${prev.length + 1}`, receiptNo: '—', type: opType as 'encaissement', category: opCategory, montant: Number(opMontant), statut: 'validee' },
+        ...prev,
+      ]);
+      setOpDone(`Opération enregistrée (démo) — reçu numéroté généré.`);
+      setOperationOpen(false);
+      return;
+    }
+    if (!opMontant || Number(opMontant) <= 0) {
+      setOpError('Montant invalide.');
+      return;
+    }
+    setBusy(true);
+    setOpError(null);
+    try {
+      await recordCashOperationApi({
+        registerId,
+        type: opType as 'encaissement',
+        category: opCategory,
+        amount: Number(opMontant),
+      });
+      await loadRegister(registerId);
+      setPageNote(`Opération enregistrée — reçu numéroté généré.`);
+      setOperationOpen(false);
+      setOpMontant('');
+    } catch (err) {
+      setOpError(err instanceof ApiError ? err.message : 'Opération refusée.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const today = ops.filter(o => o.statut === 'validee');
+  const encaisse = today.filter(o => o.type === 'encaissement').reduce((s, o) => s + o.montant, 0);
+  const decaisse = today.filter(o => o.type === 'decaissement').reduce((s, o) => s + o.montant, 0);
+  const currentRegister = registers.find(r => r.id === registerId);
+
+  const columns: Column<CashOpRow>[] = [
+    { key: 'receiptNo', header: 'Reçu', render: row => row.receiptNo },
+    {
+      key: 'type',
+      header: 'Type',
+      render: row => (
+        <Badge tone={row.type === 'encaissement' ? 'success' : 'warning'}>
+          {row.type === 'encaissement' ? 'Encaissement' : 'Décaissement'}
+        </Badge>
+      ),
+    },
+    { key: 'category', header: 'Catégorie', render: row => CATEGORY_LABEL[row.category] ?? row.category },
+    { key: 'montant', header: 'Montant', align: 'right', render: row => row.montant.toLocaleString('fr-FR') + ' FCFA' },
+    {
+      key: 'statut',
+      header: 'Statut',
+      align: 'center',
+      render: row =>
+        row.statut === 'en_attente' ? (
+          <Badge tone="warning">Double validation requise</Badge>
+        ) : (
+          <Badge tone="success">Validée</Badge>
+        ),
+    },
+  ];
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-          Back-office · IMF Dakar
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
-            Caisse
-          </h1>
+            Back-office · Caisse
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Caisse</h1>
           <p className="mt-1 text-sm text-slate-500">
             Journal de caisse — opérations du jour, fonds, comptage et clôture (US-O-01 → 11).
           </p>
         </div>
-        <Button onClick={() => setOperationOpen(true)}>Nouvelle opération</Button>
+        <div className="flex items-center gap-2">
+          {(isDemo || canOuvrir) && (
+            <Button variant="secondary" size="sm" onClick={() => setOpenOpen(true)}>
+              Ouvrir la journée
+            </Button>
+          )}
+          {(isDemo || canEncaisser) && (
+            <Button size="sm" onClick={() => setOperationOpen(true)}>
+              Nouvelle opération
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {error ? (
+        <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+          {error}
+        </p>
+      ) : null}
+
+      {pageNote ? (
+        <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+          {pageNote}
+        </p>
+      ) : null}
+
+      <div className="flex flex-wrap items-end gap-4">
+        <Select
+          label="Caisse"
+          value={registerId}
+          onChange={e => void selectRegister(e.target.value)}
+          options={registers.map(r => ({
+            label: `${r.name} · ${r.statut === 'ouverte' ? 'Ouverte' : 'Fermée'}`,
+            value: r.id,
+          }))}
+          className="w-80"
+        />
+        {currentRegister?.statut === 'fermee' && !isDemo ? (
+          <p className="text-sm text-amber-600">Caisse fermée — ouvrez la journée avant d&apos;enregistrer une opération.</p>
+        ) : null}
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Fonds de caisse" value="2 450 000 FCFA" />
-        <StatCard label="Encaissé (jour)" value="845 000 FCFA" />
-        <StatCard label="Décaissé (jour)" value="620 000 FCFA" />
-        <StatCard label="Plafond caisse" value="3 000 000 FCFA" />
+        <StatCard label="Fonds de caisse" value={encaisse.toLocaleString('fr-FR') + ' FCFA'} hint="jour" tone="brand" />
+        <StatCard label="Encaissé (jour)" value={encaisse.toLocaleString('fr-FR') + ' FCFA'} tone="success" />
+        <StatCard label="Décaissé (jour)" value={decaisse.toLocaleString('fr-FR') + ' FCFA'} tone="warning" />
+        <StatCard label="Plafond caisse" value={currentRegister ? `${currentRegister.name} · ${currentRegister.statut === 'ouverte' ? 'Ouverte' : 'Fermée'}` : '—'} hint="voir configuration agence" tone="neutral" />
       </div>
 
-      <Card title="Opérations du jour — Caisse principale">
-        <DataTable columns={columns} data={DEMO_OPS} rowKey={r => r.id} />
+      <Card
+        title="Opérations du jour"
+        subtitle={liveLoaded ? 'Données API' : 'Démonstration'}
+      >
+        <DataTable columns={columns} data={ops} rowKey={r => r.id} emptyMessage="Aucune opération aujourd’hui." />
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Clôture de journée (US-O-08)">
-          <DataTable columns={countColumns} data={DEMO_COUNTS} rowKey={r => r.denomination} />
+        <Card title="Clôture de journée (US-O-08) — démo">
+          <DataTable columns={countColumns} data={COUNT_DEMO} rowKey={r => r.denomination} />
           <div className="mt-4 flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
             <div>
               <p className="text-sm text-slate-500">Solde théorique</p>
@@ -138,7 +308,7 @@ export default function CaissePage() {
             </div>
           </div>
         </Card>
-        <Card title="Récapitulatif du jour">
+        <Card title="Récapitulatif du jour — démo">
           <div className="space-y-3 text-sm">
             <div className="flex justify-between">
               <span className="text-slate-500">Fonds de départ</span>
@@ -164,30 +334,68 @@ export default function CaissePage() {
         </Card>
       </div>
 
+      {/* Ouverture de journée */}
+      <Modal
+        open={openOpen}
+        onClose={() => setOpenOpen(false)}
+        title="Ouvrir la journée de caisse"
+        description="Le fonds de caisse initial est tracé comme opération (retrait banque)."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setOpenOpen(false)}>
+              Annuler
+            </Button>
+            <Button loading={busy} disabled={busy} onClick={() => void runOpen()}>
+              Ouvrir
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {openError ? (
+            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+              {openError}
+            </p>
+          ) : null}
+          <Input
+            label="Fonds de départ (FCFA)"
+            type="number"
+            min={0}
+            value={openFund}
+            onChange={e => setOpenFund(e.target.value)}
+            placeholder="0"
+          />
+        </div>
+      </Modal>
+
       {/* Nouvelle opération de caisse */}
       <Modal
         open={operationOpen}
         onClose={() => setOperationOpen(false)}
         title="Nouvelle opération de caisse"
-        description="Encaissement ou décaissement — plafond 250 000 FCFA, au-delà : double validation + OTP."
+        description="Au-delà du plafond d'opération : double validation + OTP par un second utilisateur."
         footer={
           <>
             <Button variant="secondary" onClick={() => setOperationOpen(false)}>
               Annuler
             </Button>
-            <Button
-              disabled={!opMontant || Number(opMontant) <= 0}
-              onClick={() => {
-                setOpSent(true);
-                setTimeout(() => setOperationOpen(false), 1200);
-              }}
-            >
+            <Button loading={busy} disabled={busy} onClick={() => void runOperation()}>
               Enregistrer l&apos;opération
             </Button>
           </>
         }
       >
         <div className="space-y-4">
+          {opError ? (
+            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+              {opError}
+            </p>
+          ) : null}
+          {opDone ? (
+            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+              {opDone}
+            </p>
+          ) : null}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Select
               label="Type"
@@ -200,36 +408,33 @@ export default function CaissePage() {
             />
             <Select
               label="Catégorie"
-              defaultValue="echeance"
+              value={opCategory}
+              onChange={e => setOpCategory(e.target.value)}
               options={[
                 { value: 'echeance', label: 'Échéance' },
                 { value: 'epargne', label: 'Épargne' },
+                { value: 'tontine', label: 'Tontine' },
                 { value: 'credit', label: 'Décaissement crédit' },
                 { value: 'autre', label: 'Autre' },
               ]}
             />
           </div>
           <Input
-            label="Client"
-            placeholder="Rechercher un client…"
-            autoComplete="off"
-          />
-          <Input
-            label="Montant"
+            label="Montant (FCFA)"
             type="number"
             min={0}
-            prefix="FCFA"
             value={opMontant}
             onChange={e => setOpMontant(e.target.value)}
             placeholder="0"
           />
-          {opSent ? (
-            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
-                {opType === 'encaissement' ? 'Encaissement' : 'Décaissement'} enregistré — reçu numéroté généré.
-            </p>
-          ) : null}
         </div>
       </Modal>
     </div>
   );
 }
+
+const countColumns: Column<(typeof COUNT_DEMO)[number]>[] = [
+  { key: 'denomination', header: 'Coupure', render: row => row.denomination + ' FCFA' },
+  { key: 'quantity', header: 'Quantité', render: row => row.quantity },
+  { key: 'montant', header: 'Montant', render: row => row.montant + ' FCFA' },
+];

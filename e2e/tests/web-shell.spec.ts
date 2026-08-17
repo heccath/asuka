@@ -429,6 +429,33 @@ test.describe('Refonte web — connexion + back-office', () => {
       expect(caisse?.status).toBe('fermee');
     });
 
+    test('caisse : le caissier ouvre la journée et enregistre une opération (réel)', async ({ page }) => {
+      const caissierToken = await loginHttp(API_URL, fixture.emails.caissier1);
+      await page.addInitScript(t => window.localStorage.setItem('asuka.auth.token', t), caissierToken);
+      await page.goto('/bo/caisse');
+      await expect(page.getByRole('heading', { name: 'Caisse', exact: true })).toBeVisible();
+      // La caisse seedée (fermée par le parcours clôture) est sélectionnée.
+      const caisseSelect = page.getByLabel('Caisse');
+      await expect(caisseSelect).toContainText('Caisse E2E');
+      const option = caisseSelect.locator('option', { hasText: 'Caisse E2E' });
+      await caisseSelect.selectOption((await option.getAttribute('value')) ?? '');
+      // La caisse démarre fermée → le caissier ouvre la journée.
+      await page.getByRole('button', { name: 'Ouvrir la journée' }).click();
+      const openDialog = page.getByRole('dialog');
+      await openDialog.getByLabel('Fonds de départ (FCFA)').fill('50000');
+      await openDialog.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+      await expect(page.getByText('Journée ouverte — la caisse accepte les opérations.')).toBeVisible();
+
+      // Encaissement sous le plafond → validé immédiatement.
+      await page.getByRole('button', { name: 'Nouvelle opération' }).click();
+      const opDialog = page.getByRole('dialog');
+      await opDialog.getByLabel('Catégorie').selectOption('echeance');
+      await opDialog.getByLabel('Montant (FCFA)').fill('25000');
+      await opDialog.getByRole('button', { name: "Enregistrer l'opération" }).click();
+      await expect(page.getByText('Opération enregistrée — reçu numéroté généré.')).toBeVisible();
+      await expect(page.getByText('25 000 FCFA', { exact: true })).toBeVisible({ timeout: 10_000 });
+    });
+
     test('tableau de bord par agence : les KPIs suivent le sélecteur (S4.2, démo)', async ({ page }) => {
       // Attention : addInitScript s'exécute à CHAQUE navigation — ne pas
       // effacer localStorage (le périmètre choisi doit survivre au reload).

@@ -17,9 +17,48 @@ export interface ApiCashRegister {
   opCap: string;
 }
 
+export interface ApiCashOperation {
+  id: string;
+  registerId: string;
+  operationDate: string;
+  type: string;
+  category: string;
+  amount: string;
+  status: string;
+  receiptNo: string | null;
+  clientId: string | null;
+  createdAt: string;
+}
+
 export async function fetchCashRegisters(): Promise<ApiCashRegister[]> {
   const res = await apiFetch<{ registers: ApiCashRegister[] }>('/api/v1/cash/registers');
   return res.registers;
+}
+
+export async function fetchCashOperations(registerId: string): Promise<ApiCashOperation[]> {
+  const res = await apiFetch<{ operations: ApiCashOperation[] }>(
+    `/api/v1/cash/registers/${registerId}/ops`
+  );
+  return res.operations;
+}
+
+export async function openCashRegisterApi(registerId: string, fund: number): Promise<void> {
+  await apiFetch(`/api/v1/cash/registers/${registerId}/open`, {
+    method: 'POST',
+    body: JSON.stringify({ fund }),
+  });
+}
+
+export async function recordCashOperationApi(input: {
+  registerId: string;
+  type: 'encaissement' | 'decaissement' | 'depot_banque' | 'retrait_banque';
+  category: string;
+  amount: number;
+}): Promise<void> {
+  await apiFetch('/api/v1/cash/operations', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
 }
 
 export async function createCashRegisterApi(input: {
