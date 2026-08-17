@@ -11,7 +11,7 @@
 | Mécanisme | État | Où / note |
 | --- | --- | --- |
 | Login identifiant + mot de passe, MFA/OTP, verrouillage 5 échecs, logout avec révocation | ✅ | API auth + page `/login` |
-| Connexion rapide dev (comptes seedés) + mode démo | ✅ | `/login` |
+| Connexion rapide dev (compte plateforme seul — plus de données seedées) + mode démo | ✅ | `/login` — création opérateurs via `/pf/operateurs` (migration 0026) |
 | Sessions (jetons, révocation, historique) | ✅ | API `user_sessions` |
 | **Réinitialisation de mot de passe en self-service** | ✅ | « Mot de passe oublié ? » sur `/login` — OTP + nouveau mot de passe, sessions révoquées (migration 0022) |
 
@@ -21,7 +21,7 @@
 | --- | --- | --- |
 | RBAC par module/action, héritage de rôles, menu serveur | ✅ | seeds 0003, `app_user_permissions` |
 | Gestion des utilisateurs par le super admin (créer/désactiver, motif, DG inclus) | ✅ | `/pf/utilisateurs`, migration 0019 |
-| Utilisateurs en lecture seule pour le DG | ✅ | `/bo/utilisateurs` |
+| Utilisateurs : création (agence + rôles), changement de rôles, désactivation | ✅ | `/bo/utilisateurs` branché API (test direction — `utilisateurs.configurer` DG) |
 | **Éditeur de rôles & permissions (UI)** | ✅ | `/bo/roles` branché sur `/api/v1/roles` (P4) — créer, renommer, permissions, supprimer (template/membres protégés) |
 | **Délégations par montant** (« valide selon délégation », actors.md) | ✗ | aucun mécanisme de délégation/seuils par rôle |
 
@@ -108,7 +108,7 @@
 | --- | --- | --- |
 | Produits (CRUD, statut, versionnage) branchés API | ✅ | `/bo/parametrage` |
 | Paramètres du tenant (devise, fuseau, seuil) branchés API | ✅ | `/api/v1/tenant/settings` |
-| Structures (démo) | 🔶 | à brancher (phase S2) |
+| Structures / agences : création, fermeture avec motif, transfert de membre, caisses rattachées | ✅ | `/bo/agences` branché API (S4.3/S5.2) |
 | Règles métier (plafonds, relances, escalade) | 🔶 | modales démo — pas de persistance |
 | Branding / feature flags (portail) | ✅ | API portal + `/bo/portail` |
 
