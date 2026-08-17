@@ -1,169 +1,244 @@
+// Notifications (SC-BO-47) : envois multi-canaux (SMS, email, in-app, WhatsApp)
+// branchés sur /api/v1/notifications (notifications.lire + notifications.envoyer).
+// Démo en repli.
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Modal, type Column } from '../../../components/ui';
-import { DetailGrid } from '../../../components/ui/DetailGrid';
+import { Badge, Button, Card, DataTable, Input, Modal, Select, StatCard, type Column } from '../../../components/ui';
+import { useSession } from '../../../components/auth/AuthGate';
+import { ApiError } from '../../../lib/api';
+import { fetchNotifications, sendNotificationApi, type ApiNotification } from '../../../lib/notifications';
 
 interface NotificationRow {
   id: string;
-  title: string;
-  channel: 'sms' | 'email' | 'in_app' | 'whatsapp';
-  status: 'envoyee' | 'echouee' | 'planifiee';
   recipient: string;
+  status: string;
   sentAt: string;
 }
 
-const notifications: NotificationRow[] = [
-  {
-    id: 'N-1042',
-    title: 'Rappel échéance J−1 — Awa Diop',
-    channel: 'sms',
-    status: 'envoyee',
-    recipient: '+221 77 123 45 67',
-    sentAt: '12/08/2026 08:30',
-  },
-  {
-    id: 'N-1041',
-    title: 'Statut de demande — Oumar Sarr',
-    channel: 'in_app',
-    status: 'envoyee',
-    recipient: 'Oumar Sarr',
-    sentAt: '12/08/2026 08:12',
-  },
-  {
-    id: 'N-1038',
-    title: 'Impayé J+1 — Fatou Ba',
-    channel: 'sms',
-    status: 'echouee',
-    recipient: '+221 76 555 12 34',
-    sentAt: '11/08/2026 17:45',
-  },
-  {
-    id: 'N-1035',
-    title: 'Reçu d’échéance — Moussa Kane',
-    channel: 'email',
-    status: 'envoyee',
-    recipient: 'm.kane@example.sn',
-    sentAt: '11/08/2026 10:02',
-  },
-  {
-    id: 'N-1030',
-    title: 'Campagne d’information — nouveau produit',
-    channel: 'whatsapp',
-    status: 'planifiee',
-    recipient: 'Groupe Commerce',
-    sentAt: '—',
-  },
+const DEMO_NOTIFICATIONS: NotificationRow[] = [
+  { id: 'N-1042', recipient: 'Awa Diop · +221 77 123 45 67', status: 'envoyee', sentAt: '12/08/2026 08:30' },
+  { id: 'N-1041', recipient: 'Oumar Sarr · in_app', status: 'envoyee', sentAt: '12/08/2026 08:12' },
+  { id: 'N-1038', recipient: 'Fatou Ba · +221 76 555 12 34', status: 'echouee', sentAt: '11/08/2026 17:45' },
 ];
 
-const channelLabel: Record<NotificationRow['channel'], string> = {
-  sms: 'SMS',
-  email: 'Email',
-  in_app: 'In-app',
-  whatsapp: 'WhatsApp',
-};
-
-const channelTone: Record<NotificationRow['channel'], 'info' | 'neutral' | 'brand' | 'success'> = {
-  sms: 'info',
-  email: 'neutral',
-  in_app: 'brand',
-  whatsapp: 'success',
-};
-
-const statusTone: Record<NotificationRow['status'], 'success' | 'danger' | 'warning'> = {
+const statusTone: Record<string, 'success' | 'danger' | 'warning' | 'neutral'> = {
   envoyee: 'success',
   echouee: 'danger',
   planifiee: 'warning',
+  annulee: 'neutral',
 };
 
-const statusLabel: Record<NotificationRow['status'], string> = {
+const statusLabel: Record<string, string> = {
   envoyee: 'Envoyée',
   echouee: 'Échouée',
   planifiee: 'Planifiée',
+  annulee: 'Annulée',
 };
 
 export default function NotificationsPage() {
+  const { isDemo, permissions } = useSession();
+  const canSend = permissions.some(p => p.module === 'notifications' && p.action === 'envoyer');
+  const [notifications, setNotifications] = useState<NotificationRow[]>(DEMO_NOTIFICATIONS);
+  const [liveLoaded, setLiveLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<NotificationRow | null>(null);
 
+  // Envoi manuel.
+  const [sendOpen, setSendOpen] = useState(false);
+  const [sendTemplate, setSendTemplate] = useState('relance_echeance_j3');
+  const [sendRecipient, setSendRecipient] = useState('');
+  const [sendType, setSendType] = useState('client');
+  const [sendBusy, setSendBusy] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const [sendDone, setSendDone] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isDemo) return;
+    (async () => {
+      try {
+        const list: ApiNotification[] = await fetchNotifications();
+        setNotifications(
+          list.map(n => ({
+            id: n.id,
+            recipient: `${n.recipientType} · ${String(n.recipientId).slice(0, 8)}`,
+            status: n.status,
+            sentAt: new Date(n.createdAt).toLocaleString('fr-FR'),
+          }))
+        );
+        setLiveLoaded(true);
+        setError(null);
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : 'Impossible de charger les notifications.');
+      }
+    })();
+  }, [isDemo]);
+
+  const send = async () => {
+    if (isDemo) {
+      setSendDone('Notification envoyée (démo).');
+      setSendOpen(false);
+      return;
+    }
+    if (!sendRecipient.trim()) {
+      setSendError('Destinataire requis.');
+      return;
+    }
+    setSendBusy(true);
+    setSendError(null);
+    try {
+      await sendNotificationApi({
+        templateCode: sendTemplate,
+        recipientType: sendType,
+        recipientId: sendRecipient.trim(),
+      });
+      setSendDone('Notification envoyée.');
+      setSendOpen(false);
+      const list: ApiNotification[] = await fetchNotifications();
+      setNotifications(
+        list.map(n => ({
+          id: n.id,
+          recipient: `${n.recipientType} · ${String(n.recipientId).slice(0, 8)}`,
+          status: n.status,
+          sentAt: new Date(n.createdAt).toLocaleString('fr-FR'),
+        }))
+      );
+    } catch (err) {
+      setSendError(err instanceof ApiError ? err.message : 'Envoi impossible.');
+    } finally {
+      setSendBusy(false);
+    }
+  };
+
   const columns: Column<NotificationRow>[] = [
-    {
-      key: 'title',
-      header: 'Message',
-      render: row => <span className="font-medium text-slate-800">{row.title}</span>,
-    },
-    {
-      key: 'channel',
-      header: 'Canal',
-      render: row => <Badge tone={channelTone[row.channel]}>{channelLabel[row.channel]}</Badge>,
-    },
+    { key: 'id', header: 'Référence', render: row => <span className="font-mono text-sm">{row.id}</span> },
+    { key: 'recipient', header: 'Destinataire', render: row => row.recipient },
     {
       key: 'status',
       header: 'Statut',
       align: 'center',
-      render: row => <Badge tone={statusTone[row.status]}>{row.status}</Badge>,
+      render: row => <Badge tone={statusTone[row.status] ?? 'neutral'}>{statusLabel[row.status] ?? row.status}</Badge>,
     },
-    { key: 'recipient', header: 'Destinataire', render: row => <span>{row.recipient}</span> },
-    {
-      key: 'sentAt',
-      header: 'Envoi',
-      align: 'right',
-      render: row => <span className="tabular">{row.sentAt}</span>,
-    },
+    { key: 'sentAt', header: 'Envoi', align: 'right', render: row => <span className="tabular">{row.sentAt}</span> },
   ];
+
+  const envoyees = notifications.filter(n => n.status === 'envoyee').length;
+  const echouees = notifications.filter(n => n.status === 'echouee').length;
 
   return (
     <div className="space-y-6">
       <section>
         <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-        Back-office · IMF Dakar
-      </p>
-      <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
-        Notifications
-      </h1>
+          Back-office · Administration
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Notifications</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-500">
-          Centre de notifications (SC-BO-47) — moteur multi-canaux SP2-T4 : SMS, email, in-app,
-          WhatsApp. Traçabilité complète des envois et des coûts.
+          Centre de notifications — envois multi-canaux et traçabilité (SP2-T4).
         </p>
       </section>
 
-      <Card title="Envois récents" subtitle="5 notifications · filtrables par canal et statut">
+      {error ? (
+        <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard label="Notifications" value={String(notifications.length)} hint={liveLoaded ? 'API' : 'démo'} tone="brand" />
+        <StatCard label="Envoyées" value={String(envoyees)} tone="success" />
+        <StatCard label="Échouées" value={String(echouees)} tone="danger" />
+        <StatCard label="Canal" value="SMS · Email · In-app" tone="neutral" />
+      </div>
+
+      <Card
+        title="Envois récents"
+        subtitle={liveLoaded ? 'Données API' : 'Démonstration'}
+        actions={
+          (isDemo || canSend) && (
+            <Button size="sm" onClick={() => setSendOpen(true)}>
+              Envoyer une notification
+            </Button>
+          )
+        }
+      >
         <DataTable columns={columns} data={notifications} rowKey={r => r.id} onRowClick={row => setSelected(row)} />
       </Card>
 
-      {/* Détail de la notification */}
       <Modal
         open={selected !== null}
         onClose={() => setSelected(null)}
-        title={selected?.title ?? 'Notification'}
-        description={selected ? `${selected.id} · ${channelLabel[selected.channel]}` : undefined}
+        title={selected ? `Notification ${selected.id}` : ''}
+        description={selected ? selected.recipient : ''}
         footer={
-          selected ? (
-            <Button variant="secondary" onClick={() => setSelected(null)}>
-              Fermer
-            </Button>
-          ) : null
+          <Button variant="secondary" onClick={() => setSelected(null)}>
+            Fermer
+          </Button>
         }
       >
         {selected ? (
-          <div className="space-y-4">
-            <DetailGrid
-              items={[
-                ['Référence', selected.id],
-                ['Canal', channelLabel[selected.channel]],
-                ['Statut', statusLabel[selected.status]],
-                ['Destinataire', selected.recipient],
-                ['Date d’envoi', selected.sentAt],
-              ]}
-            />
-            <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-              <p className="text-xs font-medium text-slate-400 uppercase">Message</p>
-              <p className="mt-1 text-sm text-slate-700">
-                {selected.title}. {selected.status === 'planifiee' ? 'Envoi programmé automatiquement.' : 'Contenu conforme au template de relance.'}
-              </p>
-            </div>
-          </div>
+          <p className="text-sm text-slate-600">
+            Statut : {statusLabel[selected.status] ?? selected.status} — envoyé le {selected.sentAt}.
+          </p>
         ) : null}
+      </Modal>
+
+      {/* Envoi manuel */}
+      <Modal
+        open={sendOpen}
+        onClose={() => setSendOpen(false)}
+        title="Envoyer une notification"
+        description="Template de relance ou d'information, expédié au destinataire indiqué."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setSendOpen(false)}>
+              Annuler
+            </Button>
+            <Button loading={sendBusy} disabled={sendBusy} onClick={() => void send()}>
+              Envoyer
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {sendError ? (
+            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+              {sendError}
+            </p>
+          ) : null}
+          {sendDone ? (
+            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+              {sendDone}
+            </p>
+          ) : null}
+          <Select
+            label="Template"
+            value={sendTemplate}
+            onChange={e => setSendTemplate(e.target.value)}
+            options={[
+              { value: 'relance_echeance_j3', label: 'Rappel échéance J-3' },
+              { value: 'relance_impaye_j1', label: 'Impayé J+1' },
+              { value: 'recu_echeance', label: 'Reçu d’échéance' },
+              { value: 'statut_demande', label: 'Statut de demande' },
+            ]}
+          />
+          <Select
+            label="Type de destinataire"
+            value={sendType}
+            onChange={e => setSendType(e.target.value)}
+            options={[
+              { value: 'client', label: 'Client' },
+              { value: 'agent', label: 'Agent' },
+              { value: 'caissier', label: 'Caissier' },
+            ]}
+          />
+          <Input
+            label="Identifiant destinataire"
+            value={sendRecipient}
+            onChange={e => setSendRecipient(e.target.value)}
+            placeholder="id client / agent"
+          />
+        </div>
       </Modal>
     </div>
   );
