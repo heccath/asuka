@@ -1,76 +1,140 @@
-// Liste des clients (SC-BO-06 — Sprint 3–4) : clients KYC validés avec encours
-// et statut, accès au dossier complet. Données de démonstration en socle.
+// Liste des clients (SC-BO-06 — Sprint 3-4) : clients KYC validés branchés sur
+// /api/v1/clients (clients.lire). Démo en repli.
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import { Badge, Card, DataTable, StatCard, type Column } from '../../../components/ui';
-import { DossierModal } from '../../../components/ui/DossierModal';
-import {
-  CLIENT_STATUS_LABEL,
-  DEMO_CLIENTS,
-  type DemoClient,
-} from '../../../lib/demo-data';
+import { Badge, Card, DataTable, Modal, StatCard, type Column } from '../../../components/ui';
+import { useSession } from '../../../components/auth/AuthGate';
+import { ApiError } from '../../../lib/api';
+import { fetchClients, type ApiKycRow } from '../../../lib/kyc';
 
-const STATUS_TONE: Record<DemoClient['statut'], 'success' | 'danger' | 'neutral' | 'warning'> = {
-  actif: 'success',
-  en_retard: 'danger',
-  solde: 'neutral',
-  gele: 'warning',
+interface ClientRow {
+  id: string;
+  nom: string;
+  telephone: string;
+  structure: string;
+  kyc: string;
+  date: string;
+}
+
+const DEMO_CLIENTS: ClientRow[] = [
+  { id: 'CL-101', nom: 'DIALLO Awa', telephone: '+221 77 111 11 11', structure: 'Agence Dakar', kyc: 'valide', date: '12/08/2026' },
+  { id: 'CL-102', nom: 'SARR Aïssatou', telephone: '+221 77 222 22 22', structure: 'Agence Pikine', kyc: 'valide', date: '11/08/2026' },
+];
+
+const KYC_META: Record<string, { label: string; tone: 'success' | 'neutral' | 'warning' | 'danger' }> = {
+  valide: { label: 'KYC validé', tone: 'success' },
+  a_valider: { label: 'À valider', tone: 'warning' },
+  pieces_demandees: { label: 'Pièces demandées', tone: 'neutral' },
+  refuse: { label: 'Refusé', tone: 'danger' },
 };
 
 export default function ClientsPage() {
-  const [selected, setSelected] = useState<DemoClient | null>(null);
+  const { isDemo } = useSession();
+  const [clients, setClients] = useState<ClientRow[]>(DEMO_CLIENTS);
+  const [liveLoaded, setLiveLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<ClientRow | null>(null);
 
-  const columns: Column<DemoClient>[] = [
-    {
-      key: 'nom',
-      header: 'Client',
-      sortable: true,
-      render: row => <span className="font-medium text-slate-800">{row.nom}</span>,
-    },
+  useEffect(() => {
+    if (isDemo) return;
+    (async () => {
+      try {
+        const list: ApiKycRow[] = await fetchClients();
+        setClients(
+          list.map(c => ({
+            id: c.id,
+            nom: `${c.firstName ?? ''} ${c.lastName ?? ''}`.trim(),
+            telephone: c.phone ?? '—',
+            structure: c.structureName ?? '—',
+            kyc: c.kycStatus ?? '—',
+            date: new Date(c.createdAt).toLocaleDateString('fr-FR'),
+          }))
+        );
+        setLiveLoaded(true);
+        setError(null);
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : 'Impossible de charger les clients.');
+      }
+    })();
+  }, [isDemo]);
+
+  const columns: Column<ClientRow>[] = [
+    { key: 'nom', header: 'Client', sortable: true, render: row => <span className="font-medium">{row.nom}</span> },
     { key: 'telephone', header: 'Téléphone', render: row => row.telephone },
-    { key: 'agence', header: 'Agence', sortable: true, render: row => row.agence },
+    { key: 'structure', header: 'Agence', render: row => row.structure },
     {
-      key: 'encours',
-      header: 'Encours',
-      align: 'right',
-      sortable: true,
-      render: row => <span className="tabular font-medium">{row.encours.toLocaleString('fr-FR')} FCFA</span>,
-    },
-    {
-      key: 'statut',
-      header: 'Statut',
+      key: 'kyc',
+      header: 'KYC',
       align: 'center',
-      render: row => <Badge tone={STATUS_TONE[row.statut]}>{CLIENT_STATUS_LABEL[row.statut]}</Badge>,
+      render: row => {
+        const meta = KYC_META[row.kyc] ?? { label: row.kyc, tone: 'neutral' as const };
+        return <Badge tone={meta.tone}>{meta.label}</Badge>;
+      },
     },
+    { key: 'date', header: 'Enregistré le', render: row => row.date },
   ];
 
   return (
     <div className="space-y-6">
       <section>
         <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-          Back-office · IMF Dakar
+          Back-office · Clients
         </p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Clients</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-500">
-          Portefeuille clients KYC validés — encours, agence et statut (SC-BO-06).
+          Clients KYC validés de l&apos;opérateur (US-C-05 → 07).
         </p>
       </section>
 
+      {error ? (
+        <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+          {error}
+        </p>
+      ) : null}
+
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Clients actifs" value="1 248" delta={{ value: '+3,1 %', direction: 'up', positive: true }} hint="ce trimestre" tone="brand" />
-        <StatCard label="Encours total" value="186,4 M FCFA" delta={{ value: '+5,2 %', direction: 'up', positive: true }} hint="vs mois dernier" tone="success" />
-        <StatCard label="Clients en retard" value="23" delta={{ value: '−2', direction: 'down', positive: true }} hint="vs mois dernier" tone="danger" />
-        <StatCard label="Comptes gelés (AML)" value="1" hint="contrôle en cours" tone="warning" />
+        <StatCard label="Clients" value={String(clients.length)} hint={liveLoaded ? 'API' : 'démo'} tone="brand" />
+        <StatCard label="KYC validé" value={String(clients.filter(c => c.kyc === 'valide').length)} tone="success" />
+        <StatCard label="À valider" value={String(clients.filter(c => c.kyc === 'a_valider').length)} tone="warning" />
+        <StatCard label="Structures" value={String(new Set(clients.map(c => c.structure)).size)} tone="neutral" />
       </div>
 
-      <Card title="Portefeuille clients" subtitle="6 dossiers de démonstration — cliquer sur un nom ouvre le dossier">
-        <DataTable columns={columns} data={DEMO_CLIENTS} rowKey={r => r.id} onRowClick={row => setSelected(row)} />
+      <Card title="Clients" subtitle={liveLoaded ? 'Données API' : 'Démonstration'}>
+        <DataTable
+          columns={columns}
+          data={clients}
+          rowKey={r => r.id}
+          emptyMessage="Aucun client — le premier client est créé après validation KYC d'un prospect."
+          onRowClick={row => setSelected(row)}
+        />
       </Card>
 
-      {/* Dossier complet dans la modale — identité, pièces, décision */}
-      <DossierModal key={selected?.id ?? 'none'} dossier={selected} onClose={() => setSelected(null)} />
+      <Modal
+        open={selected !== null}
+        onClose={() => setSelected(null)}
+        title={selected ? selected.nom : ''}
+        description={selected ? `Client ${selected.id.slice(0, 8)}` : ''}
+        footer={
+          <button
+            type="button"
+            onClick={() => setSelected(null)}
+            className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
+          >
+            Fermer
+          </button>
+        }
+      >
+        {selected ? (
+          <div className="space-y-2 text-sm">
+            <p><span className="text-slate-500">Téléphone :</span> {selected.telephone}</p>
+            <p><span className="text-slate-500">Agence :</span> {selected.structure}</p>
+            <p><span className="text-slate-500">KYC :</span> {KYC_META[selected.kyc]?.label ?? selected.kyc}</p>
+            <p><span className="text-slate-500">Enregistré :</span> {selected.date}</p>
+          </div>
+        ) : null}
+      </Modal>
     </div>
   );
 }

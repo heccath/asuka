@@ -135,29 +135,55 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(page.getByText('API connectée')).toBeVisible({ timeout: 10_000 });
     });
 
-    test('file KYC : prospects à valider (US-C-05 → 07)', async ({ page }) => {
+    test('file KYC : prospect créé via l’API → visible à valider (US-C-05 → 07)', async ({ page, request }) => {
+      const phone = `+22176${String(Date.now()).slice(-8)}`;
+      const reg = await request.post(`${API_URL}/api/v1/prospects`, {
+        headers: { 'X-Tenant-Id': fixture.tenantId },
+        data: { firstName: 'KycE2E', lastName: 'Prospect', phone, zone: 'Dakar' },
+      });
+      expect(reg.status()).toBe(201);
+
       await page.goto('/bo/prospects');
-      await expect(page.getByRole('heading', { name: 'File KYC' })).toBeVisible();
-      await expect(page.getByText('Prospects en attente')).toBeVisible();
-      await expect(page.getByText('Awa Diallo')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Prospects', exact: true })).toBeVisible();
+      await expect(page.getByText('KycE2E Prospect')).toBeVisible({ timeout: 10_000 });
       await expect(page.getByText('À valider').first()).toBeVisible();
     });
 
-    test('détail en modale depuis une liste (clients)', async ({ page }) => {
+    test('détail en modale depuis la liste clients (dossier KYC validé)', async ({ page, request }) => {
+      // Crée + valide un dossier KYC complet via l'API (pièce + décision agent).
+      const phone = `+22176${String(Date.now()).slice(-8)}`;
+      const reg = await request.post(`${API_URL}/api/v1/prospects`, {
+        headers: { 'X-Tenant-Id': fixture.tenantId },
+        data: { firstName: 'DetailE2E', lastName: 'Client', phone, zone: 'Dakar' },
+      });
+      expect(reg.status()).toBe(201);
+      const { prospect } = (await reg.json()) as { prospect: { id: string } };
+
+      const agentToken = await loginHttp(API_URL, fixture.emails.agent);
+      const doc = await request.post(`${API_URL}/api/v1/clients/${prospect.id}/docs`, {
+        headers: { Authorization: `Bearer ${agentToken}` },
+        data: { documentType: 'cni', storageRef: 's3://e2e/cni-detail.png', validUntil: '2030-12-31' },
+      });
+      expect(doc.status()).toBe(201);
+      await fixture.admin.query(
+        `UPDATE client_documents SET status = 'valide' WHERE client_id = $1::uuid`,
+        [prospect.id]
+      );
+      const kyc = await request.post(`${API_URL}/api/v1/clients/${prospect.id}/kyc`, {
+        headers: { Authorization: `Bearer ${agentToken}` },
+        data: { decision: 'valide' },
+      });
+      expect(kyc.status()).toBe(200);
+
       await page.goto('/bo/clients');
-      await expect(page.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible();
-      // Un simple clic sur la ligne ouvre le dossier.
-      await page.getByRole('row', { name: /DIALLO Awa/ }).click();
+      await expect(page.getByRole('heading', { name: 'Clients', exact: true }).first()).toBeVisible();
+      await expect(page.getByText('DetailE2E Client')).toBeVisible({ timeout: 10_000 });
+      // Un simple clic sur la ligne ouvre le détail en modale.
+      await page.getByRole('row', { name: /DetailE2E Client/ }).click();
       const dialog = page.getByRole('dialog');
       await expect(dialog).toBeVisible();
-      await expect(page.getByRole('heading', { name: 'Dossier DIALLO Awa' })).toBeVisible();
-      await expect(dialog.getByText('+221 77 111 11 11')).toBeVisible();
-      // Le dossier complet est dans la modale : onglets + décision, sans navigation.
-      await expect(dialog.getByRole('tab', { name: 'Pièces' })).toBeVisible();
-      await expect(dialog.getByRole('button', { name: 'Valider le KYC' })).toBeVisible();
-      await expect(dialog.getByRole('button', { name: 'Refuser le dossier' })).toBeVisible();
-      await dialog.getByLabel('Fermer').click();
-      await expect(dialog).toHaveCount(0);
+      await expect(dialog.getByText(phone)).toBeVisible();
+      await expect(dialog.getByText('KYC validé')).toBeVisible();
     });
 
     test('paramétrage : produits chargés depuis l’API + création réelle (Phase E)', async ({ page }) => {
@@ -194,13 +220,13 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(selector).toBeVisible({ timeout: 10_000 });
       await selector.selectOption({ label: 'Agence E2E Sud · Agence' });
       // Le switch recharge la page avec l'en-tête X-Structure validé par l'API.
-      await expect(page.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Clients', exact: true }).first()).toBeVisible();
       await expect(page.getByText('API connectée')).toBeVisible();
       const value = await selector.inputValue();
       expect(value).toBeTruthy();
       // Retour « Toutes les agences ».
       await selector.selectOption({ label: 'Toutes les agences' });
-      await expect(page.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Clients', exact: true }).first()).toBeVisible();
     });
 
     test('crédits : contrats actifs et encours (US-C-23 → 28)', async ({ page }) => {

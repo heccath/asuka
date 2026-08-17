@@ -1,12 +1,20 @@
-// Controller KYC (SP21, ADR-006) — reproduit routes/kyc.ts (US-C-01 → 07).
-import { Body, Controller, HttpCode, Param, Post, Req } from '@nestjs/common';
+// Controller KYC (SP21, ADR-006) — reproduit routes/kyc.ts (US-C-01 → 07)
+// + listes prospects/clients du back-office (prospects.lire / clients.lire).
+import { Body, Controller, Get, HttpCode, Param, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
 import { gatePermission } from '../common/auth/permissions.js';
 import { HttpError } from '../http-errors.js';
 
-import { addClientDocument, decideKyc, registerProspect, type KycDecision } from './service.js';
+import {
+  addClientDocument,
+  decideKyc,
+  listClients,
+  listProspects,
+  registerProspect,
+  type KycDecision,
+} from './service.js';
 
 function stringParam(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0;
@@ -18,6 +26,22 @@ function stringOptional(value: unknown): string | undefined {
 
 @Controller('api/v1')
 export class KycController {
+  // File prospects du back-office — prospects.lire.
+  @Get('prospects')
+  async prospects(@Req() req: Request): Promise<Record<string, unknown>> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    await gatePermission(req.auth.sub, 'prospects', 'lire');
+    return { prospects: await listProspects() };
+  }
+
+  // Liste clients validés — clients.lire.
+  @Get('clients')
+  async clients(@Req() req: Request): Promise<Record<string, unknown>> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    await gatePermission(req.auth.sub, 'clients', 'lire');
+    return { clients: await listClients() };
+  }
+
   // Inscription en ligne — publique (US-C-01). Un téléphone déjà enregistré
   // renvoie 409 (contrainte UNIQUE(tenant_id, phone)).
   @Post('prospects')

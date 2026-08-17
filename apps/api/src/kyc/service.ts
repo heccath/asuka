@@ -2,11 +2,11 @@
 // Toutes les requêtes passent par getDb() → transaction + RLS tenant/structure
 // de la requête courante (ADR-003) : le scopage est dérivé, jamais filtré à la
 // main. L'acteur d'audit est dérivé du contexte (app_current_user).
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 
 import { auditWrite } from '../db/audit.js';
 import { getDb } from '../db/context.js';
-import { clients, kycRefusals } from '../db/schema.js';
+import { clients, kycRefusals, structures } from '../db/schema.js';
 
 // ---------------------------------------------------------------------------
 // Contrôle de gel des avoirs (US-C-03, security.md §8.4)
@@ -145,6 +145,54 @@ export async function addClientDocument(input: AddDocumentInput): Promise<{ id: 
   });
 
   return { id: rows.rows[0].id };
+}
+
+// ---------------------------------------------------------------------------
+// Listes prospects / clients (back-office) — prospects.lire / clients.lire
+// ---------------------------------------------------------------------------
+export interface KycListRow {
+  id: string;
+  firstName: string | null;
+  lastName: string | null;
+  phone: string | null;
+  email: string | null;
+  status: string;
+  kycStatus: string | null;
+  structureName: string | null;
+  createdAt: Date;
+}
+
+async function listDossiers(statuses: string[]): Promise<KycListRow[]> {
+  const db = getDb();
+  const rows = await db
+    .select({
+      id: clients.id,
+      firstName: clients.firstName,
+      lastName: clients.lastName,
+      phone: clients.phone,
+      email: clients.email,
+      status: clients.status,
+      kycStatus: clients.kycStatus,
+      structureName: structures.name,
+      createdAt: clients.createdAt,
+    })
+    .from(clients)
+    .leftJoin(structures, eq(structures.id, clients.structureId))
+    .where(and(sql`${clients.deletedAt} IS NULL`, inArray(clients.status, statuses as never)))
+    .orderBy(sql`${clients.createdAt} desc`);
+  return rows.map(r => ({ ...r, createdAt: new Date(r.createdAt) }));
+}
+
+/** File prospects (à qualifier) — gate prospects.lire. */
+export async function listProspects(): Promise<KycListRow[]> {
+  return listDossiers(['prospect', 'prospect_qualifie']);
+}
+
+/** Clients (KYC validé ou statut client) — gate clients.lire. Le passage au
+ *  statut `client` dépend du premier contrat octroyé ; en pratique le dossier
+ *  `prospect_qualifie` (KYC validé) constitue déjà la base opérationnelle. */
+export async function listClients(): Promise<KycListRow[]> {
+  return listDossiers(['client', 'prospect_qualifie']);
 }
 
 // ---------------------------------------------------------------------------

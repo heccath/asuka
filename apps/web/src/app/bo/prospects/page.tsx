@@ -1,63 +1,152 @@
-// File KYC (SC-BO-05 — Sprint 3–4) : file des prospects à valider, avec
-// statut, agence et actions. Données de démonstration en socle — le branchement
-// sur GET /api/v1/kyc/prospects se fait avec l'auth réelle (SP2-T3).
+// Prospects (SC-BO-06 → 08 — US-C-01 → 07) : file des inscriptions en ligne à
+// qualifier — branché sur /api/v1/prospects (prospects.lire). Démo en repli.
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import { Badge, Card, DataTable, type Column } from '../../../components/ui';
-import { DossierModal } from '../../../components/ui/DossierModal';
-import { DEMO_PROSPECTS, PROSPECT_STATUS_LABEL, type DemoProspect } from '../../../lib/demo-data';
+import { Badge, Card, DataTable, Modal, StatCard, type Column } from '../../../components/ui';
+import { useSession } from '../../../components/auth/AuthGate';
+import { ApiError } from '../../../lib/api';
+import { fetchProspects, type ApiKycRow } from '../../../lib/kyc';
+
+interface ProspectRow {
+  id: string;
+  nom: string;
+  phone: string;
+  structure: string;
+  statut: string;
+  kyc: string;
+  date: string;
+}
+
+const DEMO_PROSPECTS: ProspectRow[] = [
+  { id: 'PR-201', nom: 'Awa Diallo', phone: '+221 77 111 11 11', structure: 'Agence Dakar', statut: 'prospect', kyc: 'a_valider', date: '12/08/2026' },
+  { id: 'PR-202', nom: 'Moussa Sarr', phone: '+221 77 222 22 22', structure: 'Agence Pikine', statut: 'prospect_qualifie', kyc: 'valide', date: '11/08/2026' },
+];
+
+const STATUS_LABEL: Record<string, string> = {
+  prospect: 'Prospect',
+  prospect_qualifie: 'Prospect qualifié',
+  client: 'Client',
+  refuse: 'Refusé',
+};
+
+const KYC_LABEL: Record<string, { label: string; tone: 'warning' | 'success' | 'danger' | 'neutral' }> = {
+  a_valider: { label: 'À valider', tone: 'warning' },
+  valide: { label: 'Validé', tone: 'success' },
+  pieces_demandees: { label: 'Pièces demandées', tone: 'neutral' },
+  refuse: { label: 'Refusé', tone: 'danger' },
+};
 
 export default function ProspectsPage() {
-const [selected, setSelected] = useState<DemoProspect | null>(null);
+  const { isDemo } = useSession();
+  const [prospects, setProspects] = useState<ProspectRow[]>(DEMO_PROSPECTS);
+  const [liveLoaded, setLiveLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<ProspectRow | null>(null);
 
-const columns: Column<DemoProspect>[] = [
+  useEffect(() => {
+    if (isDemo) return;
+    (async () => {
+      try {
+        const list: ApiKycRow[] = await fetchProspects();
+        setProspects(
+          list.map(p => ({
+            id: p.id,
+            nom: `${p.firstName ?? ''} ${p.lastName ?? ''}`.trim(),
+            phone: p.phone ?? '—',
+            structure: p.structureName ?? '—',
+            statut: p.status,
+            kyc: p.kycStatus ?? '—',
+            date: new Date(p.createdAt).toLocaleDateString('fr-FR'),
+          }))
+        );
+        setLiveLoaded(true);
+        setError(null);
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : 'Impossible de charger les prospects.');
+      }
+    })();
+  }, [isDemo]);
+
+  const columns: Column<ProspectRow>[] = [
+    { key: 'nom', header: 'Nom', sortable: true, render: row => <span className="font-medium">{row.nom}</span> },
+    { key: 'phone', header: 'Téléphone', render: row => row.phone },
+    { key: 'structure', header: 'Structure', render: row => row.structure },
+    { key: 'statut', header: 'Statut', render: row => STATUS_LABEL[row.statut] ?? row.statut },
     {
-      key: 'nom',
-      header: 'Prospect',
-      render: row => <span className="font-medium text-slate-800">{row.nom}</span>,
-    },
-    {
-      key: 'telephone',
-      header: 'Téléphone',
-      render: row => <span className="tabular-nums">{row.telephone}</span>,
-    },
-    { key: 'agence', header: 'Agence', render: row => <span>{row.agence}</span> },
-    {
-      key: 'documents',
-      header: 'Pièces',
-      render: row => <span className="tabular-nums">{row.documents}</span>,
-    },
-    {
-      key: 'statut',
-      header: 'Statut',
+      key: 'kyc',
+      header: 'KYC',
+      align: 'center',
       render: row => {
-      const meta = PROSPECT_STATUS_LABEL[row.statut] ?? row.statut;
-      const tone = row.statut === 'a_valider' ? 'warning' : row.statut === 'pieces_demandees' ? 'info' : row.statut === 'valide' ? 'success' : 'danger';
-      return <Badge tone={tone}>{meta}</Badge>;
+        const meta = KYC_LABEL[row.kyc] ?? { label: row.kyc, tone: 'neutral' as const };
+        return <Badge tone={meta.tone}>{meta.label}</Badge>;
       },
     },
+    { key: 'date', header: 'Inscrit le', render: row => row.date },
   ];
+
+  const aValider = prospects.filter(p => p.kyc === 'a_valider').length;
 
   return (
     <div className="space-y-6">
       <section>
         <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-          Back-office · IMF Dakar
+          Back-office · Clients
         </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">File KYC</h1>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Prospects</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-500">
-          Dossiers d&apos;inscription à valider (US-C-05 → 07) — données de démonstration.
+          Inscriptions en ligne et dossiers à qualifier (US-C-01 → 07).
         </p>
       </section>
 
-      <Card title="Prospects en attente" subtitle="4 dossiers · filtrables par statut">
-        <DataTable columns={columns} data={DEMO_PROSPECTS} rowKey={r => r.id} onRowClick={row => setSelected(row)} />
+      {error ? (
+        <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard label="Prospects" value={String(prospects.length)} hint={liveLoaded ? 'API' : 'démo'} tone="brand" />
+        <StatCard label="À valider (KYC)" value={String(aValider)} tone="warning" />
+        <StatCard label="Qualifiés" value={String(prospects.filter(p => p.statut === 'prospect_qualifie').length)} tone="success" />
+        <StatCard label="Refusés" value={String(prospects.filter(p => p.statut === 'refuse').length)} tone="danger" />
+      </div>
+
+      <Card title="File des prospects" subtitle={liveLoaded ? 'Données API' : 'Démonstration'}>
+        <DataTable
+          columns={columns}
+          data={prospects}
+          rowKey={r => r.id}
+          emptyMessage="Aucun prospect."
+          onRowClick={row => setSelected(row)}
+        />
       </Card>
 
-      {/* Dossier complet dans la modale — identité, pièces, décision */}
-      <DossierModal key={selected?.id ?? 'none'} dossier={selected} onClose={() => setSelected(null)} />
+      <Modal
+        open={selected !== null}
+        onClose={() => setSelected(null)}
+        title={selected ? selected.nom : ''}
+        description={selected ? `Prospect ${selected.id.slice(0, 8)}` : ''}
+        footer={
+          <button
+            type="button"
+            onClick={() => setSelected(null)}
+            className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
+          >
+            Fermer
+          </button>
+        }
+      >
+        {selected ? (
+          <div className="space-y-2 text-sm">
+            <p><span className="text-slate-500">Téléphone :</span> {selected.phone}</p>
+            <p><span className="text-slate-500">Structure :</span> {selected.structure}</p>
+            <p><span className="text-slate-500">Statut :</span> {STATUS_LABEL[selected.statut] ?? selected.statut}</p>
+            <p><span className="text-slate-500">KYC :</span> {KYC_LABEL[selected.kyc]?.label ?? selected.kyc}</p>
+          </div>
+        ) : null}
+      </Modal>
     </div>
   );
 }
