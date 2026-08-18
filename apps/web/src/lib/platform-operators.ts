@@ -49,7 +49,18 @@ export async function updateTenantStatusApi(
   });
 }
 
-/** Création d'un opérateur (US-P-01) — super admin plateforme. */
+/** Création d'un opérateur (US-P-01) — super admin plateforme.
+ *  Réponse réelle : tenant_id (pas id), code, structure_id, admin_user_id,
+ *  rôles et produits provisionnés. */
+export interface ApiTenantCreated {
+  tenant_id: string;
+  code: string;
+  structure_id: string;
+  admin_user_id: string;
+  roles: number;
+  products: number;
+}
+
 export async function createOperatorApi(input: {
   code: string;
   name: string;
@@ -57,8 +68,8 @@ export async function createOperatorApi(input: {
   currency: string;
   adminEmail: string;
   adminPassword: string;
-}): Promise<ApiTenant> {
-  const res = await apiFetch<{ tenant: ApiTenant }>('/api/v1/platform/tenants', {
+}): Promise<ApiTenantCreated> {
+  const res = await apiFetch<{ tenant: ApiTenantCreated }>('/api/v1/platform/tenants', {
     method: 'POST',
     body: JSON.stringify(input),
   });

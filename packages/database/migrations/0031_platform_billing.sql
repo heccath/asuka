@@ -22,7 +22,7 @@ BEGIN
     RAISE EXCEPTION 'super admin plateforme requis' USING ERRCODE = '42501';
   END IF;
 
-  SELECT coalesce(jsonb_agg(row_to_json(x) ORDER BY bi.period DESC, t.code), '[]'::jsonb)
+  SELECT coalesce(jsonb_agg(row_to_json(x) ORDER BY x.period DESC, x.tenant_code), '[]'::jsonb)
   INTO v_rows
   FROM (
     SELECT bi.id, bi.tenant_id, t.code AS tenant_code, t.name AS tenant_name,
@@ -37,10 +37,10 @@ BEGIN
     'invoices', v_rows,
     'totals', (
       SELECT jsonb_build_object(
-        'ca_abonnements', coalesce(sum(amount), 0),
+        'ca_abonnements', coalesce(sum(bi.amount), 0),
         'factures_emises', count(*),
-        'factures_impayees', count(*) FILTER (WHERE status IN ('emise', 'partielle') AND amount > amount_paid),
-        'total_impaye', coalesce(sum(amount - amount_paid) FILTER (WHERE amount > amount_paid), 0)
+        'factures_impayees', count(*) FILTER (WHERE bi.status IN ('emise', 'partielle') AND bi.amount > bi.amount_paid),
+        'total_impaye', coalesce(sum(bi.amount - bi.amount_paid) FILTER (WHERE bi.amount > bi.amount_paid), 0)
       )
       FROM billing_invoices bi
       JOIN tenants t ON t.id = bi.tenant_id

@@ -170,7 +170,7 @@ export class PlatformController {
     }
     return {
       tenant: await updateTenant(userId, tenantId, {
-        name: name!,
+        name,
         country: country!,
         currency: currency!,
         config:

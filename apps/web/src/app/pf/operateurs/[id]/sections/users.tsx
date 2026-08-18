@@ -1,0 +1,208 @@
+'use client';
+
+// Section Utilisateurs : comptes de l'opérateur + création (migration 0032).
+import { useEffect, useState } from 'react';
+
+import { Badge, Button, Card, DataTable, Input, Select } from '../../../../../components/ui';
+import { useSession } from '../../../../../components/auth/AuthGate';
+import { ApiError } from '../../../../../lib/api';
+import { createTenantUserApi, fetchTenantDetail, fetchTenantUsers } from '../../../../../lib/platform-operators';
+import { ROLE_LABEL, ROLE_OPTIONS, type TenantRow } from '../../shared';
+
+interface UsersSectionProps {
+  tenant: TenantRow | null;
+}
+
+const DEMO_USERS: Awaited<ReturnType<typeof fetchTenantUsers>> = [
+  {
+    id: 'U1',
+    email: 'dg@soleil.imf',
+    level: 'operateur',
+    status: 'actif',
+    last_login_at: '2026-08-14T09:12:00Z',
+    created_at: '2026-08-01T08:00:00Z',
+    structure_name: 'Siège social',
+    structure_type: 'siege',
+    roles: ['dg'],
+  },
+  {
+    id: 'U2',
+    email: 'comptable@soleil.imf',
+    level: 'operateur',
+    status: 'actif',
+    last_login_at: null,
+    created_at: '2026-08-01T08:05:00Z',
+    structure_name: 'Siège social',
+    structure_type: 'siege',
+    roles: ['comptable'],
+  },
+];
+
+export function UsersSection({ tenant }: UsersSectionProps) {
+  const { isDemo } = useSession();
+  const [users, setUsers] = useState<Awaited<ReturnType<typeof fetchTenantUsers>>>(isDemo ? DEMO_USERS : []);
+  const [structures, setStructures] = useState<{ id: string; name: string }[]>(isDemo ? [{ id: 'S1', name: 'Siège social' }] : []);
+  const [error, setError] = useState<string | null>(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [structureId, setStructureId] = useState('');
+  const [roles, setRoles] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  useEffect(() => {
+    if (!tenant) return;
+    const t = tenant;
+    if (isDemo) return;
+    let cancelled = false;
+    async function load(): Promise<void> {
+      try {
+        const [usrs, detail] = await Promise.all([fetchTenantUsers(t.id), fetchTenantDetail(t.id)]);
+        if (cancelled) return;
+        setUsers(usrs);
+        setStructures(
+          (Array.isArray(detail.structures) ? detail.structures : []).map(s => {
+            const raw = s as { id?: unknown; name?: unknown };
+            return { id: String(raw.id ?? ''), name: String(raw.name ?? '') };
+          })
+        );
+      } catch (err) {
+        if (cancelled) return;
+        setError(err instanceof ApiError ? err.message : 'Chargement des comptes impossible.');
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [tenant, isDemo]);
+
+  if (!tenant) return null;
+
+  const refresh = async () => {
+    try {
+      setUsers(await fetchTenantUsers(tenant.id));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Rechargement des comptes impossible.');
+    }
+  };
+
+  const create = async () => {
+    if (roles.length === 0) return;
+    setBusy(true);
+    setSent(false);
+    setError(null);
+    try {
+      if (!isDemo) {
+        await createTenantUserApi(tenant.id, {
+          structureId,
+          email: email.trim(),
+          password,
+          roleCodes: roles,
+        });
+        await refresh();
+      } else {
+        setUsers(prev => [
+          ...prev,
+          {
+            id: `U${Date.now()}`,
+            email: email.trim(),
+            level: 'operateur',
+            status: 'actif',
+            last_login_at: null,
+            created_at: new Date().toISOString(),
+            structure_name: structures[0]?.name ?? 'Siège social',
+            structure_type: 'agence',
+            roles,
+          },
+        ]);
+      }
+      setEmail('');
+      setPassword('');
+      setRoles([]);
+      setSent(true);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Création du compte impossible.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <Card title="Nouveau compte" subtitle="accès immédiat au portail opérateur">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <Input label="Email" placeholder="comptable@operateur.imf" value={email} onChange={e => setEmail(e.target.value)} />
+          <Input label="Mot de passe" type="password" placeholder="8 caractères minimum" value={password} onChange={e => setPassword(e.target.value)} />
+          <Select
+            label="Structure"
+            value={structureId}
+            onChange={e => setStructureId(e.target.value)}
+            placeholder="Choisir une structure"
+            options={structures.map(s => ({ value: s.id, label: s.name }))}
+          />
+          <div className="lg:col-span-3">
+            <p className="mb-1.5 text-sm font-medium text-slate-700">Profils (un ou plusieurs)</p>
+            <div className="flex flex-wrap gap-2">
+              {ROLE_OPTIONS.map(role => (
+                <label
+                  key={role}
+                  className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                    roles.includes(role)
+                      ? 'border-brand-300 bg-brand-50 text-brand-700'
+                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={roles.includes(role)}
+                    onChange={() => setRoles(prev => (prev.includes(role) ? prev.filter(r => r !== role) : [...prev, role]))}
+                    className="accent-primary-600"
+                  />
+                  {ROLE_LABEL[role] ?? role}
+                </label>
+              ))}
+            </div>
+          </div>
+        </div>
+        {error ? (
+          <p role="alert" className="mt-4 rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+            {error}
+          </p>
+        ) : null}
+        <div className="mt-4 flex items-center gap-3">
+          <Button variant="primary" loading={busy} disabled={busy || !email.trim() || !password || roles.length === 0} onClick={() => void create()}>
+            Créer le compte
+          </Button>
+          {sent ? <p className="text-sm text-emerald-600">✓ Compte créé — accès immédiat au portail opérateur</p> : null}
+        </div>
+      </Card>
+
+      <Card title="Comptes de l'opérateur">
+        <DataTable
+          columns={[
+            { key: 'email', header: 'Email', render: r => <span className="font-medium">{r.email}</span> },
+            { key: 'structure', header: 'Structure', render: r => r.structure_name ?? '—' },
+            {
+              key: 'roles',
+              header: 'Profils',
+              render: r => (
+                <span className="flex flex-wrap gap-1">
+                  {r.roles.map(role => (
+                    <Badge key={role} tone="neutral">
+                      {ROLE_LABEL[role] ?? role}
+                    </Badge>
+                  ))}
+                </span>
+              ),
+            },
+            { key: 'status', header: 'Statut', align: 'center', render: r => <Badge tone={r.status === 'actif' ? 'success' : 'danger'}>{r.status}</Badge> },
+          ]}
+          data={users}
+          rowKey={r => r.id}
+          emptyMessage="Aucun compte — créez les utilisateurs initiaux de l'opérateur."
+        />
+      </Card>
+    </div>
+  );
+}
