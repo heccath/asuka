@@ -1,6 +1,6 @@
 // Console plateforme (SC-PF-01 → 06 — Sprint 16, US-P-01 → 06) : liste des
-// opérateurs (tenants), création guidée (wizard 10 étapes, multi-tenant.md
-// §3.2), activation, facturation. Données de démonstration en socle —
+// opérateurs (tenants), création guidée + finalisation (configuration, comptes,
+// produits), activation, facturation. Données de démonstration en socle —
 // branchement sur /api/v1/platform/* avec l'auth plateforme réelle.
 'use client';
 
@@ -32,15 +32,12 @@ import {
   fetchTenantProducts,
   fetchTenants,
   fetchTenantUsers,
-  fetchWizardApi,
   updateTenantConfigApi,
   updateTenantStatusApi,
-  updateWizardApi,
   type ApiSupervisionRow,
   type ApiTenantDetail,
   type ApiTenantProduct,
   type ApiTenantUser,
-  type ApiWizardStep,
 } from '../../../lib/platform-operators';
 import {
   fetchSupportSessions,
@@ -109,25 +106,6 @@ const DEMO_TENANTS: TenantRow[] = [
     users: 3,
   },
 ];
-
-
-
-const WIZARD_STEPS = [
-  { key: 'identite_localisation', label: 'Identité & localisation', status: 'fait' },
-  { key: 'devises_langues', label: 'Devises & langues', status: 'fait' },
-  { key: 'structure_organisationnelle', label: 'Structure organisationnelle', status: 'fait' },
-  { key: 'profils_roles', label: 'Profils & rôles', status: 'fait' },
-  { key: 'catalogue_produits', label: 'Catalogue de produits', status: 'fait' },
-  { key: 'parametres_financiers', label: 'Paramètres financiers', status: 'en_cours' },
-  { key: 'integrations', label: 'Intégrations', status: 'a_faire' },
-  { key: 'branding', label: 'Branding', status: 'a_faire' },
-  { key: 'utilisateurs_initiaux', label: 'Utilisateurs initiaux', status: 'a_faire' },
-  { key: 'import_donnees', label: 'Import de données', status: 'a_faire' },
-];
-
-function stepTone(s: string): BadgeTone {
-  return s === 'fait' ? 'success' : s === 'en_cours' ? 'warning' : 'neutral';
-}
 
 // --- Finalisation : comptes & produits (0032) -------------------------------
 const ROLE_LABEL: Record<string, string> = {
@@ -505,12 +483,6 @@ export default function PlatformConsolePage() {
   const [importsOpen, setImportsOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
 
-  // Wizard (US-P-02) — étapes réelles d'un opérateur.
-  const [wizardTenantId, setWizardTenantId] = useState('');
-  const [wizardSteps, setWizardSteps] = useState<ApiWizardStep[] | null>(null);
-  const [wizardBusy, setWizardBusy] = useState(false);
-  const [wizardError, setWizardError] = useState<string | null>(null);
-
   // Opérateurs — liste live (API) + actions par ligne (détail, statut).
   const [tenants, setTenants] = useState<TenantRow[]>(isDemo ? DEMO_TENANTS : []);
   const [liveLoaded, setLiveLoaded] = useState(false);
@@ -858,7 +830,6 @@ export default function PlatformConsolePage() {
         </Badge>
       ),
     },
-    { key: 'wizard', header: 'Wizard', render: row => row.wizard },
     { key: 'products', header: 'Produits', render: row => row.products },
     { key: 'users', header: 'Utilisateurs', render: row => row.users },
     {
@@ -930,51 +901,6 @@ export default function PlatformConsolePage() {
       setCreateError(err instanceof ApiError ? err.message : 'Création impossible — réessayez.');
     } finally {
       setCreateBusy(false);
-    }
-  };
-
-  const loadWizard = async (tenantId: string) => {
-    setWizardTenantId(tenantId);
-    if (isDemo) {
-      setWizardSteps(
-        WIZARD_STEPS.map(s => ({ step_key: s.key, label: s.label, status: s.status }))
-      );
-      return;
-    }
-    if (!tenantId) {
-      setWizardSteps(null);
-      return;
-    }
-    setWizardBusy(true);
-    setWizardError(null);
-    try {
-      setWizardSteps(await fetchWizardApi(tenantId));
-    } catch (err) {
-      setWizardError(err instanceof ApiError ? err.message : 'Wizard indisponible.');
-      setWizardSteps(null);
-    } finally {
-      setWizardBusy(false);
-    }
-  };
-
-  const toggleWizardStep = async (step: ApiWizardStep) => {
-    if (!wizardTenantId) return;
-    if (isDemo) {
-      setWizardSteps(prev =>
-        (prev ?? []).map(s => (s.step_key === step.step_key ? { ...s, status: 'fait' } : s))
-      );
-      return;
-    }
-    const next: 'a_faire' | 'en_cours' | 'fait' = step.status === 'fait' ? 'en_cours' : 'fait';
-    setWizardBusy(true);
-    setWizardError(null);
-    try {
-      await updateWizardApi(wizardTenantId, step.step_key, next);
-      setWizardSteps(await fetchWizardApi(wizardTenantId));
-    } catch (err) {
-      setWizardError(err instanceof ApiError ? err.message : 'Mise à jour impossible.');
-    } finally {
-      setWizardBusy(false);
     }
   };
 
@@ -1430,92 +1356,6 @@ export default function PlatformConsolePage() {
               ),
             },
             {
-              id: 'wizard',
-              label: 'Wizard',
-              content: (
-                <div className="grid gap-4 lg:grid-cols-3">
-                  <Card title="Étapes de configuration" className="lg:col-span-2">
-                    <div className="mb-3">
-                      <Select
-                        label="Opérateur"
-                        value={wizardTenantId}
-                        onChange={e => void loadWizard(e.target.value)}
-                        placeholder="Choisir un opérateur"
-                        options={tenants.map(t => ({ label: `${t.code} · ${t.name}`, value: t.id }))}
-                        className="w-full"
-                      />
-                    </div>
-                    {wizardError ? (
-                      <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
-                        {wizardError}
-                      </p>
-                    ) : null}
-                    {wizardSteps ? (
-                      <ul className="divide-y divide-slate-100">
-                        {wizardSteps.map((step, i) => (
-                          <li key={step.step_key} className="flex items-center gap-3 py-2.5">
-                            <span
-                              className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
-                                step.status === 'fait'
-                                  ? 'bg-emerald-100 text-emerald-700'
-                                  : step.status === 'en_cours'
-                                    ? 'bg-brand-100 text-brand-700'
-                                    : 'bg-slate-100 text-slate-500'
-                              }`}
-                            >
-                              {i + 1}
-                            </span>
-                            <span className="flex-1 text-sm text-slate-700">{step.label ?? step.step_key}</span>
-                            <Badge tone={stepTone(step.status)}>{step.status}</Badge>
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              loading={wizardBusy}
-                              disabled={wizardBusy}
-                              onClick={() => void toggleWizardStep(step)}
-                            >
-                              {step.status === 'fait' ? 'Rouvrir' : 'Marquer fait'}
-                            </Button>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="text-sm text-slate-500">
-                        {wizardBusy ? 'Chargement…' : 'Sélectionnez un opérateur pour voir sa progression (US-P-02).'}
-                      </p>
-                    )}
-                  </Card>
-                  <Card title={`Opérateur : ${tenants.find(t => t.id === wizardTenantId)?.code ?? '—'}`}>
-                    <DetailGrid
-                      items={
-                        isDemo
-                          ? [
-                              ['Devise fonctionnelle', currency],
-                              ['Structure siège', 'Créée'],
-                              ['Profils pré-configurés', '8 / 8'],
-                              ['Produits standards', 'MCI · EPN · TON'],
-                              ['Super admin opérateur', 'Provisionné'],
-                            ]
-                          : (() => {
-                              const t = tenants.find(t => t.id === wizardTenantId);
-                              return [
-                                ['Devise fonctionnelle', t?.currency ?? '—'],
-                                ['Statut', t?.status ?? '—'],
-                                ['Wizard', t?.wizard ?? '—'],
-                                ['Produits', t ? String(t.products) : '—'],
-                                ['Utilisateurs', t ? String(t.users) : '—'],
-                              ];
-                            })()
-                      }
-                    />
-                    <p className="mt-4 text-xs text-slate-400">
-                      Chaque étape est sauvegardable et reprenable — le wizard n&apos;est pas bloquant (US-P-02).
-                    </p>
-                  </Card>
-                </div>
-              ),
-            },
-            {
               id: 'integrations',
               label: 'Intégrations',
               content: (
@@ -1955,7 +1795,6 @@ export default function PlatformConsolePage() {
                 ['Opérateur', statusTarget.name],
                 ['Code', statusTarget.code],
                 ['Statut actuel', statusTarget.status],
-                ['Wizard', statusTarget.wizard],
                 ['Utilisateurs', String(statusTarget.users)],
               ]}
             />
