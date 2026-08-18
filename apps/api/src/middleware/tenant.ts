@@ -58,6 +58,15 @@ export function tenantMiddleware(pool: Pool) {
         await client.query('SELECT app_set_current_user($1)', [userId]);
       }
 
+      // Impersonation (migration 0036) : req.auth.imp = acteur réel (celui qui
+      // a ouvert la session « en tant que »). Le contexte RLS reste celui de
+      // l'utilisateur impersonné (sub/tid/sid ci-dessus) ; l'acteur réel est
+      // posé séparément pour l'audit (audit_log.impersonated_by).
+      const impersonatorId = req.auth?.imp ?? null;
+      if (impersonatorId) {
+        await client.query('SELECT app_set_current_impersonator($1)', [impersonatorId]);
+      }
+
       // Les handlers tournent dans le contexte ALS (même connexion) ;
       // on attend la fin de la réponse pour décider COMMIT / ROLLBACK.
       await requestContext.run(

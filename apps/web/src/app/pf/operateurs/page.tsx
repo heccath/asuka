@@ -423,7 +423,7 @@ export default function OperatorsPage() {
                     key={p}
                     className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
                       stdProducts[p]
-                        ? 'border-brand-300 bg-brand-50 text-brand-700'
+                        ? 'border-primary-300 bg-primary-50 text-primary-700'
                         : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
                     }`}
                   >

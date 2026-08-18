@@ -22,6 +22,8 @@ import {
   logout,
   requestOtp,
   resetPassword,
+  startImpersonation,
+  stopImpersonation,
   verifyOtp,
 } from './service.js';
 
@@ -94,6 +96,43 @@ export class AuthController {
   async logoutHandler(@Req() req: Request, @Res() res: Response): Promise<void> {
     await logout(req.auth?.jti ?? '');
     res.status(204).end();
+  }
+
+  // Impersonation (migration 0036) : ouverture d'une session « en tant que ».
+  // Le jeton renvoyé porte les claims de la cible (sub/tid/sid/lvl) + imp
+  // (acteur réel) — chaque action est tracée dans audit_log.impersonated_by.
+  @Post('impersonate')
+  async impersonateHandler(@Req() req: Request, @Body() body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    if (!req.auth) {
+      throw new AuthError('unauthorized', 'Jeton manquant.');
+    }
+    const targetId = typeof body.targetId === 'string' ? body.targetId : '';
+    const motif = typeof body.motif === 'string' ? body.motif : '';
+    if (!targetId) {
+      throw new AuthError('impersonation_target_required', 'targetId est requis.', 400);
+    }
+    const result = await startImpersonation(
+      req.auth.sub,
+      targetId,
+      motif,
+      req.ip ?? null,
+      req.header('user-agent') ?? null
+    );
+    return { ...result, impersonatedBy: req.auth.sub };
+  }
+
+  // Fin de la session d'impersonation courante (le jeton porté par l'appelant
+  // est celui de la cible — sub = cible, imp = acteur).
+  @Post('impersonate/stop')
+  async impersonateStopHandler(@Req() req: Request): Promise<Record<string, unknown>> {
+    if (!req.auth) {
+      throw new AuthError('unauthorized', 'Jeton manquant.');
+    }
+    if (!req.auth.imp) {
+      throw new AuthError('impersonation_not_active', 'Aucune session d\'impersonation active.', 400);
+    }
+    await stopImpersonation(req.auth.imp, req.auth.sub, req.auth.jti);
+    return { stopped: true };
   }
 
   @Post('otp/request')

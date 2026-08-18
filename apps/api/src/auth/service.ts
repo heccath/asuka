@@ -294,6 +294,80 @@ export async function logout(jti: string): Promise<void> {
   await revokeSession(jti);
 }
 
+export interface ImpersonationTarget {
+  user_id: string;
+  email: string;
+  level: string;
+  tenant_id: string | null;
+  tenant_code: string | null;
+  structure_id: string | null;
+  structure_name: string | null;
+  role_codes: string[];
+}
+
+/** Ouvre une session d'impersonation (migration 0036) : l'acteur (system,
+ *  super admin plateforme, ou super admin d'un opérateur) agit en tant que la
+ *  cible. La validation d'autorisation est faite par la fonction SQL
+ *  SECURITY DEFINER ; on signe ensuite un jeton portant les claims de la cible
+ *  + imp (acteur réel). */
+export async function startImpersonation(
+  operatorId: string,
+  targetId: string,
+  motif: string,
+  terminal: string | null,
+  userAgent: string | null = null
+): Promise<Exclude<LoginResult, { requiresOtp: true }>> {
+  if (!motif.trim()) {
+    throw new AuthError('impersonation_motif_required', 'Un motif est obligatoire.', 400);
+  }
+  const res = await pool.query<ImpersonationTarget>(
+    `SELECT user_id, email, level, tenant_id, tenant_code, structure_id, structure_name, role_codes
+     FROM app_platform_start_impersonation($1::uuid, $2::uuid, $3)`,
+    [operatorId, targetId, motif.trim()]
+  );
+  const target = res.rows[0];
+  if (!target) {
+    throw new AuthError('impersonation_failed', 'Impossible d\'ouvrir la session d\'impersonation.', 400);
+  }
+
+  const session = await createSession(target.user_id, terminal, userAgent, operatorId);
+  const token = await signAccessToken({
+    userId: target.user_id,
+    tenantId: target.tenant_id,
+    structureId: target.structure_id,
+    level: target.level,
+    jti: session.jti,
+    impersonatorId: operatorId,
+  });
+
+  return {
+    token,
+    expiresIn: ACCESS_TOKEN_TTL_SECONDS,
+    user: {
+      id: target.user_id,
+      tenantId: target.tenant_id,
+      structureId: target.structure_id,
+      email: target.email,
+      phone: null,
+      level: target.level,
+      status: 'actif',
+      mfaEnabled: false,
+    },
+  };
+}
+
+/** Clôture la session d'impersonation courante (révocation + audit). */
+export async function stopImpersonation(
+  operatorId: string,
+  targetId: string,
+  jti: string
+): Promise<void> {
+  await pool.query(
+    `SELECT app_platform_stop_impersonation($1::uuid, $2::uuid, $3)`,
+    [operatorId, targetId, jti]
+  );
+}
+
 /**
  * « Mot de passe oublié » : émet un OTP purpose 'reset_password' si le compte
  * existe et est actif. Réponse volontairement générique (pas d'énumération de

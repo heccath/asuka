@@ -41,7 +41,14 @@ const DEMO_USERS: Awaited<ReturnType<typeof fetchTenantUsers>> = [
 export function UsersSection({ tenant }: UsersSectionProps) {
   const { isDemo } = useSession();
   const [users, setUsers] = useState<Awaited<ReturnType<typeof fetchTenantUsers>>>(isDemo ? DEMO_USERS : []);
-  const [structures, setStructures] = useState<{ id: string; name: string }[]>(isDemo ? [{ id: 'S1', name: 'Siège social' }] : []);
+  const [structures, setStructures] = useState<{ id: string; name: string; type: string; zone: string | null }[]>(
+    isDemo
+      ? [
+          { id: 'S1', name: 'Siège social', type: 'siege', zone: null },
+          { id: 'S2', name: 'Agence Pikine', type: 'agence', zone: 'Dakar' },
+        ]
+      : []
+  );
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -62,8 +69,13 @@ export function UsersSection({ tenant }: UsersSectionProps) {
         setUsers(usrs);
         setStructures(
           (Array.isArray(detail.structures) ? detail.structures : []).map(s => {
-            const raw = s as { id?: unknown; name?: unknown };
-            return { id: String(raw.id ?? ''), name: String(raw.name ?? '') };
+            const raw = s as { id?: unknown; name?: unknown; type?: unknown; zone?: unknown };
+            return {
+              id: String(raw.id ?? ''),
+              name: String(raw.name ?? ''),
+              type: String(raw.type ?? ''),
+              zone: typeof raw.zone === 'string' ? raw.zone : null,
+            };
           })
         );
       } catch (err) {
@@ -135,21 +147,29 @@ export function UsersSection({ tenant }: UsersSectionProps) {
           <Input label="Email" placeholder="comptable@operateur.imf" value={email} onChange={e => setEmail(e.target.value)} />
           <Input label="Mot de passe" type="password" placeholder="8 caractères minimum" value={password} onChange={e => setPassword(e.target.value)} />
           <Select
-            label="Structure"
+            label="Structure de rattachement"
             value={structureId}
             onChange={e => setStructureId(e.target.value)}
-            placeholder="Choisir une structure"
-            options={structures.map(s => ({ value: s.id, label: s.name }))}
+            placeholder={structures.length === 0 ? 'Aucune structure — créez une agence d\'abord' : 'Choisir une structure'}
+            options={structures.map(s => ({
+              value: s.id,
+              label: `${s.name}${s.type === 'siege' ? ' — Siège (direction)' : s.zone ? ` — ${s.zone}` : ''}`,
+            }))}
           />
           <div className="lg:col-span-3">
             <p className="mb-1.5 text-sm font-medium text-slate-700">Profils (un ou plusieurs)</p>
+            {roles.includes('dg') && structureId && structures.find(s => s.id === structureId)?.type !== 'siege' ? (
+              <p className="mb-2 rounded-xl border border-warning/20 bg-warning-bg px-3 py-2 text-xs font-medium text-warning">
+                Le directeur général se rattache au siège (avec l&apos;opérateur) — sélectionnez la structure siège.
+              </p>
+            ) : null}
             <div className="flex flex-wrap gap-2">
               {ROLE_OPTIONS.map(role => (
                 <label
                   key={role}
                   className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
                     roles.includes(role)
-                      ? 'border-brand-300 bg-brand-50 text-brand-700'
+                      ? 'border-primary-300 bg-primary-50 text-primary-700'
                       : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
                   }`}
                 >
@@ -176,6 +196,10 @@ export function UsersSection({ tenant }: UsersSectionProps) {
           </Button>
           {sent ? <p className="text-sm text-emerald-600">✓ Compte créé — accès immédiat au portail opérateur</p> : null}
         </div>
+        <p className="mt-3 text-xs text-slate-400">
+          Les comptes sont rattachés à une agence (structure) — créez vos agences dans la section
+          Structure avant les utilisateurs. Le directeur général est rattaché au siège de l&apos;opérateur.
+        </p>
       </Card>
 
       <Card title="Comptes de l'opérateur">

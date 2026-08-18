@@ -30,6 +30,7 @@ let appPool: Pool;
 let reachable = true;
 
 let superAdminId: string;
+let systemId: string;
 let normalUserId: string;
 let dgUserId: string;
 let supportId: string | null = null;
@@ -65,7 +66,7 @@ beforeAll(async () => {
 
   // Purge idempotente des restes d'un run interrompu.
   await admin.query(
-    "DELETE FROM users WHERE email IN ('pf-users@test.test', 'normal@test.test', 'dg-users@test.test', 'support-new@test.test')"
+    "DELETE FROM users WHERE email IN ('pf-users@test.test', 'system-users@test.test', 'normal@test.test', 'dg-users@test.test', 'support-new@test.test')"
   );
   const stale = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTPFU'");
   for (const s of stale.rows) {
@@ -88,6 +89,20 @@ beforeAll(async () => {
     `INSERT INTO user_roles (user_id, role_id)
      SELECT $1, id FROM roles WHERE tenant_id IS NULL AND code = 'super_admin'`,
     [superAdminId]
+  );
+
+  // Compte system (0035) : rôle racine seedé en prod — ne doit pas pouvoir
+  // être désactivé.
+  const sys = await admin.query<{ id: string }>(
+    `INSERT INTO users (tenant_id, structure_id, level, email, password_hash, status)
+     VALUES (NULL, NULL, 'plateforme', 'system-users@test.test', $1, 'actif') RETURNING id`,
+    [await hashPassword('Asuka2026!System')]
+  );
+  systemId = sys.rows[0].id;
+  await admin.query(
+    `INSERT INTO user_roles (user_id, role_id)
+     SELECT $1, id FROM roles WHERE tenant_id IS NULL AND code = 'system'`,
+    [systemId]
   );
 
   // Utilisateur non plateforme (sera refusé).
@@ -228,5 +243,29 @@ describe('utilisateurs plateforme (Phase E3)', () => {
         await listPlatformUsers(normalUserId);
       })
     ).rejects.toBeInstanceOf(PlatformError);
+  });
+
+  it.skipIf(!reachable)('le compte system est reconnu comme super admin (0035)', async () => {
+    // Le rôle system (racine seedé en prod) a les droits plateforme complets.
+    let users!: Awaited<ReturnType<typeof listPlatformUsers>>;
+    await asRequest({ userId: systemId }, async () => {
+      users = await listPlatformUsers(systemId);
+    });
+    const emails = users.map(u => u.email);
+    expect(emails).toContain('dg-users@test.test');
+  });
+
+  it.skipIf(!reachable)('le compte system ne peut pas être désactivé (0035)', async () => {
+    // Personne ne peut désactiver le compte racine — même pas un super admin.
+    await expect(
+      asRequest({ userId: superAdminId }, async () => {
+        await disablePlatformUser(superAdminId, systemId, 'Tentative sur le compte racine.');
+      })
+    ).rejects.toThrow(/compte system/);
+    const row = await admin.query<{ status: string }>(
+      `SELECT status FROM users WHERE id = $1`,
+      [systemId]
+    );
+    expect(row.rows[0].status).toBe('actif');
   });
 });

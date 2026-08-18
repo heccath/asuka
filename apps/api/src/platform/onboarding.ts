@@ -312,3 +312,71 @@ export async function createTenantProduct(
   }
   return firstRow(result!);
 }
+
+export interface CreateTenantRoleInput {
+  code: string;
+  name: string;
+  permissions?: Array<{ module: string; action: string }>;
+}
+
+/** Liste les rôles & profils de l'opérateur (provisionnés + personnalisés). */
+export async function listTenantRoles(userId: string, tenantId: string): Promise<unknown[]> {
+  let result: { rows: Row<unknown[]>[] };
+  try {
+    result = await getDb().execute<Row<unknown[]>>(
+      sql`SELECT app_platform_list_tenant_roles(${userId}::uuid, ${tenantId}::uuid) AS value`
+    );
+  } catch (err) {
+    raiseSqlError(err);
+  }
+  const value = firstRow(result!);
+  return Array.isArray(value) ? value : [];
+}
+
+/** Crée un rôle personnalisé dans l'opérateur — console plateforme. */
+export async function createTenantRole(
+  userId: string,
+  tenantId: string,
+  input: CreateTenantRoleInput
+): Promise<unknown> {
+  let result: { rows: Row<unknown>[] };
+  try {
+    result = await getDb().execute<Row<unknown>>(
+      sql`SELECT app_platform_create_tenant_role(
+        ${userId}::uuid, ${tenantId}::uuid, ${input.code}, ${input.name},
+        ${JSON.stringify(input.permissions ?? [])}::jsonb
+      ) AS value`
+    );
+  } catch (err) {
+    raiseSqlError(err);
+  }
+  return firstRow(result!);
+}
+
+export interface CreateTenantStructureInput {
+  name: string;
+  type: 'siege' | 'agence' | 'point_de_service';
+  zone?: string;
+  parentId?: string | null;
+}
+
+/** Crée une agence / point de service dans l'opérateur — console plateforme.
+ *  La structure siège est provisionnée à la création du tenant (0014). */
+export async function createTenantStructure(
+  userId: string,
+  tenantId: string,
+  input: CreateTenantStructureInput
+): Promise<unknown> {
+  let result: { rows: Row<unknown>[] };
+  try {
+    result = await getDb().execute<Row<unknown>>(
+      sql`SELECT app_platform_create_tenant_structure(
+        ${userId}::uuid, ${tenantId}::uuid, ${input.name},
+        ${input.type}, ${input.zone ?? null}, ${input.parentId ?? null}::uuid
+      ) AS value`
+    );
+  } catch (err) {
+    raiseSqlError(err);
+  }
+  return firstRow(result!);
+}

@@ -9,7 +9,11 @@ export type AuthErrorCode =
   | 'otp_attempts_exceeded'
   | 'reset_failed'
   | 'weak_password'
-  | 'unauthorized';
+  | 'unauthorized'
+  | 'impersonation_motif_required'
+  | 'impersonation_target_required'
+  | 'impersonation_failed'
+  | 'impersonation_not_active';
 
 export class AuthError extends Error {
   readonly code: AuthErrorCode;

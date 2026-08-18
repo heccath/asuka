@@ -234,3 +234,133 @@ export async function updateTenantConfigApi(
     body: JSON.stringify(input),
   });
 }
+
+// ---------------------------------------------------------------------------
+// Rôles & profils de l'opérateur (0034) : liste + création de profils custom.
+// ---------------------------------------------------------------------------
+
+export interface ApiTenantRole {
+  id: string;
+  code: string;
+  name: string;
+  is_template: boolean;
+  permissions: Array<{ module: string; action: string }>;
+  members: number;
+}
+
+export async function fetchTenantRoles(tenantId: string): Promise<ApiTenantRole[]> {
+  const res = await apiFetch<{ roles: ApiTenantRole[] }>(
+    `/api/v1/platform/tenants/${tenantId}/roles`
+  );
+  return res.roles;
+}
+
+export async function createTenantRoleApi(
+  tenantId: string,
+  input: { code: string; name: string; permissions: Array<{ module: string; action: string }> }
+): Promise<ApiTenantRole> {
+  const res = await apiFetch<{ role: ApiTenantRole }>(
+    `/api/v1/platform/tenants/${tenantId}/roles`,
+    { method: 'POST', body: JSON.stringify(input) }
+  );
+  return res.role;
+}
+
+/** Modules du référentiel RBAC (miroir 0014) pour composer un profil custom. */
+export const RBAC_MODULES = [
+  'tableau_de_bord',
+  'prospects',
+  'clients',
+  'demandes',
+  'credits',
+  'groupes',
+  'tontines',
+  'epargne',
+  'caisse',
+  'comptabilite',
+  'reporting',
+  'recouvrement',
+  'parametrage',
+  'utilisateurs',
+  'notifications',
+] as const;
+
+export const RBAC_MODULE_LABEL: Record<string, string> = {
+  tableau_de_bord: 'Tableau de bord',
+  prospects: 'Prospects',
+  clients: 'Clients',
+  demandes: 'Demandes de crédit',
+  credits: 'Crédits',
+  groupes: 'Groupes',
+  tontines: 'Tontines',
+  epargne: 'Épargne',
+  caisse: 'Caisse',
+  comptabilite: 'Comptabilité',
+  reporting: 'Reporting',
+  recouvrement: 'Recouvrement',
+  parametrage: 'Paramétrage',
+  utilisateurs: 'Utilisateurs',
+  notifications: 'Notifications',
+};
+
+/** Actions du référentiel RBAC (miroir 0014). */
+export const RBAC_ACTIONS = [
+  'lire',
+  'creer',
+  'modifier',
+  'supprimer',
+  'approuver',
+  'executer',
+  'exporter',
+  'configurer',
+  'evaluer',
+  'decider',
+  'octroyer',
+  'ouvrir',
+  'encaisser',
+  'transferer',
+  'cloturer',
+  'envoyer',
+] as const;
+
+export const RBAC_ACTION_LABEL: Record<string, string> = {
+  lire: 'Lire',
+  creer: 'Créer',
+  modifier: 'Modifier',
+  supprimer: 'Supprimer',
+  approuver: 'Approuver',
+  executer: 'Exécuter',
+  exporter: 'Exporter',
+  configurer: 'Configurer',
+  evaluer: 'Évaluer',
+  decider: 'Décider',
+  octroyer: 'Octroyer',
+  ouvrir: 'Ouvrir',
+  encaisser: 'Encaisser',
+  transferer: 'Transférer',
+  cloturer: 'Clôturer',
+  envoyer: 'Envoyer',
+};
+
+// ---------------------------------------------------------------------------
+// Structures de l'opérateur (0033) : création d'agences / points de service.
+// ---------------------------------------------------------------------------
+
+export interface ApiTenantStructure {
+  id: string;
+  parent_id: string | null;
+  type: string;
+  name: string;
+  zone: string | null;
+}
+
+export async function createTenantStructureApi(
+  tenantId: string,
+  input: { name: string; type: string; zone?: string; parentId?: string | null }
+): Promise<ApiTenantStructure> {
+  const res = await apiFetch<{ structure: ApiTenantStructure }>(
+    `/api/v1/platform/tenants/${tenantId}/structures`,
+    { method: 'POST', body: JSON.stringify(input) }
+  );
+  return res.structure;
+}

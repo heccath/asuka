@@ -13,6 +13,7 @@ import { Badge, Button, Card, DataTable, Input, Modal, Select, StatCard, type Co
 import { DetailGrid, IconAction } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
+import { startImpersonation } from '../../../lib/auth';
 import {
   createPlatformUserApi,
   disablePlatformUserApi,
@@ -105,6 +106,12 @@ export default function PfUtilisateursPage() {
   const [deleteSent, setDeleteSent] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  // Impersonation (migration 0036) — se connecter « en tant que ».
+  const [toImpersonate, setToImpersonate] = useState<TenantUserRow | null>(null);
+  const [impMotif, setImpMotif] = useState('');
+  const [impBusy, setImpBusy] = useState(false);
+  const [impError, setImpError] = useState<string | null>(null);
+
   const loadLive = async () => {
     try {
       setLiveUsers(await fetchPlatformUsers());
@@ -184,6 +191,26 @@ export default function PfUtilisateursPage() {
     }
   };
 
+  const confirmImpersonate = async () => {
+    if (!toImpersonate) return;
+    if (!impMotif.trim()) {
+      setImpError('Le motif est obligatoire pour ouvrir une session d\'impersonation.');
+      return;
+    }
+    if (impBusy) return;
+    setImpBusy(true);
+    setImpError(null);
+    try {
+      const result = await startImpersonation(toImpersonate.id, impMotif.trim());
+      const dest = result.user.level === 'plateforme' ? '/pf' : '/bo';
+      window.location.href = dest;
+    } catch (err) {
+      setImpError(err instanceof ApiError ? err.message : 'Impossible d\'ouvrir la session d\'impersonation.');
+    } finally {
+      setImpBusy(false);
+    }
+  };
+
   const createAccount = async () => {
     setInviteBusy(true);
     setInviteError(null);
@@ -233,6 +260,26 @@ export default function PfUtilisateursPage() {
       render: row => <Badge tone={row.statut === 'actif' ? 'success' : 'danger'}>{row.statut === 'actif' ? 'Actif' : 'Désactivé'}</Badge>,
     },
     { key: 'dernierAcces', header: 'Dernier accès', align: 'right', render: row => row.dernierAcces },
+    {
+      key: 'impersonate',
+      header: '',
+      align: 'right',
+      render: row =>
+        row.email === currentEmail ? null : (
+          <IconAction
+            label={`Se connecter en tant que ${row.email}`}
+            onClick={() => {
+              setToImpersonate({ ...row, tenant: 'Plateforme', role: ROLE_META[row.role].label, statut: row.statut, estDg: false });
+              setImpMotif('');
+              setImpError(null);
+            }}
+          >
+            <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+              <path d="M7 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-4.5 7a4.5 4.5 0 0 1 9 0 .75.75 0 0 1-.75.75h-7.5A.75.75 0 0 1 2.5 15Zm10.5-1.25a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 0 1.5h-3a.75.75 0 0 1-.75-.75Zm.75-2.5h2.25a.75.75 0 0 0 0-1.5h-2.25a.75.75 0 0 0 0 1.5Z" />
+            </svg>
+          </IconAction>
+        ),
+    },
   ];
 
   const tenantColumns: Column<TenantUserRow>[] = [
@@ -252,15 +299,29 @@ export default function PfUtilisateursPage() {
       align: 'right',
       render: row =>
         row.email === currentEmail ? null : (
-          <IconAction label={`Désactiver ${row.nom}`} onClick={() => openDelete(row)}>
-            <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
-              <path
-                fillRule="evenodd"
-                d="M7.5 3.75A1.5 1.5 0 0 1 9 2.25h2a1.5 1.5 0 0 1 1.5 1.5v.75H16a.75.75 0 0 1 0 1.5h-.75l-.72 10.1a2.25 2.25 0 0 1-2.25 2.15h-6.56a2.25 2.25 0 0 1-2.25-2.15l-.72-10.1H4a.75.75 0 0 1 0-1.5h3.5v-.75ZM9.75 6.75a.75.75 0 0 1 .75.75v6a.75.75 0 0 1-1.5 0v-6a.75.75 0 0 1 .75-.75Zm2.25.75v6a.75.75 0 0 0 1.5 0v-6a.75.75 0 0 0-1.5 0Z"
-                clipRule="evenodd"
-              />
-            </svg>
-          </IconAction>
+          <div className="flex items-center justify-end gap-1">
+            <IconAction
+              label={`Se connecter en tant que ${row.email}`}
+              onClick={() => {
+                setToImpersonate(row);
+                setImpMotif('');
+                setImpError(null);
+              }}
+            >
+              <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+                <path d="M7 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-4.5 7a4.5 4.5 0 0 1 9 0 .75.75 0 0 1-.75.75h-7.5A.75.75 0 0 1 2.5 15Zm10.5-1.25a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 0 1.5h-3a.75.75 0 0 1-.75-.75Zm.75-2.5h2.25a.75.75 0 0 0 0-1.5h-2.25a.75.75 0 0 0 0 1.5Z" />
+              </svg>
+            </IconAction>
+            <IconAction label={`Désactiver ${row.nom}`} onClick={() => openDelete(row)}>
+              <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+                <path
+                  fillRule="evenodd"
+                  d="M7.5 3.75A1.5 1.5 0 0 1 9 2.25h2a1.5 1.5 0 0 1 1.5 1.5v.75H16a.75.75 0 0 1 0 1.5h-.75l-.72 10.1a2.25 2.25 0 0 1-2.25 2.15h-6.56a2.25 2.25 0 0 1-2.25-2.15l-.72-10.1H4a.75.75 0 0 1 0-1.5h3.5v-.75ZM9.75 6.75a.75.75 0 0 1 .75.75v6a.75.75 0 0 1-1.5 0v-6a.75.75 0 0 1 .75-.75Zm2.25.75v6a.75.75 0 0 0 1.5 0v-6a.75.75 0 0 0-1.5 0Z"
+                  clipRule="evenodd"
+                />
+              </svg>
+            </IconAction>
+          </div>
         ),
     },
   ];
@@ -486,6 +547,57 @@ export default function PfUtilisateursPage() {
                 </span>
               </label>
             ) : null}
+          </div>
+        ) : null}
+      </Modal>
+    {/* Impersonation (migration 0036) — agir en tant que la cible */}
+      <Modal
+        open={toImpersonate !== null}
+        onClose={() => setToImpersonate(null)}
+        title={toImpersonate ? `Se connecter en tant que ${toImpersonate.email}` : 'Impersonation'}
+        description={
+          toImpersonate
+            ? `${toImpersonate.nom} · ${toImpersonate.tenant} · ${toImpersonate.role} — chaque action sera tracée à votre nom (audit).`
+            : undefined
+        }
+        footer={
+          toImpersonate ? (
+            <>
+              <Button variant="secondary" onClick={() => setToImpersonate(null)}>
+                Annuler
+              </Button>
+              <Button
+                disabled={impBusy}
+                loading={impBusy}
+                onClick={() => void confirmImpersonate()}
+              >
+                Se connecter en tant que
+              </Button>
+            </>
+          ) : null
+        }
+      >
+        {toImpersonate ? (
+          <div className="space-y-4">
+            {impError ? (
+              <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+                {impError}
+              </p>
+            ) : null}
+            <DetailGrid
+              items={[
+                ['Utilisateur', toImpersonate.nom],
+                ['Email', toImpersonate.email],
+                ['Opérateur', toImpersonate.tenant],
+                ['Rôle', toImpersonate.role],
+              ]}
+            />
+            <Input
+              label="Motif (obligatoire — traçabilité)"
+              placeholder="ex. Support opérateur : diagnostic du compte caissier"
+              value={impMotif}
+              onChange={e => setImpMotif(e.target.value)}
+            />
           </div>
         ) : null}
       </Modal>

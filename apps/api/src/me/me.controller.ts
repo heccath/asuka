@@ -169,6 +169,7 @@ export class MeController {
         status: userRow.status,
         mfaEnabled: userRow.mfaEnabled,
       },
+      impersonatedBy: await impersonatorInfo(req.auth),
       structure: userRow.structureId
         ? {
             id: userRow.structureId,
@@ -187,4 +188,20 @@ export class MeController {
       menu,
     };
   }
+}
+
+/** Info de l'acteur réel d'une session d'impersonation (migration 0036), sinon
+ *  null. L'acteur est un compte plateforme (system / super admin) ou un super
+ *  admin opérateur — on le lit via app_me_get (SECURITY DEFINER, invisible au
+ *  RLS courant puisque le contexte est celui de la cible). */
+async function impersonatorInfo(auth: NonNullable<Request['auth']>): Promise<{
+  id: string;
+  email: string | null;
+} | null> {
+  if (!auth.imp) return null;
+  const db = getDb();
+  const rows = await db.execute<{ email: string | null }>(
+    sql`SELECT email FROM app_me_get(${auth.imp}::uuid)`
+  );
+  return { id: auth.imp, email: rows.rows[0]?.email ?? null };
 }

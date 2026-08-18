@@ -12,9 +12,12 @@ import { listPlatformAudit } from './audit.js';
 import {
   createTenant,
   createTenantProduct,
+  createTenantRole,
+  createTenantStructure,
   createTenantUser,
   getTenant,
   listTenantProducts,
+  listTenantRoles,
   listTenants,
   listTenantUsers,
   PlatformError,
@@ -256,6 +259,64 @@ export class PlatformController {
             ? (body.params as Record<string, unknown>)
             : {},
         fees: Array.isArray(body.fees) ? (body.fees as CreateTenantProductInput['fees']) : [],
+      }),
+    };
+  }
+
+  // Structures de l'opérateur : création d'agences / points de service
+  // (US-P-04 complément) — rattachement des utilisateurs (US-P-05).
+  @Post('tenants/:id/structures')
+  async tenantStructuresCreate(
+    @Req() req: Request,
+    @Param('id') tenantId: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const userId = requirePlatform(req);
+    const name = str(body.name);
+    const type = str(body.type);
+    if (!name || !type) {
+      throw new HttpError('name et type sont requis.', 400, 'bad_request');
+    }
+    return {
+      structure: await createTenantStructure(userId, tenantId, {
+        name,
+        type: type as 'siege' | 'agence' | 'point_de_service',
+        zone: typeof body.zone === 'string' ? body.zone : undefined,
+        parentId: typeof body.parentId === 'string' ? body.parentId : null,
+      }),
+    };
+  }
+
+  // Rôles & profils de l'opérateur : liste + création de profils personnalisés
+  // (US-P-05 complément) — RBAC.
+  @Get('tenants/:id/roles')
+  async tenantRoles(
+    @Req() req: Request,
+    @Param('id') tenantId: string
+  ): Promise<Record<string, unknown>> {
+    const userId = requirePlatform(req);
+    return { roles: await listTenantRoles(userId, tenantId) };
+  }
+
+  @Post('tenants/:id/roles')
+  async tenantRolesCreate(
+    @Req() req: Request,
+    @Param('id') tenantId: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const userId = requirePlatform(req);
+    const code = str(body.code);
+    const name = str(body.name);
+    if (!code || !name) {
+      throw new HttpError('code et name sont requis.', 400, 'bad_request');
+    }
+    return {
+      role: await createTenantRole(userId, tenantId, {
+        code,
+        name,
+        permissions: Array.isArray(body.permissions)
+          ? (body.permissions as Array<{ module: string; action: string }>)
+          : [],
       }),
     };
   }

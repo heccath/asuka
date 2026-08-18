@@ -17,24 +17,26 @@ if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
 const secret = new TextEncoder().encode(process.env.JWT_SECRET ?? 'dev-secret-change-me');
 
 export interface AccessTokenPayload {
-  sub: string; // user id
+  sub: string; // user id (le compte impersonné si imp renseigné)
   tid: string | null; // tenant id (null = compte plateforme)
   sid: string | null; // structure id (scopage par structure — migration 0005)
   lvl: string; // user level (user_level)
   jti: string; // id de session (user_sessions.token_jti)
+  imp: string | null; // impersonator id (acteur réel — migration 0036)
 }
 
 export async function createSession(
   userId: string,
   ip: string | null,
-  userAgent: string | null
+  userAgent: string | null,
+  impersonatorId: string | null = null
 ): Promise<{ jti: string; expiresAt: Date }> {
   const jti = randomUUID();
   const expiresAt = new Date(Date.now() + ACCESS_TOKEN_TTL_SECONDS * 1000);
   await pool.query(
-    `INSERT INTO user_sessions (user_id, token_jti, ip, user_agent, expires_at)
-     VALUES ($1::uuid, $2, $3, $4, $5)`,
-    [userId, jti, ip, userAgent, expiresAt]
+    `INSERT INTO user_sessions (user_id, token_jti, ip, user_agent, expires_at, impersonator_id)
+     VALUES ($1::uuid, $2, $3, $4, $5, $6::uuid)`,
+    [userId, jti, ip, userAgent, expiresAt, impersonatorId]
   );
   return { jti, expiresAt };
 }
@@ -45,8 +47,14 @@ export async function signAccessToken(payload: {
   structureId: string | null;
   level: string;
   jti: string;
+  impersonatorId?: string | null;
 }): Promise<string> {
-  return new SignJWT({ tid: payload.tenantId, sid: payload.structureId, lvl: payload.level })
+  return new SignJWT({
+    tid: payload.tenantId,
+    sid: payload.structureId,
+    lvl: payload.level,
+    imp: payload.impersonatorId ?? null,
+  })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(payload.userId)
     .setJti(payload.jti)
@@ -67,6 +75,7 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenPaylo
       sid: typeof payload.sid === 'string' ? payload.sid : null,
       lvl: typeof payload.lvl === 'string' ? payload.lvl : '',
       jti: payload.jti,
+      imp: typeof payload.imp === 'string' ? payload.imp : null,
     };
   } catch {
     return null;

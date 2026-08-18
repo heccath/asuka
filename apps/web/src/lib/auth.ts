@@ -5,7 +5,7 @@
 //   POST /api/v1/auth/logout     → 204
 // Le jeton est stocké par session.ts ; apiFetch l'attache ensuite (Bearer).
 import { API_URL } from './api';
-import { clearSession, getToken, setToken } from './session';
+import { clearSession, getToken, restoreOriginalToken, setToken, stashOriginalToken } from './session';
 
 export interface OtpChallenge {
   requiresOtp: true;
@@ -97,4 +97,63 @@ export async function resetPassword(
   newPassword: string
 ): Promise<void> {
   await postJson('/api/v1/auth/reset-password', { identifier, otpCode, newPassword });
+}
+
+// ---------------------------------------------------------------------------
+// Impersonation (migration 0036) : se connecter « en tant que » un autre compte.
+// Le jeton d'impersonation porte l'identité de la cible ; l'ancien jeton est
+// conservé (stash) pour revenir à son propre compte.
+// ---------------------------------------------------------------------------
+
+export interface ImpersonationResult {
+  token: string;
+  expiresIn: number;
+  impersonatedBy: string;
+  user: {
+    id: string;
+    email: string;
+    level: string;
+  };
+}
+
+/** Ouvre une session d'impersonation sur un compte cible (motif obligatoire).
+ *  Retourne le nouveau jeton (celui de la cible). */
+export async function startImpersonation(
+  targetId: string,
+  motif: string
+): Promise<ImpersonationResult> {
+  const token = getToken();
+  const res = await fetch(`${API_URL}/api/v1/auth/impersonate`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ targetId, motif }),
+  });
+  const body = (await res.json().catch(() => null)) as unknown;
+  if (!res.ok) throw errorFrom(body, `API ${res.status} sur /api/v1/auth/impersonate`);
+  const result = body as ImpersonationResult;
+  if (typeof result.token !== 'string' || result.token.length === 0) {
+    throw new Error('Réponse d\'impersonation invalide.');
+  }
+  stashOriginalToken();
+  setToken(result.token);
+  return result;
+}
+
+/** Met fin à la session d'impersonation courante et restaure le compte original. */
+export async function stopImpersonation(): Promise<void> {
+  const token = getToken();
+  try {
+    if (token) {
+      await fetch(`${API_URL}/api/v1/auth/impersonate/stop`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+    }
+  } catch {
+    // réseau indisponible : on restaure quand même le compte local
+  }
+  restoreOriginalToken();
 }

@@ -20,9 +20,12 @@ import { requestContext } from '../db/context.js';
 import {
   createTenant,
   createTenantProduct,
+  createTenantRole,
+  createTenantStructure,
   createTenantUser,
   getTenant,
   listTenantProducts,
+  listTenantRoles,
   listTenants,
   listTenantUsers,
   updateTenant,
@@ -536,5 +539,123 @@ describe('onboarding opérateur (SP16)', () => {
         });
       })
     ).rejects.toThrow(/super admin plateforme requis/);
+  });
+
+  it.skipIf(!reachable)('liste les profils et crée un rôle personnalisé (0034)', async () => {
+    const t = await admin.query<{ id: string }>(
+      "SELECT id FROM tenants WHERE code = 'TESTPF'"
+    );
+    const tenantId = t.rows[0].id;
+
+    // Liste : les 9 profils provisionnés (clonés des templates 0014).
+    let roles: unknown[] = [];
+    await asRequest({ userId: platformAdminId }, async () => {
+      roles = await listTenantRoles(platformAdminId, tenantId);
+    });
+    const codes = roles.map((r) => (r as { code: string }).code);
+    expect(codes).toContain('dg');
+    expect(codes).toContain('caissier');
+    expect(codes).toContain('super_admin');
+
+    // Création d'un profil personnalisé avec permissions.
+    let created!: { code: string; name: string; permissions: Array<{ module: string; action: string }> };
+    await asRequest({ userId: platformAdminId }, async () => {
+      created = (await createTenantRole(platformAdminId, tenantId, {
+        code: 'audit_interne',
+        name: 'Audit interne',
+        permissions: [
+          { module: 'clients', action: 'lire' },
+          { module: 'reporting', action: 'exporter' },
+        ],
+      })) as typeof created;
+    });
+    expect(created.code).toBe('audit_interne');
+    expect(created.permissions.map((p) => p.module)).toEqual(['clients', 'reporting']);
+
+    // Permission hors référentiel → refus.
+    await expect(
+      asRequest({ userId: platformAdminId }, async () => {
+        await createTenantRole(platformAdminId, tenantId, {
+          code: 'pirate',
+          name: 'Pirate',
+          permissions: [{ module: 'hacker', action: 'pirater' }],
+        });
+      })
+    ).rejects.toThrow(/permission inconnue/);
+
+    // Code dupliqué → refus.
+    await expect(
+      asRequest({ userId: platformAdminId }, async () => {
+        await createTenantRole(platformAdminId, tenantId, {
+          code: 'audit_interne',
+          name: 'Doublon',
+        });
+      })
+    ).rejects.toThrow(/déjà utilisé/);
+
+    // Le profil apparaît dans la liste avec ses permissions.
+    roles = [];
+    await asRequest({ userId: platformAdminId }, async () => {
+      roles = await listTenantRoles(platformAdminId, tenantId);
+    });
+    const audit = roles.find(
+      (r) => (r as { code: string }).code === 'audit_interne'
+    ) as { permissions: Array<{ module: string; action: string }> };
+    expect(audit.permissions).toHaveLength(2);
+  });
+
+  it.skipIf(!reachable)('crée une agence et rattache un utilisateur (0033)', async () => {
+    const t = await admin.query<{ id: string }>(
+      "SELECT id FROM tenants WHERE code = 'TESTPF'"
+    );
+    const tenantId = t.rows[0].id;
+
+    // Création d'une agence rattachée au siège (parent par défaut).
+    let structure!: { id: string; type: string; name: string; zone: string | null };
+    await asRequest({ userId: platformAdminId }, async () => {
+      structure = (await createTenantStructure(platformAdminId, tenantId, {
+        name: 'Agence Plateau',
+        type: 'agence',
+        zone: 'Dakar',
+      })) as typeof structure;
+    });
+    expect(structure.type).toBe('agence');
+    expect(structure.name).toBe('Agence Plateau');
+
+    // Doublon de nom dans le même opérateur → rejeté.
+    await expect(
+      asRequest({ userId: platformAdminId }, async () => {
+        await createTenantStructure(platformAdminId, tenantId, {
+          name: 'Agence Plateau',
+          type: 'agence',
+        });
+      })
+    ).rejects.toThrow(/existe déjà/);
+
+    // L'utilisateur peut être rattaché à la nouvelle agence.
+    let user!: { id: string; email: string; roles: string[] };
+    await asRequest({ userId: platformAdminId }, async () => {
+      user = (await createTenantUser(platformAdminId, tenantId, {
+        structureId: structure.id,
+        email: 'caissier-plateau@testpf.imf',
+        password: 'Asuka2026!Test',
+        roleCodes: ['caissier'],
+      })) as typeof user;
+    });
+    expect(user.email).toBe('caissier-plateau@testpf.imf');
+
+    // La liste des utilisateurs montre le rattachement à la nouvelle agence.
+    let users: unknown[] = [];
+    await asRequest({ userId: platformAdminId }, async () => {
+      users = await listTenantUsers(platformAdminId, tenantId);
+    });
+    const plateau = users.find(
+      (u) => (u as { email: string }).email === 'caissier-plateau@testpf.imf'
+    ) as { structure_name: string; roles: string[] };
+    expect(plateau.structure_name).toBe('Agence Plateau');
+    expect(plateau.roles).toEqual(['caissier']);
+
+    // Nettoyage des données du test (mode maintenance audit — 0006).
+    await cleanupTenant(tenantId);
   });
 });

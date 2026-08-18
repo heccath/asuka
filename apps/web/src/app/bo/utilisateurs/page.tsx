@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { Badge, Button, Card, DataTable, Input, Modal, Select, StatCard, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
+import { startImpersonation } from '../../../lib/auth';
 import { fetchRoles, type ApiRole } from '../../../lib/roles';
 import { fetchStructures, type ApiStructure } from '../../../lib/structures';
 import {
@@ -65,6 +66,13 @@ export default function UtilisateursPage() {
   const [detailBusy, setDetailBusy] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detailDone, setDetailDone] = useState<string | null>(null);
+
+  // Impersonation (migration 0036) — l'admin opérateur agit en tant qu'un
+  // compte de son équipe (motif obligatoire, action tracée à son nom).
+  const [impMotif, setImpMotif] = useState('');
+  const [impBusy, setImpBusy] = useState(false);
+  const [impError, setImpError] = useState<string | null>(null);
+  const [impOpen, setImpOpen] = useState(false);
 
   const reload = async (): Promise<void> => {
     const list: ApiTenantUser[] = await fetchTenantUsers();
@@ -209,6 +217,25 @@ export default function UtilisateursPage() {
       setDetailError(err instanceof ApiError ? err.message : 'Mise à jour impossible.');
     } finally {
       setDetailBusy(false);
+    }
+  };
+
+  const confirmImpersonate = async () => {
+    if (!selected) return;
+    if (!impMotif.trim()) {
+      setImpError('Le motif est obligatoire pour ouvrir une session d\'impersonation.');
+      return;
+    }
+    if (impBusy) return;
+    setImpBusy(true);
+    setImpError(null);
+    try {
+      const result = await startImpersonation(selected.id, impMotif.trim());
+      window.location.href = result.user.level === 'plateforme' ? '/pf' : '/bo';
+    } catch (err) {
+      setImpError(err instanceof ApiError ? err.message : 'Impossible d\'ouvrir la session d\'impersonation.');
+    } finally {
+      setImpBusy(false);
     }
   };
 
@@ -375,6 +402,16 @@ export default function UtilisateursPage() {
             </Button>
             {(isDemo || canConfigure) && (
               <>
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    setImpMotif('');
+                    setImpError(null);
+                    setImpOpen(true);
+                  }}
+                >
+                  Se connecter en tant que
+                </Button>
                 <Button variant="secondary" loading={detailBusy} disabled={detailBusy} onClick={() => void saveRoles()}>
                   Enregistrer les rôles
                 </Button>
@@ -418,6 +455,42 @@ export default function UtilisateursPage() {
               ))}
             </div>
           </div>
+        </div>
+      </Modal>
+
+      {/* Impersonation (migration 0036) — agir en tant que la cible */}
+      <Modal
+        open={impOpen}
+        onClose={() => setImpOpen(false)}
+        title={selected ? `Se connecter en tant que ${selected.identifiant}` : 'Impersonation'}
+        description="Chaque action effectuée sera tracée à votre nom (audit)."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setImpOpen(false)}>
+              Annuler
+            </Button>
+            <Button
+              loading={impBusy}
+              disabled={impBusy}
+              onClick={() => void confirmImpersonate()}
+            >
+              Se connecter en tant que
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {impError ? (
+            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+              {impError}
+            </p>
+          ) : null}
+          <Input
+            label="Motif (obligatoire — traçabilité)"
+            placeholder="ex. Support : diagnostic du compte caissier"
+            value={impMotif}
+            onChange={e => setImpMotif(e.target.value)}
+          />
         </div>
       </Modal>
     </div>

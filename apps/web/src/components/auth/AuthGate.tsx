@@ -18,7 +18,7 @@ import {
 } from 'react';
 
 import { ApiError, apiFetch } from '../../lib/api';
-import { logout as apiLogout } from '../../lib/auth';
+import { logout as apiLogout, stopImpersonation as apiStopImpersonation } from '../../lib/auth';
 import { filterMenu, type MenuGroup } from '../../lib/menu';
 import { clearSession, getToken, isDemoSession } from '../../lib/session';
 
@@ -38,6 +38,10 @@ export interface Session {
   isDemo: boolean;
   /** Avertissement affiché quand on est en repli démo (API injoignable). */
   demoNotice: string | null;
+  /** Acteur réel d'une session d'impersonation (migration 0036), sinon null. */
+  impersonatedBy: { id: string; email: string | null } | null;
+  /** Met fin à l'impersonation et restaure le compte original. */
+  stopImpersonation: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -50,6 +54,8 @@ const EMPTY_SESSION: Session = {
   permissions: [],
   isDemo: false,
   demoNotice: null,
+  impersonatedBy: null,
+  stopImpersonation: async () => undefined,
   logout: async () => undefined,
 };
 
@@ -97,6 +103,7 @@ interface MePayload {
     status: string;
     mfaEnabled: boolean;
   };
+  impersonatedBy: { id: string; email: string | null } | null;
   structure: { id: string; name: string; type: string } | null;
   tenant: { id: string; name: string; code: string } | null;
   permissions: { module: string; action: string }[];
@@ -160,6 +167,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [permissions, setPermissions] = useState<Session['permissions']>([]);
   const [isDemo, setIsDemo] = useState(false);
   const [demoNotice, setDemoNotice] = useState<string | null>(null);
+  const [impersonatedBy, setImpersonatedBy] = useState<Session['impersonatedBy']>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -172,6 +180,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         setTenant({ id: 'demo', name: 'IMF Dakar', code: 'DEMO' });
         setStructure({ id: 'demo-siege', name: 'Siège — IMF Dakar', type: 'siege' });
         setPermissions(DEMO_PERMISSIONS);
+        setImpersonatedBy(null);
         setStatus('ready');
         return;
       }
@@ -202,6 +211,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
             : null
         );
         setPermissions(me.permissions);
+        setImpersonatedBy(me.impersonatedBy ?? null);
         setStatus('ready');
         if (me.user.level === 'plateforme') {
           router.replace('/pf');
@@ -222,6 +232,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         setTenant({ id: 'demo', name: 'IMF Dakar', code: 'DEMO' });
         setStructure({ id: 'demo-siege', name: 'Siège — IMF Dakar', type: 'siege' });
         setPermissions(DEMO_PERMISSIONS);
+        setImpersonatedBy(null);
         setStatus('ready');
       }
     };
@@ -242,6 +253,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
     setStatus('anonymous');
   }, []);
 
+  const handleStopImpersonation = useCallback(async () => {
+    await apiStopImpersonation();
+    setStatus('loading');
+    window.location.href = '/';
+  }, []);
+
   const value = useMemo<Session>(
     () => ({
       status,
@@ -252,13 +269,38 @@ export function AuthGate({ children }: { children: ReactNode }) {
       permissions,
       isDemo,
       demoNotice,
+      impersonatedBy,
+      stopImpersonation: handleStopImpersonation,
       logout: handleLogout,
     }),
-    [status, user, groups, tenant, structure, permissions, isDemo, demoNotice, handleLogout]
+    [status, user, groups, tenant, structure, permissions, isDemo, demoNotice, impersonatedBy, handleLogout, handleStopImpersonation]
   );
 
   if (status === 'loading') return <Splash />;
   if (status === 'anonymous') return null; // redirection /login en cours
 
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+  return (
+    <SessionContext.Provider value={value}>
+      {impersonatedBy ? (
+        <div className="sticky top-0 z-50 flex items-center justify-between gap-3 border-b border-primary-300 bg-primary-50 px-4 py-2 text-sm text-primary-800">
+          <p className="flex items-center gap-2 font-medium">
+            <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+              <path d="M7 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-4.5 7a4.5 4.5 0 0 1 9 0 .75.75 0 0 1-.75.75h-7.5A.75.75 0 0 1 2.5 15Zm10.5-1.25a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 0 1.5h-3a.75.75 0 0 1-.75-.75Zm.75-2.5h2.25a.75.75 0 0 0 0-1.5h-2.25a.75.75 0 0 0 0 1.5Z" />
+            </svg>
+            Vous agissez en tant que <strong>{user?.email ?? 'ce compte'}</strong>
+            {impersonatedBy.email ? <> — session ouverte par {impersonatedBy.email}</> : null}.
+            Chaque action est tracée à votre nom.
+          </p>
+          <button
+            type="button"
+            onClick={() => void handleStopImpersonation()}
+            className="rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-primary-700"
+          >
+            Revenir à mon compte
+          </button>
+        </div>
+      ) : null}
+      {children}
+    </SessionContext.Provider>
+  );
 }
