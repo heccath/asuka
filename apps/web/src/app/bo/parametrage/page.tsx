@@ -130,10 +130,11 @@ type ProductModal =
 export default function ParametragePage() {
   const { isDemo } = useSession();
 
-  const [produits, setProduits] = useState<ProduitRow[]>(PRODUITS_DEMO);
-  const [structures, setStructures] = useState<StructureRow[]>(STRUCTURES_INITIALES);
+  const [produits, setProduits] = useState<ProduitRow[]>(isDemo ? PRODUITS_DEMO : []);
+  const [structures, setStructures] = useState<StructureRow[]>(isDemo ? STRUCTURES_INITIALES : []);
   const [structuresLive, setStructuresLive] = useState(false);
-  const [preferences, setPreferences] = useState<[string, string][]>(PREFERENCES);
+  const [preferences, setPreferences] = useState<[string, string][]>(isDemo ? PREFERENCES : []);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [prefDevise, setPrefDevise] = useState('XOF');
   const [prefFuseau, setPrefFuseau] = useState('UTC+0');
   const [prefSeuil, setPrefSeuil] = useState('250 000');
@@ -196,14 +197,16 @@ export default function ParametragePage() {
         setPrefSeuil(seuil);
         setPreferences([
           ['Devise', devise === 'XOF' ? 'FCFA (XOF)' : devise],
-          ['Pays', 'Sénégal'],
+          ['Pays', typeof settings.pays === 'string' && settings.pays ? settings.pays : 'Sénégal'],
           ['Fuseau horaire', fuseau],
           ['Format de date', 'JJ/MM/AAAA'],
           ['Seuil double validation', `${seuil} FCFA`],
         ]);
       })
-      .catch(() => {
-        // API injoignable : on garde les données de démonstration.
+      .catch(err => {
+        setLoadError(
+          err instanceof ApiError ? err.message : 'Paramètres indisponibles — réessayez plus tard.'
+        );
       });
     return () => {
       cancelled = true;
@@ -497,7 +500,7 @@ export default function ParametragePage() {
     { key: 'nom', header: 'Structure', sortable: true, render: row => <span className="font-medium">{row.nom}</span> },
     { key: 'type', header: 'Type', render: row => row.type },
     { key: 'zone', header: 'Zone', render: row => row.zone },
-    { key: 'equipe', header: 'Équipe', align: 'center', render: row => row.equipe + ' pers.' },
+    { key: 'equipe', header: 'Équipe', align: 'center', render: row => (row.equipe > 0 ? row.equipe + ' pers.' : '—') },
     {
       key: 'actions',
       header: '',
@@ -532,9 +535,16 @@ export default function ParametragePage() {
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Paramètres</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-500">
           Configuration de l&apos;opérateur — produits, structures, préférences et règles métier
-          (accessible au directeur et au super admin). {isDemo ? 'Mode démo : données fictives.' : 'Produits synchronisés avec l’API.'}
+          (accessible au directeur et au super admin).{' '}
+          {isDemo ? 'Mode démo : données fictives.' : 'Données synchronisées avec l’API.'}
         </p>
       </section>
+
+      {loadError ? (
+        <p className="rounded-xl border border-danger-bg bg-danger-bg/40 px-4 py-3 text-sm text-danger">
+          {loadError}
+        </p>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card
@@ -577,14 +587,28 @@ export default function ParametragePage() {
 
         <Card
           title="Règles métier"
-          subtitle="Plafonds, relances, escalade"
+          subtitle={
+            isDemo
+              ? 'Plafonds, relances, escalade'
+              : 'Non exposées par l’API (configurées par le déploiement)'
+          }
           actions={
-            <Button size="sm" variant="secondary" onClick={() => setRegleModal(true)}>
-              Modifier
-            </Button>
+            isDemo ? (
+              <Button size="sm" variant="secondary" onClick={() => setRegleModal(true)}>
+                Modifier
+              </Button>
+            ) : undefined
           }
         >
-          <DetailGrid items={REGLES} />
+          {isDemo ? (
+            <DetailGrid items={REGLES} />
+          ) : (
+            <p className="text-sm text-slate-500">
+              Les règles métier (plafond de caisse, relances, escalade, double validation) sont
+              fixées par la configuration du déploiement et n&apos;apparaissent pas dans les
+              données de l&apos;opérateur.
+            </p>
+          )}
         </Card>
       </div>
 

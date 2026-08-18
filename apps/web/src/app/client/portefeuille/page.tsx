@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { Card, StatCard } from '../../../components/ui';
 import { clientPortfolio, demoClientPortfolio, type ClientPortfolio } from '../../../lib/client-portal';
+import { ApiError } from '../../../lib/api';
 
 const demo = typeof window !== 'undefined' ? window.localStorage.getItem('asuka_client_demo') === '1' : false;
 
@@ -17,7 +18,7 @@ function dateFr(iso: string | null): string {
 }
 
 // Portefeuille client (E6) : contrats, prochaines échéances, épargne.
-// Mode réel (API) avec repli automatique sur les données de démonstration.
+// Mode réel (API) sans repli sur les données de démonstration.
 export default function ClientPortfolioPage() {
   const [portfolio, setPortfolio] = useState<ClientPortfolio | null>(demo ? demoClientPortfolio : null);
   const [error, setError] = useState<string | null>(null);
@@ -30,10 +31,9 @@ export default function ClientPortfolioPage() {
       try {
         const data = await clientPortfolio();
         if (!cancelled) setPortfolio(data);
-      } catch {
+      } catch (err) {
         if (!cancelled) {
-          setPortfolio(demoClientPortfolio);
-          setError('API indisponible — données de démonstration affichées.');
+          setError(err instanceof ApiError ? err.message : 'API indisponible — impossible de charger votre portefeuille.');
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -44,8 +44,19 @@ export default function ClientPortfolioPage() {
     };
   }, []);
 
-  if (loading || !portfolio) {
+  if (loading) {
     return <p className="text-sm text-slate-500">Chargement de votre portefeuille…</p>;
+  }
+
+  if (error || !portfolio) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-xl font-semibold text-slate-900">Mon portefeuille</h1>
+        <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+          {error ?? 'Votre portefeuille est indisponible.'}
+        </p>
+      </div>
+    );
   }
 
   const active = portfolio.contracts.filter(c => c.status === 'actif');

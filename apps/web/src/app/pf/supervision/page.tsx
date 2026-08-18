@@ -96,7 +96,7 @@ export default function PfSupervisionPage() {
     })();
   }, [isDemo]);
 
-  const shown = liveRows ? liveRows.map(fromApi) : DEMO_HEALTH;
+  const shown = liveRows ? liveRows.map(fromApi) : isDemo ? DEMO_HEALTH : [];
 
   const openSessionModal = () => {
     setSessionOpen(true);
@@ -169,7 +169,7 @@ export default function PfSupervisionPage() {
         <StatCard label="Critiques" value={String(shown.filter(r => r.statut === 'critique').length)} tone="danger" />
         <StatCard
           label="Sessions support actives"
-          value={String(liveRows ? liveSessions.filter(s => s.status_effectif === 'active').length : 7)}
+          value={String(liveRows ? liveSessions.filter(s => s.status_effectif === 'active').length : isDemo ? 7 : 0)}
           tone="neutral"
         />
       </div>

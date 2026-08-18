@@ -24,14 +24,22 @@ import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import {
   createOperatorApi,
+  fetchPlatformBilling,
+  fetchSupervision,
   fetchTenantDetail,
   fetchTenants,
   fetchWizardApi,
   updateTenantStatusApi,
   updateWizardApi,
+  type ApiSupervisionRow,
   type ApiTenantDetail,
   type ApiWizardStep,
 } from '../../../lib/platform-operators';
+import {
+  fetchSupportSessions,
+  openSupportSessionApi,
+  type SupportSessionRow as ApiSupportSession,
+} from '../../../lib/supervision';
 
 // ---------------------------------------------------------------------------
 // Données de démonstration
@@ -383,7 +391,7 @@ export default function PlatformConsolePage() {
   const [wizardError, setWizardError] = useState<string | null>(null);
 
   // Opérateurs — liste live (API) + actions par ligne (détail, statut).
-  const [tenants, setTenants] = useState<TenantRow[]>(DEMO_TENANTS);
+  const [tenants, setTenants] = useState<TenantRow[]>(isDemo ? DEMO_TENANTS : []);
   const [liveLoaded, setLiveLoaded] = useState(false);
   const [tenantsError, setTenantsError] = useState<string | null>(null);
   const [detailTarget, setDetailTarget] = useState<TenantRow | null>(null);
@@ -393,6 +401,19 @@ export default function PlatformConsolePage() {
   const [statusBusy, setStatusBusy] = useState(false);
   const [statusSent, setStatusSent] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
+
+  // Onglets consolidés (US-P-08 → 26) : facturation, supervision, support.
+  const [billingCa, setBillingCa] = useState(0);
+  const [liveInvoices, setLiveInvoices] = useState<
+    { id: string; tenant_code: string; period: string; amount: number; status: string }[]
+  >([]);
+  const [liveSupervision, setLiveSupervision] = useState<ApiSupervisionRow[]>([]);
+  const [liveSessions, setLiveSessions] = useState<ApiSupportSession[]>([]);
+  const [sessionBusy, setSessionBusy] = useState(false);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const [sessionTenantId, setSessionTenantId] = useState('');
+  const [sessionReason, setSessionReason] = useState('');
+  const [sessionDuration, setSessionDuration] = useState('30');
 
   useEffect(() => {
     if (isDemo) return;
@@ -417,8 +438,51 @@ export default function PlatformConsolePage() {
       } catch (err) {
         setTenantsError(err instanceof ApiError ? err.message : 'Impossible de charger les opérateurs.');
       }
+      // Onglets consolidés (facturation, supervision, support) — US-P-19 → 26.
+      try {
+        const [billing, sup, sessions] = await Promise.all([
+          fetchPlatformBilling(),
+          fetchSupervision(),
+          fetchSupportSessions(),
+        ]);
+        setBillingCa(billing.totals.ca_abonnements);
+        setLiveInvoices(
+          billing.invoices.map(i => ({
+            id: i.id,
+            tenant_code: i.tenant_code,
+            period: i.period,
+            amount: i.amount,
+            status: i.status,
+          }))
+        );
+        setLiveSupervision(sup);
+        setLiveSessions(sessions);
+      } catch {
+        // Onglets consolidés indisponibles : affichés vides (jamais de démo en live).
+      }
     })();
   }, [isDemo]);
+
+  const openSession = async () => {
+    if (!sessionTenantId) return;
+    setSessionBusy(true);
+    setSessionError(null);
+    try {
+      await openSupportSessionApi({
+        tenantId: sessionTenantId,
+        reason: sessionReason.trim(),
+        durationMinutes: Number(sessionDuration),
+      });
+      setSessionReason('');
+      setSessionTenantId('');
+      setSupportOpen(false);
+      setLiveSessions(await fetchSupportSessions());
+    } catch (err) {
+      setSessionError(err instanceof ApiError ? err.message : 'Ouverture impossible — réessayez.');
+    } finally {
+      setSessionBusy(false);
+    }
+  };
 
   const openDetail = async (row: TenantRow) => {
     setDetailTarget(row);
@@ -679,9 +743,24 @@ export default function PlatformConsolePage() {
       </header>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <StatCard label="Opérateurs actifs" value="12" />
-        <StatCard label="Onboarding en cours" value="3" />
-        <StatCard label="CA abonnements (mois)" value="4,2 M FCFA" />
+        <StatCard
+          label="Opérateurs actifs"
+          value={isDemo ? '12' : String(tenants.filter(t => t.status === 'actif').length)}
+        />
+        <StatCard
+          label="Onboarding en cours"
+          value={isDemo ? '3' : String(tenants.filter(t => t.status === 'essai').length)}
+        />
+        <StatCard
+          label="CA abonnements (mois)"
+          value={
+            isDemo
+              ? '4,2 M FCFA'
+              : billingCa > 0
+                ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(billingCa) + ' FCFA'
+                : '0 FCFA'
+          }
+        />
       </div>
 
       <div className="mt-6">
@@ -778,13 +857,26 @@ export default function PlatformConsolePage() {
                   </Card>
                   <Card title={`Opérateur : ${tenants.find(t => t.id === wizardTenantId)?.code ?? '—'}`}>
                     <DetailGrid
-                      items={[
-                        ['Devise fonctionnelle', currency],
-                        ['Structure siège', 'Créée'],
-                        ['Profils pré-configurés', '8 / 8'],
-                        ['Produits standards', 'MCI · EPN · TON'],
-                        ['Super admin opérateur', 'Provisionné'],
-                      ]}
+                      items={
+                        isDemo
+                          ? [
+                              ['Devise fonctionnelle', currency],
+                              ['Structure siège', 'Créée'],
+                              ['Profils pré-configurés', '8 / 8'],
+                              ['Produits standards', 'MCI · EPN · TON'],
+                              ['Super admin opérateur', 'Provisionné'],
+                            ]
+                          : (() => {
+                              const t = tenants.find(t => t.id === wizardTenantId);
+                              return [
+                                ['Devise fonctionnelle', t?.currency ?? '—'],
+                                ['Statut', t?.status ?? '—'],
+                                ['Wizard', t?.wizard ?? '—'],
+                                ['Produits', t ? String(t.products) : '—'],
+                                ['Utilisateurs', t ? String(t.users) : '—'],
+                              ];
+                            })()
+                      }
                     />
                     <p className="mt-4 text-xs text-slate-400">
                       Chaque étape est sauvegardable et reprenable — le wizard n&apos;est pas bloquant (US-P-02).
@@ -804,11 +896,13 @@ export default function PlatformConsolePage() {
                       (AES-256-GCM), mise en production uniquement après validation des tests sandbox
                       (US-P-08, integrations.md §7).
                     </p>
-                    <Button variant="secondary" onClick={() => setIntegrationsOpen(v => !v)}>
-                      {integrationsOpen ? 'Fermer' : '+ Configurer un connecteur'}
-                    </Button>
+                    {isDemo ? (
+                      <Button variant="secondary" onClick={() => setIntegrationsOpen(v => !v)}>
+                        {integrationsOpen ? 'Fermer' : '+ Configurer un connecteur'}
+                      </Button>
+                    ) : null}
                   </div>
-                  {integrationsOpen && (
+                  {isDemo && integrationsOpen && (
                     <Card title="Configurer un connecteur (sandbox)">
                       <div className="grid gap-4 md:grid-cols-2">
                         <Select
@@ -837,13 +931,23 @@ export default function PlatformConsolePage() {
                       </p>
                     </Card>
                   )}
-                  <Card>
-                    <DataTable
-                      columns={INTEGRATION_COLUMNS}
-                      data={DEMO_INTEGRATIONS}
-                      rowKey={r => r.id}
-                    />
-                  </Card>
+                  {isDemo ? (
+                    <Card>
+                      <DataTable
+                        columns={INTEGRATION_COLUMNS}
+                        data={DEMO_INTEGRATIONS}
+                        rowKey={r => r.id}
+                      />
+                    </Card>
+                  ) : (
+                    <Card>
+                      <p className="px-2.5 py-3 text-sm text-slate-500">
+                        La gestion des connecteurs se fait dans le back-office de chaque opérateur
+                        (Paramètres → Intégrations) : la console plateforme n&apos;expose pas les
+                        configurations individuelles.
+                      </p>
+                    </Card>
+                  )}
                 </div>
               ),
             },
@@ -857,11 +961,13 @@ export default function PlatformConsolePage() {
                       Migration initiale des clients (US-P-10) : contrôle qualité ligne à ligne — aucune
                       ligne invalide n&apos;est importée, un rapport d&apos;erreurs est fourni pour correction.
                     </p>
-                    <Button variant="secondary" onClick={() => setImportsOpen(v => !v)}>
-                      {importsOpen ? 'Fermer' : '+ Importer un CSV'}
-                    </Button>
+                    {isDemo ? (
+                      <Button variant="secondary" onClick={() => setImportsOpen(v => !v)}>
+                        {importsOpen ? 'Fermer' : '+ Importer un CSV'}
+                      </Button>
+                    ) : null}
                   </div>
-                  {importsOpen && (
+                  {isDemo && importsOpen && (
                     <Card title="Importer un fichier CSV">
                       <div className="grid gap-4 md:grid-cols-2">
                         <Input
@@ -883,36 +989,48 @@ export default function PlatformConsolePage() {
                       </p>
                     </Card>
                   )}
-                  <Card>
-                    <DataTable columns={IMPORT_COLUMNS} data={DEMO_IMPORTS} rowKey={r => r.id} />
-                  </Card>
-                  <Card title="Rapport d&apos;erreurs — J1 (extrait)">
-                    <table className="w-full text-left text-sm">
-                      <thead>
-                        <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
-                          <th className="py-2 pr-3 font-medium">Ligne</th>
-                          <th className="py-2 pr-3 font-medium">Colonne</th>
-                          <th className="py-2 font-medium">Erreur</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {[
-                          ['14', 'phone', 'Téléphone invalide : « 77123 ».'],
-                          ['27', 'first_name', 'Colonne requise manquante.'],
-                          ['31', 'phone', 'Téléphone invalide : « +221 77 abc ».'],
-                          ['52', 'last_name', 'Colonne requise manquante.'],
-                        ].map(([line, column, message]) => (
-                          <tr key={`${line}-${column}`} className="border-b border-slate-50">
-                            <td className="py-2 pr-3 text-slate-500">{line}</td>
-                            <td className="py-2 pr-3">
-                              <Badge tone="neutral">{column}</Badge>
-                            </td>
-                            <td className="py-2 text-slate-700">{message}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </Card>
+                  {isDemo ? (
+                    <>
+                      <Card>
+                        <DataTable columns={IMPORT_COLUMNS} data={DEMO_IMPORTS} rowKey={r => r.id} />
+                      </Card>
+                      <Card title="Rapport d&apos;erreurs — J1 (extrait)">
+                        <table className="w-full text-left text-sm">
+                          <thead>
+                            <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
+                              <th className="py-2 pr-3 font-medium">Ligne</th>
+                              <th className="py-2 pr-3 font-medium">Colonne</th>
+                              <th className="py-2 font-medium">Erreur</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {[
+                              ['14', 'phone', 'Téléphone invalide : « 77123 ».'],
+                              ['27', 'first_name', 'Colonne requise manquante.'],
+                              ['31', 'phone', 'Téléphone invalide : « +221 77 abc ».'],
+                              ['52', 'last_name', 'Colonne requise manquante.'],
+                            ].map(([line, column, message]) => (
+                              <tr key={`${line}-${column}`} className="border-b border-slate-50">
+                                <td className="py-2 pr-3 text-slate-500">{line}</td>
+                                <td className="py-2 pr-3">
+                                  <Badge tone="neutral">{column}</Badge>
+                                </td>
+                                <td className="py-2 text-slate-700">{message}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </Card>
+                    </>
+                  ) : (
+                    <Card>
+                      <p className="px-2.5 py-3 text-sm text-slate-500">
+                        Les imports de migration se lancent dans le back-office de chaque opérateur
+                        (avec son propre plan comptable et ses structures) : la console plateforme
+                        n&apos;expose pas les historiques d&apos;import individuels.
+                      </p>
+                    </Card>
+                  )}
                 </div>
               ),
             },
@@ -921,32 +1039,65 @@ export default function PlatformConsolePage() {
               label: 'Facturation',
               content: (
                 <Card title="Facturation par opérateur">
-                  <table className="w-full text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
-                        <th className="py-2 pr-3 font-medium">Opérateur</th>
-                        <th className="py-2 pr-3 font-medium">Période</th>
-                        <th className="py-2 pr-3 font-medium">Montant</th>
-                        <th className="py-2 font-medium">Statut</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[
-                        ['SOLEIL', 'août 2026', '850 000 FCFA', 'payee'],
-                        ['KAFO', 'août 2026', '450 000 FCFA', 'emise'],
-                        ['BAOBAB', 'août 2026', '520 000 FCFA', 'payee'],
-                      ].map(([op, period, amount, status]) => (
-                        <tr key={op} className="border-b border-slate-50">
-                          <td className="py-2 pr-3 font-medium text-slate-700">{op}</td>
-                          <td className="py-2 pr-3 text-slate-500">{period}</td>
-                          <td className="py-2 pr-3 text-slate-700">{amount}</td>
-                          <td className="py-2">
-                            <Badge tone={status === 'payee' ? 'success' : 'warning'}>{status}</Badge>
-                          </td>
+                  {isDemo ? (
+                    <table className="w-full text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
+                          <th className="py-2 pr-3 font-medium">Opérateur</th>
+                          <th className="py-2 pr-3 font-medium">Période</th>
+                          <th className="py-2 pr-3 font-medium">Montant</th>
+                          <th className="py-2 font-medium">Statut</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {[
+                          ['SOLEIL', 'août 2026', '850 000 FCFA', 'payee'],
+                          ['KAFO', 'août 2026', '450 000 FCFA', 'emise'],
+                          ['BAOBAB', 'août 2026', '520 000 FCFA', 'payee'],
+                        ].map(([op, period, amount, status]) => (
+                          <tr key={op} className="border-b border-slate-50">
+                            <td className="py-2 pr-3 font-medium text-slate-700">{op}</td>
+                            <td className="py-2 pr-3 text-slate-500">{period}</td>
+                            <td className="py-2 pr-3 text-slate-700">{amount}</td>
+                            <td className="py-2">
+                              <Badge tone={status === 'payee' ? 'success' : 'warning'}>{status}</Badge>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : liveInvoices.length === 0 ? (
+                    <p className="px-2.5 py-3 text-sm text-slate-500">
+                      Aucune facture émise pour le moment.
+                    </p>
+                  ) : (
+                    <table className="w-full text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
+                          <th className="py-2 pr-3 font-medium">Opérateur</th>
+                          <th className="py-2 pr-3 font-medium">Période</th>
+                          <th className="py-2 pr-3 font-medium">Montant</th>
+                          <th className="py-2 font-medium">Statut</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {liveInvoices.map(inv => (
+                          <tr key={inv.id} className="border-b border-slate-50">
+                            <td className="py-2 pr-3 font-medium text-slate-700">{inv.tenant_code}</td>
+                            <td className="py-2 pr-3 text-slate-500">{inv.period}</td>
+                            <td className="py-2 pr-3 text-slate-700">
+                              {inv.amount.toLocaleString('fr-FR')} FCFA
+                            </td>
+                            <td className="py-2">
+                              <Badge tone={inv.status === 'payee' ? 'success' : 'warning'}>
+                                {inv.status}
+                              </Badge>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
                 </Card>
               ),
             },
@@ -959,13 +1110,43 @@ export default function PlatformConsolePage() {
                     Santé des opérateurs (US-P-25) : compteurs d&apos;usage uniquement — les données
                     métier des clients ne sont jamais exposées à la plateforme (isolation stricte).
                   </p>
-                  <Card>
-                    <DataTable
-                      columns={SUPERVISION_COLUMNS}
-                      data={DEMO_SUPERVISION}
-                      rowKey={r => r.id}
-                    />
-                  </Card>
+                  {isDemo ? (
+                    <Card>
+                      <DataTable
+                        columns={SUPERVISION_COLUMNS}
+                        data={DEMO_SUPERVISION}
+                        rowKey={r => r.id}
+                      />
+                    </Card>
+                  ) : (
+                    <Card>
+                      {liveSupervision.length === 0 ? (
+                        <p className="px-2.5 py-3 text-sm text-slate-500">
+                          Aucun opérateur à superviser pour le moment.
+                        </p>
+                      ) : (
+                        <DataTable
+                          columns={SUPERVISION_COLUMNS}
+                          data={liveSupervision.map(s => ({
+                            id: s.id,
+                            code: s.code,
+                            status: s.status,
+                            wizard: `${s.wizard_done}/${s.wizard_total}`,
+                            users: s.users,
+                            contracts: s.contracts_actifs,
+                            impaye:
+                              s.impaye_facturation > 0
+                                ? s.impaye_facturation.toLocaleString('fr-FR') + ' FCFA'
+                                : '0 FCFA',
+                            derniereActivite: s.derniere_activite
+                              ? new Date(s.derniere_activite).toLocaleDateString('fr-FR')
+                              : '—',
+                          }))}
+                          rowKey={r => r.id}
+                        />
+                      )}
+                    </Card>
+                  )}
                 </div>
               ),
             },
@@ -988,14 +1169,19 @@ export default function PlatformConsolePage() {
                       <div className="grid gap-4 md:grid-cols-2">
                         <Select
                           label="Opérateur"
-                          value="SOLEIL"
-                          onChange={() => undefined}
-                          options={DEMO_TENANTS.map(t => ({ value: t.code, label: t.code }))}
+                          value={isDemo ? 'SOLEIL' : sessionTenantId}
+                          onChange={e =>
+                            isDemo ? undefined : setSessionTenantId(e.target.value)
+                          }
+                          options={(isDemo ? DEMO_TENANTS : tenants).map(t => ({
+                            value: t.id,
+                            label: t.code,
+                          }))}
                         />
                         <Select
                           label="Durée"
-                          value="30"
-                          onChange={() => undefined}
+                          value={sessionDuration}
+                          onChange={e => setSessionDuration(e.target.value)}
                           options={[
                             { value: '30', label: '30 minutes' },
                             { value: '60', label: '1 heure' },
@@ -1007,22 +1193,79 @@ export default function PlatformConsolePage() {
                         className="mt-4"
                         label="Motif / n° de ticket"
                         placeholder="Assistance configuration caisse (ticket #42)"
-                        value=""
-                        onChange={() => undefined}
+                        value={sessionReason}
+                        onChange={e => setSessionReason(e.target.value)}
                       />
+                      {sessionError ? (
+                        <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+                          {sessionError}
+                        </p>
+                      ) : null}
+                      <div className="mt-3 flex gap-2">
+                        {isDemo ? (
+                          <Button
+                            size="sm"
+                            onClick={() => {
+                              setSessionReason('');
+                              setSupportOpen(false);
+                            }}
+                          >
+                            Ouvrir (démo)
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            loading={sessionBusy}
+                            disabled={sessionBusy || !sessionTenantId || !sessionReason.trim()}
+                            onClick={() => void openSession()}
+                          >
+                            Ouvrir la session
+                          </Button>
+                        )}
+                      </div>
                       <p className="mt-3 text-xs text-slate-400">
                         L&apos;ouverture et la clôture sont tracées dans l&apos;audit (action
                         support.session_opened / session_closed).
                       </p>
                     </Card>
                   )}
-                  <Card>
-                    <DataTable
-                      columns={SUPPORT_COLUMNS}
-                      data={DEMO_SUPPORT_SESSIONS}
-                      rowKey={r => r.id}
-                    />
-                  </Card>
+                  {isDemo ? (
+                    <Card>
+                      <DataTable
+                        columns={SUPPORT_COLUMNS}
+                        data={DEMO_SUPPORT_SESSIONS}
+                        rowKey={r => r.id}
+                      />
+                    </Card>
+                  ) : (
+                    <Card>
+                      {liveSessions.length === 0 ? (
+                        <p className="px-2.5 py-3 text-sm text-slate-500">
+                          Aucune session d&apos;assistance en cours.
+                        </p>
+                      ) : (
+                        <DataTable
+                          columns={SUPPORT_COLUMNS}
+                          data={
+                            liveSessions.map(
+                              (s): SupportSessionRow => ({
+                                id: s.id,
+                                tenant: s.tenant_code,
+                                agent: s.opened_by_email,
+                                motif: s.reason,
+                                fin:
+                                  s.status_effectif === 'active'
+                                    ? `expire ${new Date(s.expires_at).toLocaleDateString('fr-FR')}`
+                                    : 'clôturée',
+                                status: s.status_effectif === 'active' ? 'active' : 'cloturee',
+                              })
+                            )
+                          }
+                          rowKey={r => r.id}
+                        />
+                      )}
+                    </Card>
+                  )}
                 </div>
               ),
             },

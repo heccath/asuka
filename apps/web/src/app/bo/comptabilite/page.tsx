@@ -46,7 +46,7 @@ function fmt(n: number): string {
 export default function ComptabilitePage() {
   const { isDemo } = useSession();
   const [balance, setBalance] = useState<{ accounts: ApiBalanceRow[]; totalDebit: number; totalCredit: number; balanced: boolean } | null>(null);
-  const [journal, setJournal] = useState<ApiJournalEntry[]>(DEMO_JOURNAL);
+  const [journal, setJournal] = useState<ApiJournalEntry[]>(isDemo ? DEMO_JOURNAL : []);
   const [liveLoaded, setLiveLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -73,8 +73,10 @@ export default function ComptabilitePage() {
   }, [isDemo]);
 
   const balanced = balance?.balanced ?? true;
-  const totalDebit = balance?.totalDebit ?? DEMO_BALANCE.reduce((s, r) => s + r.debit, 0);
-  const totalCredit = balance?.totalCredit ?? DEMO_BALANCE.reduce((s, r) => s + r.credit, 0);
+  const totalDebit =
+    balance?.totalDebit ?? (isDemo ? DEMO_BALANCE.reduce((s, r) => s + r.debit, 0) : 0);
+  const totalCredit =
+    balance?.totalCredit ?? (isDemo ? DEMO_BALANCE.reduce((s, r) => s + r.credit, 0) : 0);
 
   const balanceColumns: Column<ApiBalanceRow>[] = [
     { key: 'code', header: 'Compte', render: row => <span className="font-mono text-sm">{row.code}</span> },
@@ -158,7 +160,7 @@ export default function ComptabilitePage() {
                 )}
                 <DataTable
                   columns={balanceColumns}
-                  data={balance?.accounts ?? DEMO_BALANCE}
+                  data={balance?.accounts ?? (isDemo ? DEMO_BALANCE : [])}
                   rowKey={r => r.code}
                   emptyMessage="Aucune écriture — la balance est vide et équilibrée."
                 />
@@ -183,20 +185,28 @@ export default function ComptabilitePage() {
             id: 'clotures',
             label: 'Clôtures',
             content: (
-              <Card title="Clôtures de fin de période — démo">
-                <p className="text-sm text-slate-500">
-                  Clôture du mois d&apos;août 2026 — arrêté des comptes, provisions et report à nouveau (démonstration).
-                </p>
-                <div className="mt-4 space-y-3 text-sm">
-                  <div className="flex justify-between rounded-xl bg-slate-50 px-4 py-3">
-                    <span className="text-slate-600">Dernière clôture</span>
-                    <span className="font-medium text-slate-800">31/07/2026 · approuvée</span>
-                  </div>
-                  <div className="flex justify-between rounded-xl bg-slate-50 px-4 py-3">
-                    <span className="text-slate-600">Période ouverte</span>
-                    <span className="font-medium text-slate-800">août 2026</span>
-                  </div>
-                </div>
+              <Card title={isDemo ? 'Clôtures de fin de période — démo' : 'Clôtures de fin de période'}>
+                {isDemo ? (
+                  <>
+                    <p className="text-sm text-slate-500">
+                      Clôture du mois d&apos;août 2026 — arrêté des comptes, provisions et report à nouveau (démonstration).
+                    </p>
+                    <div className="mt-4 space-y-3 text-sm">
+                      <div className="flex justify-between rounded-xl bg-slate-50 px-4 py-3">
+                        <span className="text-slate-600">Dernière clôture</span>
+                        <span className="font-medium text-slate-800">31/07/2026 · approuvée</span>
+                      </div>
+                      <div className="flex justify-between rounded-xl bg-slate-50 px-4 py-3">
+                        <span className="text-slate-600">Période ouverte</span>
+                        <span className="font-medium text-slate-800">août 2026</span>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-sm text-slate-500">
+                    Les clôtures de fin de période ne sont pas exposées par l&apos;API du back-office.
+                  </p>
+                )}
               </Card>
             ),
           },

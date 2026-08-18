@@ -67,9 +67,9 @@ export default function CaissePage() {
   const canOuvrir = permissions.some(p => p.module === 'caisse' && p.action === 'ouvrir');
   const canEncaisser = permissions.some(p => p.module === 'caisse' && p.action === 'encaisser');
 
-  const [registers, setRegisters] = useState<RegisterRow[]>(DEMO_REGISTERS);
-  const [registerId, setRegisterId] = useState(DEMO_REGISTERS[0].id);
-  const [ops, setOps] = useState<CashOpRow[]>(DEMO_OPS);
+  const [registers, setRegisters] = useState<RegisterRow[]>(isDemo ? DEMO_REGISTERS : []);
+  const [registerId, setRegisterId] = useState(isDemo ? DEMO_REGISTERS[0].id : '');
+  const [ops, setOps] = useState<CashOpRow[]>(isDemo ? DEMO_OPS : []);
   const [liveLoaded, setLiveLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -289,7 +289,7 @@ export default function CaissePage() {
 
       <Card
         title="Opérations du jour"
-        subtitle={liveLoaded ? 'Données API' : 'Démonstration'}
+        subtitle={liveLoaded ? 'Données API' : isDemo ? 'Démonstration' : 'aucune donnée'}
       >
         <DataTable columns={columns} data={ops} rowKey={r => r.id} emptyMessage="Aucune opération aujourd’hui." />
       </Card>

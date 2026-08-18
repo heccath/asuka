@@ -179,10 +179,10 @@ export default function TontinesPage() {
       ) : null}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Tontines actives" value={String(tontines.filter(t => t.statut === 'en_cours').length)} delta={{ value: '+2', direction: 'up', positive: true }} hint="ce mois" tone="brand" />
+        <StatCard label="Tontines actives" value={String(tontines.filter(t => t.statut === 'en_cours').length)} delta={isDemo ? { value: '+2', direction: 'up', positive: true } : undefined} hint="en cours" tone="brand" />
         <StatCard label="Membres engagés" value={String(tontines.reduce((s, t) => s + t.membres, 0))} hint="tous cycles confondus" tone="success" />
-        <StatCard label="Cotisations collectées" value="48,6 M FCFA" hint="année en cours" tone="neutral" />
-        <StatCard label="Prochaines levées" value="6" hint="dans les 7 jours" tone="neutral" />
+        <StatCard label="Cotisations collectées" value={isDemo ? '48,6 M FCFA' : '—'} hint={isDemo ? 'année en cours' : 'non exposé par l’API'} tone="neutral" />
+        <StatCard label="Prochaines levées" value={isDemo ? '6' : '—'} hint={isDemo ? 'dans les 7 jours' : 'non exposé par l’API'} tone="neutral" />
       </div>
 
       <Card title="Cycles en cours" subtitle={`${tontines.length} tontine(s) — clic sur une ligne pour clôturer une levée`}>

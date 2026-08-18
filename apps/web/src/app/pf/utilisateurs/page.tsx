@@ -80,8 +80,8 @@ export default function PfUtilisateursPage() {
   const currentEmail = isDemo ? DEMO_CURRENT_EMAIL : (sessionUser?.email ?? '');
 
   // Comptes plateforme (démo) + utilisateurs des opérateurs (démo, mutable).
-  const [pfAccounts, setPfAccounts] = useState<PfAccountRow[]>(DEMO_PF_ACCOUNTS);
-  const [tenantUsers, setTenantUsers] = useState<TenantUserRow[]>(DEMO_TENANT_USERS);
+  const [pfAccounts, setPfAccounts] = useState<PfAccountRow[]>(isDemo ? DEMO_PF_ACCOUNTS : []);
+  const [tenantUsers, setTenantUsers] = useState<TenantUserRow[]>(isDemo ? DEMO_TENANT_USERS : []);
   // Branchement API (hors démo).
   const [liveUsers, setLiveUsers] = useState<ApiPlatformUser[] | null>(null);
   const [liveError, setLiveError] = useState<string | null>(null);

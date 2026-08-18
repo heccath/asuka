@@ -24,6 +24,7 @@ import {
   decideApplication,
   disburseCredit,
   evaluateApplication,
+  listContracts,
   simulateCredit,
   submitApplication,
   voteInCommittee,
@@ -403,6 +404,24 @@ describe('Crédits & Caisse (SP5–6)', () => {
     expect(ops.rows[0].type).toBe('decaissement');
     // net = 500 000 − 3 % (dossier 2 % + assurance 1 %)
     expect(Number(ops.rows[0].amount)).toBeCloseTo(485_000, 0);
+  });
+
+  it('listContracts : liste + agrégats portefeuille (SC-BO-10/13)', async () => {
+    if (!reachable) return;
+    let res: Awaited<ReturnType<typeof listContracts>>;
+    await asRequest({ tenantId, structureId: agenceId, userId: agentId }, async () => {
+      res = await listContracts();
+    });
+    const found = res!.contracts.find(c => c.contractNo === 'TESTL-0001');
+    expect(found).toBeTruthy();
+    expect(found!.amount).toBeGreaterThan(0);
+    expect(found!.remaining).toBe(6);
+    expect(found!.nextDueDate).toBeTruthy();
+    expect(found!.nextAmount).toBeGreaterThan(0);
+    expect(res!.summary.active).toBe(1);
+    expect(res!.summary.outstanding).toBeCloseTo(found!.amount, 0);
+    expect(res!.summary.avgRate).toBeGreaterThan(0);
+    expect(res!.summary.late).toBe(0);
   });
 
   it('caisse : ouverture + encaissement + plafond → double validation (US-O-01→03)', async () => {

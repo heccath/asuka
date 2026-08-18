@@ -42,7 +42,7 @@ function fromApi(entry: PlatformAuditEntry): AuditRow {
 
 export default function PfAuditPage() {
   const { isDemo } = useSession();
-  const [rows, setRows] = useState<AuditRow[]>(DEMO_AUDIT);
+  const [rows, setRows] = useState<AuditRow[]>(isDemo ? DEMO_AUDIT : []);
   const [live, setLive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tenantFilter, setTenantFilter] = useState('tous');

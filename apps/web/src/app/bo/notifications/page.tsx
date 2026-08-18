@@ -148,7 +148,7 @@ export default function NotificationsPage() {
         <StatCard label="Notifications" value={String(notifications.length)} hint={liveLoaded ? 'API' : 'démo'} tone="brand" />
         <StatCard label="Envoyées" value={String(envoyees)} tone="success" />
         <StatCard label="Échouées" value={String(echouees)} tone="danger" />
-        <StatCard label="Canal" value="SMS · Email · In-app" tone="neutral" />
+        <StatCard label="Canal" value={isDemo ? 'SMS · Email · In-app' : '—'} hint={isDemo ? 'canaux configurés' : 'non exposé par l’API'} tone="neutral" />
       </div>
 
       <Card

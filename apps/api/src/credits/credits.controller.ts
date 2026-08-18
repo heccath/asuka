@@ -17,6 +17,7 @@ import {
   decideApplication,
   disburseCredit,
   evaluateApplication,
+  listContracts,
   registerGuarantee,
   simulateCredit,
   submitApplication,
@@ -88,6 +89,14 @@ export class CreditsController {
       .leftJoin(products, eq(products.id, loanApplications.productId))
       .orderBy(desc(loanApplications.submittedAt));
     return { applications: rows };
+  }
+
+  // Contrats + agrégats portefeuille (SC-BO-10/13) — credits.lire.
+  @Get('contracts')
+  async contracts(@Req() req: Request): Promise<Record<string, unknown>> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    await gatePermission(req.auth.sub, 'credits', 'lire');
+    return await listContracts();
   }
 
   // Évaluation (US-C-18/19) — credits.evaluer.

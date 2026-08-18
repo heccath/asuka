@@ -690,3 +690,87 @@ export async function disburseCredit(input: DisburseInput): Promise<{ id: string
   });
   return { id: disb[0]?.id ?? '', status: disb[0]?.status ?? 'echec' };
 }
+
+// ---------------------------------------------------------------------------
+// SC-BO-10/13 — Contrats du back-office (crédits.lire)
+// ---------------------------------------------------------------------------
+export interface ContractRow {
+  id: string;
+  contractNo: string;
+  clientName: string | null;
+  amount: number;
+  interestRate: number | null;
+  status: string;
+  issuedAt: Date | null;
+  nextDueDate: string | null;
+  nextAmount: number | null;
+  remaining: number;
+}
+
+export interface ContractsSummary {
+  active: number;
+  outstanding: number;
+  avgRate: number | null;
+  late: number;
+}
+
+/** Liste des contrats du tenant + agrégats portefeuille (SC-BO-10/13). */
+export async function listContracts(): Promise<{ contracts: ContractRow[]; summary: ContractsSummary }> {
+  const db = getDb();
+  const rows = await db.execute<Record<string, unknown>>(sql`
+    SELECT c.id,
+           c.contract_no AS "contractNo",
+           (cl.first_name || ' ' || cl.last_name) AS "clientName",
+           c.amount,
+           c.interest_rate AS "interestRate",
+           c.status,
+           c.issued_at AS "issuedAt",
+           nxt.due_date AS "nextDueDate",
+           nxt.total AS "nextAmount",
+           nxt.remaining
+    FROM contracts c
+    JOIN clients cl ON cl.id = c.client_id
+    LEFT JOIN LATERAL (
+      SELECT ins.due_date, ins.total, COUNT(*) OVER ()::int AS remaining
+      FROM installments ins
+      JOIN loan_schedules s ON s.id = ins.schedule_id
+      WHERE s.contract_id = c.id AND ins.status <> 'payee'
+      ORDER BY ins.due_date ASC
+      LIMIT 1
+    ) nxt ON true
+    ORDER BY c.created_at DESC
+  `);
+  const contracts: ContractRow[] = rows.rows.map(r => ({
+    id: String(r.id),
+    contractNo: String(r.contractNo),
+    clientName: r.clientName == null ? null : String(r.clientName),
+    amount: r.amount == null ? 0 : Number(r.amount),
+    interestRate: r.interestRate == null ? null : Number(r.interestRate),
+    status: String(r.status),
+    issuedAt: r.issuedAt == null ? null : new Date(String(r.issuedAt)),
+    nextDueDate: r.nextDueDate == null ? null : String(r.nextDueDate),
+    nextAmount: r.nextAmount == null ? null : Number(r.nextAmount),
+    remaining: r.remaining == null ? 0 : Number(r.remaining),
+  }));
+  const kpis = await db.execute<Record<string, unknown>>(sql`
+    SELECT COUNT(*) FILTER (WHERE status = 'actif')::int AS active,
+           COALESCE(SUM(amount) FILTER (WHERE status = 'actif'), 0) AS outstanding,
+           AVG(interest_rate) FILTER (WHERE status = 'actif') AS "avgRate",
+           (SELECT COUNT(*)::int
+              FROM installments ins
+              JOIN loan_schedules s ON s.id = ins.schedule_id
+              WHERE ins.status <> 'payee'
+                AND ins.due_date < CURRENT_DATE) AS late
+    FROM contracts
+  `);
+  const k = kpis.rows[0] ?? {};
+  return {
+    contracts,
+    summary: {
+      active: Number(k.active ?? 0),
+      outstanding: Number(k.outstanding ?? 0),
+      avgRate: k.avgRate == null ? null : Number(k.avgRate),
+      late: Number(k.late ?? 0),
+    },
+  };
+}

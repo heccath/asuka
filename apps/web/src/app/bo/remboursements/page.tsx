@@ -80,6 +80,12 @@ export default function RemboursementsPage() {
 
   const total = repayments.reduce((s, r) => s + r.montant, 0);
   const retard = repayments.filter(r => r.interetsRetard > 0).length;
+  const canaux = new Map<string, number>();
+  for (const r of repayments) {
+    canaux.set(r.channel, (canaux.get(r.channel) ?? 0) + 1);
+  }
+  const canalPrincipal =
+    [...canaux.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 
   return (
     <div className="space-y-6">
@@ -103,7 +109,7 @@ export default function RemboursementsPage() {
         <StatCard label="Remboursements" value={String(repayments.length)} hint={liveLoaded ? 'API' : 'démo'} tone="brand" />
         <StatCard label="Total encaissé" value={fmt(total)} tone="success" />
         <StatCard label="Avec intérêts de retard" value={String(retard)} tone="warning" />
-        <StatCard label="Canal principal" value="Guichet · Mobile money" tone="neutral" />
+        <StatCard label="Canal principal" value={isDemo ? 'Guichet · Mobile money' : canalPrincipal ? CHANNEL_LABEL[canalPrincipal] ?? canalPrincipal : '—'} hint={isDemo ? 'répartition des canaux' : canalPrincipal ? 'canal le plus utilisé' : 'aucun encaissement'} tone="neutral" />
       </div>
 
       <Card title="Encaissements récents" subtitle={liveLoaded ? 'Données API' : 'Démonstration'}>

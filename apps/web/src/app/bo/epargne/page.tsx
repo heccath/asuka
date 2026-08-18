@@ -136,10 +136,10 @@ export default function EpargnePage() {
       ) : null}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Épargne collectée" value={fmt(comptes.reduce((s, c) => s + c.solde, 0))} delta={{ value: '+1,8 %', direction: 'up', positive: true }} hint="ce mois" tone="brand" />
-        <StatCard label="Comptes actifs" value={String(comptes.filter(c => c.statut === 'actif').length)} delta={{ value: '+12', direction: 'up', positive: true }} hint="vs mois dernier" tone="success" />
-        <StatCard label="Dépôts (mois)" value="684 000 FCFA" hint="tous comptes" tone="neutral" />
-        <StatCard label="Retraits (mois)" value="160 000 FCFA" hint="tous comptes" tone="warning" />
+        <StatCard label="Épargne collectée" value={fmt(comptes.reduce((s, c) => s + c.solde, 0))} delta={isDemo ? { value: '+1,8 %', direction: 'up', positive: true } : undefined} hint="solde total" tone="brand" />
+        <StatCard label="Comptes actifs" value={String(comptes.filter(c => c.statut === 'actif').length)} delta={isDemo ? { value: '+12', direction: 'up', positive: true } : undefined} hint={isDemo ? 'vs mois dernier' : 'tous comptes'} tone="success" />
+        <StatCard label="Dépôts (mois)" value={isDemo ? '684 000 FCFA' : '—'} hint={isDemo ? 'tous comptes' : 'non exposé par l’API'} tone="neutral" />
+        <StatCard label="Retraits (mois)" value={isDemo ? '160 000 FCFA' : '—'} hint={isDemo ? 'tous comptes' : 'non exposé par l’API'} tone="warning" />
       </div>
 
       <Card title="Comptes d'épargne" subtitle={`${comptes.length} compte(s) — clic sur une ligne pour retirer`}>

@@ -230,10 +230,34 @@ test.describe('Refonte web — connexion + back-office', () => {
     });
 
     test('crédits : contrats actifs et encours (US-C-23 → 28)', async ({ page }) => {
+      // Contrat + échéancier réels pour le tenant E2E (produit E2E-CREDIT de
+      // setupTenant, SQL direct comme pour les groupes).
+      const client = await fixture.admin.query<{ id: string }>(
+        `INSERT INTO clients (tenant_id, structure_id, last_name, first_name, phone, status)
+         VALUES ($1, $2, 'Contrat', 'E2E', '77 888 00 00', 'client') RETURNING id`,
+        [fixture.tenantId, fixture.structureId]
+      );
+      const contract = await fixture.admin.query<{ id: string }>(
+        `INSERT INTO contracts (tenant_id, client_id, product_id, structure_id, contract_no, type, amount, interest_rate, status)
+         VALUES ($1, $2, $3, $4, 'CT-2026-001', 'credit', 500000, 0.18, 'actif') RETURNING id`,
+        [fixture.tenantId, client.rows[0].id, fixture.productId, fixture.structureId]
+      );
+      const schedule = await fixture.admin.query<{ id: string }>(
+        `INSERT INTO loan_schedules (contract_id) VALUES ($1) RETURNING id`,
+        [contract.rows[0].id]
+      );
+      for (let n = 1; n <= 6; n += 1) {
+        await fixture.admin.query(
+          `INSERT INTO installments (tenant_id, schedule_id, due_date, principal, interest, fees, total)
+           VALUES ($1, $2, CURRENT_DATE + ($3 * INTERVAL '1 month'), 83334, 7500, 0, 90834)`,
+          [fixture.tenantId, schedule.rows[0].id, String(n)]
+        );
+      }
+
       await page.goto('/bo/credits');
       await expect(page.getByRole('heading', { name: 'Crédits', exact: true })).toBeVisible();
       await expect(page.getByText('Contrats actifs', { exact: true })).toBeVisible();
-      await expect(page.getByText('CT-2026-001')).toBeVisible();
+      await expect(page.getByText('CT-2026-001')).toBeVisible({ timeout: 10_000 });
     });
 
     test('caisse : journal + comptage + clôture de journée (US-O-01 → 11)', async ({ page }) => {
@@ -244,13 +268,13 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(page.getByText('Écart').first()).toBeVisible();
     });
 
-    test('comptabilité : balance équilibrée + clôtures (US-O-14 → 23)', async ({ page }) => {
+    test('comptabilité : balance équilibrée + clôtures non exposées (US-O-14 → 23)', async ({ page }) => {
       await page.goto('/bo/comptabilite');
       await expect(page.getByRole('heading', { name: 'Comptabilité', exact: true })).toBeVisible();
       await page.getByRole('tab', { name: 'Balance' }).click();
       await expect(page.getByText('Balance équilibrée')).toBeVisible();
       await page.getByRole('tab', { name: 'Clôtures' }).click();
-      await expect(page.getByText("Clôture du mois d'août 2026")).toBeVisible();
+      await expect(page.getByText("ne sont pas exposées par l'API")).toBeVisible();
     });
 
     test('groupes solidaires : constitution via API (agent) + liste et détail', async ({ page, request }) => {

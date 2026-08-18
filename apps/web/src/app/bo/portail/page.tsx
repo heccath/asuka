@@ -32,7 +32,7 @@ export default function PortailPage() {
   const { isDemo, permissions } = useSession();
   const canConfigure = permissions.some(p => p.module === 'parametrage' && p.action === 'configurer');
   const [view, setView] = useState<ApiPortalView | null>(null);
-  const [flags, setFlags] = useState<FlagRow[]>(DEMO_FLAGS);
+  const [flags, setFlags] = useState<FlagRow[]>(isDemo ? DEMO_FLAGS : []);
   const [liveLoaded, setLiveLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -65,8 +65,8 @@ export default function PortailPage() {
     }
   };
 
-  const tenant = view?.tenant ?? DEMO_VIEW.tenant;
-  const kpis = view?.kpis ?? DEMO_VIEW.kpis;
+  const tenant = view?.tenant ?? (isDemo ? DEMO_VIEW.tenant : null);
+  const kpis = view?.kpis ?? (isDemo ? DEMO_VIEW.kpis : null);
   const activedFlags = flags.filter(f => f.enabled).length;
 
   return (
@@ -88,10 +88,10 @@ export default function PortailPage() {
       ) : null}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Opérateur" value={tenant.code} hint={liveLoaded ? 'API' : 'démo'} tone="brand" />
-        <StatCard label="Utilisateurs" value={String(kpis.users ?? '—')} tone="success" />
-        <StatCard label="Structures" value={String(kpis.structures ?? '—')} tone="neutral" />
-        <StatCard label="Contrats actifs" value={String(kpis.contracts_actifs ?? '—')} tone="warning" />
+        <StatCard label="Opérateur" value={tenant?.code ?? '—'} hint={liveLoaded ? 'API' : isDemo ? 'démo' : 'indisponible'} tone="brand" />
+        <StatCard label="Utilisateurs" value={kpis ? String(kpis.users ?? '—') : '—'} tone="success" />
+        <StatCard label="Structures" value={kpis ? String(kpis.structures ?? '—') : '—'} tone="neutral" />
+        <StatCard label="Contrats actifs" value={kpis ? String(kpis.contracts_actifs ?? '—') : '—'} tone="warning" />
       </div>
 
       <Tabs
@@ -104,11 +104,11 @@ export default function PortailPage() {
               <Card title="Identité de l’opérateur" subtitle={liveLoaded ? 'Données API' : 'Démonstration'}>
                 <div className="grid gap-3 text-sm sm:grid-cols-2">
                   {[
-                    ['Code', tenant.code],
-                    ['Nom', tenant.name],
-                    ['Pays', tenant.country],
-                    ['Devise', tenant.base_currency],
-                    ['Statut', tenant.status],
+                    ['Code', tenant?.code],
+                    ['Nom', tenant?.name],
+                    ['Pays', tenant?.country],
+                    ['Devise', tenant?.base_currency],
+                    ['Statut', tenant?.status],
                   ].map(([k, v]) => (
                     <div key={k} className="rounded-xl bg-slate-50 px-3 py-2">
                       <p className="text-xs text-slate-500">{k}</p>
