@@ -50,9 +50,20 @@ beforeAll(async () => {
 
   // Tenant A (isolé, supprimé en afterAll) — les données de seed/test ont
   // été purgées (migration 0029) : le test crée ses propres tenants.
+  // Purge idempotente des restes d'un run interrompu (audit en écriture seule).
+  await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
+  for (const code of ['TESTDB', 'TESTDB2']) {
+    const stale = await admin.query<{ id: string }>('SELECT id FROM tenants WHERE code = $1', [code]);
+    for (const row of stale.rows) {
+      await admin.query('DELETE FROM clients WHERE tenant_id = $1', [row.id]);
+      await admin.query('DELETE FROM structures WHERE tenant_id = $1', [row.id]);
+      await admin.query('DELETE FROM tenants WHERE id = $1', [row.id]);
+    }
+  }
+
   const t1 = await admin.query<{ id: string }>(
     `INSERT INTO tenants (code, name, country, base_currency, status)
-     VALUES ('TESTA', 'Tenant de test A', 'SN', 'XOF', 'essai') RETURNING id`
+     VALUES ('TESTDB', 'Tenant de test A', 'SN', 'XOF', 'essai') RETURNING id`
   );
   demoTenantId = t1.rows[0].id;
   const s1 = await admin.query<{ id: string }>(
@@ -64,7 +75,7 @@ beforeAll(async () => {
   // Tenant B (isolé, supprimé en afterAll)
   const t2 = await admin.query<{ id: string }>(
     `INSERT INTO tenants (code, name, country, base_currency, status)
-     VALUES ('TESTB', 'Tenant de test B', 'SN', 'XOF', 'essai') RETURNING id`
+     VALUES ('TESTDB2', 'Tenant de test B', 'SN', 'XOF', 'essai') RETURNING id`
   );
   testTenantId = t2.rows[0].id;
   const s2 = await admin.query<{ id: string }>(
@@ -105,7 +116,7 @@ describe('Connexion Drizzle (base asuka)', () => {
     const rows = await scoped.select().from(tenants);
     await client.query('ROLLBACK');
     client.release();
-    expect(rows.some(t => t.code === 'TESTA')).toBe(true);
+    expect(rows.some(t => t.code === 'TESTDB')).toBe(true);
   });
 });
 
