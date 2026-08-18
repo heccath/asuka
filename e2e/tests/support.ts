@@ -121,8 +121,8 @@ export async function setupTenant(): Promise<TenantFixture> {
     emails[u.key] = u.email;
   }
 
-  // Rôles agent / caissier / dg + permissions copiées du template DEMO
-  // (même pattern que le seed 0005_pilot_demo).
+  // Rôles agent / caissier / dg / chef_agence + permissions copiées des
+  // templates plateforme (tenant_id IS NULL — migrations 0014/0028/0029).
   await admin.query(
     `INSERT INTO roles (tenant_id, code, name, is_template)
      SELECT $1::uuid, r.code, r.name, false
@@ -139,8 +139,7 @@ export async function setupTenant(): Promise<TenantFixture> {
     `INSERT INTO role_permissions (role_id, module, action)
      SELECT p.id, rp.module, rp.action
      FROM roles p
-     JOIN tenants dt ON dt.code = 'DEMO'
-     JOIN roles d ON d.tenant_id = dt.id AND d.code = p.code
+     JOIN roles d ON d.tenant_id IS NULL AND d.code = p.code
      JOIN role_permissions rp ON rp.role_id = d.id
      WHERE p.tenant_id = $1::uuid
      ON CONFLICT (role_id, module, action) DO NOTHING`,

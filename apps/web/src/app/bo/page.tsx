@@ -3,10 +3,16 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { BarChart, DonutChart } from '../../components/dashboard/Charts';
-import { Avatar, Button, Card, Input, Modal, Select, StatCard } from '../../components/ui';
+import { DonutChart } from '../../components/dashboard/Charts';
+import { Avatar, Card, StatCard } from '../../components/ui';
 import { useSession } from '../../components/auth/AuthGate';
 import { DEMO_STRUCTURES, getScopeStructure } from '../../components/layout/ScopeSelector';
+import { ApiError } from '../../lib/api';
+import { fetchApplications } from '../../lib/credits';
+import { fetchArrears } from '../../lib/collections';
+import { fetchJournal, type ApiJournalEntry } from '../../lib/accounting';
+import { fetchProspects } from '../../lib/kyc';
+import { fetchConsolidated, fetchKpis } from '../../lib/reporting';
 import { fetchStructures } from '../../lib/structures';
 
 const fmt = (n: number): string =>
@@ -56,27 +62,16 @@ function PercentIcon() {
   );
 }
 
-const ENCAISSEMENTS = [
-  { label: 'Janv', a: 4_200_000, b: 3_800_000 },
-  { label: 'Févr', a: 3_850_000, b: 3_900_000 },
-  { label: 'Mars', a: 4_520_000, b: 4_000_000 },
-  { label: 'Avr', a: 4_100_000, b: 4_150_000 },
-  { label: 'Mai', a: 4_780_000, b: 4_300_000 },
-  { label: 'Juin', a: 4_950_000, b: 4_400_000 },
-];
-
-const PORTEFEUILLE = [
-  { label: 'Crédit commerce', value: 1_533_000, colorClass: 'fill-primary-600' },
-  { label: 'Crédit groupe', value: 1_022_000, colorClass: 'fill-primary-400' },
-  { label: 'Micro-entreprise', value: 657_000, colorClass: 'fill-slate-400' },
-  { label: 'Épargne garantie', value: 438_000, colorClass: 'fill-success' },
-];
-
-const TO_PROCESS: { label: string; count: number; tone: 'danger' | 'warning' | 'info' | 'neutral' }[] = [
+const TO_PROCESS_DEMO: { label: string; count: number; tone: 'danger' | 'warning' | 'info' | 'neutral' }[] = [
   { label: 'Validations KYC en attente', count: 4, tone: 'danger' },
   { label: 'Demandes au comité', count: 2, tone: 'warning' },
   { label: 'Clôtures de caisse à valider', count: 1, tone: 'info' },
   { label: 'Relances J+1 programmées', count: 12, tone: 'neutral' },
+];
+
+const RECENT_DEMO: { who: string; action: string; time: string }[] = [
+  { who: 'Awa Diop', action: 'KYC validé — passage en client', time: 'il y a 8 min' },
+  { who: 'Oumar Sarr', action: 'Remboursement encaissé · 45 000 FCFA', time: 'il y a 26 min' },
 ];
 
 const TONE_CLASSES: Record<string, string> = {
@@ -86,14 +81,6 @@ const TONE_CLASSES: Record<string, string> = {
   neutral: 'bg-slate-100 text-slate-600',
 };
 
-const RECENT: { who: string; action: string; time: string; tone: 'success' | 'warning' | 'info' | 'neutral' }[] = [
-  { who: 'Awa Diop', action: 'KYC validé — passage en client', time: 'il y a 8 min', tone: 'success' },
-  { who: 'Oumar Sarr', action: 'Remboursement encaissé · 45 000 FCFA', time: 'il y a 26 min', tone: 'success' },
-  { who: 'Mme Cissé', action: 'Clôture de caisse soumise (écart +2 500 FCFA)', time: 'il y a 1 h', tone: 'warning' },
-  { who: 'M. Ndiaye', action: 'Demande PR-2026-0138 au comité', time: 'il y a 2 h', tone: 'info' },
-  { who: 'Fatou Ba', action: 'Échéance J+7 — relance SMS envoyée', time: 'il y a 3 h', tone: 'neutral' },
-];
-
 function ToneBadge({ tone, children }: { tone: string; children: ReactNode }) {
   return (
     <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${TONE_CLASSES[tone]}`}>
@@ -102,8 +89,7 @@ function ToneBadge({ tone, children }: { tone: string; children: ReactNode }) {
   );
 }
 
-// KPIs par agence (S4.2 — plan-structures-agences.md) : en mode démo, le
-// tableau de bord suit le sélecteur de périmètre du header.
+// KPIs de repli (mode démo — « Explorer la démo ») par agence (S4.2).
 const SCOPE_KPIS: Record<string, { portefeuille: number; epargne: number; impayes: number; taux: string }> = {
   'demo-siege': { portefeuille: 3_650_000, epargne: 2_180_000, impayes: 450_000, taux: '96,4 %' },
   'demo-dakar': { portefeuille: 1_520_000, epargne: 980_000, impayes: 210_000, taux: '95,1 %' },
@@ -111,127 +97,226 @@ const SCOPE_KPIS: Record<string, { portefeuille: number; epargne: number; impaye
   'demo-thies': { portefeuille: 950_000, epargne: 560_000, impayes: 110_000, taux: '96,8 %' },
 };
 
+interface LiveData {
+  encours: number;
+  epargne: number;
+  impayes30: number;
+  kycAValider: number;
+  comite: number;
+  relances: number;
+  structures: { name: string; encours: number; savings: number; cashFlowMonth: number }[];
+  recent: { who: string; action: string; time: string }[];
+}
+
 export default function DashboardPage() {
   const { isDemo } = useSession();
-  const [creditOpen, setCreditOpen] = useState(false);
-  const [creditMontant, setCreditMontant] = useState('');
-  const [creditSent, setCreditSent] = useState(false);
-  const [exportOpen, setExportOpen] = useState(false);
-  const [exportSent, setExportSent] = useState(false);
-
-  // Périmètre courant (S4.2) : le sélecteur du header porte l'agence choisie ;
-  // les KPIs et le bandeau de titre suivent.
   const [scopeId] = useState<string>(() => getScopeStructure() ?? 'all');
   const [scopeName, setScopeName] = useState<string | null>(() => {
     const demo = DEMO_STRUCTURES.find(s => s.id === getScopeStructure());
     return demo?.name ?? null;
   });
+  const [live, setLive] = useState<LiveData | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (scopeId === 'all' || isDemo) return;
-    fetchStructures()
-      .then(list => setScopeName(list.find(s => s.id === scopeId)?.name ?? null))
-      .catch(() => setScopeName(null));
-  }, [isDemo, scopeId]);
+    if (isDemo) return;
+    (async () => {
+      try {
+        const [k, c, arrears, prospects, apps, journal, structures] = await Promise.all([
+          fetchKpis(),
+          fetchConsolidated(),
+          fetchArrears(),
+          fetchProspects(),
+          fetchApplications(),
+          fetchJournal(),
+          fetchStructures(),
+        ]);
+        const p = (k.portfolio as { encours?: number }) ?? {};
+        const s = (k.savings as { balance?: number }) ?? {};
+        setLive({
+          encours: p.encours ?? 0,
+          epargne: s.balance ?? 0,
+          impayes30: arrears.filter(a => a.daysOverdue > 30).length,
+          kycAValider: prospects.filter(p => p.kycStatus === 'a_valider').length,
+          comite: apps.filter(a => a.status === 'en_comite').length,
+          relances: arrears.filter(a => a.nextAction !== null).length,
+          structures: c.lines.map(l => ({
+            name: l.name,
+            encours: l.encours,
+            savings: l.savings,
+            cashFlowMonth: l.cashFlowMonth,
+          })),
+          recent: (journal.entries ?? []).slice(0, 5).map((e: ApiJournalEntry) => ({
+            who: e.journal,
+            action: `Écriture ${e.entryNo} · ${e.sourceType ?? '—'}`,
+            time: new Date(e.entryDate).toLocaleDateString('fr-FR'),
+          })),
+        });
+        const hit = structures.find(st => st.id === getScopeStructure());
+        setScopeName(hit?.name ?? null);
+        setError(null);
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : 'Indicateurs indisponibles.');
+      }
+    })();
+  }, [isDemo]);
 
-  const kpis = SCOPE_KPIS[scopeId] ?? SCOPE_KPIS['demo-siege'];
+  const scopeResolved = scopeId !== 'all' && scopeName === null && !isDemo && live !== null;
+  const kpisDemo = SCOPE_KPIS[scopeId] ?? SCOPE_KPIS['demo-siege'];
+
+  const portefeuille = live?.encours ?? (isDemo ? kpisDemo.portefeuille : 0);
+  const epargne = live?.epargne ?? (isDemo ? kpisDemo.epargne : 0);
+  const impayes = live?.impayes30 ?? (isDemo ? Math.round(kpisDemo.impayes / 100000) : 0);
+  const kycCount = live?.kycAValider ?? 0;
+
+  const structuresChart = (live?.structures ?? []).filter(l => l.encours > 0 || l.savings > 0).map(l => ({
+    label: l.name,
+    value: l.encours + l.savings,
+    colorClass: 'fill-primary-600',
+  }));
+
+  const toProcess = live
+    ? [
+        { label: 'Validations KYC en attente', count: live.kycAValider, tone: 'danger' as const },
+        { label: 'Demandes au comité', count: live.comite, tone: 'warning' as const },
+        { label: 'Impayés > 30 j à relancer', count: live.impayes30, tone: 'danger' as const },
+        { label: 'Relances planifiées', count: live.relances, tone: 'neutral' as const },
+      ]
+    : TO_PROCESS_DEMO;
+
+  const recent = live?.recent ?? RECENT_DEMO;
 
   return (
     <div className="space-y-8">
-      {/* Titre de page */}
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-            Back-office · IMF Dakar
+            Back-office · Tableau de bord
           </p>
           <h1 className="font-display mt-1.5 text-3xl font-semibold tracking-tight text-slate-900">
             Tableau de bord
           </h1>
           <p className="mt-1.5 text-sm text-slate-500">
-            Vue : {scopeName ?? 'Toutes les agences'} — données de démonstration.
+            Vue : {scopeName ?? 'Toutes les agences'}
+            {isDemo ? ' — mode démonstration.' : live ? ' — données réelles.' : ''}
           </p>
+          {scopeResolved ? <p className="mt-1 text-xs text-slate-400">Périmètre : agence sélectionnée.</p> : null}
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={() => setExportOpen(true)}>
-            Exporter
-          </Button>
-          <Button size="sm" onClick={() => setCreditOpen(true)}>
-            Nouveau crédit
-          </Button>
+          <a
+            href="/bo/reporting"
+            className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
+          >
+            Reporting détaillé
+          </a>
+          <a
+            href="/bo/demandes"
+            className="bg-primary-600 text-white hover:bg-primary-700 inline-flex h-10 items-center justify-center rounded-xl px-4 text-sm font-medium shadow-sm transition-colors"
+          >
+            Nouvelle demande
+          </a>
         </div>
       </section>
 
-      {/* Stat bar — indicateurs clés du portefeuille */}
+      {error ? (
+        <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+          {error}
+        </p>
+      ) : null}
+
       <section
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
         aria-label="Indicateurs clés"
       >
         <StatCard
           label="Portefeuille en cours"
-          value={fmt(kpis.portefeuille)}
-          delta={{ value: '4,2 %', direction: 'up', positive: true }}
-          hint="vs mois dernier"
+          value={fmt(portefeuille)}
+          hint={live ? 'encours réel' : isDemo ? 'démo' : '…'}
           tone="brand"
           icon={<WalletIcon />}
         />
         <StatCard
           label="Épargne collectée"
-          value={fmt(kpis.epargne)}
-          delta={{ value: '1,8 %', direction: 'up', positive: true }}
-          hint="ce mois"
+          value={fmt(epargne)}
+          hint={live ? 'soldes actifs' : isDemo ? 'démo' : '…'}
           tone="success"
           icon={<SavingsIcon />}
         />
         <StatCard
           label="Impayés > 30 j"
-          value={fmt(kpis.impayes)}
-          delta={{ value: '2 dossiers', direction: 'up', positive: false }}
+          value={String(impayes)}
           hint="à relancer"
           tone="danger"
           icon={<AlertIcon />}
         />
         <StatCard
-          label="Taux de remboursement"
-          value={kpis.taux}
-          delta={{ value: '0,6 pt', direction: 'up', positive: true }}
-          hint="objectif 95 %"
+          label="KYC à valider"
+          value={String(kycCount)}
+          hint={live ? 'file prospects' : isDemo ? 'démo' : '…'}
           tone="neutral"
           icon={<PercentIcon />}
         />
       </section>
 
-      {/* Graphiques */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card
-          title="Encaissements & échéances"
-          subtitle="6 derniers mois — en FCFA"
+          title="Encours & épargne par structure"
+          subtitle={live ? 'données réelles' : 'démonstration'}
           className="lg:col-span-2"
         >
-          <BarChart
-            data={ENCAISSEMENTS}
-            seriesA="Encaissés"
-            seriesB="Échéances dues"
-            ariaLabel="Encaissements et échéances dues des six derniers mois"
-          />
+          {live && live.structures.length === 0 ? (
+            <p className="text-sm text-slate-500">Aucune structure — créez votre première agence.</p>
+          ) : structuresChart.length === 0 && isDemo ? (
+            <p className="text-sm text-slate-500">Démonstration sans structure.</p>
+          ) : (
+            <ul className="space-y-3">
+              {(live?.structures ?? []).map(l => {
+                const total = l.encours + l.savings;
+                const max = Math.max(1, ...(live?.structures ?? []).map(x => x.encours + x.savings));
+                return (
+                  <li key={l.name} className="space-y-1">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="font-medium text-slate-800">{l.name}</span>
+                      <span className="tabular text-slate-600">{fmt(total)}</span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-slate-100">
+                      <div className="h-2 rounded-full bg-primary-600" style={{ width: `${(total / max) * 100}%` }} />
+                    </div>
+                    <p className="text-xs text-slate-400">
+                      Encours {fmt(l.encours)} · épargne {fmt(l.savings)} · flux du mois {fmt(l.cashFlowMonth)}
+                    </p>
+                  </li>
+                );
+              })}
+              {isDemo ? (
+                <li className="text-sm text-slate-500">Démonstration : structure fictive.</li>
+              ) : null}
+            </ul>
+          )}
         </Card>
-        <Card title="Composition du portefeuille" subtitle="Répartition par produit">
-          <DonutChart
-            data={PORTEFEUILLE}
-            totalLabel="Total"
-            ariaLabel="Composition du portefeuille par produit"
-          />
+        <Card
+          title="Composition du portefeuille"
+          subtitle={live ? 'par structure' : 'démonstration'}
+        >
+          {structuresChart.length > 0 ? (
+            <DonutChart
+              data={structuresChart}
+              totalLabel="Encours + épargne"
+              ariaLabel="Composition du portefeuille par structure"
+            />
+          ) : (
+            <p className="text-sm text-slate-500">
+              {live ? 'Aucune donnée — portefeuille vide.' : 'Démonstration.'}
+            </p>
+          )}
         </Card>
       </div>
 
-      {/* Files + actions */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card title="À traiter" subtitle="Files de travail" className="lg:col-span-2">
+        <Card title="À traiter" subtitle={live ? 'files réelles' : 'démonstration'} className="lg:col-span-2">
           <ul className="divide-y divide-slate-100">
-            {TO_PROCESS.map(item => (
-              <li
-                key={item.label}
-                className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-slate-50"
-              >
+            {toProcess.map(item => (
+              <li key={item.label} className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5">
                 <span className="text-[13px] text-slate-700">{item.label}</span>
                 <ToneBadge tone={item.tone}>{item.count}</ToneBadge>
               </li>
@@ -261,152 +346,27 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      {/* Activité récente */}
-      <Card title="Activité récente" subtitle="Dernières opérations sur le portefeuille">
+      <Card title="Activité récente" subtitle={live ? 'dernières écritures comptables' : 'démonstration'}>
         <ul className="divide-y divide-slate-100">
-          {RECENT.map(item => (
-            <li
-              key={`${item.who}-${item.action}`}
-              className="flex items-center gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-slate-50"
-            >
-              <Avatar name={item.who} size="sm" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] text-slate-800">
-                  <span className="font-medium">{item.who}</span> — {item.action}
-                </p>
-              </div>
-              <span className="shrink-0 text-xs text-slate-400">{item.time}</span>
+          {recent.length === 0 ? (
+            <li className="py-4 text-sm text-slate-500">
+              {live ? 'Aucune écriture pour le moment.' : 'Démonstration.'}
             </li>
-          ))}
+          ) : (
+            recent.map((item, i) => (
+              <li key={`${item.who}-${i}`} className="flex items-center gap-3 rounded-xl px-2.5 py-2.5">
+                <Avatar name={item.who} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] text-slate-800">
+                    <span className="font-medium">{item.who}</span> — {item.action}
+                  </p>
+                </div>
+                <span className="shrink-0 text-xs text-slate-400">{item.time}</span>
+              </li>
+            ))
+          )}
         </ul>
       </Card>
-
-      {/* Nouvelle demande de crédit */}
-      <Modal
-        open={creditOpen}
-        onClose={() => setCreditOpen(false)}
-        title="Nouvelle demande de crédit"
-        description="La demande passera par l'évaluation, puis le comité (double validation + OTP)."
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setCreditOpen(false)}>
-              Annuler
-            </Button>
-            <Button
-              disabled={!creditMontant || Number(creditMontant) <= 0}
-              onClick={() => {
-                setCreditSent(true);
-                setTimeout(() => setCreditOpen(false), 1200);
-              }}
-            >
-              Créer la demande
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Select
-              label="Client"
-              defaultValue="awa-diallo"
-              options={[
-                { value: 'awa-diallo', label: 'DIALLO Awa' },
-                { value: 'sarr-oumar', label: 'SARR Oumar' },
-                { value: 'ba-fatou', label: 'BA Fatou' },
-                { value: 'fall-ndeye', label: 'FALL Ndèye' },
-              ]}
-            />
-            <Select
-              label="Produit"
-              defaultValue="commerce"
-              options={[
-                { value: 'commerce', label: 'Crédit commerce' },
-                { value: 'groupe', label: 'Crédit groupe' },
-                { value: 'micro', label: 'Micro-entreprise' },
-                { value: 'equipement', label: 'Crédit équipement' },
-              ]}
-            />
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              label="Montant demandé"
-              type="number"
-              min={0}
-              prefix="FCFA"
-              value={creditMontant}
-              onChange={e => setCreditMontant(e.target.value)}
-              placeholder="250 000"
-            />
-            <Select
-              label="Durée"
-              defaultValue="12"
-              options={[
-                { value: '6', label: '6 mois' },
-                { value: '9', label: '9 mois' },
-                { value: '12', label: '12 mois' },
-                { value: '18', label: '18 mois' },
-              ]}
-            />
-          </div>
-          {creditSent ? (
-            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
-              Demande D-2302 créée — en attente d&apos;évaluation.
-            </p>
-          ) : null}
-        </div>
-      </Modal>
-
-      {/* Export du portefeuille */}
-      <Modal
-        open={exportOpen}
-        onClose={() => setExportOpen(false)}
-        title="Exporter le portefeuille"
-        description="Export consolidé des indicateurs et du portefeuille."
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setExportOpen(false)}>
-              Annuler
-            </Button>
-            <Button
-              onClick={() => {
-                setExportSent(true);
-                setTimeout(() => setExportOpen(false), 1200);
-              }}
-            >
-              Générer l&apos;export
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Select
-              label="Période"
-              defaultValue="mois"
-              options={[
-                { value: 'mois', label: 'Ce mois' },
-                { value: 'trimestre', label: 'Ce trimestre' },
-                { value: 'annee', label: 'Année en cours' },
-                { value: 'tout', label: 'Tout l&apos;historique' },
-              ]}
-            />
-            <Select
-              label="Format"
-              defaultValue="csv"
-              options={[
-                { value: 'csv', label: 'CSV' },
-                { value: 'excel', label: 'Excel (XLSX)' },
-                { value: 'pdf', label: 'PDF' },
-              ]}
-            />
-          </div>
-          {exportSent ? (
-            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
-              Export généré — téléchargement du fichier en cours.
-            </p>
-          ) : null}
-        </div>
-      </Modal>
     </div>
   );
 }

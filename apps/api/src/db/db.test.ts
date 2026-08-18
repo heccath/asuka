@@ -48,24 +48,20 @@ beforeAll(async () => {
   appClient = new Client({ connectionString: APP_URL });
   await appClient.connect();
 
-  const demo = await admin.query<{ id: string }>(`SELECT id FROM tenants WHERE code = 'DEMO'`);
-  demoTenantId = demo.rows[0].id;
-
-  // Structure du tenant DEMO (si absente) — clients.structure_id est NOT NULL
-  const struct = await admin.query<{ id: string }>(
-    `SELECT id FROM structures WHERE tenant_id = $1 LIMIT 1`,
+  // Tenant A (isolé, supprimé en afterAll) — les données de seed/test ont
+  // été purgées (migration 0029) : le test crée ses propres tenants.
+  const t1 = await admin.query<{ id: string }>(
+    `INSERT INTO tenants (code, name, country, base_currency, status)
+     VALUES ('TESTA', 'Tenant de test A', 'SN', 'XOF', 'essai') RETURNING id`
+  );
+  demoTenantId = t1.rows[0].id;
+  const s1 = await admin.query<{ id: string }>(
+    `INSERT INTO structures (tenant_id, type, name) VALUES ($1, 'siege', 'Siège A') RETURNING id`,
     [demoTenantId]
   );
-  demoStructureId = struct.rows[0]?.id;
-  if (!demoStructureId) {
-    const created = await admin.query<{ id: string }>(
-      `INSERT INTO structures (tenant_id, type, name) VALUES ($1, 'siege', 'Siège démo') RETURNING id`,
-      [demoTenantId]
-    );
-    demoStructureId = created.rows[0].id;
-  }
+  demoStructureId = s1.rows[0].id;
 
-  // Tenant de test (isolé, supprimé en afterAll)
+  // Tenant B (isolé, supprimé en afterAll)
   const t2 = await admin.query<{ id: string }>(
     `INSERT INTO tenants (code, name, country, base_currency, status)
      VALUES ('TESTB', 'Tenant de test B', 'SN', 'XOF', 'essai') RETURNING id`
@@ -81,11 +77,12 @@ beforeAll(async () => {
 afterAll(async () => {
   if (!reachable) return;
   try {
-    // Nettoyage ciblé : UNIQUEMENT les lignes créées par ce test (jamais les
-    // données de démo réelles du tenant DEMO)
+    // Nettoyage ciblé : UNIQUEMENT les lignes créées par ce test.
     await admin.query(`DELETE FROM clients WHERE last_name IN ('Client B', 'Intrus')`);
     await admin.query(`DELETE FROM structures WHERE id = $1`, [testStructureId]);
     await admin.query(`DELETE FROM tenants WHERE id = $1`, [testTenantId]);
+    await admin.query(`DELETE FROM structures WHERE id = $1`, [demoStructureId]);
+    await admin.query(`DELETE FROM tenants WHERE id = $1`, [demoTenantId]);
   } finally {
     await admin.end();
     await appClient.end();
@@ -97,7 +94,7 @@ it('la base de test est disponible (échec visible si PostgreSQL absent)', () =>
 });
 
 describe('Connexion Drizzle (base asuka)', () => {
-  it('requête typée dans une transaction scopée au tenant DEMO', async () => {
+  it('requête typée dans une transaction scopée au tenant A', async () => {
     if (!reachable) return;
     // Même patron que le middleware : transaction + app_set_current_tenant,
     // Db Drizzle liée à CETTE connexion (getDb() fait pareil côté requête HTTP).
@@ -108,7 +105,7 @@ describe('Connexion Drizzle (base asuka)', () => {
     const rows = await scoped.select().from(tenants);
     await client.query('ROLLBACK');
     client.release();
-    expect(rows.some(t => t.code === 'DEMO')).toBe(true);
+    expect(rows.some(t => t.code === 'TESTA')).toBe(true);
   });
 });
 
@@ -124,7 +121,7 @@ describe('Isolation multi-tenant (RLS — rôle asuka_app)', () => {
     await expect(appClient.query('SELECT app_require_tenant()')).rejects.toThrow();
   });
 
-  it('le tenant DEMO ne voit pas les données du tenant B (lecture)', async () => {
+  it('le tenant A ne voit pas les données du tenant B (lecture)', async () => {
     if (!reachable) return;
     await asTenant(appClient, testTenantId, async () => {
       await appClient.query(
@@ -134,7 +131,7 @@ describe('Isolation multi-tenant (RLS — rôle asuka_app)', () => {
     });
     await asTenant(appClient, demoTenantId, async () => {
       const res = await appClient.query<{ n: number }>('SELECT count(*)::int AS n FROM clients');
-      expect(res.rows[0].n).toBe(0); // 0 client de B visible depuis DEMO
+      expect(res.rows[0].n).toBe(0); // 0 client de B visible depuis A
     });
   });
 
@@ -144,7 +141,7 @@ describe('Isolation multi-tenant (RLS — rôle asuka_app)', () => {
       asTenant(appClient, demoTenantId, async () => {
         await appClient.query(
           `INSERT INTO clients (tenant_id, structure_id, last_name) VALUES ($1, $2, 'Intrus')`,
-          [testTenantId, testStructureId] // tenant B depuis une session DEMO
+          [testTenantId, testStructureId] // tenant B depuis une session A
         );
       })
     ).rejects.toThrow();

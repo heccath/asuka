@@ -1,8 +1,8 @@
 /* eslint-disable no-console */
 // Recette multi-opérateurs (SP20-T2 — planning.md §4.4).
 // -----------------------------------------------------------------------------
-// Simule un SECOND opérateur de bout en bout sur la base locale, puis facture
-// les deux opérateurs (1er = tenant DEMO existant, 2e = RECIT2 créé ici) :
+// Simule un opérateur de bout en bout sur la base locale (le tenant RECIT2),
+// puis facture et règle sa facture réelle :
 //
 //   1. super admin plateforme de recette (créé si absent) ;
 //   2. createTenant → tenant RECIT2 'essai' + structure siège + 8 profils
@@ -11,13 +11,8 @@
 //   4. simulation d'activité sur la période courante : caisse ouverte,
 //      transactions (encaissements), notifications SMS livrées ;
 //   5. facturation réelle (US-P-19 → 21) : generateInvoice sur le mois courant
-//      pour RECIT2 (consommation) et DEMO (abonnement seul), paiement partiel
-//      puis solde pour RECIT2 ;
-//   6. rapport de recette : tenants, statuts, activité, factures, règlements.
-//
-// Effet de bord documenté : la facture émise pour le tenant DEMO (abonnement
-// seul, mois courant) PERSISTE après le run (l'idempotence par période évite
-// les doublons aux runs suivants) ; `--cleanup` ne supprime que RECIT2.
+//      pour RECIT2 (consommation), paiement partiel puis solde ;
+//   6. rapport de recette : tenant, statuts, activité, factures, règlements.
 //
 // Usage (depuis apps/api) :
 //   yarn recette:multi            # exécution complète
@@ -304,33 +299,10 @@ async function main(): Promise<void> {
     );
     console.log(`💳 Solde ${balance} F → ${afterFull.status}`);
 
-    // Facture du 1ᵉʳ opérateur (tenant DEMO existant — abonnement seul).
-    const demo = await admin.query<{ id: string; structureId: string; userId: string }>(
-      `SELECT t.id,
-              (SELECT s.id FROM structures s WHERE s.tenant_id = t.id LIMIT 1) AS "structureId",
-              (SELECT u.id FROM users u WHERE u.tenant_id = t.id AND u.deleted_at IS NULL LIMIT 1) AS "userId"
-       FROM tenants t WHERE t.code = 'DEMO'`
-    );
-    if (demo.rows[0]) {
-      let invoice1!: Awaited<ReturnType<typeof generateInvoice>>;
-      await asTenant(
-        {
-          tenantId: demo.rows[0].id,
-          structureId: demo.rows[0].structureId,
-          userId: demo.rows[0].userId,
-        },
-        async () => {
-          invoice1 = await generateInvoice(demo.rows[0].userId, CURRENT_PERIOD);
-        }
-      );
-      console.log(`📄 Facture DEMO : ${invoice1.amount} F · ${invoice1.lines.length} lignes · statut ${invoice1.status}`);
-    }
-
     // ---- 6. Rapport de recette --------------------------------------------
-    line('RAPPORT DE RECETTE — 2 opérateurs');
+    line('RAPPORT DE RECETTE — 1 opérateur');
     const sv = await supervision(superAdminId);
     const recit2 = sv.find(t => t.code === 'RECIT2');
-    const demoRow = sv.find(t => t.code === 'DEMO');
     console.table(
       [
         {
@@ -341,15 +313,6 @@ async function main(): Promise<void> {
           contrats: recit2?.contracts_actifs,
           clients: recit2?.clients,
           impayé: recit2?.impaye_facturation,
-        },
-        {
-          opérateur: demoRow?.code,
-          statut: demoRow?.status,
-          wizard: `${demoRow?.wizard_done ?? 0}/${demoRow?.wizard_total ?? 0}`,
-          users: demoRow?.users,
-          contrats: demoRow?.contracts_actifs,
-          clients: demoRow?.clients,
-          impayé: demoRow?.impaye_facturation,
         },
       ].filter(r => r.opérateur)
     );

@@ -131,16 +131,6 @@ beforeAll(async () => {
     supportRole.rows[0].id,
   ]);
 
-  // Utilisateur opérateur (tenant DEMO) — ne doit pas accéder à la console.
-  const demo = await admin.query<{ id: string }>(`SELECT id FROM tenants WHERE code = 'DEMO'`);
-  const demoUser = await admin.query<{ id: string }>(
-    `INSERT INTO users (tenant_id, structure_id, level, email, phone, password_hash, status)
-     VALUES ($1, NULL, 'operateur', 'sup-user@test.test', '+221700000043', $2, 'actif')
-     RETURNING id`,
-    [demo.rows[0].id, await hashPassword('Asuka2026!Operateur')]
-  );
-  normalUserId = demoUser.rows[0].id;
-
   // Tenant créé via le parcours complet (super admin) — sert de cible.
   await asPlatform(superAdminId, async () => {
     const created = await createTenant(superAdminId, {
@@ -154,6 +144,15 @@ beforeAll(async () => {
     });
     createdTenantId = created.tenant_id;
   });
+
+  // Utilisateur opérateur (tenant TESTSUP) — ne doit pas accéder à la console.
+  const demoUser = await admin.query<{ id: string }>(
+    `INSERT INTO users (tenant_id, structure_id, level, email, phone, password_hash, status)
+     VALUES ($1, NULL, 'operateur', 'sup-user@test.test', '+221700000043', $2, 'actif')
+     RETURNING id`,
+    [createdTenantId, await hashPassword('Asuka2026!Operateur')]
+  );
+  normalUserId = demoUser.rows[0].id;
 });
 
 afterAll(async () => {
