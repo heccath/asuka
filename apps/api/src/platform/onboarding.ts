@@ -194,3 +194,121 @@ export async function wizardUpsert(
   }
   return firstRow(result!);
 }
+
+// ---------------------------------------------------------------------------
+// Finalisation de la configuration (0032) : config, comptes et produits.
+// ---------------------------------------------------------------------------
+
+export interface UpdateTenantInput {
+  name: string;
+  country: string;
+  currency: string;
+  config?: Record<string, unknown>;
+}
+
+/** Met à jour la configuration d'un opérateur (identité, pays, devise — 0032). */
+export async function updateTenant(
+  userId: string,
+  tenantId: string,
+  input: UpdateTenantInput
+): Promise<unknown> {
+  let result: { rows: Row<unknown>[] };
+  try {
+    result = await getDb().execute<Row<unknown>>(
+      sql`SELECT app_platform_update_tenant(
+        ${userId}::uuid, ${tenantId}::uuid, ${input.name}, ${input.country},
+        ${input.currency}, ${input.config ?? {}}::jsonb
+      ) AS value`
+    );
+  } catch (err) {
+    raiseSqlError(err);
+  }
+  return firstRow(result!);
+}
+
+/** Liste les utilisateurs (comptes) d'un opérateur — console plateforme. */
+export async function listTenantUsers(userId: string, tenantId: string): Promise<unknown[]> {
+  let result: { rows: Row<unknown[]>[] };
+  try {
+    result = await getDb().execute<Row<unknown[]>>(
+      sql`SELECT app_platform_list_tenant_users(${userId}::uuid, ${tenantId}::uuid) AS value`
+    );
+  } catch (err) {
+    raiseSqlError(err);
+  }
+  const value = firstRow(result!);
+  return Array.isArray(value) ? value : [];
+}
+
+export interface CreateTenantUserInput {
+  structureId: string;
+  email: string;
+  password: string; // en clair — haché ici (bcrypt), comme la création du tenant
+  roleCodes: string[];
+}
+
+/** Crée un utilisateur (compte) dans l'opérateur — console plateforme. */
+export async function createTenantUser(
+  userId: string,
+  tenantId: string,
+  input: CreateTenantUserInput
+): Promise<unknown> {
+  const passwordHash = await hashPassword(input.password);
+  let result: { rows: Row<unknown>[] };
+  try {
+    result = await getDb().execute<Row<unknown>>(
+      sql`SELECT app_platform_create_tenant_user(
+        ${userId}::uuid, ${tenantId}::uuid, ${input.structureId}::uuid,
+        ${input.email}, ${passwordHash}, ${JSON.stringify(input.roleCodes)}::jsonb
+      ) AS value`
+    );
+  } catch (err) {
+    raiseSqlError(err);
+  }
+  return firstRow(result!);
+}
+
+/** Liste le catalogue produits d'un opérateur — console plateforme. */
+export async function listTenantProducts(userId: string, tenantId: string): Promise<unknown[]> {
+  let result: { rows: Row<unknown[]>[] };
+  try {
+    result = await getDb().execute<Row<unknown[]>>(
+      sql`SELECT app_platform_list_tenant_products(${userId}::uuid, ${tenantId}::uuid) AS value`
+    );
+  } catch (err) {
+    raiseSqlError(err);
+  }
+  const value = firstRow(result!);
+  return Array.isArray(value) ? value : [];
+}
+
+export interface CreateTenantProductInput {
+  code: string;
+  name: string;
+  type: string;
+  currency: string;
+  params?: Record<string, unknown>;
+  fees?: Array<{ fee_type: string; mode: string; value: number; imputation: string }>;
+}
+
+/** Crée un produit dans le catalogue de l'opérateur — console plateforme. */
+export async function createTenantProduct(
+  userId: string,
+  tenantId: string,
+  input: CreateTenantProductInput
+): Promise<unknown> {
+  let result: { rows: Row<unknown>[] };
+  try {
+    result = await getDb().execute<Row<unknown>>(
+      sql`SELECT app_platform_create_tenant_product(
+        ${userId}::uuid, ${tenantId}::uuid, ${input.code}, ${input.name},
+        ${input.type}, ${input.currency},
+        ${input.params ?? {}}::jsonb,
+        ${JSON.stringify(input.fees ?? [])}::jsonb
+      ) AS value`
+    );
+  } catch (err) {
+    raiseSqlError(err);
+  }
+  return firstRow(result!);
+}

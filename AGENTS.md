@@ -18,6 +18,11 @@ Microfinance platform monorepo (multi-tenant, multi-operator). Authoritative doc
 - Local DB: `yarn docker:dev` (or `docker compose -f docker/docker-compose.dev.yml up db -d`), then `yarn workspace @repo/database migrate` and `... seed` (`db:reset` redoes both). Env: `DATABASE_URL` (postgres role), `APP_DATABASE_URL` (app role), defaults point at `localhost:5432/asuka`.
 - E2E: `yarn e2e` needs the API running (or it starts it) + a migrated/seeded DB. `yarn e2e:ui` (`E2E_WEB=1`) adds the web-shell project. `yarn e2e:install` fetches Chromium. Suite is sequential (`workers: 1`) — shared TESTE2E tenant.
 
+## Rules
+
+- **Monitor long-running commands**: every command with a long timeout must be polled for progress (streamed output, log file tail, process liveness) and must never run unattended — if it exceeds a reasonable time, check its output/log, kill the stuck process, and retry or report. Never fire a long command and forget it. <-- ADD THIS RULE
+- Server startup / long-running dev processes (`dev`, `e2e`) are started in background with output redirected to a log file under `%TEMP%\opencode\`; poll the log + health endpoint instead of blocking on the process. Check port liveness (`Invoke-WebRequest` / `Test-NetConnection`) before starting a second instance — `EADDRINUSE` means one is already up.
+
 ## Gotchas
 
 - **API tests (Vitest) require a live PostgreSQL**: the 156 tests connect as `postgres` (create/cleanup tenants) and as `asuka_app` (RLS). `yarn test` fails without a migrated DB — this is by design, not flake.

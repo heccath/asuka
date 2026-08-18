@@ -11,12 +11,18 @@ import { HttpError } from '../http-errors.js';
 import { listPlatformAudit } from './audit.js';
 import {
   createTenant,
+  createTenantProduct,
+  createTenantUser,
   getTenant,
+  listTenantProducts,
   listTenants,
+  listTenantUsers,
   PlatformError,
+  updateTenant,
   updateTenantStatus,
   wizardList,
   wizardUpsert,
+  type CreateTenantProductInput,
   type WizardStepStatus,
 } from './onboarding.js';
 import {
@@ -141,6 +147,116 @@ export class PlatformController {
     }
     return {
       tenant: await updateTenantStatus(userId, tenantId, status as 'essai' | 'actif' | 'suspendu' | 'sortie'),
+    };
+  }
+
+  // Configuration d'un opérateur (US-P-01 complément — identité, pays, devise).
+  @Put('tenants/:id')
+  async tenantConfig(
+    @Req() req: Request,
+    @Param('id') tenantId: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const userId = requirePlatform(req);
+    const name = str(body.name);
+    const country = str(body.country);
+    const currency = str(body.currency);
+    if (!name) throw new HttpError('name requis.', 400, 'bad_request');
+    if (!/^[A-Za-z]{2}$/.test(country ?? '')) {
+      throw new HttpError('country : ISO 3166 (2 lettres).', 400, 'bad_request');
+    }
+    if (!/^[A-Za-z]{3}$/.test(currency ?? '')) {
+      throw new HttpError('currency : ISO 4217 (3 lettres).', 400, 'bad_request');
+    }
+    return {
+      tenant: await updateTenant(userId, tenantId, {
+        name: name!,
+        country: country!,
+        currency: currency!,
+        config:
+          typeof body.config === 'object' && body.config !== null
+            ? (body.config as Record<string, unknown>)
+            : {},
+      }),
+    };
+  }
+
+  // Comptes de l'opérateur : liste + création (US-P-05 complément).
+  @Get('tenants/:id/users')
+  async tenantUsers(
+    @Req() req: Request,
+    @Param('id') tenantId: string
+  ): Promise<Record<string, unknown>> {
+    const userId = requirePlatform(req);
+    return { users: await listTenantUsers(userId, tenantId) };
+  }
+
+  @Post('tenants/:id/users')
+  async tenantUsersCreate(
+    @Req() req: Request,
+    @Param('id') tenantId: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const userId = requirePlatform(req);
+    const structureId = str(body.structureId);
+    const email = str(body.email);
+    const password = str(body.password);
+    const roleCodes = Array.isArray(body.roleCodes)
+      ? body.roleCodes.filter((r): r is string => typeof r === 'string')
+      : [];
+    if (!structureId || !email || !password || roleCodes.length === 0) {
+      throw new HttpError(
+        'structureId, email, password et roleCodes (≥ 1) sont requis.',
+        400,
+        'bad_request'
+      );
+    }
+    return {
+      user: await createTenantUser(userId, tenantId, {
+        structureId,
+        email,
+        password,
+        roleCodes,
+      }),
+    };
+  }
+
+  // Catalogue produits de l'opérateur : liste + création (US-P-06 complément).
+  @Get('tenants/:id/products')
+  async tenantProducts(
+    @Req() req: Request,
+    @Param('id') tenantId: string
+  ): Promise<Record<string, unknown>> {
+    const userId = requirePlatform(req);
+    return { products: await listTenantProducts(userId, tenantId) };
+  }
+
+  @Post('tenants/:id/products')
+  async tenantProductsCreate(
+    @Req() req: Request,
+    @Param('id') tenantId: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const userId = requirePlatform(req);
+    const code = str(body.code);
+    const name = str(body.name);
+    const type = str(body.type);
+    const currency = str(body.currency);
+    if (!code || !name || !type || !currency) {
+      throw new HttpError('code, name, type et currency sont requis.', 400, 'bad_request');
+    }
+    return {
+      product: await createTenantProduct(userId, tenantId, {
+        code,
+        name,
+        type,
+        currency,
+        params:
+          typeof body.params === 'object' && body.params !== null
+            ? (body.params as Record<string, unknown>)
+            : {},
+        fees: Array.isArray(body.fees) ? (body.fees as CreateTenantProductInput['fees']) : [],
+      }),
     };
   }
 

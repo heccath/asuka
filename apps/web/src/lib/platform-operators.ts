@@ -142,3 +142,84 @@ export async function updateWizardApi(
     body: JSON.stringify({ status, data: data ?? {} }),
   });
 }
+
+// ---------------------------------------------------------------------------
+// Finalisation de la configuration d'un opérateur (0032) : config, comptes,
+// produits — endpoints /api/v1/platform/tenants/:id/* (super admin plateforme).
+// ---------------------------------------------------------------------------
+
+export interface ApiTenantUser {
+  id: string;
+  email: string;
+  level: string;
+  status: string;
+  last_login_at: string | null;
+  created_at: string;
+  structure_name: string | null;
+  structure_type: string | null;
+  roles: string[];
+}
+
+export async function fetchTenantUsers(tenantId: string): Promise<ApiTenantUser[]> {
+  const res = await apiFetch<{ users: ApiTenantUser[] }>(
+    `/api/v1/platform/tenants/${tenantId}/users`
+  );
+  return res.users;
+}
+
+export async function createTenantUserApi(
+  tenantId: string,
+  input: { structureId: string; email: string; password: string; roleCodes: string[] }
+): Promise<ApiTenantUser> {
+  const res = await apiFetch<{ user: ApiTenantUser }>(
+    `/api/v1/platform/tenants/${tenantId}/users`,
+    { method: 'POST', body: JSON.stringify(input) }
+  );
+  return res.user;
+}
+
+export interface ApiTenantProduct {
+  id: string;
+  code: string;
+  name: string;
+  type: string;
+  status: string;
+  currencies: string[];
+  params: Record<string, unknown>;
+  fees: Array<{ fee_type: string; mode: string; value: string; imputation: string }>;
+}
+
+export async function fetchTenantProducts(tenantId: string): Promise<ApiTenantProduct[]> {
+  const res = await apiFetch<{ products: ApiTenantProduct[] }>(
+    `/api/v1/platform/tenants/${tenantId}/products`
+  );
+  return res.products;
+}
+
+export async function createTenantProductApi(
+  tenantId: string,
+  input: {
+    code: string;
+    name: string;
+    type: string;
+    currency: string;
+    params?: Record<string, unknown>;
+    fees?: Array<{ fee_type: string; mode: string; value: number; imputation: string }>;
+  }
+): Promise<ApiTenantProduct> {
+  const res = await apiFetch<{ product: ApiTenantProduct }>(
+    `/api/v1/platform/tenants/${tenantId}/products`,
+    { method: 'POST', body: JSON.stringify(input) }
+  );
+  return res.product;
+}
+
+export async function updateTenantConfigApi(
+  tenantId: string,
+  input: { name: string; country: string; currency: string }
+): Promise<unknown> {
+  return apiFetch(`/api/v1/platform/tenants/${tenantId}`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}

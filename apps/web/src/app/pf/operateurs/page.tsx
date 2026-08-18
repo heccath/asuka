@@ -24,15 +24,22 @@ import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import {
   createOperatorApi,
+  createTenantProductApi,
+  createTenantUserApi,
   fetchPlatformBilling,
   fetchSupervision,
   fetchTenantDetail,
+  fetchTenantProducts,
   fetchTenants,
+  fetchTenantUsers,
   fetchWizardApi,
+  updateTenantConfigApi,
   updateTenantStatusApi,
   updateWizardApi,
   type ApiSupervisionRow,
   type ApiTenantDetail,
+  type ApiTenantProduct,
+  type ApiTenantUser,
   type ApiWizardStep,
 } from '../../../lib/platform-operators';
 import {
@@ -121,6 +128,120 @@ const WIZARD_STEPS = [
 function stepTone(s: string): BadgeTone {
   return s === 'fait' ? 'success' : s === 'en_cours' ? 'warning' : 'neutral';
 }
+
+// --- Finalisation : comptes & produits (0032) -------------------------------
+const ROLE_LABEL: Record<string, string> = {
+  super_admin: 'Super admin',
+  dg: 'Directeur général',
+  comptable: 'Comptable',
+  caissier: 'Caissier',
+  agent: 'Agent de crédit',
+  recouvrement: 'Agent de recouvrement',
+  comite: 'Comité de crédit',
+  risques: 'Risques & conformité',
+  chef_agence: "Chef d'agence",
+};
+
+const ROLE_OPTIONS = [
+  'dg',
+  'comptable',
+  'caissier',
+  'agent',
+  'recouvrement',
+  'comite',
+  'risques',
+  'chef_agence',
+];
+
+const PRODUCT_TYPE_LABEL: Record<string, string> = {
+  credit_individuel: 'Crédit individuel',
+  credit_groupe: 'Crédit groupe',
+  credit_micro_entreprise: 'Micro-entreprise',
+  epargne: 'Épargne',
+  tontine: 'Tontine',
+  compose: 'Produit composé',
+};
+
+const PRODUCT_TYPE_OPTIONS = [
+  'credit_individuel',
+  'credit_groupe',
+  'credit_micro_entreprise',
+  'epargne',
+  'tontine',
+  'compose',
+];
+
+const DEMO_TENANT_USERS: ApiTenantUser[] = [
+  {
+    id: 'U1',
+    email: 'dg@soleil.imf',
+    level: 'operateur',
+    status: 'actif',
+    last_login_at: '2026-08-14T09:12:00Z',
+    created_at: '2026-08-01T08:00:00Z',
+    structure_name: 'Siège social',
+    structure_type: 'siege',
+    roles: ['dg'],
+  },
+  {
+    id: 'U2',
+    email: 'comptable@soleil.imf',
+    level: 'operateur',
+    status: 'actif',
+    last_login_at: null,
+    created_at: '2026-08-01T08:05:00Z',
+    structure_name: 'Siège social',
+    structure_type: 'siege',
+    roles: ['comptable'],
+  },
+  {
+    id: 'U3',
+    email: 'caissier@soleil.imf',
+    level: 'operateur',
+    status: 'actif',
+    last_login_at: null,
+    created_at: '2026-08-01T08:10:00Z',
+    structure_name: 'Agence Pikine',
+    structure_type: 'agence',
+    roles: ['caissier'],
+  },
+];
+
+const DEMO_TENANT_PRODUCTS: ApiTenantProduct[] = [
+  {
+    id: 'P1',
+    code: 'MCI',
+    name: 'Micro-crédit individuel',
+    type: 'credit_individuel',
+    status: 'actif',
+    currencies: ['XOF'],
+    params: { montant_min: '25000', montant_max: '5000000', duree_max: '24', taux_mensuel: '0.03' },
+    fees: [
+      { fee_type: 'dossier', mode: 'forfait', value: '5000', imputation: 'client' },
+      { fee_type: 'assurance', mode: 'pourcentage', value: '0.01', imputation: 'client' },
+    ],
+  },
+  {
+    id: 'P2',
+    code: 'EPN',
+    name: 'Épargne',
+    type: 'epargne',
+    status: 'actif',
+    currencies: ['XOF'],
+    params: {},
+    fees: [],
+  },
+  {
+    id: 'P3',
+    code: 'TON',
+    name: 'Tontine',
+    type: 'tontine',
+    status: 'actif',
+    currencies: ['XOF'],
+    params: {},
+    fees: [],
+  },
+];
 
 // --- Intégrations (US-P-08) -----------------------------------------------
 interface IntegrationRow {
@@ -394,13 +515,46 @@ export default function PlatformConsolePage() {
   const [tenants, setTenants] = useState<TenantRow[]>(isDemo ? DEMO_TENANTS : []);
   const [liveLoaded, setLiveLoaded] = useState(false);
   const [tenantsError, setTenantsError] = useState<string | null>(null);
-  const [detailTarget, setDetailTarget] = useState<TenantRow | null>(null);
-  const [detail, setDetail] = useState<ApiTenantDetail | null>(null);
-  const [detailBusy, setDetailBusy] = useState(false);
+  const [selected, setSelected] = useState<TenantRow | null>(null);
   const [statusTarget, setStatusTarget] = useState<TenantRow | null>(null);
   const [statusBusy, setStatusBusy] = useState(false);
   const [statusSent, setStatusSent] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
+
+  // Finalisation (0032) : structures (détail tenant) + comptes + produits.
+  const [tenantDetail, setTenantDetail] = useState<ApiTenantDetail | null>(null);
+  const [users, setUsers] = useState<ApiTenantUser[]>([]);
+  const [products, setProducts] = useState<ApiTenantProduct[]>([]);
+  const [finalError, setFinalError] = useState<string | null>(null);
+
+  // Formulaire configuration.
+  const [configName, setConfigName] = useState('');
+  const [configCountry, setConfigCountry] = useState('SN');
+  const [configCurrency, setConfigCurrency] = useState('XOF');
+  const [configBusy, setConfigBusy] = useState(false);
+  const [configSent, setConfigSent] = useState(false);
+
+  // Formulaire compte.
+  const [userEmail, setUserEmail] = useState('');
+  const [userPassword, setUserPassword] = useState('');
+  const [userStructure, setUserStructure] = useState('');
+  const [userRoles, setUserRoles] = useState<string[]>([]);
+  const [userBusy, setUserBusy] = useState(false);
+  const [userSent, setUserSent] = useState(false);
+
+  // Formulaire produit.
+  const [productCode, setProductCode] = useState('');
+  const [productName, setProductName] = useState('');
+  const [productType, setProductType] = useState('credit_individuel');
+  const [productCurrency, setProductCurrency] = useState('XOF');
+  const [productMin, setProductMin] = useState('');
+  const [productMax, setProductMax] = useState('');
+  const [productDuration, setProductDuration] = useState('');
+  const [productRate, setProductRate] = useState('');
+  const [productFeeDossier, setProductFeeDossier] = useState('');
+  const [productFeeAssurance, setProductFeeAssurance] = useState('');
+  const [productBusy, setProductBusy] = useState(false);
+  const [productSent, setProductSent] = useState(false);
 
   // Onglets consolidés (US-P-08 → 26) : facturation, supervision, support.
   const [billingCa, setBillingCa] = useState(0);
@@ -484,17 +638,188 @@ export default function PlatformConsolePage() {
     }
   };
 
-  const openDetail = async (row: TenantRow) => {
-    setDetailTarget(row);
-    setDetail(null);
-    if (isDemo) return;
-    setDetailBusy(true);
+  const selectTenant = async (row: TenantRow) => {
+    setSelected(row);
+    setConfigName(row.name);
+    setConfigCountry(row.country);
+    setConfigCurrency(row.currency);
+    setConfigSent(false);
+    setUserSent(false);
+    setProductSent(false);
+    setFinalError(null);
+    if (isDemo) {
+      setTenantDetail({
+        structures: [{ id: 'S1', type: 'siege', name: 'Siège social', zone: null }],
+      });
+      setUsers(DEMO_TENANT_USERS);
+      setProducts(DEMO_TENANT_PRODUCTS);
+      return;
+    }
+    setUsers([]);
+    setProducts([]);
+    setTenantDetail(null);
     try {
-      setDetail(await fetchTenantDetail(row.id));
-    } catch {
-      setDetail(null);
+      const [detail, usrs, prods] = await Promise.all([
+        fetchTenantDetail(row.id),
+        fetchTenantUsers(row.id),
+        fetchTenantProducts(row.id),
+      ]);
+      setTenantDetail(detail);
+      setUsers(usrs);
+      setProducts(prods);
+    } catch (err) {
+      setFinalError(err instanceof ApiError ? err.message : 'Impossible de charger la configuration.');
+    }
+  };
+
+  const refreshUsers = async () => {
+    if (!selected) return;
+    try {
+      setUsers(await fetchTenantUsers(selected.id));
+    } catch (err) {
+      setFinalError(err instanceof ApiError ? err.message : 'Rechargement des comptes impossible.');
+    }
+  };
+
+  const refreshProducts = async () => {
+    if (!selected) return;
+    try {
+      setProducts(await fetchTenantProducts(selected.id));
+    } catch (err) {
+      setFinalError(err instanceof ApiError ? err.message : 'Rechargement du catalogue impossible.');
+    }
+  };
+
+  const saveConfig = async () => {
+    if (!selected) return;
+    setConfigBusy(true);
+    setConfigSent(false);
+    setFinalError(null);
+    try {
+      if (!isDemo) {
+        await updateTenantConfigApi(selected.id, {
+          name: configName.trim(),
+          country: configCountry,
+          currency: configCurrency,
+        });
+        const list = await fetchTenants();
+        setTenants(
+          list.map(t => ({
+            id: t.id,
+            code: t.code,
+            name: t.name,
+            country: t.country,
+            currency: t.base_currency,
+            status: (t.status as TenantRow['status']) ?? 'essai',
+            wizard: `${t.wizard_done}/${t.wizard_total}`,
+            products: t.products,
+            users: t.users,
+          }))
+        );
+      }
+      setSelected(prev => (prev ? { ...prev, name: configName.trim(), country: configCountry, currency: configCurrency } : prev));
+      setConfigSent(true);
+    } catch (err) {
+      setFinalError(err instanceof ApiError ? err.message : 'Enregistrement de la configuration impossible.');
     } finally {
-      setDetailBusy(false);
+      setConfigBusy(false);
+    }
+  };
+
+  const saveUser = async () => {
+    if (!selected || userRoles.length === 0) return;
+    setUserBusy(true);
+    setUserSent(false);
+    setFinalError(null);
+    try {
+      if (!isDemo) {
+        await createTenantUserApi(selected.id, {
+          structureId: userStructure,
+          email: userEmail.trim(),
+          password: userPassword,
+          roleCodes: userRoles,
+        });
+        await refreshUsers();
+      } else {
+        setUsers(prev => [
+          ...prev,
+          {
+            id: `U${Date.now()}`,
+            email: userEmail.trim(),
+            level: 'operateur',
+            status: 'actif',
+            last_login_at: null,
+            created_at: new Date().toISOString(),
+            structure_name:
+              (tenantDetail?.structures as Array<{ name: string }> | undefined)?.[0]?.name ?? 'Siège social',
+            structure_type: 'agence',
+            roles: userRoles,
+          },
+        ]);
+      }
+      setUserEmail('');
+      setUserPassword('');
+      setUserRoles([]);
+      setUserSent(true);
+    } catch (err) {
+      setFinalError(err instanceof ApiError ? err.message : 'Création du compte impossible.');
+    } finally {
+      setUserBusy(false);
+    }
+  };
+
+  const saveProduct = async () => {
+    if (!selected) return;
+    setProductBusy(true);
+    setProductSent(false);
+    setFinalError(null);
+    try {
+      const params: Record<string, string> = {};
+      if (productMin) params.montant_min = productMin;
+      if (productMax) params.montant_max = productMax;
+      if (productDuration) params.duree_max = productDuration;
+      if (productRate) params.taux_mensuel = String(Number(productRate) / 100);
+      const fees: Array<{ fee_type: string; mode: string; value: number; imputation: string }> = [];
+      if (productFeeDossier) fees.push({ fee_type: 'dossier', mode: 'pourcentage', value: Number(productFeeDossier) / 100, imputation: 'client' });
+      if (productFeeAssurance) fees.push({ fee_type: 'assurance', mode: 'pourcentage', value: Number(productFeeAssurance) / 100, imputation: 'client' });
+      if (!isDemo) {
+        await createTenantProductApi(selected.id, {
+          code: productCode.trim(),
+          name: productName.trim(),
+          type: productType,
+          currency: productCurrency,
+          params,
+          fees,
+        });
+        await refreshProducts();
+      } else {
+        setProducts(prev => [
+          ...prev,
+          {
+            id: `P${Date.now()}`,
+            code: productCode.trim().toUpperCase(),
+            name: productName.trim(),
+            type: productType,
+            status: 'actif',
+            currencies: [productCurrency],
+            params,
+            fees: fees.map(f => ({ ...f, value: String(f.value) })),
+          } as ApiTenantProduct,
+        ]);
+      }
+      setProductCode('');
+      setProductName('');
+      setProductMin('');
+      setProductMax('');
+      setProductDuration('');
+      setProductRate('');
+      setProductFeeDossier('');
+      setProductFeeAssurance('');
+      setProductSent(true);
+    } catch (err) {
+      setFinalError(err instanceof ApiError ? err.message : 'Création du produit impossible.');
+    } finally {
+      setProductBusy(false);
     }
   };
 
@@ -584,19 +909,23 @@ export default function PlatformConsolePage() {
       setAdminPassword('');
       setShowForm(false);
       const list = await fetchTenants();
-      setTenants(
-        list.map(t => ({
-          id: t.id,
-          code: t.code,
-          name: t.name,
-          country: t.country,
-          currency: t.base_currency,
-          status: (t.status as TenantRow['status']) ?? 'essai',
-          wizard: `${t.wizard_done}/${t.wizard_total}`,
-          products: t.products,
-          users: t.users,
-        }))
-      );
+      const mapped = list.map(t => ({
+        id: t.id,
+        code: t.code,
+        name: t.name,
+        country: t.country,
+        currency: t.base_currency,
+        status: (t.status as TenantRow['status']) ?? 'essai',
+        wizard: `${t.wizard_done}/${t.wizard_total}`,
+        products: t.products,
+        users: t.users,
+      }));
+      setTenants(mapped);
+      // Ouvre directement l'écran de finalisation du nouvel opérateur.
+      const fresh = mapped.find(t => t.code === code.trim().toUpperCase());
+      if (fresh) {
+        await selectTenant(fresh);
+      }
     } catch (err) {
       setCreateError(err instanceof ApiError ? err.message : 'Création impossible — réessayez.');
     } finally {
@@ -721,7 +1050,8 @@ export default function PlatformConsolePage() {
         ) : null}
         {created && !createError ? (
           <p className="text-sm text-emerald-600">
-            ✓ Tenant créé en mode essai — l&apos;accès super admin et le wizard 10 étapes sont provisionnés.
+            ✓ Tenant créé en mode essai — super admin, profils et produits standards provisionnés.
+            Finalisez sa configuration ci-dessous (Configuration, Comptes, Produits).
           </p>
         ) : null}
       </div>
@@ -792,10 +1122,310 @@ export default function PlatformConsolePage() {
                       data={tenants}
                       rowKey={r => r.id}
                       onRowClick={row => {
-                        void openDetail(row);
+                        void selectTenant(row);
                       }}
                     />
                   </Card>
+                  {selected ? (
+                    <Card
+                      title={`Configuration de ${selected.code} — ${selected.name}`}
+                      subtitle={isDemo ? 'mode démonstration' : 'finalisation depuis la console plateforme'}
+                    >
+                      {finalError ? (
+                        <p role="alert" className="mb-4 rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+                          {finalError}
+                        </p>
+                      ) : null}
+                      <Tabs
+                        ariaLabel={`Configuration ${selected.code}`}
+                        tabs={[
+                          {
+                            id: 'config',
+                            label: 'Configuration',
+                            content: (
+                              <div className="space-y-4">
+                                <div className="grid gap-4 md:grid-cols-2">
+                                  <Input
+                                    label="Nom légal"
+                                    value={configName}
+                                    onChange={e => setConfigName(e.target.value)}
+                                  />
+                                  <Select
+                                    label="Pays"
+                                    value={configCountry}
+                                    onChange={e => setConfigCountry(e.target.value)}
+                                    options={[
+                                      { value: 'SN', label: 'Sénégal (SN)' },
+                                      { value: 'CI', label: "Côte d'Ivoire (CI)" },
+                                      { value: 'ML', label: 'Mali (ML)' },
+                                      { value: 'BJ', label: 'Bénin (BJ)' },
+                                      { value: 'TG', label: 'Togo (TG)' },
+                                    ]}
+                                  />
+                                  <Select
+                                    label="Devise fonctionnelle"
+                                    value={configCurrency}
+                                    onChange={e => setConfigCurrency(e.target.value)}
+                                    options={[
+                                      { value: 'XOF', label: 'XOF — Franc CFA' },
+                                      { value: 'XAF', label: 'XAF — Franc CFA' },
+                                      { value: 'GNF', label: 'GNF — Franc guinéen' },
+                                    ]}
+                                  />
+                                </div>
+                                <div className="flex items-center gap-3">
+                                  <Button
+                                    size="sm"
+                                    variant="primary"
+                                    loading={configBusy}
+                                    disabled={configBusy || !configName.trim()}
+                                    onClick={() => void saveConfig()}
+                                  >
+                                    Enregistrer la configuration
+                                  </Button>
+                                  {configSent ? (
+                                    <p className="text-sm text-emerald-600">✓ Configuration enregistrée</p>
+                                  ) : null}
+                                </div>
+                                <p className="text-xs text-slate-400">
+                                  Le code reste immuable. Le statut (essai → actif) se gère depuis la colonne Statut du tableau.
+                                </p>
+                              </div>
+                            ),
+                          },
+                          {
+                            id: 'comptes',
+                            label: 'Comptes',
+                            content: (
+                              <div className="space-y-4">
+                                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                                  <Input
+                                    label="Email"
+                                    placeholder="comptable@operateur.imf"
+                                    value={userEmail}
+                                    onChange={e => setUserEmail(e.target.value)}
+                                  />
+                                  <Input
+                                    label="Mot de passe"
+                                    type="password"
+                                    placeholder="8 caractères minimum"
+                                    value={userPassword}
+                                    onChange={e => setUserPassword(e.target.value)}
+                                  />
+                                  <Select
+                                    label="Structure"
+                                    value={userStructure}
+                                    onChange={e => setUserStructure(e.target.value)}
+                                    placeholder="Choisir une structure"
+                                    options={(isDemo
+                                      ? [{ id: 'S1', name: 'Siège social' }]
+                                      : ((tenantDetail?.structures as Array<{ id: string; name: string }> | undefined) ?? [])
+                                    ).map(s => ({ value: s.id, label: s.name }))}
+                                  />
+                                  <div className="lg:col-span-3">
+                                    <p className="mb-1.5 text-sm font-medium text-slate-700">Profils (un ou plusieurs)</p>
+                                    <div className="flex flex-wrap gap-2">
+                                      {ROLE_OPTIONS.map(role => (
+                                        <label
+                                          key={role}
+                                          className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                                            userRoles.includes(role)
+                                              ? 'border-brand-300 bg-brand-50 text-brand-700'
+                                              : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                                          }`}
+                                        >
+                                          <input
+                                            type="checkbox"
+                                            checked={userRoles.includes(role)}
+                                            onChange={() =>
+                                              setUserRoles(prev =>
+                                                prev.includes(role)
+                                                  ? prev.filter(r => r !== role)
+                                                  : [...prev, role]
+                                              )
+                                            }
+                                            className="accent-primary-600"
+                                          />
+                                          {ROLE_LABEL[role] ?? role}
+                                        </label>
+                                      ))}
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-3">
+                                  <Button
+                                    size="sm"
+                                    variant="primary"
+                                    loading={userBusy}
+                                    disabled={userBusy || !userEmail.trim() || !userPassword || userRoles.length === 0}
+                                    onClick={() => void saveUser()}
+                                  >
+                                    Créer le compte
+                                  </Button>
+                                  {userSent ? (
+                                    <p className="text-sm text-emerald-600">✓ Compte créé — accès immédiat au portail opérateur</p>
+                                  ) : null}
+                                </div>
+                                <DataTable
+                                  columns={[
+                                    { key: 'email', header: 'Email', render: r => <span className="font-medium">{r.email}</span> },
+                                    { key: 'structure', header: 'Structure', render: r => r.structure_name ?? '—' },
+                                    {
+                                      key: 'roles',
+                                      header: 'Profils',
+                                      render: r => (
+                                        <span className="flex flex-wrap gap-1">
+                                          {r.roles.map(role => (
+                                            <Badge key={role} tone="neutral">
+                                              {ROLE_LABEL[role] ?? role}
+                                            </Badge>
+                                          ))}
+                                        </span>
+                                      ),
+                                    },
+                                    {
+                                      key: 'status',
+                                      header: 'Statut',
+                                      align: 'center',
+                                      render: r => (
+                                        <Badge tone={r.status === 'actif' ? 'success' : 'danger'}>{r.status}</Badge>
+                                      ),
+                                    },
+                                  ]}
+                                  data={users}
+                                  rowKey={r => r.id}
+                                  emptyMessage="Aucun compte — créez les utilisateurs initiaux de l’opérateur."
+                                />
+                              </div>
+                            ),
+                          },
+                          {
+                            id: 'produits',
+                            label: 'Produits',
+                            content: (
+                              <div className="space-y-4">
+                                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                                  <Input
+                                    label="Code"
+                                    placeholder="CRED-EXPR"
+                                    value={productCode}
+                                    onChange={e => setProductCode(e.target.value)}
+                                  />
+                                  <Input
+                                    label="Nom"
+                                    placeholder="Crédit express"
+                                    value={productName}
+                                    onChange={e => setProductName(e.target.value)}
+                                  />
+                                  <Select
+                                    label="Type"
+                                    value={productType}
+                                    onChange={e => setProductType(e.target.value)}
+                                    options={PRODUCT_TYPE_OPTIONS.map(t => ({ value: t, label: PRODUCT_TYPE_LABEL[t] ?? t }))}
+                                  />
+                                  <Select
+                                    label="Devise"
+                                    value={productCurrency}
+                                    onChange={e => setProductCurrency(e.target.value)}
+                                    options={[
+                                      { value: 'XOF', label: 'XOF' },
+                                      { value: 'XAF', label: 'XAF' },
+                                      { value: 'GNF', label: 'GNF' },
+                                    ]}
+                                  />
+                                  <Input
+                                    label="Montant min (FCFA)"
+                                    placeholder="50 000"
+                                    value={productMin}
+                                    onChange={e => setProductMin(e.target.value)}
+                                  />
+                                  <Input
+                                    label="Montant max (FCFA)"
+                                    placeholder="5 000 000"
+                                    value={productMax}
+                                    onChange={e => setProductMax(e.target.value)}
+                                  />
+                                  <Input
+                                    label="Durée max (mois)"
+                                    placeholder="24"
+                                    value={productDuration}
+                                    onChange={e => setProductDuration(e.target.value)}
+                                  />
+                                  <Input
+                                    label="Taux mensuel (%)"
+                                    placeholder="3"
+                                    value={productRate}
+                                    onChange={e => setProductRate(e.target.value)}
+                                  />
+                                  <Input
+                                    label="Frais de dossier (%)"
+                                    placeholder="2"
+                                    value={productFeeDossier}
+                                    onChange={e => setProductFeeDossier(e.target.value)}
+                                  />
+                                  <Input
+                                    label="Assurance (%)"
+                                    placeholder="1"
+                                    value={productFeeAssurance}
+                                    onChange={e => setProductFeeAssurance(e.target.value)}
+                                  />
+                                </div>
+                                <div className="flex items-center gap-3">
+                                  <Button
+                                    size="sm"
+                                    variant="primary"
+                                    loading={productBusy}
+                                    disabled={productBusy || !productCode.trim() || !productName.trim()}
+                                    onClick={() => void saveProduct()}
+                                  >
+                                    Créer le produit
+                                  </Button>
+                                  {productSent ? (
+                                    <p className="text-sm text-emerald-600">✓ Produit ajouté au catalogue</p>
+                                  ) : null}
+                                </div>
+                                <DataTable
+                                  columns={[
+                                    { key: 'code', header: 'Code', render: r => <span className="font-mono text-sm">{r.code}</span> },
+                                    { key: 'name', header: 'Produit', render: r => <span className="font-medium">{r.name}</span> },
+                                    { key: 'type', header: 'Type', render: r => PRODUCT_TYPE_LABEL[r.type] ?? r.type },
+                                    {
+                                      key: 'params',
+                                      header: 'Paramètres',
+                                      render: r => {
+                                        const p = r.params as Record<string, unknown>;
+                                        const parts: string[] = [];
+                                        if (p.montant_min) parts.push(`min ${Number(p.montant_min).toLocaleString('fr-FR')}`);
+                                        if (p.montant_max) parts.push(`max ${Number(p.montant_max).toLocaleString('fr-FR')}`);
+                                        if (p.duree_max) parts.push(`${p.duree_max} mois`);
+                                        if (p.taux_mensuel) parts.push(`${Number(p.taux_mensuel) * 100} %/mois`);
+                                        return parts.length > 0 ? (
+                                          <span className="text-xs text-slate-500">{parts.join(' · ')}</span>
+                                        ) : (
+                                          <span className="text-xs text-slate-400">—</span>
+                                        );
+                                      },
+                                    },
+                                    {
+                                      key: 'status',
+                                      header: 'Statut',
+                                      align: 'center',
+                                      render: r => (
+                                        <Badge tone={r.status === 'actif' ? 'success' : 'warning'}>{r.status}</Badge>
+                                      ),
+                                    },
+                                  ]}
+                                  data={products}
+                                  rowKey={r => r.id}
+                                  emptyMessage="Aucun produit — le catalogue standard (MCI, EPN, TON) est provisionné à la création."
+                                />
+                              </div>
+                            ),
+                          },
+                        ]}
+                      />
+                    </Card>
+                  ) : null}
                 </div>
               ),
             },
@@ -1272,76 +1902,6 @@ export default function PlatformConsolePage() {
           ]}
         />
       </div>
-
-      {/* Détail d'un opérateur (structures, produits, wizard) */}
-      <Modal
-        open={detailTarget !== null}
-        onClose={() => setDetailTarget(null)}
-        size="lg"
-        title={detailTarget ? `${detailTarget.name}` : 'Opérateur'}
-        description={detailTarget ? `${detailTarget.code} · statut ${detailTarget.status}` : undefined}
-        footer={
-          detailTarget ? (
-            <Button variant="secondary" onClick={() => setDetailTarget(null)}>
-              Fermer
-            </Button>
-          ) : null
-        }
-      >
-        {detailTarget ? (
-          <div className="space-y-4">
-            {detailBusy ? (
-              <p className="text-sm text-slate-500">Chargement du détail…</p>
-            ) : isDemo || !detail ? (
-              <DetailGrid
-                items={[
-                  ['Code', detailTarget.code],
-                  ['Pays', detailTarget.country],
-                  ['Devise', detailTarget.currency],
-                  ['Wizard', detailTarget.wizard],
-                  ['Produits', String(detailTarget.products)],
-                  ['Utilisateurs', String(detailTarget.users)],
-                ]}
-              />
-            ) : (
-              <>
-                <DetailGrid
-                  items={[
-                    ['Code', String(detail.code ?? detailTarget.code)],
-                    ['Statut', String(detail.status ?? detailTarget.status)],
-                    ['Structures', String(Array.isArray(detail.structures) ? detail.structures.length : 0)],
-                    ['Produits', String(Array.isArray(detail.products) ? detail.products.length : 0)],
-                    [
-                      'Étapes wizard',
-                      Array.isArray(detail.wizard)
-                        ? `${detail.wizard.filter(w => (w as { status?: string }).status === 'fait').length}/${detail.wizard.length}`
-                        : detailTarget.wizard,
-                    ],
-                  ]}
-                />
-                {Array.isArray(detail.structures) && detail.structures.length > 0 ? (
-                  <div>
-                    <p className="mb-2 text-sm font-semibold text-slate-900">Structures</p>
-                    <ul className="space-y-1.5">
-                      {(detail.structures as { id: string; type: string; name: string; zone: string | null }[]).map(s => (
-                        <li
-                          key={s.id}
-                          className="flex items-center justify-between rounded-xl border border-slate-100 px-3 py-2 text-[13px]"
-                        >
-                          <span className="font-medium text-slate-800">{s.name}</span>
-                          <span className="text-xs text-slate-500">
-                            {s.type} · {s.zone ?? '—'}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-              </>
-            )}
-          </div>
-        ) : null}
-      </Modal>
 
       {/* Suspendre / réactiver un opérateur */}
       <Modal

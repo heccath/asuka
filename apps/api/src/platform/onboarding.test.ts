@@ -19,8 +19,13 @@ import { requestContext } from '../db/context.js';
 
 import {
   createTenant,
+  createTenantProduct,
+  createTenantUser,
   getTenant,
+  listTenantProducts,
   listTenants,
+  listTenantUsers,
+  updateTenant,
   updateTenantStatus,
   wizardList,
   wizardUpsert,
@@ -403,5 +408,133 @@ describe('onboarding opérateur (SP16)', () => {
     expect(detail.structures[0].type).toBe('siege');
     expect(detail.wizard).toHaveLength(10);
     expect(detail.products.map((p) => p.code)).toEqual(['EPN', 'MCI', 'TON']);
+  });
+
+  it.skipIf(!reachable)('met à jour la configuration de l’opérateur (0032)', async () => {
+    const t = await admin.query<{ id: string }>(
+      "SELECT id FROM tenants WHERE code = 'TESTPF'"
+    );
+    let updated!: { name: string; country: string; base_currency: string };
+    await asRequest({ userId: platformAdminId }, async () => {
+      updated = (await updateTenant(platformAdminId, t.rows[0].id, {
+        name: 'Tenant Plateforme Renommé',
+        country: 'ML',
+        currency: 'XOF',
+      })) as typeof updated;
+    });
+    expect(updated.name).toBe('Tenant Plateforme Renommé');
+    expect(updated.country).toBe('ML');
+    expect(updated.base_currency).toBe('XOF');
+
+    const db = await admin.query<{ name: string; country: string }>(
+      'SELECT name, country FROM tenants WHERE id = $1',
+      [t.rows[0].id]
+    );
+    expect(db.rows[0].name).toBe('Tenant Plateforme Renommé');
+    expect(db.rows[0].country).toBe('ML');
+  });
+
+  it.skipIf(!reachable)('crée et liste les comptes de l’opérateur (0032)', async () => {
+    const t = await admin.query<{ id: string }>(
+      "SELECT id FROM tenants WHERE code = 'TESTPF'"
+    );
+    const struct = await admin.query<{ id: string }>(
+      'SELECT id FROM structures WHERE tenant_id = $1 LIMIT 1',
+      [t.rows[0].id]
+    );
+    let created!: { id: string; email: string; roles: string[] };
+    await asRequest({ userId: platformAdminId }, async () => {
+      created = (await createTenantUser(platformAdminId, t.rows[0].id, {
+        structureId: struct.rows[0].id,
+        email: 'comptable@testpf.imf',
+        password: 'Asuka2026!Comptable',
+        roleCodes: ['comptable', 'caissier'],
+      })) as typeof created;
+    });
+    expect(created.email).toBe('comptable@testpf.imf');
+    expect(created.roles).toEqual(['caissier', 'comptable']);
+
+    let users: unknown[] = [];
+    await asRequest({ userId: platformAdminId }, async () => {
+      users = await listTenantUsers(platformAdminId, t.rows[0].id);
+    });
+    expect(users.map((u) => (u as { email: string }).email)).toContain(
+      'comptable@testpf.imf'
+    );
+
+    // Email dupliqué dans le même opérateur → 23505.
+    await expect(
+      asRequest({ userId: platformAdminId }, async () => {
+        await createTenantUser(platformAdminId, t.rows[0].id, {
+          structureId: struct.rows[0].id,
+          email: 'comptable@testpf.imf',
+          password: 'Asuka2026!Comptable',
+          roleCodes: ['caissier'],
+        });
+      })
+    ).rejects.toThrow(/déjà utilisé/);
+  });
+
+  it.skipIf(!reachable)('crée et liste les produits de l’opérateur (0032)', async () => {
+    const t = await admin.query<{ id: string }>(
+      "SELECT id FROM tenants WHERE code = 'TESTPF'"
+    );
+    let created!: {
+      id: string;
+      code: string;
+      params: { montant_min: string };
+      fees: Array<{ fee_type: string; mode: string }>;
+    };
+    await asRequest({ userId: platformAdminId }, async () => {
+      created = (await createTenantProduct(platformAdminId, t.rows[0].id, {
+        code: 'CRED-EXPR',
+        name: 'Crédit express',
+        type: 'credit_individuel',
+        currency: 'XOF',
+        params: { montant_min: '50000', montant_max: '1000000', duree_max: '6' },
+        fees: [
+          { fee_type: 'dossier', mode: 'pourcentage', value: 0.02, imputation: 'client' },
+          { fee_type: 'assurance', mode: 'pourcentage', value: 0.01, imputation: 'client' },
+        ],
+      })) as typeof created;
+    });
+    expect(created.code).toBe('CRED-EXPR');
+    expect(created.params.montant_min).toBe('50000');
+    expect(created.fees.map((f) => f.fee_type)).toEqual(['assurance', 'dossier']);
+
+    let products: unknown[] = [];
+    await asRequest({ userId: platformAdminId }, async () => {
+      products = await listTenantProducts(platformAdminId, t.rows[0].id);
+    });
+    const codes = products.map((p) => (p as { code: string }).code);
+    expect(codes).toContain('CRED-EXPR');
+    expect(codes).toContain('MCI');
+
+    // Code produit dupliqué dans le même opérateur → 23505.
+    await expect(
+      asRequest({ userId: platformAdminId }, async () => {
+        await createTenantProduct(platformAdminId, t.rows[0].id, {
+          code: 'CRED-EXPR',
+          name: 'Doublon',
+          type: 'epargne',
+          currency: 'XOF',
+        });
+      })
+    ).rejects.toThrow(/déjà utilisé/);
+  });
+
+  it.skipIf(!reachable)('refuse config/comptes/produits hors super admin (0032)', async () => {
+    const t = await admin.query<{ id: string }>(
+      "SELECT id FROM tenants WHERE code = 'TESTPF'"
+    );
+    await expect(
+      asRequest({ userId: normalUserId }, async () => {
+        await updateTenant(normalUserId, t.rows[0].id, {
+          name: 'Refusé',
+          country: 'SN',
+          currency: 'XOF',
+        });
+      })
+    ).rejects.toThrow(/super admin plateforme requis/);
   });
 });
