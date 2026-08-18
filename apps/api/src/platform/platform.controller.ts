@@ -21,10 +21,12 @@ import {
 } from './onboarding.js';
 import {
   closeSupportSession,
+  listPlatformInvoices,
   listSupportSessions,
   openSupportSession,
   supervision,
   tenantHealth,
+  type PlatformBillingView,
 } from './supervision.js';
 import {
   createPlatformUser,
@@ -186,6 +188,15 @@ export class PlatformController {
   async supervisionHandler(@Req() req: Request): Promise<Record<string, unknown>> {
     const userId = requirePlatform(req);
     return { tenants: await supervision(userId) };
+  }
+
+  // Facturation consolidée plateforme (US-P-19 → 21) — toutes les factures
+  // des opérateurs + totaux (CA abonnements, impayés).
+  @Get('billing/invoices')
+  async billingInvoices(@Req() req: Request): Promise<PlatformBillingView> {
+    const userId = requirePlatform(req);
+    const period = typeof req.query.period === 'string' ? req.query.period : undefined;
+    return await listPlatformInvoices(userId, period);
   }
 
   // Santé détaillée d'un tenant (monitoring SP20-T3).

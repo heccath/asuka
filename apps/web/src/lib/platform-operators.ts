@@ -90,6 +90,33 @@ export async function fetchSupervision(): Promise<ApiSupervisionRow[]> {
   return res.tenants;
 }
 
+export interface ApiPlatformInvoice {
+  id: string;
+  tenant_id: string;
+  tenant_code: string;
+  tenant_name: string;
+  period: string;
+  amount: number;
+  amount_paid: number;
+  status: string;
+}
+
+export interface ApiPlatformBilling {
+  invoices: ApiPlatformInvoice[];
+  totals: {
+    ca_abonnements: number;
+    factures_emises: number;
+    factures_impayees: number;
+    total_impaye: number;
+  };
+}
+
+/** Facturation consolidée plateforme (US-P-19 → 21). */
+export async function fetchPlatformBilling(period?: string): Promise<ApiPlatformBilling> {
+  const qs = period ? `?period=${encodeURIComponent(period)}` : '';
+  return apiFetch<ApiPlatformBilling>(`/api/v1/platform/billing/invoices${qs}`);
+}
+
 export interface ApiWizardStep {
   step_key: string;
   label?: string;

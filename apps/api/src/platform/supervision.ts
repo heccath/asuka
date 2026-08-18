@@ -148,3 +148,37 @@ export async function listSupportSessions(
   const value = firstRow(result!);
   return Array.isArray(value) ? value : [];
 }
+
+export interface PlatformInvoiceRow {
+  id: string;
+  tenant_id: string;
+  tenant_code: string;
+  tenant_name: string;
+  period: string;
+  amount: number;
+  amount_paid: number;
+  status: string;
+}
+
+export interface PlatformBillingView {
+  invoices: PlatformInvoiceRow[];
+  totals: {
+    ca_abonnements: number;
+    factures_emises: number;
+    factures_impayees: number;
+    total_impaye: number;
+  };
+}
+
+/** Facturation consolidée plateforme (US-P-19 → 21) — super admin/support. */
+export async function listPlatformInvoices(userId: string, period?: string): Promise<PlatformBillingView> {
+  let result: { rows: { value: PlatformBillingView }[] };
+  try {
+    result = await getDb().execute<{ value: PlatformBillingView }>(
+      sql`SELECT app_platform_list_invoices(${userId}::uuid, ${period ?? null}::varchar) AS value`
+    );
+  } catch (err) {
+    raiseSqlError(err);
+  }
+  return firstRow(result!);
+}
