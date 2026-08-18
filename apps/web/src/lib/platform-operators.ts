@@ -65,6 +65,31 @@ export async function createOperatorApi(input: {
   return res.tenant;
 }
 
+export interface ApiSupervisionRow {
+  id: string;
+  code: string;
+  name: string;
+  country: string;
+  base_currency: string;
+  status: string;
+  created_at: string;
+  wizard_done: number;
+  wizard_total: number;
+  users: number;
+  products: number;
+  structures: number;
+  contracts_actifs: number;
+  clients: number;
+  impaye_facturation: number;
+  derniere_activite: string | null;
+}
+
+/** Supervision plateforme (US-P-25) : KPIs par opérateur. */
+export async function fetchSupervision(): Promise<ApiSupervisionRow[]> {
+  const res = await apiFetch<{ tenants: ApiSupervisionRow[] }>('/api/v1/platform/supervision');
+  return res.tenants;
+}
+
 export interface ApiWizardStep {
   step_key: string;
   label?: string;

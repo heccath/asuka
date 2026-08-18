@@ -1,17 +1,28 @@
-// Tableau de bord de la console plateforme (Phase B — super admin) :
-// KPIs globaux, files de travail (onboardings, tickets, factures) et activité
-// récente. Données de démonstration — branchement API en Phase E.
+// Tableau de bord de la console plateforme (super admin) — branché sur
+// /api/v1/platform/supervision (US-P-25) : KPIs réels, files de travail et
+// activité des opérateurs. Mode démo (« Explorer la démo ») : repli local.
 'use client';
 
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 
 import { Badge, Button, Card, StatCard } from '../../components/ui';
+import { useSession } from '../../components/auth/AuthGate';
+import { ApiError } from '../../lib/api';
+import { fetchSupervision, type ApiSupervisionRow } from '../../lib/platform-operators';
 
-const TO_PROCESS: { label: string; count: number; tone: 'danger' | 'warning' | 'info' | 'neutral' }[] = [
+const TO_PROCESS_DEMO: { label: string; count: number; tone: 'danger' | 'warning' | 'info' | 'neutral' }[] = [
   { label: 'Onboardings à terminer (wizard)', count: 3, tone: 'warning' },
   { label: 'Tickets support ouverts', count: 5, tone: 'danger' },
   { label: 'Factures à relancer', count: 2, tone: 'info' },
   { label: 'Opérateurs en période d’essai', count: 4, tone: 'neutral' },
+];
+
+const ACTIVITY_DEMO: { tenant: string; action: string; time: string; tone: 'success' | 'warning' | 'info' }[] = [
+  { tenant: 'RECIT2', action: 'Opérateur créé — wizard 10/10 terminé', time: 'il y a 12 min', tone: 'success' },
+  { tenant: 'PILOT1', action: 'Facture INV-2026-014 réglée (253 300 FCFA)', time: 'il y a 1 h', tone: 'success' },
+  { tenant: 'DEMO', action: 'Ticket support #42 ouvert (import CSV)', time: 'il y a 2 h', tone: 'info' },
+  { tenant: 'SOLEIL', action: 'Suspension demandée — période d’essai expirée', time: 'il y a 3 h', tone: 'warning' },
 ];
 
 const TONE_CLASSES: Record<string, string> = {
@@ -21,14 +32,102 @@ const TONE_CLASSES: Record<string, string> = {
   neutral: 'bg-slate-100 text-slate-600',
 };
 
-const ACTIVITY: { tenant: string; action: string; time: string; tone: 'success' | 'warning' | 'info' }[] = [
-  { tenant: 'RECIT2', action: 'Opérateur créé — wizard 10/10 terminé', time: 'il y a 12 min', tone: 'success' },
-  { tenant: 'PILOT1', action: 'Facture INV-2026-014 réglée (253 300 FCFA)', time: 'il y a 1 h', tone: 'success' },
-  { tenant: 'DEMO', action: 'Ticket support #42 ouvert (import CSV)', time: 'il y a 2 h', tone: 'info' },
-  { tenant: 'SOLEIL', action: 'Suspension demandée — période d’essai expirée', time: 'il y a 3 h', tone: 'warning' },
-];
+const fmtInt = (n: number): string => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(n);
+
+function timeAgo(iso: string | null): string {
+  if (!iso) return 'jamais';
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const min = Math.floor(diffMs / 60000);
+  if (min < 1) return 'à l’instant';
+  if (min < 60) return `il y a ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `il y a ${h} h`;
+  return `il y a ${Math.floor(h / 24)} j`;
+}
 
 export default function PfDashboardPage() {
+  const { isDemo } = useSession();
+  const [tenants, setTenants] = useState<ApiSupervisionRow[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isDemo) return;
+    let cancelled = false;
+    fetchSupervision()
+      .then(rows => {
+        if (!cancelled) {
+          setTenants(rows);
+          setLoaded(true);
+        }
+      })
+      .catch(err => {
+        if (!cancelled) {
+          setError(err instanceof ApiError ? err.message : 'Indicateurs indisponibles.');
+          setLoaded(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isDemo]);
+
+  const actifs = tenants.filter(t => t.status === 'actif').length;
+  const essai = tenants.filter(t => t.status === 'essai').length;
+  const totalUsers = tenants.reduce((s, t) => s + t.users, 0);
+  const aRelancer = tenants.filter(t => t.impaye_facturation > 0).length;
+
+  const toProcess = isDemo
+    ? TO_PROCESS_DEMO
+    : [
+        {
+          label: 'Onboardings à terminer (wizard)',
+          count: tenants.filter(t => t.wizard_done < t.wizard_total).length,
+          tone: 'warning' as const,
+        },
+        {
+          label: 'Opérateurs en période d’essai',
+          count: essai,
+          tone: 'neutral' as const,
+        },
+        {
+          label: 'Factures à relancer',
+          count: aRelancer,
+          tone: 'info' as const,
+        },
+        {
+          label: 'Opérateurs avec activité récente',
+          count: tenants.filter(t => t.derniere_activite).length,
+          tone: 'danger' as const,
+        },
+      ].filter(item => item.count > 0);
+
+  const activity = isDemo
+    ? ACTIVITY_DEMO.map(a => ({ tenant: a.tenant, action: a.action, time: a.time }))
+    : [...tenants]
+        .filter(t => t.derniere_activite)
+        .sort((a, b) => (b.derniere_activite ?? '').localeCompare(a.derniere_activite ?? ''))
+        .slice(0, 8)
+        .map(t => ({
+          tenant: t.code,
+          action: `${t.name} — ${t.contracts_actifs} contrats actifs · ${t.clients} clients`,
+          time: timeAgo(t.derniere_activite),
+        }));
+
+  const healthStats = isDemo
+    ? [
+        ['Disponibilité API', '99,98 %'],
+        ['Latence p95', '5,3 ms'],
+        ['SMS livrés (mois)', '128 400'],
+        ['Transactions (mois)', '56 200'],
+      ]
+    : [
+        ['Opérateurs', String(tenants.length)],
+        ['Contrats actifs', fmtInt(tenants.reduce((s, t) => s + t.contracts_actifs, 0))],
+        ['Clients', fmtInt(tenants.reduce((s, t) => s + t.clients, 0))],
+        ['Structures', fmtInt(tenants.reduce((s, t) => s + t.structures, 0))],
+      ];
+
   return (
     <div className="space-y-8">
       <section>
@@ -37,9 +136,16 @@ export default function PfDashboardPage() {
         </p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Tableau de bord</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-500">
-          Vue consolidée de la plateforme : opérateurs, facturation et santé des IMF.
+          Vue consolidée de la plateforme : opérateurs, facturation et santé des IMF.{' '}
+          {isDemo ? '— mode démonstration' : loaded ? '— Données API' : ''}
         </p>
       </section>
+
+      {error ? (
+        <p className="rounded-xl border border-danger-bg bg-danger-bg/40 px-4 py-3 text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
 
       {/* KPIs */}
       <section
@@ -48,50 +154,54 @@ export default function PfDashboardPage() {
       >
         <StatCard
           label="Opérateurs actifs"
-          value="12"
-          delta={{ value: '+2', direction: 'up', positive: true }}
-          hint="ce trimestre"
+          value={isDemo ? '12' : String(actifs)}
+          hint={isDemo ? 'ce trimestre' : 'statut actif'}
           tone="brand"
         />
         <StatCard
-          label="CA abonnements (mois)"
-          value="4,2 M FCFA"
-          delta={{ value: '+8,1 %', direction: 'up', positive: true }}
-          hint="vs mois dernier"
-          tone="success"
+          label="Opérateurs en essai"
+          value={isDemo ? '4' : String(essai)}
+          hint={isDemo ? 'période d’essai' : 'onboarding en cours'}
+          tone="warning"
         />
         <StatCard
           label="Utilisateurs plateforme"
-          value="312"
-          delta={{ value: '+24', direction: 'up', positive: true }}
-          hint="tous tenants"
+          value={isDemo ? '312' : fmtInt(totalUsers)}
+          hint={isDemo ? 'tous tenants' : 'tous opérateurs'}
           tone="neutral"
         />
         <StatCard
-          label="Opérateurs en alerte"
-          value="1"
-          delta={{ value: 'santé dégradée', direction: 'up', positive: false }}
-          hint="à revoir"
+          label="Opérateurs à relancer"
+          value={isDemo ? '2' : String(aRelancer)}
+          hint={isDemo ? 'factures impayées' : 'facture impayée'}
           tone="danger"
         />
       </section>
 
       {/* Files + actions */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card title="À traiter" subtitle="Files de travail de la plateforme" className="lg:col-span-2">
-          <ul className="divide-y divide-slate-100">
-            {TO_PROCESS.map(item => (
-              <li
-                key={item.label}
-                className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-slate-50"
-              >
-                <span className="text-[13px] text-slate-700">{item.label}</span>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${TONE_CLASSES[item.tone]}`}>
-                  {item.count}
-                </span>
-              </li>
-            ))}
-          </ul>
+        <Card
+          title="À traiter"
+          subtitle={isDemo ? 'Files de travail — démonstration' : 'Files de travail de la plateforme'}
+          className="lg:col-span-2"
+        >
+          {toProcess.length === 0 && !isDemo ? (
+            <p className="px-2.5 py-3 text-sm text-slate-500">Rien à traiter — aucun opérateur.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {toProcess.map(item => (
+                <li
+                  key={item.label}
+                  className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-slate-50"
+                >
+                  <span className="text-[13px] text-slate-700">{item.label}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${TONE_CLASSES[item.tone]}`}>
+                    {item.count}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
 
         <Card title="Actions rapides" subtitle="Les entrées les plus fréquentes">
@@ -117,27 +227,36 @@ export default function PfDashboardPage() {
       </div>
 
       {/* Activité récente */}
-      <Card title="Activité récente" subtitle="Derniers événements de la plateforme">
-        <ul className="divide-y divide-slate-100">
-          {ACTIVITY.map(item => (
-            <li
-              key={`${item.tenant}-${item.action}`}
-              className="flex items-center gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-slate-50"
-            >
-              <Badge tone="brand">{item.tenant}</Badge>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] text-slate-800">{item.action}</p>
-              </div>
-              <span className="shrink-0 text-xs text-slate-400">{item.time}</span>
-            </li>
-          ))}
-        </ul>
+      <Card
+        title="Activité récente"
+        subtitle={isDemo ? 'Démonstration' : 'Derniers opérateurs actifs'}
+      >
+        {activity.length === 0 && !isDemo ? (
+          <p className="px-2.5 py-3 text-sm text-slate-500">
+            Aucun opérateur actif pour le moment.
+          </p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {activity.map(item => (
+              <li
+                key={`${item.tenant}-${item.action}`}
+                className="flex items-center gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-slate-50"
+              >
+                <Badge tone="brand">{item.tenant}</Badge>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] text-slate-800">{item.action}</p>
+                </div>
+                <span className="shrink-0 text-xs text-slate-400">{item.time}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
 
-      {/* CTA supervision */}
+      {/* Santé de la plateforme */}
       <Card
         title="Santé de la plateforme"
-        subtitle="Disponibilité, latence et usage — mesure en continu"
+        subtitle={isDemo ? 'Démonstration' : 'Mesure en continu — supervision US-P-25'}
         actions={
           <Link href="/pf/supervision">
             <Button size="sm" variant="secondary">
@@ -147,12 +266,7 @@ export default function PfDashboardPage() {
         }
       >
         <div className="grid grid-cols-2 gap-4 text-center sm:grid-cols-4">
-          {[
-            ['Disponibilité API', '99,98 %'],
-            ['Latence p95', '5,3 ms'],
-            ['SMS livrés (mois)', '128 400'],
-            ['Transactions (mois)', '56 200'],
-          ].map(([k, v]) => (
+          {healthStats.map(([k, v]) => (
             <div key={k} className="rounded-2xl bg-slate-50 px-3 py-4">
               <p className="text-xs text-slate-400 uppercase">{k}</p>
               <p className="font-display mt-1 text-lg font-semibold text-slate-900">{v}</p>
