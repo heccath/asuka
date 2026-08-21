@@ -12,15 +12,18 @@ import { fetchNotifications, sendNotificationApi, type ApiNotification } from '.
 
 interface NotificationRow {
   id: string;
+  templateId: string | null;
+  recipientType: string;
+  recipientId: string;
   recipient: string;
   status: string;
   sentAt: string;
 }
 
 const DEMO_NOTIFICATIONS: NotificationRow[] = [
-  { id: 'N-1042', recipient: 'Awa Diop · +221 77 123 45 67', status: 'envoyee', sentAt: '12/08/2026 08:30' },
-  { id: 'N-1041', recipient: 'Oumar Sarr · in_app', status: 'envoyee', sentAt: '12/08/2026 08:12' },
-  { id: 'N-1038', recipient: 'Fatou Ba · +221 76 555 12 34', status: 'echouee', sentAt: '11/08/2026 17:45' },
+  { id: 'N-1042', templateId: 'tpl-relance-3j', recipientType: 'client', recipientId: 'CL-101', recipient: 'Awa Diop · +221 77 123 45 67', status: 'envoyee', sentAt: '12/08/2026 08:30' },
+  { id: 'N-1041', templateId: 'tpl-bienvenue', recipientType: 'client', recipientId: 'CL-102', recipient: 'Oumar Sarr · in_app', status: 'envoyee', sentAt: '12/08/2026 08:12' },
+  { id: 'N-1038', templateId: null, recipientType: 'agent', recipientId: 'US-504', recipient: 'Fatou Ba · +221 76 555 12 34', status: 'echouee', sentAt: '11/08/2026 17:45' },
 ];
 
 const statusTone: Record<string, 'success' | 'danger' | 'warning' | 'neutral'> = {
@@ -62,6 +65,9 @@ export default function NotificationsPage() {
         setNotifications(
           list.map(n => ({
             id: n.id,
+            templateId: n.templateId,
+            recipientType: n.recipientType,
+            recipientId: n.recipientId,
             recipient: `${n.recipientType} · ${String(n.recipientId).slice(0, 8)}`,
             status: n.status,
             sentAt: new Date(n.createdAt).toLocaleString('fr-FR'),
@@ -99,6 +105,9 @@ export default function NotificationsPage() {
       setNotifications(
         list.map(n => ({
           id: n.id,
+          templateId: n.templateId,
+          recipientType: n.recipientType,
+          recipientId: n.recipientId,
           recipient: `${n.recipientType} · ${String(n.recipientId).slice(0, 8)}`,
           status: n.status,
           sentAt: new Date(n.createdAt).toLocaleString('fr-FR'),
@@ -177,9 +186,13 @@ export default function NotificationsPage() {
         }
       >
         {selected ? (
-          <p className="text-sm text-slate-600">
-            Statut : {statusLabel[selected.status] ?? selected.status} — envoyé le {selected.sentAt}.
-          </p>
+          <div className="space-y-2 text-sm">
+            <p><span className="text-slate-500">Destinataire :</span> {selected.recipient}</p>
+            <p><span className="text-slate-500">Type :</span> {selected.recipientType}</p>
+            {selected.templateId ? <p><span className="text-slate-500">Template :</span> <span className="font-mono">{selected.templateId}</span></p> : null}
+            <p><span className="text-slate-500">Statut :</span> <Badge tone={statusTone[selected.status] ?? 'neutral'}>{statusLabel[selected.status] ?? selected.status}</Badge></p>
+            <p><span className="text-slate-500">Envoyé le :</span> {selected.sentAt}</p>
+          </div>
         ) : null}
       </Modal>
 

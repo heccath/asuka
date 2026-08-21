@@ -23,6 +23,7 @@ import {
 interface UserRow {
   id: string;
   identifiant: string;
+  phone: string | null;
   roles: string;
   structure: string;
   roleCodes: string[];
@@ -30,11 +31,11 @@ interface UserRow {
 }
 
 const DEMO_USERS: UserRow[] = [
-  { id: 'US-501', identifiant: 'm.ndiaye@imf-dakar.sn', roles: 'Directeur général', structure: 'Siège — Dakar Plateau', roleCodes: ['dg'], statut: 'actif' },
-  { id: 'US-502', identifiant: 'a.cisse@imf-dakar.sn', roles: 'Comptable', structure: 'Siège — Dakar Plateau', roleCodes: ['comptable'], statut: 'actif' },
-  { id: 'US-503', identifiant: 'o.sarr@imf-dakar.sn', roles: 'Caissier', structure: 'Agence Dakar — Médina', roleCodes: ['caissier'], statut: 'actif' },
-  { id: 'US-504', identifiant: 'f.ba@imf-dakar.sn', roles: 'Agent de crédit', structure: 'Agence Dakar — Médina', roleCodes: ['agent'], statut: 'actif' },
-  { id: 'US-505', identifiant: 'n.sy@imf-dakar.sn', roles: 'Caissier', structure: 'Agence Pikine', roleCodes: ['caissier'], statut: 'desactive' },
+  { id: 'US-501', identifiant: 'm.ndiaye@imf-dakar.sn', phone: '+221 77 123 45 67', roles: 'Directeur général', structure: 'Siège — Dakar Plateau', roleCodes: ['dg'], statut: 'actif' },
+  { id: 'US-502', identifiant: 'a.cisse@imf-dakar.sn', phone: null, roles: 'Comptable', structure: 'Siège — Dakar Plateau', roleCodes: ['comptable'], statut: 'actif' },
+  { id: 'US-503', identifiant: 'o.sarr@imf-dakar.sn', phone: '+221 78 456 78 90', roles: 'Caissier', structure: 'Agence Dakar — Médina', roleCodes: ['caissier'], statut: 'actif' },
+  { id: 'US-504', identifiant: 'f.ba@imf-dakar.sn', phone: null, roles: 'Agent de crédit', structure: 'Agence Dakar — Médina', roleCodes: ['agent'], statut: 'actif' },
+  { id: 'US-505', identifiant: 'n.sy@imf-dakar.sn', phone: '+221 76 789 01 23', roles: 'Caissier', structure: 'Agence Pikine', roleCodes: ['caissier'], statut: 'desactive' },
 ];
 
 const STATUS_META: Record<UserRow['statut'], { label: string; tone: 'success' | 'danger' }> = {
@@ -87,6 +88,7 @@ export default function UtilisateursPage() {
       list.map(u => ({
         id: u.id,
         identifiant: u.email ?? u.phone ?? u.id,
+        phone: u.phone,
         roles: u.roles.length > 0 ? u.roles.join(', ') : '—',
         structure: u.structure ?? '—',
         roleCodes: u.roles,
@@ -131,6 +133,7 @@ export default function UtilisateursPage() {
         {
           id: `US-${prev.length + 501}`,
           identifiant: createIdentifiant || createPhone,
+          phone: createPhone || null,
           roles: createRoleCodes.join(', '),
           structure: structures.find(s => s.id === createStructureId)?.name ?? '—',
           roleCodes: createRoleCodes,
@@ -470,6 +473,10 @@ export default function UtilisateursPage() {
               </Button>
             </div>
           ) : null}
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+            {selected?.phone ? <p className="text-slate-600">Tél : <span className="font-medium text-slate-800">{selected.phone}</span></p> : null}
+            <p className="text-slate-600">Statut : <Badge tone={STATUS_META[selected?.statut ?? 'actif'].tone}>{STATUS_META[selected?.statut ?? 'actif'].label}</Badge></p>
+          </div>
           <div>
             <p className="mb-1.5 text-sm font-medium text-slate-700">Rôles</p>
             <div className="flex flex-wrap gap-2">

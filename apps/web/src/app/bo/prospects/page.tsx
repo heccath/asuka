@@ -13,6 +13,7 @@ interface ProspectRow {
   id: string;
   nom: string;
   phone: string;
+  email: string | null;
   structure: string;
   statut: string;
   kyc: string;
@@ -20,8 +21,8 @@ interface ProspectRow {
 }
 
 const DEMO_PROSPECTS: ProspectRow[] = [
-  { id: 'PR-201', nom: 'Awa Diallo', phone: '+221 77 111 11 11', structure: 'Agence Dakar', statut: 'prospect', kyc: 'a_valider', date: '12/08/2026' },
-  { id: 'PR-202', nom: 'Moussa Sarr', phone: '+221 77 222 22 22', structure: 'Agence Pikine', statut: 'prospect_qualifie', kyc: 'valide', date: '11/08/2026' },
+  { id: 'PR-201', nom: 'Awa Diallo', phone: '+221 77 111 11 11', email: 'a.diallo@mail.sn', structure: 'Agence Dakar', statut: 'prospect', kyc: 'a_valider', date: '12/08/2026' },
+  { id: 'PR-202', nom: 'Moussa Sarr', phone: '+221 77 222 22 22', email: null, structure: 'Agence Pikine', statut: 'prospect_qualifie', kyc: 'valide', date: '11/08/2026' },
 ];
 
 const STATUS_LABEL: Record<string, string> = {
@@ -55,6 +56,7 @@ export default function ProspectsPage() {
             id: p.id,
             nom: `${p.firstName ?? ''} ${p.lastName ?? ''}`.trim(),
             phone: p.phone ?? '—',
+            email: p.email,
             structure: p.structureName ?? '—',
             statut: p.status,
             kyc: p.kycStatus ?? '—',
@@ -141,9 +143,11 @@ export default function ProspectsPage() {
         {selected ? (
           <div className="space-y-2 text-sm">
             <p><span className="text-slate-500">Téléphone :</span> {selected.phone}</p>
+            {selected.email ? <p><span className="text-slate-500">Email :</span> {selected.email}</p> : null}
             <p><span className="text-slate-500">Structure :</span> {selected.structure}</p>
-            <p><span className="text-slate-500">Statut :</span> {STATUS_LABEL[selected.statut] ?? selected.statut}</p>
-            <p><span className="text-slate-500">KYC :</span> {KYC_LABEL[selected.kyc]?.label ?? selected.kyc}</p>
+            <p><span className="text-slate-500">Statut :</span> <Badge tone={selected.statut === 'prospect_qualifie' ? 'success' : selected.statut === 'refuse' ? 'danger' : 'neutral'}>{STATUS_LABEL[selected.statut] ?? selected.statut}</Badge></p>
+            <p><span className="text-slate-500">KYC :</span> <Badge tone={KYC_LABEL[selected.kyc]?.tone ?? 'neutral'}>{KYC_LABEL[selected.kyc]?.label ?? selected.kyc}</Badge></p>
+            <p><span className="text-slate-500">Inscrit le :</span> {selected.date}</p>
           </div>
         ) : null}
       </Modal>

@@ -13,14 +13,16 @@ interface ClientRow {
   id: string;
   nom: string;
   telephone: string;
+  email: string | null;
   structure: string;
   kyc: string;
+  status: string;
   date: string;
 }
 
 const DEMO_CLIENTS: ClientRow[] = [
-  { id: 'CL-101', nom: 'DIALLO Awa', telephone: '+221 77 111 11 11', structure: 'Agence Dakar', kyc: 'valide', date: '12/08/2026' },
-  { id: 'CL-102', nom: 'SARR Aïssatou', telephone: '+221 77 222 22 22', structure: 'Agence Pikine', kyc: 'valide', date: '11/08/2026' },
+  { id: 'CL-101', nom: 'DIALLO Awa', telephone: '+221 77 111 11 11', email: 'a.diallo@mail.sn', structure: 'Agence Dakar', kyc: 'valide', status: 'actif', date: '12/08/2026' },
+  { id: 'CL-102', nom: 'SARR Aïssatou', telephone: '+221 77 222 22 22', email: null, structure: 'Agence Pikine', kyc: 'valide', status: 'actif', date: '11/08/2026' },
 ];
 
 const KYC_META: Record<string, { label: string; tone: 'success' | 'neutral' | 'warning' | 'danger' }> = {
@@ -47,8 +49,10 @@ export default function ClientsPage() {
             id: c.id,
             nom: `${c.firstName ?? ''} ${c.lastName ?? ''}`.trim(),
             telephone: c.phone ?? '—',
+            email: c.email,
             structure: c.structureName ?? '—',
             kyc: c.kycStatus ?? '—',
+            status: c.status,
             date: new Date(c.createdAt).toLocaleDateString('fr-FR'),
           }))
         );
@@ -129,8 +133,10 @@ export default function ClientsPage() {
         {selected ? (
           <div className="space-y-2 text-sm">
             <p><span className="text-slate-500">Téléphone :</span> {selected.telephone}</p>
+            {selected.email ? <p><span className="text-slate-500">Email :</span> {selected.email}</p> : null}
             <p><span className="text-slate-500">Agence :</span> {selected.structure}</p>
-            <p><span className="text-slate-500">KYC :</span> {KYC_META[selected.kyc]?.label ?? selected.kyc}</p>
+            <p><span className="text-slate-500">KYC :</span> <Badge tone={KYC_META[selected.kyc]?.tone ?? 'neutral'}>{KYC_META[selected.kyc]?.label ?? selected.kyc}</Badge></p>
+            <p><span className="text-slate-500">Statut :</span> <Badge tone={selected.status === 'actif' ? 'success' : 'danger'}>{selected.status}</Badge></p>
             <p><span className="text-slate-500">Enregistré :</span> {selected.date}</p>
           </div>
         ) : null}

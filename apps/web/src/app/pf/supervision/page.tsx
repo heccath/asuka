@@ -24,15 +24,18 @@ interface HealthRow {
   tenant: string;
   statut: 'ok' | 'alerte' | 'critique';
   usersActifs: number;
+  structures: number;
+  contractsActifs: number;
+  clients: number;
   detail: string;
   derniereActivite: string;
 }
 
 const DEMO_HEALTH: HealthRow[] = [
-  { id: 'T-1', tenant: 'PILOT1 · IMF Soleil', statut: 'ok', usersActifs: 42, detail: 'CA 4,8 M', derniereActivite: 'il y a 5 min' },
-  { id: 'T-2', tenant: 'DEMO · IMF Dakar', statut: 'ok', usersActifs: 28, detail: 'CA 3,1 M', derniereActivite: 'il y a 12 min' },
-  { id: 'T-3', tenant: 'RECIT2 · IMF Nord', statut: 'alerte', usersActifs: 9, detail: 'CA 0,9 M', derniereActivite: 'il y a 2 h' },
-  { id: 'T-4', tenant: 'SOLEIL · Microfinance SA', statut: 'critique', usersActifs: 0, detail: 'CA —', derniereActivite: 'il y a 3 j' },
+  { id: 'T-1', tenant: 'PILOT1 · IMF Soleil', statut: 'ok', usersActifs: 42, structures: 5, contractsActifs: 120, clients: 3400, detail: 'CA 4,8 M', derniereActivite: 'il y a 5 min' },
+  { id: 'T-2', tenant: 'DEMO · IMF Dakar', statut: 'ok', usersActifs: 28, structures: 3, contractsActifs: 85, clients: 2100, detail: 'CA 3,1 M', derniereActivite: 'il y a 12 min' },
+  { id: 'T-3', tenant: 'RECIT2 · IMF Nord', statut: 'alerte', usersActifs: 9, structures: 2, contractsActifs: 34, clients: 890, detail: 'CA 0,9 M', derniereActivite: 'il y a 2 h' },
+  { id: 'T-4', tenant: 'SOLEIL · Microfinance SA', statut: 'critique', usersActifs: 0, structures: 1, contractsActifs: 0, clients: 0, detail: 'CA —', derniereActivite: 'il y a 3 j' },
 ];
 
 const STATUS_META: Record<HealthRow['statut'], { label: string; tone: 'success' | 'warning' | 'danger' }> = {
@@ -53,6 +56,9 @@ function fromApi(row: SupervisionRow): HealthRow {
     tenant: `${row.code} · ${row.name}`,
     statut,
     usersActifs: row.users,
+    structures: row.structures,
+    contractsActifs: row.contracts_actifs,
+    clients: row.clients,
     detail: `Wizard ${row.wizard_done}/${row.wizard_total} · Produits ${row.products}`,
     derniereActivite: row.derniere_activite ?? '—',
   };
@@ -231,6 +237,9 @@ export default function PfSupervisionPage() {
               ['Opérateur', selected.tenant],
               ['Santé', STATUS_META[selected.statut].label],
               ['Utilisateurs actifs', String(selected.usersActifs)],
+              ['Structures', String(selected.structures)],
+              ['Contrats actifs', String(selected.contractsActifs)],
+              ['Clients', String(selected.clients)],
               ['Détail', selected.detail],
               ['Dernière activité', selected.derniereActivite],
             ]}

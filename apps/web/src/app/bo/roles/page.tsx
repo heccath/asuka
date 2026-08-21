@@ -495,15 +495,40 @@ export default function RolesPage() {
         }
       >
         {detail ? (
-          <DetailGrid
-            items={[
-              ['Code', detail.code],
-              ['Nom', detail.nom],
-              ['Origine', detail.template ? 'Template' : 'Personnalisé'],
-              ['Membres', String(detail.membres)],
-              ['Permissions', String(detail.permissions.length)],
-            ]}
-          />
+          <div className="space-y-4">
+            <DetailGrid
+              items={[
+                ['Code', detail.code],
+                ['Nom', detail.nom],
+                ['Origine', detail.template ? 'Template' : 'Personnalisé'],
+                ['Membres', String(detail.membres)],
+              ]}
+            />
+            <div>
+              <p className="text-sm font-medium text-slate-700">Permissions ({detail.permissions.length})</p>
+              {detail.permissions.length === 0 ? (
+                <p className="mt-1 text-xs text-slate-400">Aucune permission attribuée.</p>
+              ) : (
+                <div className="mt-2 space-y-2">
+                  {Object.entries(
+                    detail.permissions.reduce<Record<string, string[]>>((acc, p) => {
+                      (acc[p.module] ??= []).push(p.action);
+                      return acc;
+                    }, {})
+                  ).map(([mod, acts]) => (
+                    <div key={mod} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                      <p className="text-xs font-semibold text-slate-600">{mod}</p>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {acts.map(a => (
+                          <Badge key={a} tone="success">{a}</Badge>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         ) : null}
       </Modal>
     </div>
