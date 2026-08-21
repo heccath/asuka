@@ -64,7 +64,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
-        className={`w-full ${sizeClasses[size]} shadow-pop rounded-3xl border border-slate-200 bg-white`}
+        className={`w-full ${sizeClasses[size]} max-h-[85vh] shadow-pop rounded-3xl border border-slate-200 bg-white`}
       >
         <header className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
           <div>
@@ -84,7 +84,7 @@ export function Modal({
             </svg>
           </button>
         </header>
-        <div className="px-5 py-4">{children}</div>
+        <div className="scrollbar-none overflow-y-auto px-5 py-4">{children}</div>
         {footer ? (
           <footer className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">
             {footer}
