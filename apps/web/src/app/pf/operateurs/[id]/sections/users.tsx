@@ -3,9 +3,11 @@
 // Section Utilisateurs : comptes de l'opérateur + création (migration 0032).
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Select } from '../../../../../components/ui';
+import { Badge, Button, Card, DataTable, Input, Modal, Select } from '../../../../../components/ui';
+import { DetailGrid, IconAction } from '../../../../../components/ui/DetailGrid';
 import { useSession } from '../../../../../components/auth/AuthGate';
 import { ApiError } from '../../../../../lib/api';
+import { startImpersonation } from '../../../../../lib/auth';
 import { createTenantUserApi, fetchTenantDetail, fetchTenantUsers } from '../../../../../lib/platform-operators';
 import { ROLE_LABEL, ROLE_OPTIONS, type TenantRow } from '../../shared';
 
@@ -39,7 +41,8 @@ const DEMO_USERS: Awaited<ReturnType<typeof fetchTenantUsers>> = [
 ];
 
 export function UsersSection({ tenant }: UsersSectionProps) {
-  const { isDemo } = useSession();
+  const { isDemo, user: sessionUser } = useSession();
+  const currentEmail = sessionUser?.email ?? '';
   const [users, setUsers] = useState<Awaited<ReturnType<typeof fetchTenantUsers>>>(isDemo ? DEMO_USERS : []);
   const [structures, setStructures] = useState<{ id: string; name: string; type: string; zone: string | null }[]>(
     isDemo
@@ -56,6 +59,12 @@ export function UsersSection({ tenant }: UsersSectionProps) {
   const [roles, setRoles] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+
+  // Impersonation (migration 0036).
+  const [toImpersonate, setToImpersonate] = useState<{ id: string; email: string; roles: string[] } | null>(null);
+  const [impMotif, setImpMotif] = useState('');
+  const [impBusy, setImpBusy] = useState(false);
+  const [impError, setImpError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!tenant) return;
@@ -140,6 +149,25 @@ export function UsersSection({ tenant }: UsersSectionProps) {
     }
   };
 
+  const confirmImpersonate = async () => {
+    if (!toImpersonate) return;
+    if (!impMotif.trim()) {
+      setImpError('Le motif est obligatoire pour ouvrir une session d\'impersonation.');
+      return;
+    }
+    if (impBusy) return;
+    setImpBusy(true);
+    setImpError(null);
+    try {
+      const result = await startImpersonation(toImpersonate.id, impMotif.trim());
+      window.location.href = result.user.level === 'plateforme' ? '/pf' : '/bo';
+    } catch (err) {
+      setImpError(err instanceof ApiError ? err.message : 'Impossible d\'ouvrir la session d\'impersonation.');
+    } finally {
+      setImpBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <Card title="Nouveau compte" subtitle="accès immédiat au portail opérateur">
@@ -221,12 +249,66 @@ export function UsersSection({ tenant }: UsersSectionProps) {
               ),
             },
             { key: 'status', header: 'Statut', align: 'center', render: r => <Badge tone={r.status === 'actif' ? 'success' : 'danger'}>{r.status}</Badge> },
+            {
+              key: 'actions',
+              header: '',
+              align: 'right',
+              render: r =>
+                r.email === currentEmail ? null : (
+                  <IconAction
+                    label={`Se connecter en tant que ${r.email}`}
+                    onClick={() => {
+                      setToImpersonate({ id: r.id, email: r.email, roles: r.roles });
+                      setImpMotif('');
+                      setImpError(null);
+                    }}
+                  >
+                    <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+                      <path d="M7 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-4.5 7a4.5 4.5 0 0 1 9 0 .75.75 0 0 1-.75.75h-7.5A.75.75 0 0 1 2.5 15Zm10.5-1.25a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 0 1.5h-3a.75.75 0 0 1-.75-.75Zm.75-2.5h2.25a.75.75 0 0 0 0-1.5h-2.25a.75.75 0 0 0 0 1.5Z" />
+                    </svg>
+                  </IconAction>
+                ),
+            },
           ]}
           data={users}
           rowKey={r => r.id}
           emptyMessage="Aucun compte — créez les utilisateurs initiaux de l'opérateur."
         />
       </Card>
+
+      <Modal
+        open={!!toImpersonate}
+        onClose={() => setToImpersonate(null)}
+        title={`Se connecter en tant que ${toImpersonate?.email ?? ''}`}
+      >
+        <DetailGrid
+          items={[
+            ['Email', toImpersonate?.email ?? ''],
+            ['Profils', (toImpersonate?.roles ?? []).map(r => ROLE_LABEL[r] ?? r).join(', ') || '—'],
+          ]}
+        />
+        <div className="mt-4">
+          <Input
+            label="Motif de l'impersonation"
+            placeholder="Raison de cette session d'impersonation"
+            value={impMotif}
+            onChange={e => setImpMotif(e.target.value)}
+          />
+        </div>
+        {impError ? (
+          <p role="alert" className="mt-3 rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+            {impError}
+          </p>
+        ) : null}
+        <div className="mt-4 flex items-center gap-3">
+          <Button variant="primary" loading={impBusy} onClick={() => void confirmImpersonate()}>
+            Confirmer
+          </Button>
+          <Button variant="secondary" onClick={() => setToImpersonate(null)}>
+            Annuler
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 }

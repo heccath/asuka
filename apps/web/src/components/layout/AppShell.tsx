@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import type { MenuGroup } from '../../lib/menu';
-import { Avatar } from '../ui';
+import { Avatar, Badge } from '../ui';
 import { ApiStatus } from './ApiStatus';
 import { ScopeSelector } from './ScopeSelector';
 import { Sidebar } from './Sidebar';
@@ -17,6 +17,7 @@ export interface AppShellProps {
     name: string;
     roleLabel: string;
     email: string;
+    roles: { code: string; name: string }[];
   };
   tenantLabel?: string;
   notificationCount?: number;
@@ -172,6 +173,13 @@ export function AppShell({
                   {user.name}
                 </span>
                 <span className="block text-xs leading-tight text-slate-500">{user.roleLabel}</span>
+                {user.roles.length > 0 ? (
+                  <span className="mt-0.5 flex flex-wrap gap-1">
+                    {user.roles.map(r => (
+                      <Badge key={r.code} tone="neutral">{r.name}</Badge>
+                    ))}
+                  </span>
+                ) : null}
               </span>
               <svg
                 aria-hidden

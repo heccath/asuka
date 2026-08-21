@@ -26,6 +26,7 @@ export interface SessionUser {
   name: string;
   roleLabel: string;
   email: string;
+  roles: { code: string; name: string }[];
 }
 
 export interface Session {
@@ -92,6 +93,7 @@ const DEMO_USER: SessionUser = {
   name: 'Mamadou Ndiaye',
   roleLabel: 'Super admin opérateur',
   email: 'm.ndiaye@imf-dakar.sn',
+  roles: [{ code: 'dg', name: 'Directeur général' }],
 };
 
 interface MePayload {
@@ -102,6 +104,7 @@ interface MePayload {
     level: string;
     status: string;
     mfaEnabled: boolean;
+    roles: { code: string; name: string }[];
   };
   impersonatedBy: { id: string; email: string | null } | null;
   structure: { id: string; name: string; type: string } | null;
@@ -200,6 +203,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
           name: me.user.email,
           roleLabel: roleLabel(me.user.level),
           email: me.user.email,
+          roles: me.user.roles ?? [],
         });
         setGroups(
           me.menu.length > 0 ? groupServerMenu(me.menu) : filterMenu(me.permissions)

@@ -21,6 +21,7 @@ export function BoShell({ children }: { children: ReactNode }) {
           name: '—',
           roleLabel: '—',
           email: '—',
+          roles: [],
         }
       }
       notificationCount={3}

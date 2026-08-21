@@ -8,7 +8,7 @@ import type { Request } from 'express';
 import { AuthError } from '../auth/errors.js';
 import { getPermissions } from '../common/auth/permissions.js';
 import { getDb } from '../db/context.js';
-import { structures, tenants, users } from '../db/schema.js';
+import { roles, structures, tenants, users, userRoles } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
 import { structureInScope } from '../structures/service.js';
 
@@ -160,6 +160,13 @@ export class MeController {
       group,
     }));
 
+    // Rôles custom de l'utilisateur (user_roles → roles).
+    const userRolesRows = await db
+      .select({ code: roles.code, name: roles.name })
+      .from(userRoles)
+      .innerJoin(roles, eq(roles.id, userRoles.roleId))
+      .where(eq(userRoles.userId, req.auth.sub));
+
     return {
       user: {
         id: userRow.id,
@@ -168,6 +175,7 @@ export class MeController {
         level: userRow.level,
         status: userRow.status,
         mfaEnabled: userRow.mfaEnabled,
+        roles: userRolesRows.map(r => ({ code: r.code, name: r.name })),
       },
       impersonatedBy: await impersonatorInfo(req.auth),
       structure: userRow.structureId
