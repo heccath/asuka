@@ -36,6 +36,16 @@ interface MenuEntry {
 
 const MENU_DEFINITION: MenuEntry[] = [
   { module: 'tableau_de_bord', label: 'Tableau de bord', route: '/bo', group: 'Pilotage' },
+  { module: 'parametrage', label: 'Agences', route: '/bo/agences', group: 'Configuration' },
+  { module: 'parametrage', label: 'Paramètres', route: '/bo/parametrage', group: 'Configuration' },
+  { module: 'parametrage', label: 'Portail', route: '/bo/portail', group: 'Configuration' },
+  {
+    module: 'utilisateurs',
+    label: 'Utilisateurs',
+    route: '/bo/utilisateurs',
+    group: 'Équipe',
+  },
+  { module: 'roles', label: 'Rôles & permissions', route: '/bo/roles', group: 'Équipe' },
   { module: 'prospects', label: 'Prospects', route: '/bo/prospects', group: 'Clients' },
   { module: 'clients', label: 'Clients', route: '/bo/clients', group: 'Clients' },
   { module: 'demandes', label: 'Demandes de crédit', route: '/bo/demandes', group: 'Crédits' },
@@ -48,21 +58,13 @@ const MENU_DEFINITION: MenuEntry[] = [
   { module: 'recouvrement', label: 'Recouvrement', route: '/bo/recouvrement', group: 'Caisse' },
   { module: 'comptabilite', label: 'Comptabilité', route: '/bo/comptabilite', group: 'Finances' },
   { module: 'reporting', label: 'Reporting', route: '/bo/reporting', group: 'Finances' },
+  { module: 'facturation', label: 'Facturation', route: '/bo/facturation', group: 'Finances' },
   {
     module: 'notifications',
     label: 'Notifications',
     route: '/bo/notifications',
-    group: 'Administration',
+    group: 'Suivi',
   },
-  {
-    module: 'utilisateurs',
-    label: 'Utilisateurs',
-    route: '/bo/utilisateurs',
-    group: 'Administration',
-  },
-  { module: 'roles', label: 'Rôles & permissions', route: '/bo/roles', group: 'Administration' },
-  { module: 'parametrage', label: 'Agences', route: '/bo/agences', group: 'Administration' },
-  { module: 'parametrage', label: 'Paramètres', route: '/bo/parametrage', group: 'Administration' },
 ];
 
 @Controller('api/v1')
