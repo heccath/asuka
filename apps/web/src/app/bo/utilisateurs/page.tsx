@@ -148,12 +148,12 @@ export default function UtilisateursPage() {
       setCreateError('Email ou téléphone requis.');
       return;
     }
-    if (createPassword.length < 8) {
-      setCreateError('Mot de passe : 8 caractères minimum.');
+    if (createPassword.length > 0 && createPassword.length < 8) {
+      setCreateError('Mot de passe : 8 caractères minimum (ou laissez vide pour envoyer une invitation).');
       return;
     }
     if (!createStructureId) {
-      setCreateError('Choisissez l’agence de rattachement.');
+      setCreateError('Choisissez l\'agence de rattachement.');
       return;
     }
     if (createRoleCodes.length === 0) {
@@ -166,7 +166,7 @@ export default function UtilisateursPage() {
       await createTenantUserApi({
         email: createIdentifiant.includes('@') ? createIdentifiant.trim() : undefined,
         phone: createPhone.trim() || undefined,
-        password: createPassword,
+        password: createPassword.length > 0 ? createPassword : undefined,
         structureId: createStructureId,
         roleCodes: createRoleCodes,
       });
@@ -349,14 +349,14 @@ export default function UtilisateursPage() {
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         title="Nouvel utilisateur"
-        description={isDemo ? 'Mode démo : ajout à la liste locale.' : 'Compte actif, mot de passe provisoire à communiquer.'}
+        description={isDemo ? 'Mode démo : ajout à la liste locale.' : 'Laissez le mot de passe vide pour envoyer une invitation par email.'}
         footer={
           <>
             <Button variant="secondary" onClick={() => setCreateOpen(false)}>
               Annuler
             </Button>
             <Button loading={createBusy} disabled={createBusy} onClick={() => void createUser()}>
-              Créer le compte
+              {createPassword.length > 0 ? 'Créer le compte' : 'Envoyer l\'invitation'}
             </Button>
           </>
         }
@@ -382,12 +382,12 @@ export default function UtilisateursPage() {
             hint="Email ou téléphone requis (les deux possibles)."
           />
           <Input
-            label="Mot de passe provisoire"
+            label="Mot de passe (optionnel)"
             type="password"
             value={createPassword}
             onChange={e => setCreatePassword(e.target.value)}
             autoComplete="new-password"
-            hint="8 caractères minimum."
+            hint="Laissez vide pour envoyer une invitation. Sinon, 8 caractères minimum."
           />
           <Select
             label="Agence de rattachement"

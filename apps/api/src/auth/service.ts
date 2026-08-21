@@ -409,3 +409,80 @@ export async function resetPassword(
   const hash = await hashPassword(newPassword);
   await pool.query('SELECT app_auth_reset_password($1::uuid, $2, NULL::uuid)', [user.id, hash]);
 }
+
+// ---------------------------------------------------------------------------
+// Invitation : vérification et acceptation du token d'invitation.
+// ---------------------------------------------------------------------------
+
+export interface InviteInfo {
+  valid: boolean;
+  email: string | null;
+  expiresAt: string | null;
+}
+
+/**
+ * Vérifie un token d'invitation — retourne les infos du compte si le token
+ * est valide et non expiré.
+ */
+export async function verifyInvite(token: string): Promise<InviteInfo> {
+  const result = await pool.query<{ email: string; invite_expires_at: string | null }>(
+    `SELECT email, invite_expires_at FROM users
+     WHERE invite_token = $1 AND deleted_at IS NULL LIMIT 1`,
+    [token]
+  );
+  if (result.rows.length === 0) {
+    return { valid: false, email: null, expiresAt: null };
+  }
+  const row = result.rows[0];
+  if (row.invite_expires_at && new Date(row.invite_expires_at) < new Date()) {
+    return { valid: false, email: null, expiresAt: null };
+  }
+  return {
+    valid: true,
+    email: row.email,
+    expiresAt: row.invite_expires_at ? new Date(row.invite_expires_at).toISOString() : null,
+  };
+}
+
+/**
+ * Accepte une invitation : vérifie le token, définit le mot de passe,
+ * efface le token d'invitation, révoque les sessions existantes.
+ */
+export async function acceptInvite(
+  token: string,
+  newPassword: string
+): Promise<void> {
+  if (!PASSWORD_POLICY.test(newPassword)) {
+    throw new AuthError(
+      'weak_password',
+      'Le mot de passe doit contenir au moins 8 caractères, une majuscule, une minuscule et un chiffre.',
+      400
+    );
+  }
+  const result = await pool.query<{ id: string; invite_expires_at: string | null }>(
+    `SELECT id, invite_expires_at FROM users
+     WHERE invite_token = $1 AND deleted_at IS NULL LIMIT 1`,
+    [token]
+  );
+  if (result.rows.length === 0) {
+    throw new AuthError('invite_invalid', 'Lien d\'invitation invalide ou déjà utilisé.', 400);
+  }
+  const user = result.rows[0];
+  if (user.invite_expires_at && new Date(user.invite_expires_at) < new Date()) {
+    throw new AuthError('invite_expired', 'Lien d\'invitation expiré. Demandez une nouvelle invitation.', 400);
+  }
+  const hash = await hashPassword(newPassword);
+  await pool.query(
+    `UPDATE users
+     SET password_hash = $2, invite_token = NULL, invite_expires_at = NULL, updated_at = now()
+     WHERE id = $1`,
+    [user.id, hash]
+  );
+  // Révoquer les sessions existantes (sécurité)
+  await pool.query('DELETE FROM user_sessions WHERE user_id = $1', [user.id]);
+  // Audit
+  await pool.query(
+    `SELECT app_audit(NULL::uuid, 'user.invite_accepted', 'users', $1, NULL, NULL, NULL)`,
+    [user.id]
+  );
+}

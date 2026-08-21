@@ -8,6 +8,8 @@
 //  - utilisateurs (US-P-12) : création avec rôles, désactivation (sessions
 //    révoquées via le statut), historique conservé (audit).
 // Toutes les requêtes sont scopées par la RLS du tenant courant (getDb).
+import { randomBytes } from 'crypto';
+
 import { and, eq, inArray, sql } from 'drizzle-orm';
 
 import { hashPassword } from '../auth/password.js';
@@ -273,10 +275,13 @@ export async function listUsers(): Promise<UserView[]> {
 export interface CreateUserInput {
   email?: string;
   phone: string;
-  password: string;
+  password?: string;
   structureId: string;
   roleCodes: string[];
 }
+
+const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 jours
+const DUMMY_HASH = '$2a$12$invalidplaceholder0000000000000000000000000000000';
 
 export async function createUser(_actor: string, input: CreateUserInput): Promise<UserView> {
   const db = getDb();
@@ -288,7 +293,9 @@ export async function createUser(_actor: string, input: CreateUserInput): Promis
   if (input.roleCodes.length === 0) {
     throw new HttpError('Au moins un rôle requis.', 400, 'bad_request');
   }
-  if (input.password.length < 8) {
+
+  const isInvite = !input.password || input.password.length === 0;
+  if (!isInvite && input.password!.length < 8) {
     throw new HttpError('Mot de passe : 8 caractères minimum.', 400, 'bad_request');
   }
 
@@ -315,7 +322,18 @@ export async function createUser(_actor: string, input: CreateUserInput): Promis
     throw new HttpError(`Rôle(s) inconnu(s) : ${missing.join(', ')}`, 400, 'bad_request');
   }
 
-  const passwordHash = await hashPassword(input.password);
+  let passwordHash: string;
+  let inviteToken: string | null = null;
+  let inviteExpiresAt: Date | null = null;
+
+  if (isInvite) {
+    passwordHash = DUMMY_HASH;
+    inviteToken = randomBytes(32).toString('hex');
+    inviteExpiresAt = new Date(Date.now() + INVITE_TTL_MS);
+  } else {
+    passwordHash = await hashPassword(input.password!);
+  }
+
   const inserted = await db
     .insert(users)
     .values({
@@ -325,6 +343,8 @@ export async function createUser(_actor: string, input: CreateUserInput): Promis
       email: input.email ?? null,
       phone: input.phone,
       passwordHash,
+      inviteToken,
+      inviteExpiresAt,
       status: 'actif',
     })
     .returning({ id: users.id });
@@ -334,11 +354,17 @@ export async function createUser(_actor: string, input: CreateUserInput): Promis
   );
 
   await auditWrite({
-    action: 'portal.user_created',
+    action: isInvite ? 'portal.user_invited' : 'portal.user_created',
     entityType: 'users',
     entityId: inserted[0].id,
-    after: { email: input.email ?? null, phone: input.phone, roles: input.roleCodes },
+    after: { email: input.email ?? null, phone: input.phone, roles: input.roleCodes, invited: isInvite },
   });
+
+  // TODO: envoyer l'email d'invitation (pour l'instant log console)
+  if (isInvite) {
+    const recipient = input.email ?? input.phone;
+    console.log(`[INVITE] Lien d'invitation pour ${recipient} : /invite?token=${inviteToken}`);
+  }
 
   return {
     id: inserted[0].id,

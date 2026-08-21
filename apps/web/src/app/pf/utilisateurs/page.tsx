@@ -230,7 +230,7 @@ export default function PfUtilisateursPage() {
       } else {
         await createPlatformUserApi({
           email: inviteEmail,
-          password: invitePassword,
+          password: invitePassword.length > 0 ? invitePassword : undefined,
           roleCode: inviteRole,
         });
         await loadLive();
@@ -418,11 +418,11 @@ export default function PfUtilisateursPage() {
               Annuler
             </Button>
             <Button
-              disabled={!inviteNom.trim() || !inviteEmail.trim() || (!isDemo && !invitePassword) || inviteBusy}
+              disabled={!inviteNom.trim() || !inviteEmail.trim() || inviteBusy}
               loading={inviteBusy}
               onClick={() => void createAccount()}
             >
-              Créer le compte
+              {invitePassword.length > 0 ? 'Créer le compte' : 'Envoyer l\'invitation'}
             </Button>
           </>
         }
@@ -458,9 +458,9 @@ export default function PfUtilisateursPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {!isDemo ? (
               <Input
-                label="Mot de passe initial"
+                label="Mot de passe (optionnel)"
                 type="password"
-                placeholder="8 caractères minimum"
+                placeholder="Laissez vide pour envoyer une invitation"
                 value={invitePassword}
                 onChange={e => setInvitePassword(e.target.value)}
                 autoComplete="new-password"

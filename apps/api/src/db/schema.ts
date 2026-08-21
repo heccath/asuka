@@ -99,6 +99,8 @@ export const users = pgTable(
     email: varchar('email', { length: 160 }),
     phone: varchar('phone', { length: 20 }),
     passwordHash: varchar('password_hash', { length: 255 }).notNull(),
+    inviteToken: varchar('invite_token', { length: 64 }),
+    inviteExpiresAt: timestamp('invite_expires_at', { withTimezone: true, mode: 'date' }),
     status: userStatus('status').notNull().default('actif'),
     mfaEnabled: boolean('mfa_enabled').notNull().default(false),
     failedAttempts: smallint('failed_attempts').notNull().default(0),

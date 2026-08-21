@@ -7,7 +7,7 @@
 // sont reproduits à l'identique via @Res() (contrat historique inchangé).
 // Le limiteur strict (10/min) est monté dans main.ts (middleware transverse,
 // mêmes chemins que l'ancien routes/auth.ts — logout exclu).
-import { Body, Controller, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Post, Req, Res } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import type { Request, Response } from 'express';
 
@@ -16,6 +16,7 @@ import { users } from '../db/schema.js';
 
 import { AuthError } from './errors.js';
 import {
+  acceptInvite,
   completeLoginWithOtp,
   forgotPassword,
   login,
@@ -24,6 +25,7 @@ import {
   resetPassword,
   startImpersonation,
   stopImpersonation,
+  verifyInvite,
   verifyOtp,
 } from './service.js';
 
@@ -46,6 +48,11 @@ interface ResetBody {
   identifier?: unknown;
   otpCode?: unknown;
   newPassword?: unknown;
+}
+
+interface InviteBody {
+  token?: unknown;
+  password?: unknown;
 }
 
 @Controller('api/v1/auth')
@@ -182,5 +189,31 @@ export class AuthController {
     }
     await resetPassword(identifier.trim(), otpCode, newPassword);
     res.json({ reset: true });
+  }
+
+  // Vérification d'un token d'invitation (public).
+  @Get('invite/verify')
+  async inviteVerifyHandler(@Req() req: Request, @Res() res: Response): Promise<void> {
+    void req;
+    const token = typeof req.query.token === 'string' ? req.query.token : '';
+    if (!token) {
+      res.status(400).json({ error: 'token est requis.' });
+      return;
+    }
+    const info = await verifyInvite(token);
+    res.json(info);
+  }
+
+  // Acceptation d'une invitation : token + nouveau mot de passe (public).
+  @Post('invite/accept')
+  async inviteAcceptHandler(@Req() req: Request, @Body() body: InviteBody, @Res() res: Response): Promise<void> {
+    void req;
+    const { token, password } = body;
+    if (!stringParam(token) || !stringParam(password)) {
+      res.status(400).json({ error: 'token et password sont requis.' });
+      return;
+    }
+    await acceptInvite(token, password);
+    res.json({ accepted: true });
   }
 }

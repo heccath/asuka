@@ -103,11 +103,14 @@ export class PortalController {
     const sub = await gate(req, 'utilisateurs', 'configurer');
     const phone = str(body.phone);
     const email = str(body.email);
-    const password = typeof body.password === 'string' ? body.password : '';
+    const password = typeof body.password === 'string' && body.password.length > 0 ? body.password : undefined;
     const structureId = str(body.structureId);
     const roleCodes = Array.isArray(body.roleCodes) ? (body.roleCodes as string[]) : [];
-    if (!structureId || !password) {
-      throw new HttpError('structureId et password sont requis.', 400, 'bad_request');
+    if (!structureId) {
+      throw new HttpError('structureId est requis.', 400, 'bad_request');
+    }
+    if (!phone && !email) {
+      throw new HttpError('Téléphone ou email requis.', 400, 'bad_request');
     }
     const user = await createUser(sub, {
       email,

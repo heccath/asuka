@@ -157,3 +157,32 @@ export async function stopImpersonation(): Promise<void> {
   }
   restoreOriginalToken();
 }
+
+// ---------------------------------------------------------------------------
+// Invitation : vérification et acceptation du lien d'invitation.
+// ---------------------------------------------------------------------------
+
+export interface InviteInfo {
+  valid: boolean;
+  email: string | null;
+  expiresAt: string | null;
+}
+
+/** Vérifie la validité du token d'invitation (GET /api/v1/auth/invite/verify). */
+export async function verifyInvite(token: string): Promise<InviteInfo> {
+  const res = await fetch(`${API_URL}/api/v1/auth/invite/verify?token=${encodeURIComponent(token)}`);
+  const body = (await res.json().catch(() => null)) as unknown;
+  if (!res.ok) throw errorFrom(body, `API ${res.status} sur /api/v1/auth/invite/verify`);
+  return body as InviteInfo;
+}
+
+/** Accepte l'invitation : définit le mot de passe à l'aide du token. */
+export async function acceptInvite(token: string, password: string): Promise<void> {
+  const res = await fetch(`${API_URL}/api/v1/auth/invite/accept`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, password }),
+  });
+  const body = (await res.json().catch(() => null)) as unknown;
+  if (!res.ok) throw errorFrom(body, `API ${res.status} sur /api/v1/auth/invite/accept`);
+}

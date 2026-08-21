@@ -21,7 +21,7 @@ export async function fetchPlatformUsers(): Promise<ApiPlatformUser[]> {
 
 export async function createPlatformUserApi(input: {
   email: string;
-  password: string;
+  password?: string;
   roleCode: string;
 }): Promise<{ id: string }> {
   const res = await apiFetch<{ user: { id: string } }>('/api/v1/platform/users', {

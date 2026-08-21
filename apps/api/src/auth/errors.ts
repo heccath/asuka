@@ -10,6 +10,8 @@ export type AuthErrorCode =
   | 'reset_failed'
   | 'weak_password'
   | 'unauthorized'
+  | 'invite_invalid'
+  | 'invite_expired'
   | 'impersonation_motif_required'
   | 'impersonation_target_required'
   | 'impersonation_failed'

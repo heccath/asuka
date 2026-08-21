@@ -11,7 +11,7 @@ export { fetchTenantUsers, type ApiTenantUser } from './structures';
 export interface TenantUserCreateInput {
   email?: string;
   phone?: string;
-  password: string;
+  password?: string;
   structureId: string;
   roleCodes: string[];
 }
