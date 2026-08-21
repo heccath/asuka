@@ -3,6 +3,7 @@
 import { Module } from '@nestjs/common';
 
 import { AccountingModule } from './accounting/accounting.module.js';
+import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { BillingModule } from './billing/billing.module.js';
 import { CashModule } from './cash/cash.module.js';
@@ -33,6 +34,7 @@ import { TontinesModule } from './tontines/tontines.module.js';
   imports: [
     HealthModule,
     AuthModule,
+    AuditModule,
     MeModule,
     NotificationsModule,
     KycModule,

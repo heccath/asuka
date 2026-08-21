@@ -11,6 +11,7 @@ import { ApiError } from '../../../lib/api';
 import { startImpersonation } from '../../../lib/auth';
 import { fetchRoles, type ApiRole } from '../../../lib/roles';
 import { fetchStructures, type ApiStructure } from '../../../lib/structures';
+import { fetchUserAudit, type UserAuditEntry } from '../../../lib/user-audit';
 import {
   createTenantUserApi,
   fetchTenantUsers,
@@ -73,6 +74,12 @@ export default function UtilisateursPage() {
   const [impBusy, setImpBusy] = useState(false);
   const [impError, setImpError] = useState<string | null>(null);
   const [impOpen, setImpOpen] = useState(false);
+
+  // Journal d'audit utilisateur (migration 0037).
+  const [auditOpen, setAuditOpen] = useState(false);
+  const [auditEntries, setAuditEntries] = useState<UserAuditEntry[]>([]);
+  const [auditBusy, setAuditBusy] = useState(false);
+  const [auditError, setAuditError] = useState<string | null>(null);
 
   const reload = async (): Promise<void> => {
     const list: ApiTenantUser[] = await fetchTenantUsers();
@@ -236,6 +243,22 @@ export default function UtilisateursPage() {
       setImpError(err instanceof ApiError ? err.message : 'Impossible d\'ouvrir la session d\'impersonation.');
     } finally {
       setImpBusy(false);
+    }
+  };
+
+  const openAudit = async () => {
+    if (!selected) return;
+    setAuditOpen(true);
+    setAuditBusy(true);
+    setAuditError(null);
+    setAuditEntries([]);
+    try {
+      const entries = await fetchUserAudit(selected.id);
+      setAuditEntries(entries);
+    } catch (err) {
+      setAuditError(err instanceof ApiError ? err.message : 'Impossible de charger le journal.');
+    } finally {
+      setAuditBusy(false);
     }
   };
 
@@ -412,6 +435,9 @@ export default function UtilisateursPage() {
                 >
                   Se connecter en tant que
                 </Button>
+                <Button variant="secondary" onClick={() => void openAudit()}>
+                  Journal d&apos;audit
+                </Button>
                 <Button variant="secondary" loading={detailBusy} disabled={detailBusy} onClick={() => void saveRoles()}>
                   Enregistrer les rôles
                 </Button>
@@ -492,6 +518,40 @@ export default function UtilisateursPage() {
             onChange={e => setImpMotif(e.target.value)}
           />
         </div>
+      </Modal>
+
+      {/* Journal d'audit utilisateur */}
+      <Modal
+        open={auditOpen}
+        onClose={() => setAuditOpen(false)}
+        title={selected ? `Journal d'audit — ${selected.identifiant}` : 'Journal d\'audit'}
+      >
+        {auditBusy ? (
+          <p className="text-sm text-slate-500">Chargement du journal…</p>
+        ) : auditError ? (
+          <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+            {auditError}
+          </p>
+        ) : auditEntries.length === 0 ? (
+          <p className="text-sm text-slate-500">Aucune activité enregistrée pour cet utilisateur.</p>
+        ) : (
+          <div className="max-h-96 space-y-2 overflow-y-auto">
+            {auditEntries.map(entry => (
+              <div key={entry.id} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-slate-700">{entry.action}</span>
+                  <span className="shrink-0 text-xs text-slate-400">
+                    {new Date(entry.createdAt).toLocaleString('fr-SN')}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {entry.entityType}{entry.entityId ? ` · ${entry.entityId.slice(0, 8)}…` : ''}
+                  {entry.terminal ? ` · ${entry.terminal}` : ''}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </Modal>
     </div>
   );
