@@ -419,27 +419,14 @@ export default function UtilisateursPage() {
         title={selected ? selected.identifiant : ''}
         description={selected ? `${selected.structure} · ${selected.roles || 'aucun rôle'}` : ''}
         footer={
-          <>
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <Button variant="secondary" onClick={() => setSelected(null)}>
               Fermer
             </Button>
             {(isDemo || canConfigure) && (
               <>
-                <Button
-                  variant="primary"
-                  onClick={() => {
-                    setImpMotif('');
-                    setImpError(null);
-                    setImpOpen(true);
-                  }}
-                >
-                  Se connecter en tant que
-                </Button>
-                <Button variant="secondary" onClick={() => void openAudit()}>
-                  Journal d&apos;audit
-                </Button>
                 <Button variant="secondary" loading={detailBusy} disabled={detailBusy} onClick={() => void saveRoles()}>
-                  Enregistrer les rôles
+                  Enregistrer
                 </Button>
                 <Button
                   variant={selected?.statut === 'actif' ? 'danger' : 'success'}
@@ -451,7 +438,7 @@ export default function UtilisateursPage() {
                 </Button>
               </>
             )}
-          </>
+          </div>
         }
       >
         <div className="space-y-3">
@@ -464,6 +451,24 @@ export default function UtilisateursPage() {
             <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
               {detailDone}
             </p>
+          ) : null}
+          {(isDemo || canConfigure) ? (
+            <div className="flex gap-2">
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setImpMotif('');
+                  setImpError(null);
+                  setImpOpen(true);
+                }}
+              >
+                Se connecter en tant que
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => void openAudit()}>
+                Journal d&apos;audit
+              </Button>
+            </div>
           ) : null}
           <div>
             <p className="mb-1.5 text-sm font-medium text-slate-700">Rôles</p>
