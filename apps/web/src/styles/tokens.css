@@ -67,6 +67,15 @@
   --shadow-glow: 0 0 0 1px rgb(124 58 237 / 0.12), 0 8px 24px rgb(124 58 237 / 0.16);
 }
 
+/* Scrollbar invisible (sidebar, panneaux) — conserve le scroll sans barre visuelle */
+.scrollbar-none {
+  scrollbar-width: none;            /* Firefox */
+  -ms-overflow-style: none;         /* IE / Edge legacy */
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;                    /* Chrome / Safari / Edge */
+}
+
 :root {
   /* Alias sémantiques (utilisés aussi hors utilitaires Tailwind) */
   --surface: #ffffff;

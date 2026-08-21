@@ -206,7 +206,7 @@ export function Sidebar({ groups, tenantLabel, onNavigate }: SidebarProps) {
           </div>
 
           {/* Menus */}
-          <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-3 pb-4">
+          <div className="scrollbar-none min-h-0 flex-1 space-y-6 overflow-y-auto px-3 pb-4">
             {groups.map(group => (
               <div key={group.name} className="min-w-0">
                 <p className="px-2.5 pb-2 text-[11px] font-semibold tracking-widest text-violet-200/40 uppercase">
