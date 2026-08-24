@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, StatCard, type Column } from '../../../components/ui';
+import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, PhoneInput, Select, StatCard, isValidPhone, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import { startImpersonation } from '../../../lib/auth';
@@ -146,6 +146,10 @@ export default function UtilisateursPage() {
     }
     if (!createIdentifiant.trim() && !createPhone.trim()) {
       setCreateError('Email ou téléphone requis.');
+      return;
+    }
+    if (createPhone.trim() && !isValidPhone(createPhone.trim())) {
+      setCreateError('Numéro de téléphone invalide — vérifiez le format indiqué sous le champ.');
       return;
     }
     if (createPassword.length > 0 && createPassword.length < 8) {
@@ -374,13 +378,17 @@ export default function UtilisateursPage() {
             onChange={e => setCreateIdentifiant(e.target.value)}
             placeholder="caissier@imf.sn"
           />
-          <Input
+          <PhoneInput
             label="Téléphone"
             value={createPhone}
-            onChange={e => setCreatePhone(e.target.value)}
-            placeholder="+221 77 000 00 00"
-            hint="Email ou téléphone requis (les deux possibles)."
+            onChange={setCreatePhone}
+            error={
+              createPhone.trim() && !isValidPhone(createPhone.trim())
+                ? 'Numéro incomplet pour le pays choisi.'
+                : undefined
+            }
           />
+          <p className="-mt-2 text-xs text-slate-400">Email ou téléphone requis (les deux possibles).</p>
           <Input
             label="Mot de passe (optionnel)"
             type="password"

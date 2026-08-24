@@ -10,6 +10,7 @@ import {
   DataTable,
   Input,
   Modal,
+  PhoneInput,
   Select,
   StatCard,
   StatusBadge,
@@ -267,12 +268,10 @@ export default function DesignSystemPage() {
                   required
                   autoComplete="name"
                 />
-                <Input
+                <PhoneInput
                   label="Téléphone"
-                  placeholder="+221 77 000 00 00"
-                  type="tel"
                   value={phone}
-                  onChange={e => setPhone(e.target.value)}
+                  onChange={setPhone}
                   error={
                     formSent && !phone ? 'Le numéro est requis pour la qualification.' : undefined
                   }

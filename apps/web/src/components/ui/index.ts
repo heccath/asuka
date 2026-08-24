@@ -14,6 +14,8 @@ export { Modal } from './Modal';
 export type { ModalProps } from './Modal';
 export { PageHeader } from './PageHeader';
 export type { PageHeaderProps } from './PageHeader';
+export { PhoneInput, isValidPhone, COUNTRIES } from './PhoneInput';
+export type { PhoneInputProps, Country } from './PhoneInput';
 export { Select } from './Select';
 export type { SelectOption, SelectProps } from './Select';
 export { StatCard } from './StatCard';

@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { Button, Card, Input } from '../../../components/ui';
+import { Button, Card, Input, PhoneInput, isValidPhone } from '../../../components/ui';
 import { clientRequestOtp, clientVerifyOtp } from '../../../lib/client-portal';
 
 // Connexion à l'espace client (E6) : téléphone + code OTP (pas de mot de
@@ -17,8 +17,8 @@ export default function ClientLoginPage() {
   const [busy, setBusy] = useState(false);
 
   const handleRequest = async () => {
-    if (phone.replace(/\D/g, '').length < 8) {
-      setError('Numéro de téléphone invalide.');
+    if (!isValidPhone(phone.trim())) {
+      setError('Numéro de téléphone invalide — vérifiez le format indiqué sous le champ.');
       return;
     }
     setBusy(true);
@@ -72,12 +72,15 @@ export default function ClientLoginPage() {
             ) : null}
             {step === 'phone' ? (
               <>
-                <Input
+                <PhoneInput
                   label="Téléphone"
-                  placeholder="+221 77 123 45 67"
                   value={phone}
-                  onChange={e => setPhone(e.target.value)}
-                  autoComplete="tel"
+                  onChange={setPhone}
+                  error={
+                    phone.trim() && !isValidPhone(phone.trim())
+                      ? 'Numéro incomplet pour le pays choisi.'
+                      : undefined
+                  }
                 />
                 <Button className="w-full" loading={busy} disabled={busy} onClick={() => void handleRequest()}>
                   Recevoir un code
