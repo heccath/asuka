@@ -12,7 +12,7 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 
-import { logError } from '../../middleware/hardening.js';
+import { logError, logWarn } from '../../middleware/hardening.js';
 
 interface ErrLike {
   status?: unknown;
@@ -77,6 +77,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     if (status >= 500) {
       logError(exception, req);
+    } else if (status >= 400) {
+      // Erreurs métier : une ligne compacte pour corréler avec l'UI.
+      logWarn(req, status, code, message);
     }
     res.status(status).json({ error: code, message });
   }

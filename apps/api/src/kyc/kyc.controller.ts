@@ -25,6 +25,37 @@ function stringOptional(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined;
 }
 
+/** Erreurs du service d'inscription → statuts HTTP propres (jamais 500). */
+function mapRegisterError(err: unknown): Error {
+  // Drizzle encapsule l'erreur PostgreSQL dans err.cause — remonter la chaîne
+  // pour reconnaître une violation d'unicité (SQLSTATE 23505 ; libellés EN ou
+  // FR selon la locale du serveur, sinon fuite du SQL brut).
+  let cur = err as { cause?: unknown; message?: string; code?: string } | undefined;
+  while (cur) {
+    const msg = typeof cur.message === 'string' ? cur.message : '';
+    const sqlState = typeof cur.code === 'string' ? cur.code : '';
+    const uniqueViolation =
+      sqlState === '23505' ||
+      /duplicate key|valeur dupliqu|contrainte unique|unique constraint/i.test(msg);
+    if (uniqueViolation) {
+      return new HttpError('Téléphone déjà enregistré.', 409, 'conflict');
+    }
+    cur = cur.cause as typeof cur | undefined;
+  }
+  if (err instanceof Error) {
+    if (err.message.includes('introuvable')) {
+      return new HttpError(err.message, 404, 'not_found');
+    }
+    if (!/Failed query/i.test(err.message)) {
+      // Ex. « Aucune agence disponible pour la zone indiquée. »
+      return new HttpError(err.message, 422, 'unprocessable');
+    }
+  }
+  // Erreur SQL non reconnue : relâchée telle quelle → filtre global
+  // (log structuré complet côté terminal, 500 propre côté client).
+  return err as Error;
+}
+
 @Controller('api/v1')
 export class KycController {
   // File prospects du back-office — prospects.lire.
@@ -46,7 +77,10 @@ export class KycController {
   // Inscription en ligne — publique (US-C-01). Un téléphone déjà enregistré
   // renvoie 409 (contrainte UNIQUE(tenant_id, phone)).
   @Post('prospects')
-  async register(@Body() body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  async register(@Req() req: Request, @Body() body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    if (!req.auth?.tid && !req.header('x-tenant-id')) {
+      throw new HttpError('Contexte opérateur manquant (tenant).', 400, 'bad_request');
+    }
     if (!stringParam(body.firstName) || !stringParam(body.lastName) || !stringParam(body.phone)) {
       throw new HttpError('firstName, lastName et phone sont requis.', 400, 'bad_request');
     }
@@ -61,10 +95,7 @@ export class KycController {
       });
       return { prospect: result };
     } catch (err) {
-      if (err instanceof Error && err.message.includes('duplicate')) {
-        throw new HttpError('Téléphone déjà enregistré.', 409, 'conflict');
-      }
-      throw err;
+      throw mapRegisterError(err);
     }
   }
 
@@ -75,6 +106,13 @@ export class KycController {
   async openDossier(@Req() req: Request, @Body() body: Record<string, unknown>): Promise<Record<string, unknown>> {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     await gatePermission(req.auth.sub, 'clients', 'creer');
+    if (!req.auth.tid) {
+      throw new HttpError(
+        'Création impossible depuis un compte plateforme — rattachée à aucun opérateur.',
+        403,
+        'forbidden'
+      );
+    }
     if (!stringParam(body.firstName) || !stringParam(body.lastName) || !stringParam(body.phone)) {
       throw new HttpError('firstName, lastName et phone sont requis.', 400, 'bad_request');
     }
@@ -91,10 +129,7 @@ export class KycController {
       });
       return { client: result };
     } catch (err) {
-      if (err instanceof Error && err.message.includes('duplicate')) {
-        throw new HttpError('Téléphone déjà enregistré.', 409, 'conflict');
-      }
-      throw err;
+      throw mapRegisterError(err);
     }
   }
 
@@ -160,10 +195,7 @@ export class KycController {
       const result = await convertToClient(clientId);
       return { client: result };
     } catch (err) {
-      if (err instanceof Error) {
-        throw new HttpError(err.message, 409, 'conflict');
-      }
-      throw err;
+      throw mapRegisterError(err);
     }
   }
 }
