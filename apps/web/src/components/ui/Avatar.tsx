@@ -30,7 +30,8 @@ function toneFor(name: string): string {
 }
 
 export interface AvatarProps {
-  name: string;
+  /** Nom d'affichage — tolère undefined/null (sessions incomplètes). */
+  name?: string | null;
   size?: keyof typeof sizeClasses;
   src?: string;
   alt?: string;
@@ -39,13 +40,14 @@ export interface AvatarProps {
 
 /** Avatar par initiales — couleur déterministe par nom. */
 export function Avatar({ name, size = 'md', src, alt, className = '' }: AvatarProps) {
+  const label = name?.trim() ? name : '?';
   if (src) {
     return (
       // Composant générique du kit : doit rester exécutable hors Next.js (Storybook).
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={src}
-        alt={alt ?? name}
+        alt={alt ?? label}
         className={`shrink-0 rounded-full object-cover ${sizeClasses[size]} ${className}`}
       />
     );
@@ -53,10 +55,10 @@ export function Avatar({ name, size = 'md', src, alt, className = '' }: AvatarPr
   return (
     <span
       role="img"
-      aria-label={alt ?? name}
-      className={`grid shrink-0 place-items-center rounded-full font-semibold select-none ${toneFor(name)} ${sizeClasses[size]} ${className}`}
+      aria-label={alt ?? label}
+      className={`grid shrink-0 place-items-center rounded-full font-semibold select-none ${toneFor(label)} ${sizeClasses[size]} ${className}`}
     >
-      {initials(name)}
+      {initials(label) || '?'}
     </span>
   );
 }

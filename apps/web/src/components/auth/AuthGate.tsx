@@ -99,7 +99,7 @@ const DEMO_USER: SessionUser = {
 interface MePayload {
   user: {
     id: string;
-    email: string;
+    email: string | null;
     phone: string | null;
     level: string;
     status: string;
@@ -200,9 +200,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
         // On pose la session AVANT de rediriger — sinon le statut reste
         // 'loading' et l'écran de chargement (logo centré) reste affiché.
         setUser({
-          name: me.user.email,
+          name: me.user.email ?? me.user.phone ?? 'Utilisateur',
           roleLabel: roleLabel(me.user.level),
-          email: me.user.email,
+          email: me.user.email ?? me.user.phone ?? '—',
           roles: me.user.roles ?? [],
         });
         setGroups(
