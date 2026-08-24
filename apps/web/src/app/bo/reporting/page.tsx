@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { Card, DataTable, StatCard, Tabs, type Column } from '../../../components/ui';
+import { Card, DataTable, PageHeader, StatCard, Tabs, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import { fetchKpis } from '../../../lib/reporting';
@@ -80,15 +80,11 @@ export default function ReportingPage() {
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-          Back-office · Finances
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Reporting</h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-500">
-          Indicateurs clés du portefeuille (US-O-33) — {asOf ? `à jour au ${asOf}` : liveLoaded ? 'API' : 'démo'}.
-        </p>
-      </section>
+      <PageHeader
+        eyebrow="Back-office · Finances"
+        title="Reporting"
+        description={`Indicateurs clés du portefeuille (US-O-33) — ${asOf ? `à jour au ${asOf}` : liveLoaded ? 'API' : 'démo'}.`}
+      />
 
       {error ? (
         <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">

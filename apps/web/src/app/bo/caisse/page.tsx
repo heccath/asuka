@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Modal, Select, StatCard, type Column } from '../../../components/ui';
+import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, StatCard, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import {
@@ -228,29 +228,25 @@ export default function CaissePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-            Back-office · Caisse
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Caisse</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Journal de caisse — opérations du jour, fonds, comptage et clôture (US-O-01 → 11).
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {(isDemo || canOuvrir) && (
-            <Button variant="secondary" size="sm" onClick={() => setOpenOpen(true)}>
-              Ouvrir la journée
-            </Button>
-          )}
-          {(isDemo || canEncaisser) && (
-            <Button size="sm" onClick={() => setOperationOpen(true)}>
-              Nouvelle opération
-            </Button>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Back-office · Caisse"
+        title="Caisse"
+        description="Journal de caisse — opérations du jour, fonds, comptage et clôture (US-O-01 → 11)."
+        actions={
+          <>
+            {(isDemo || canOuvrir) && (
+              <Button variant="secondary" size="sm" onClick={() => setOpenOpen(true)}>
+                Ouvrir la journée
+              </Button>
+            )}
+            {(isDemo || canEncaisser) && (
+              <Button size="sm" onClick={() => setOperationOpen(true)}>
+                Nouvelle opération
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {error ? (
         <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">

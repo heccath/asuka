@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Modal, StatCard, Tabs, type Column } from '../../../components/ui';
+import { Badge, Button, Card, DataTable, Modal, PageHeader, StatCard, Tabs, type Column } from '../../../components/ui';
 import { DetailGrid } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
@@ -151,16 +151,16 @@ export default function CreditsPage() {
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-          Back-office · IMF Dakar
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Crédits</h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-500">
-          Contrats actifs, échéanciers et décaissements (US-C-23 → 28).{' '}
-          {isDemo ? '— mode démonstration' : loaded ? '— Données API' : ''}
-        </p>
-      </section>
+      <PageHeader
+        eyebrow="Back-office · IMF Dakar"
+        title="Crédits"
+        description={
+          <>
+            Contrats actifs, échéanciers et décaissements (US-C-23 → 28).{' '}
+            {isDemo ? '— mode démonstration' : loaded ? '— Données API' : ''}
+          </>
+        }
+      />
 
       {error ? (
         <p className="rounded-xl border border-danger-bg bg-danger-bg/40 px-4 py-3 text-sm text-danger">

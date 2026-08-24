@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { Card, StatCard, Tabs } from '../../../components/ui';
+import { Card, PageHeader, StatCard, Tabs } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import { fetchPortalFlags, fetchPortalView, setFeatureFlagApi, type ApiPortalView } from '../../../lib/portal';
@@ -71,15 +71,11 @@ export default function PortailPage() {
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-          Back-office · Administration
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Portail self-service</h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-500">
-          Identité de l&apos;opérateur, KPIs d&apos;usage et feature flags (US-P-12 → 14, 17, 18).
-        </p>
-      </section>
+      <PageHeader
+        eyebrow="Back-office · Administration"
+        title="Portail self-service"
+        description="Identité de l&apos;opérateur, KPIs d&apos;usage et feature flags (US-P-12 → 14, 17, 18)."
+      />
 
       {error ? (
         <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">

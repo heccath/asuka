@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Card, DataTable, StatCard, Tabs, type Column } from '../../../components/ui';
+import { Badge, Card, DataTable, PageHeader, StatCard, Tabs, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import { fetchInvoices, type ApiInvoice } from '../../../lib/billing';
@@ -84,15 +84,11 @@ export default function FacturationPage() {
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-          Back-office · Finances
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Facturation</h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-500">
-          Abonnement et consommation de la plateforme (US-P-19 → 21).
-        </p>
-      </section>
+      <PageHeader
+        eyebrow="Back-office · Finances"
+        title="Facturation"
+        description="Abonnement et consommation de la plateforme (US-P-19 → 21)."
+      />
 
       {error ? (
         <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">

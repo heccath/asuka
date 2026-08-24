@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Card, DataTable, Select, StatCard, type Column } from '../../../components/ui';
+import { Badge, Card, DataTable, PageHeader, Select, StatCard, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import { fetchPlatformAudit, type PlatformAuditEntry } from '../../../lib/platform-audit';
@@ -86,16 +86,16 @@ export default function PfAuditPage() {
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-          Console plateforme
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Journal d&apos;audit</h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-500">
-          Traçabilité complète de la plateforme — chaque ligne est immuable (aucun UPDATE/DELETE
-          sur audit_log). {live ? 'Synchronisé avec l’API.' : isDemo ? 'Mode démo : données fictives.' : 'Chargement…'}
-        </p>
-      </section>
+      <PageHeader
+        eyebrow="Console plateforme"
+        title="Journal d&apos;audit"
+        description={
+          <>
+            Traçabilité complète de la plateforme — chaque ligne est immuable (aucun UPDATE/DELETE
+            sur audit_log). {live ? 'Synchronisé avec l’API.' : isDemo ? 'Mode démo : données fictives.' : 'Chargement…'}
+          </>
+        }
+      />
 
       {error ? (
         <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">

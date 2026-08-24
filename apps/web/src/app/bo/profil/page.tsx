@@ -4,7 +4,7 @@
 
 import { useMemo } from 'react';
 
-import { Avatar, Badge, Card } from '../../../components/ui';
+import { Avatar, Badge, Card, PageHeader } from '../../../components/ui';
 import { DetailGrid } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
 
@@ -32,16 +32,16 @@ export default function ProfilPage() {
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-          Back-office · {isDemo ? 'IMF Dakar' : tenant?.name ?? ''}
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Mon profil</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Identité, rattachement et droits d&apos;accès (SC-BO-02).{' '}
-          {isDemo ? '— mode démonstration' : '— Données API'}
-        </p>
-      </section>
+      <PageHeader
+        eyebrow={`Back-office · ${isDemo ? 'IMF Dakar' : tenant?.name ?? ''}`}
+        title="Mon profil"
+        description={
+          <>
+            Identité, rattachement et droits d&apos;accès (SC-BO-02).{' '}
+            {isDemo ? '— mode démonstration' : '— Données API'}
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card title="Identité">

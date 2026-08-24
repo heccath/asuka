@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Card, DataTable, Modal, StatCard, type Column } from '../../../components/ui';
+import { Badge, Card, DataTable, Modal, PageHeader, StatCard, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import { fetchApplications, type ApiApplication } from '../../../lib/credits';
@@ -103,15 +103,11 @@ export default function DemandesPage() {
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-          Back-office · Crédits
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Demandes de crédit</h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-500">
-          File des demandes — de la soumission à la décision (US-C-13 → 22).
-        </p>
-      </section>
+      <PageHeader
+        eyebrow="Back-office · Crédits"
+        title="Demandes de crédit"
+        description="File des demandes — de la soumission à la décision (US-C-13 → 22)."
+      />
 
       {error ? (
         <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">

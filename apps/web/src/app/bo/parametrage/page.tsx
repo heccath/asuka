@@ -8,7 +8,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Modal, Select, type Column } from '../../../components/ui';
+import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, type Column } from '../../../components/ui';
 import { DetailGrid, IconAction } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
@@ -528,17 +528,17 @@ export default function ParametragePage() {
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-          Back-office · IMF Dakar
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Paramètres</h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-500">
-          Configuration de l&apos;opérateur — produits, structures, préférences et règles métier
-          (accessible au directeur et au super admin).{' '}
-          {isDemo ? 'Mode démo : données fictives.' : 'Données synchronisées avec l’API.'}
-        </p>
-      </section>
+      <PageHeader
+        eyebrow="Back-office · IMF Dakar"
+        title="Paramètres"
+        description={
+          <>
+            Configuration de l&apos;opérateur — produits, structures, préférences et règles métier
+            (accessible au directeur et au super admin).{' '}
+            {isDemo ? 'Mode démo : données fictives.' : 'Données synchronisées avec l’API.'}
+          </>
+        }
+      />
 
       {loadError ? (
         <p className="rounded-xl border border-danger-bg bg-danger-bg/40 px-4 py-3 text-sm text-danger">

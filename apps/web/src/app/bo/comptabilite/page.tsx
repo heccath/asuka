@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Card, DataTable, StatCard, Tabs, type Column } from '../../../components/ui';
+import { Badge, Card, DataTable, PageHeader, StatCard, Tabs, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import { fetchBalance, fetchJournal, type ApiBalanceRow, type ApiJournalEntry } from '../../../lib/accounting';
@@ -117,15 +117,11 @@ export default function ComptabilitePage() {
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-          Back-office · Finances
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Comptabilité</h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-500">
-          Balance générale, journal des écritures et clôtures (US-O-14 → 23).
-        </p>
-      </section>
+      <PageHeader
+        eyebrow="Back-office · Finances"
+        title="Comptabilité"
+        description="Balance générale, journal des écritures et clôtures (US-O-14 → 23)."
+      />
 
       {error ? (
         <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">

@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Modal, Select, StatCard, type Column } from '../../../components/ui';
+import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, StatCard, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import { fetchSavingsAccounts, withdrawSavingsApi, type ApiSavingsAccount } from '../../../lib/savings';
@@ -116,18 +116,16 @@ export default function EpargnePage() {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-            Back-office · IMF Dakar
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Épargne</h1>
-          <p className="mt-1 max-w-2xl text-sm text-slate-500">
+      <PageHeader
+        eyebrow="Back-office · IMF Dakar"
+        title="Épargne"
+        description={
+          <>
             Comptes d&apos;épargne clients — clic sur une ligne pour retirer.{' '}
             {liveLoaded ? 'Synchronisé avec l’API.' : isDemo ? 'Mode démo : données fictives.' : 'Chargement…'}
-          </p>
-        </div>
-      </section>
+          </>
+        }
+      />
 
       {error ? (
         <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">

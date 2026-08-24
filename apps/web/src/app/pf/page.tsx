@@ -6,7 +6,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, StatCard } from '../../components/ui';
+import { Badge, Button, Card, PageHeader, StatCard } from '../../components/ui';
 import { useSession } from '../../components/auth/AuthGate';
 import { ApiError } from '../../lib/api';
 import { fetchSupervision, type ApiSupervisionRow } from '../../lib/platform-operators';
@@ -130,16 +130,16 @@ export default function PfDashboardPage() {
 
   return (
     <div className="space-y-8">
-      <section>
-        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-          Console plateforme
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Tableau de bord</h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-500">
-          Vue consolidée de la plateforme : opérateurs, facturation et santé des IMF.{' '}
-          {isDemo ? '— mode démonstration' : loaded ? '— Données API' : ''}
-        </p>
-      </section>
+      <PageHeader
+        eyebrow="Console plateforme"
+        title="Tableau de bord"
+        description={
+          <>
+            Vue consolidée de la plateforme : opérateurs, facturation et santé des IMF.{' '}
+            {isDemo ? '— mode démonstration' : loaded ? '— Données API' : ''}
+          </>
+        }
+      />
 
       {error ? (
         <p className="rounded-xl border border-danger-bg bg-danger-bg/40 px-4 py-3 text-sm text-danger">

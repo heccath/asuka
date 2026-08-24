@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { Badge, Button, Card, DataTable, Input, Modal, Select, StatCard, type Column } from '../../../components/ui';
+import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, StatCard, type Column } from '../../../components/ui';
 import { DetailGrid, IconAction } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
@@ -276,14 +276,13 @@ export default function OperatorsPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <header className="mb-6">
-        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">Console plateforme</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Opérateurs & onboarding</h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-500">
-          Créer et piloter les IMF de la plateforme : cliquez sur un opérateur pour ouvrir sa fiche
-          (configuration, comptes, produits…).
-        </p>
-      </header>
+      <div className="mb-6">
+        <PageHeader
+          eyebrow="Console plateforme"
+          title="Opérateurs & onboarding"
+          description="Créer et piloter les IMF de la plateforme : cliquez sur un opérateur pour ouvrir sa fiche (configuration, comptes, produits…)."
+        />
+      </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         <StatCard label="Opérateurs actifs" value={String(tenants.filter(t => t.status === 'actif').length)} />

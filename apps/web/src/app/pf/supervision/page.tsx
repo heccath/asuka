@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Modal, Select, StatCard, type Column } from '../../../components/ui';
+import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, StatCard, type Column } from '../../../components/ui';
 import { DetailGrid, IconAction } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
@@ -147,21 +147,21 @@ export default function PfSupervisionPage() {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-            Console plateforme
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Supervision</h1>
-          <p className="mt-1 max-w-2xl text-sm text-slate-500">
+      <PageHeader
+        eyebrow="Console plateforme"
+        title="Supervision"
+        description={
+          <>
             Santé des opérateurs, KPI d&apos;usage et sessions de support.{' '}
             {liveRows ? 'Synchronisé avec l’API.' : isDemo ? 'Mode démo : données fictives.' : 'Chargement…'}
-          </p>
-        </div>
-        <Button size="sm" onClick={openSessionModal}>
-          Ouvrir une session de support
-        </Button>
-      </section>
+          </>
+        }
+        actions={
+          <Button size="sm" onClick={openSessionModal}>
+            Ouvrir une session de support
+          </Button>
+        }
+      />
 
       {liveError ? (
         <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">

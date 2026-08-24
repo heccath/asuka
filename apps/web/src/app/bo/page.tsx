@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { DonutChart } from '../../components/dashboard/Charts';
-import { Avatar, Card, StatCard } from '../../components/ui';
+import { Avatar, Card, LinkButton, PageHeader, StatCard } from '../../components/ui';
 import { useSession } from '../../components/auth/AuthGate';
 import { DEMO_STRUCTURES, getScopeStructure } from '../../components/layout/ScopeSelector';
 import { ApiError } from '../../lib/api';
@@ -188,35 +188,29 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-8">
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-            Back-office · Tableau de bord
-          </p>
-          <h1 className="font-display mt-1.5 text-3xl font-semibold tracking-tight text-slate-900">
-            Tableau de bord
-          </h1>
-          <p className="mt-1.5 text-sm text-slate-500">
+      <PageHeader
+        eyebrow="Back-office · Tableau de bord"
+        title="Tableau de bord"
+        large
+        description={
+          <>
             Vue : {scopeName ?? 'Toutes les agences'}
             {isDemo ? ' — mode démonstration.' : live ? ' — données réelles.' : ''}
-          </p>
-          {scopeResolved ? <p className="mt-1 text-xs text-slate-400">Périmètre : agence sélectionnée.</p> : null}
-        </div>
-        <div className="flex items-center gap-2">
-          <a
-            href="/bo/reporting"
-            className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
-          >
-            Reporting détaillé
-          </a>
-          <a
-            href="/bo/demandes"
-            className="bg-primary-600 text-white hover:bg-primary-700 inline-flex h-10 items-center justify-center rounded-xl px-4 text-sm font-medium shadow-sm transition-colors"
-          >
-            Nouvelle demande
-          </a>
-        </div>
-      </section>
+          </>
+        }
+        actions={
+          <>
+            <LinkButton href="/bo/reporting" variant="secondary">
+              Reporting détaillé
+            </LinkButton>
+            <LinkButton href="/bo/demandes">Nouvelle demande</LinkButton>
+          </>
+        }
+      >
+        {scopeResolved ? (
+          <p className="mt-1 text-xs text-slate-400">Périmètre : agence sélectionnée.</p>
+        ) : null}
+      </PageHeader>
 
       {error ? (
         <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">

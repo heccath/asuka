@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Card, DataTable, StatCard, type Column } from '../../../components/ui';
+import { Badge, Card, DataTable, PageHeader, StatCard, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import { fetchArrears, type ApiArrear } from '../../../lib/collections';
@@ -100,15 +100,11 @@ export default function RecouvrementPage() {
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-          Back-office · Recouvrement
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Recouvrement</h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-500">
-          File des impayés — ancienneté, plan d&apos;action et score (US-O-24/25).
-        </p>
-      </section>
+      <PageHeader
+        eyebrow="Back-office · Recouvrement"
+        title="Recouvrement"
+        description="File des impayés — ancienneté, plan d&apos;action et score (US-O-24/25)."
+      />
 
       {error ? (
         <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">

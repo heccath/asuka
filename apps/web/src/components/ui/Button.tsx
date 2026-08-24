@@ -1,6 +1,7 @@
 'use client';
 
-import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import Link from 'next/link';
+import { forwardRef, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactNode } from 'react';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success';
 type Size = 'sm' | 'md' | 'lg';
@@ -9,6 +10,13 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   size?: Size;
   loading?: boolean;
+  icon?: ReactNode;
+}
+
+export interface LinkButtonProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> {
+  href: string;
+  variant?: Variant;
+  size?: Size;
   icon?: ReactNode;
 }
 
@@ -26,6 +34,9 @@ const sizeClasses: Record<Size, string> = {
   md: 'h-10 px-4 text-sm gap-2',
   lg: 'h-12 px-6 text-base gap-2.5',
 };
+
+const baseClasses =
+  'inline-flex items-center justify-center rounded-xl font-medium transition-colors select-none focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-60';
 
 /** Bouton d'action — libellé explicite (« Valider le KYC », pas « OK » — §13). */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -48,7 +59,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type}
       disabled={disabled || loading}
       aria-busy={loading}
-      className={`inline-flex items-center justify-center rounded-xl font-medium transition-colors select-none focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-60 ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
+      className={`${baseClasses} ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
       {...rest}
     >
       {loading ? (
@@ -63,3 +74,25 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     </button>
   );
 });
+
+/** Lien stylé comme un bouton — navigation client (next/link), pas de <button> dans <a>. */
+export function LinkButton({
+  href,
+  variant = 'primary',
+  size = 'md',
+  icon,
+  className = '',
+  children,
+  ...rest
+}: LinkButtonProps) {
+  return (
+    <Link
+      href={href}
+      className={`${baseClasses} ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
+      {...rest}
+    >
+      {icon}
+      {children}
+    </Link>
+  );
+}

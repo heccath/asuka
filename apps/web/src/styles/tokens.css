@@ -32,18 +32,20 @@
   --color-slate-900: #0f172a;
   --color-slate-950: #080d1a;
 
-  /* Accent opérateur (défaut : violet SaaS — confiance, productivité) */
-  --color-primary-50: #f5f3ff;
-  --color-primary-100: #ede9fe;
-  --color-primary-200: #ddd6fe;
-  --color-primary-300: #c4b5fd;
-  --color-primary-400: #a78bfa;
-  --color-primary-500: #8b5cf6;
-  --color-primary-600: #7c3aed;
-  --color-primary-700: #6d28d9;
-  --color-primary-800: #5b21b6;
-  --color-primary-900: #4c1d95;
-  --color-primary-950: #2e1065;
+  /* Accent opérateur — les utilitaires primary-* pointent vers les --brand-*.
+   * White-label sans code : surchargez --brand-* sur n'importe quel conteneur
+   * (ex. style inline posé par l'API branding) — toutes les classes suivent. */
+  --color-primary-50: var(--brand-50);
+  --color-primary-100: var(--brand-100);
+  --color-primary-200: var(--brand-200);
+  --color-primary-300: var(--brand-300);
+  --color-primary-400: var(--brand-400);
+  --color-primary-500: var(--brand-500);
+  --color-primary-600: var(--brand-600);
+  --color-primary-700: var(--brand-700);
+  --color-primary-800: var(--brand-800);
+  --color-primary-900: var(--brand-900);
+  --color-primary-950: var(--brand-950);
 
   /* Sémantique — succès / alerte / erreur / info */
   --color-success: #16a34a;
@@ -83,6 +85,18 @@
   --ink: #0f172a;
   --muted: #64748b;
   --border: #e2e6ef;
+
+  /* Accent opérateur — échelle complète, surchargeable par opérateur
+   * (white-label, multi-tenant.md §4). Défaut : violet SaaS. */
+  --brand-50: #f5f3ff;
+  --brand-100: #ede9fe;
+  --brand-200: #ddd6fe;
+  --brand-300: #c4b5fd;
+  --brand-400: #a78bfa;
+  --brand-500: #8b5cf6;
   --brand-600: #7c3aed;
   --brand-700: #6d28d9;
+  --brand-800: #5b21b6;
+  --brand-900: #4c1d95;
+  --brand-950: #2e1065;
 }

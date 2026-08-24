@@ -5,6 +5,7 @@
 //   - panneau droit : formulaire identifiant/mot de passe → vérification OTP
 //     (MFA) → jeton stocké, redirection /bo ; bouton « Explorer la démo »
 //     pour parcourir l'app sans backend (données fictives).
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
@@ -301,9 +302,9 @@ export default function LoginPage() {
         <p className="relative text-xs text-slate-500">© 2026 Asuka · Plateforme multi-opérateur</p>
         <p className="relative mt-1 text-xs text-slate-500">
           Vous êtes client ?{' '}
-          <a href="/client/login" className="font-medium text-primary-400 hover:underline">
+          <Link href="/client/login" className="font-medium text-primary-400 hover:underline">
             Accéder à l&apos;espace client
-          </a>
+          </Link>
         </p>
       </aside>
 

@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Card, DataTable, Modal, StatCard, type Column } from '../../../components/ui';
+import { Badge, Card, DataTable, Modal, PageHeader, StatCard, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import { fetchClients, type ApiKycRow } from '../../../lib/kyc';
@@ -82,15 +82,11 @@ export default function ClientsPage() {
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-          Back-office · Clients
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Clients</h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-500">
-          Clients KYC validés de l&apos;opérateur (US-C-05 → 07).
-        </p>
-      </section>
+      <PageHeader
+        eyebrow="Back-office · Clients"
+        title="Clients"
+        description="Clients KYC validés de l&apos;opérateur (US-C-05 → 07)."
+      />
 
       {error ? (
         <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
