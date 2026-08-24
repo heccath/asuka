@@ -9,6 +9,7 @@ import { HttpError } from '../http-errors.js';
 
 import {
   addClientDocument,
+  convertToClient,
   decideKyc,
   listClients,
   listProspects,
@@ -67,6 +68,36 @@ export class KycController {
     }
   }
 
+  // Ouverture de dossier au guichet / par un agent (US-C-04, canal
+  // 'guichet' | 'agent') — clients.creer. Même socle que l'inscription en
+  // ligne : le dossier naît prospect, KYC à valider.
+  @Post('clients')
+  async openDossier(@Req() req: Request, @Body() body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    await gatePermission(req.auth.sub, 'clients', 'creer');
+    if (!stringParam(body.firstName) || !stringParam(body.lastName) || !stringParam(body.phone)) {
+      throw new HttpError('firstName, lastName et phone sont requis.', 400, 'bad_request');
+    }
+    const channel = body.onboardingChannel === 'agent' ? 'agent' : 'guichet';
+    try {
+      const result = await registerProspect({
+        firstName: body.firstName,
+        lastName: body.lastName,
+        phone: body.phone,
+        email: stringOptional(body.email),
+        zone: stringOptional(body.zone),
+        structureId: stringOptional(body.structureId),
+        onboardingChannel: channel,
+      });
+      return { client: result };
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('duplicate')) {
+        throw new HttpError('Téléphone déjà enregistré.', 409, 'conflict');
+      }
+      throw err;
+    }
+  }
+
   // Ajout d'une pièce d'identité (US-C-02) — clients.creer.
   @Post('clients/:id/docs')
   async addDocument(
@@ -116,5 +147,23 @@ export class KycController {
       motif: stringOptional(body.motif),
     });
     return { client: result };
+  }
+
+  // Conversion prospect → client (US-C-08) — clients.modifier. Un client est
+  // toujours un prospect qualifié converti (hors imports de migration).
+  @HttpCode(200)
+  @Post('clients/:id/convert')
+  async convert(@Req() req: Request, @Param('id') clientId: string): Promise<Record<string, unknown>> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    await gatePermission(req.auth.sub, 'clients', 'modifier');
+    try {
+      const result = await convertToClient(clientId);
+      return { client: result };
+    } catch (err) {
+      if (err instanceof Error) {
+        throw new HttpError(err.message, 409, 'conflict');
+      }
+      throw err;
+    }
   }
 }

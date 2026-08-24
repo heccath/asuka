@@ -73,18 +73,21 @@ export function RowAction({
   label,
   onClick,
   tone = 'neutral',
+  disabled = false,
   children,
 }: {
   label: string;
   onClick: () => void;
   tone?: 'neutral' | 'danger';
+  disabled?: boolean;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium shadow-sm transition-colors duration-150 ease-out active:scale-[0.98] ${rowActionTones[tone]}`}
+      disabled={disabled}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium shadow-sm transition-colors duration-150 ease-out active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ${rowActionTones[tone]}`}
     >
       {children}
       {label}

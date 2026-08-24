@@ -24,3 +24,29 @@ export async function fetchClients(): Promise<ApiKycRow[]> {
   const res = await apiFetch<{ clients: ApiKycRow[] }>('/api/v1/clients');
   return res.clients;
 }
+
+export interface OpenDossierInput {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email?: string;
+  zone?: string;
+  /** Canal d'ouverture — défaut : guichet. */
+  onboardingChannel?: 'guichet' | 'agent';
+}
+
+/** Ouverture de dossier au guichet ou par un agent (clients.creer) —
+ *  POST /api/v1/clients : naît prospect, KYC à valider. */
+export async function openDossierApi(input: OpenDossierInput): Promise<string> {
+  const res = await apiFetch<{ client: { id: string } }>('/api/v1/clients', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  return res.client.id;
+}
+
+/** Convertit un prospect qualifié (KYC validé) en client — clients.modifier,
+ *  POST /api/v1/clients/:id/convert. */
+export async function convertClientApi(clientId: string): Promise<void> {
+  await apiFetch(`/api/v1/clients/${clientId}/convert`, { method: 'POST' });
+}

@@ -14,7 +14,7 @@
 import { Client, Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { addClientDocument, decideKyc, registerProspect } from '../kyc/service.js';
+import { addClientDocument, convertToClient, decideKyc, registerProspect } from '../kyc/service.js';
 
 import { requestContext } from './context.js';
 
@@ -255,5 +255,54 @@ describe('Parcours KYC (SP3–4 — US-C-01 → 07)', () => {
       [tenantId]
     );
     expect(audit.rows[0].n).toBeGreaterThan(0);
+  });
+
+  it('conversion prospect_qualifié → client, refusée sinon (US-C-08)', async () => {
+    if (!reachable) return;
+
+    // 1. Un prospect non qualifié ne peut PAS être converti.
+    let brutId = '';
+    await asRequest({ tenantId, structureId: agenceId, userId: agentId }, async () => {
+      const p = await registerProspect({
+        firstName: 'Modou',
+        lastName: 'Gueye',
+        phone: '+221776666666',
+        zone: 'Dakar',
+      });
+      brutId = p.id;
+      await expect(convertToClient(p.id)).rejects.toThrow(/prospect qualifié/);
+    });
+    expect((await getClient(brutId)).status).toBe('prospect');
+
+    // 2. Un prospect_qualifié (KYC validé) est converti → statut client.
+    let qualifieId = '';
+    await asRequest({ tenantId, structureId: agenceId, userId: agentId }, async () => {
+      const p = await registerProspect({
+        firstName: 'Sokhna',
+        lastName: 'Faye',
+        phone: '+221777777777',
+        zone: 'Dakar',
+      });
+      qualifieId = p.id;
+      await addClientDocument({
+        clientId: p.id,
+        documentType: 'cni',
+        storageRef: 's3://kyc/cni-sokhna.jpg',
+        validUntil: '2030-12-31',
+      });
+      await decideKyc({ clientId: p.id, decision: 'valide' });
+      await convertToClient(p.id);
+      // Déjà client → refus d'une seconde conversion.
+      await expect(convertToClient(p.id)).rejects.toThrow(/déjà converti/);
+    });
+    const row = await getClient(qualifieId);
+    expect(row.status).toBe('client');
+    expect(row.kyc).toBe('valide');
+    const audit = await admin.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM audit_log
+       WHERE tenant_id = $1::uuid AND action = 'clients.converted' AND entity_id = $2::uuid`,
+      [tenantId, qualifieId]
+    );
+    expect(audit.rows[0].n).toBe(1);
   });
 });

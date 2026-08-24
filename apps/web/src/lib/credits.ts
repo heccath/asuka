@@ -17,6 +17,24 @@ export async function fetchApplications(): Promise<ApiApplication[]> {
   return res.applications;
 }
 
+export interface SubmitApplicationInput {
+  clientId: string;
+  productId: string;
+  amount: number;
+  duration: number;
+}
+
+/** Soumet une demande de crédit (credits.creer) — POST
+ *  /api/v1/credits/applications. Le serveur vérifie l'éligibilité du client
+ *  (KYC validé + pièce d'identité valide). */
+export async function submitApplicationApi(input: SubmitApplicationInput): Promise<string> {
+  const res = await apiFetch<{ application: { id: string; status: string } }>(
+    '/api/v1/credits/applications',
+    { method: 'POST', body: JSON.stringify(input) }
+  );
+  return res.application.id;
+}
+
 export interface ApiContract {
   id: string;
   contractNo: string;

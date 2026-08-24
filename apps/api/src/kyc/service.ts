@@ -292,3 +292,45 @@ export async function decideKyc(input: DecideKycInput): Promise<{ id: string }> 
 
   return { id: input.clientId };
 }
+
+// ---------------------------------------------------------------------------
+// Conversion prospect → client (US-C-08) — le lien du cycle de vie : un client
+// est TOUJOURS un prospect qualifié converti (hors imports de migration).
+// ---------------------------------------------------------------------------
+
+/**
+ * Active le dossier : prospect_qualifié (KYC validé) → client. Refusé pour
+ * tout autre statut — la création directe de « clients » n'existe pas dans
+ * le système (canal en ligne/guichet/agent naît prospect ; l'import CSV
+ * constitue la seule porte d'entrée directe).
+ */
+export async function convertToClient(clientId: string): Promise<{ id: string }> {
+  const db = getDb();
+
+  const [row] = await db
+    .select({ id: clients.id, status: clients.status, kycStatus: clients.kycStatus })
+    .from(clients)
+    .where(eq(clients.id, clientId))
+    .limit(1);
+  if (!row) throw new Error('Dossier client introuvable.');
+  if (row.status === 'client') throw new Error('Dossier déjà converti en client.');
+  if (row.status !== 'prospect_qualifie' || row.kycStatus !== 'valide') {
+    throw new Error(
+      'Seul un prospect qualifié avec KYC validé peut être converti en client.'
+    );
+  }
+
+  await db
+    .update(clients)
+    .set({ status: 'client', updatedAt: new Date() })
+    .where(eq(clients.id, clientId));
+
+  await auditWrite({
+    action: 'clients.converted',
+    entityType: 'clients',
+    entityId: clientId,
+    after: { from: 'prospect_qualifie', to: 'client' },
+  });
+
+  return { id: clientId };
+}

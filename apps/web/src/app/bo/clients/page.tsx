@@ -4,10 +4,10 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Card, DataTable, Modal, PageHeader, StatCard, type Column } from '../../../components/ui';
+import { Badge, Button, Card, DataTable, Modal, PageHeader, Select, StatCard, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
-import { fetchClients, type ApiKycRow } from '../../../lib/kyc';
+import { fetchClients, convertClientApi, fetchProspects, type ApiKycRow } from '../../../lib/kyc';
 
 interface ClientRow {
   id: string;
@@ -33,29 +33,71 @@ const KYC_META: Record<string, { label: string; tone: 'success' | 'neutral' | 'w
 };
 
 export default function ClientsPage() {
-  const { isDemo } = useSession();
+  const { isDemo, permissions } = useSession();
+  const canCreer = isDemo || permissions.some(p => p.module === 'clients' && p.action === 'creer');
+  const canModifier = isDemo || permissions.some(p => p.module === 'clients' && p.action === 'modifier');
   const [clients, setClients] = useState<ClientRow[]>(DEMO_CLIENTS);
   const [liveLoaded, setLiveLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<ClientRow | null>(null);
 
+  // Conversion prospect qualifié → client (US-C-08).
+  const [convBusy, setConvBusy] = useState(false);
+  const [convError, setConvError] = useState<string | null>(null);
+
+  const canConvertir = (row: ClientRow): boolean =>
+    canModifier && row.status === 'prospect_qualifie' && row.kyc === 'valide';
+
+  const submitConvert = async (): Promise<void> => {
+    if (!selected) return;
+    setConvBusy(true);
+    setConvError(null);
+    try {
+      if (!isDemo) {
+        await convertClientApi(selected.id);
+        await reload();
+      } else {
+        setClients(prev =>
+          prev.map(c => (c.id === selected.id ? { ...c, status: 'client' } : c))
+        );
+      }
+      setSelected(null);
+    } catch (err) {
+      setConvError(err instanceof ApiError ? err.message : 'Conversion impossible.');
+    } finally {
+      setConvBusy(false);
+    }
+  };
+
+  // Ouverture de dossier au guichet (US-C-04) — remplacé par la qualification
+  // d'un prospect existant : un client est TOUJOURS un prospect converti.
+  const [createOpen, setCreateOpen] = useState(false);
+  const [eligible, setEligible] = useState<{ id: string; nom: string; phone: string }[]>([]);
+  const [cClientId, setCClientId] = useState('');
+  const [cBusy, setCBusy] = useState(false);
+  const [cError, setCError] = useState<string | null>(null);
+
+  const reload = async (): Promise<void> => {
+    const list: ApiKycRow[] = await fetchClients();
+    setClients(
+      list.map(c => ({
+        id: c.id,
+        nom: `${c.firstName ?? ''} ${c.lastName ?? ''}`.trim(),
+        telephone: c.phone ?? '—',
+        email: c.email,
+        structure: c.structureName ?? '—',
+        kyc: c.kycStatus ?? '—',
+        status: c.status,
+        date: new Date(c.createdAt).toLocaleDateString('fr-FR'),
+      }))
+    );
+  };
+
   useEffect(() => {
     if (isDemo) return;
     (async () => {
       try {
-        const list: ApiKycRow[] = await fetchClients();
-        setClients(
-          list.map(c => ({
-            id: c.id,
-            nom: `${c.firstName ?? ''} ${c.lastName ?? ''}`.trim(),
-            telephone: c.phone ?? '—',
-            email: c.email,
-            structure: c.structureName ?? '—',
-            kyc: c.kycStatus ?? '—',
-            status: c.status,
-            date: new Date(c.createdAt).toLocaleDateString('fr-FR'),
-          }))
-        );
+        await reload();
         setLiveLoaded(true);
         setError(null);
       } catch (err) {
@@ -63,6 +105,62 @@ export default function ClientsPage() {
       }
     })();
   }, [isDemo]);
+
+  const openCreate = async (): Promise<void> => {
+    setCClientId('');
+    setCError(null);
+    setCreateOpen(true);
+    if (isDemo) return;
+    try {
+      const rows: ApiKycRow[] = await fetchProspects();
+      setEligible(
+        rows
+          .filter(c => c.status === 'prospect_qualifie' && c.kycStatus === 'valide')
+          .map(c => ({
+            id: c.id,
+            nom: `${c.firstName ?? ''} ${c.lastName ?? ''}`.trim() || c.phone || c.id,
+            phone: c.phone ?? '',
+          }))
+      );
+    } catch {
+      setEligible([]);
+    }
+  };
+
+  const submitCreate = async (): Promise<void> => {
+    if (!cClientId) {
+      setCError('Choisissez le prospect à qualifier en client.');
+      return;
+    }
+    setCBusy(true);
+    setCError(null);
+    try {
+      if (!isDemo) {
+        await convertClientApi(cClientId);
+        await reload();
+      } else {
+        const picked = eligible.find(e => e.id === cClientId);
+        setClients(prev => [
+          {
+            id: `CL-${prev.length + 103}`,
+            nom: picked?.nom ?? 'Client démo',
+            telephone: picked?.phone || '+221 77 000 00 00',
+            email: null,
+            structure: 'Agence Dakar',
+            kyc: 'valide',
+            status: 'client',
+            date: new Date().toLocaleDateString('fr-FR'),
+          },
+          ...prev,
+        ]);
+      }
+      setCreateOpen(false);
+    } catch (err) {
+      setCError(err instanceof ApiError ? err.message : 'Qualification impossible.');
+    } finally {
+      setCBusy(false);
+    }
+  };
 
   const columns: Column<ClientRow>[] = [
     { key: 'nom', header: 'Client', sortable: true, render: row => <span className="font-medium">{row.nom}</span> },
@@ -86,6 +184,13 @@ export default function ClientsPage() {
         eyebrow="Back-office · Clients"
         title="Clients"
         description="Clients KYC validés de l&apos;opérateur (US-C-05 → 07)."
+        actions={
+          canCreer ? (
+            <Button size="sm" onClick={() => void openCreate()}>
+              Qualifier un prospect
+            </Button>
+          ) : null
+        }
       />
 
       {error ? (
@@ -107,7 +212,10 @@ export default function ClientsPage() {
           data={clients}
           rowKey={r => r.id}
           emptyMessage="Aucun client — le premier client est créé après validation KYC d'un prospect."
-          onRowClick={row => setSelected(row)}
+          onRowClick={row => {
+            setConvError(null);
+            setSelected(row);
+          }}
         />
       </Card>
 
@@ -117,25 +225,92 @@ export default function ClientsPage() {
         title={selected ? selected.nom : ''}
         description={selected ? `Client ${selected.id.slice(0, 8)}` : ''}
         footer={
-          <button
-            type="button"
-            onClick={() => setSelected(null)}
-            className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
-          >
-            Fermer
-          </button>
+          selected && canConvertir(selected) ? (
+            <>
+              <Button variant="secondary" onClick={() => setSelected(null)}>
+                Fermer
+              </Button>
+              <Button loading={convBusy} disabled={convBusy} onClick={() => void submitConvert()}>
+                Convertir en client
+              </Button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSelected(null)}
+              className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
+            >
+              Fermer
+            </button>
+          )
         }
       >
         {selected ? (
           <div className="space-y-2 text-sm">
+            {convError ? (
+              <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+                {convError}
+              </p>
+            ) : null}
             <p><span className="text-slate-500">Téléphone :</span> {selected.telephone}</p>
             {selected.email ? <p><span className="text-slate-500">Email :</span> {selected.email}</p> : null}
             <p><span className="text-slate-500">Agence :</span> {selected.structure}</p>
             <p><span className="text-slate-500">KYC :</span> <Badge tone={KYC_META[selected.kyc]?.tone ?? 'neutral'}>{KYC_META[selected.kyc]?.label ?? selected.kyc}</Badge></p>
-            <p><span className="text-slate-500">Statut :</span> <Badge tone={selected.status === 'actif' ? 'success' : 'danger'}>{selected.status}</Badge></p>
+            <p><span className="text-slate-500">Statut :</span> <Badge tone={selected.status === 'actif' || selected.status === 'client' ? 'success' : 'danger'}>{selected.status}</Badge></p>
             <p><span className="text-slate-500">Enregistré :</span> {selected.date}</p>
+            {canCreer && selected.status === 'prospect_qualifie' && selected.kyc !== 'valide' ? (
+              <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                Conversion en client possible dès que le KYC est validé (US-C-08).
+              </p>
+            ) : null}
           </div>
         ) : null}
+      </Modal>
+
+      {/* Qualifier un prospect → client (US-C-08) */}
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="Qualifier un prospect en client"
+        description="Seuls les prospects qualifiés avec KYC validé peuvent devenir clients."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setCreateOpen(false)}>
+              Annuler
+            </Button>
+            <Button loading={cBusy} disabled={cBusy || (!isDemo && eligible.length === 0)} onClick={() => void submitCreate()}>
+              Convertir en client
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {cError ? (
+            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+              {cError}
+            </p>
+          ) : null}
+          <Select
+            label="Prospect qualifié (KYC validé)"
+            value={cClientId}
+            onChange={e => setCClientId(e.target.value)}
+            placeholder={isDemo ? 'Démo : sélection simulée' : 'Choisir un prospect'}
+            options={
+              isDemo
+                ? [
+                    { value: 'demo-pq', label: 'Awa Diallo — KYC validé' },
+                    { value: 'demo-pq-2', label: 'Oumar Sarr — KYC validé' },
+                  ]
+                : eligible.map(e => ({ value: e.id, label: `${e.nom} · ${e.phone}` }))
+            }
+          />
+          {!isDemo && eligible.length === 0 ? (
+            <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
+              Aucun prospect éligible : validez d&apos;abord le KYC d&apos;un prospect depuis la file{' '}
+              <strong>Prospects</strong>.
+            </p>
+          ) : null}
+        </div>
       </Modal>
     </div>
   );

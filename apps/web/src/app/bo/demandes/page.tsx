@@ -5,10 +5,12 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Card, DataTable, Modal, PageHeader, StatCard, type Column } from '../../../components/ui';
+import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, StatCard, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
-import { fetchApplications, type ApiApplication } from '../../../lib/credits';
+import { fetchApplications, submitApplicationApi, type ApiApplication } from '../../../lib/credits';
+import { fetchClients, type ApiKycRow } from '../../../lib/kyc';
+import { fetchProducts, type ApiProduct } from '../../../lib/products';
 
 interface Application {
   id: string;
@@ -52,11 +54,23 @@ const STATUS_LABEL: Record<string, string> = {
 const PIPELINE_STEPS = ['soumise', 'en_evaluation', 'en_comite', 'approuvee'];
 
 export default function DemandesPage() {
-  const { isDemo } = useSession();
+  const { isDemo, permissions } = useSession();
+  const canCreer = isDemo || permissions.some(p => p.module === 'credits' && p.action === 'creer');
   const [applications, setApplications] = useState<Application[]>(DEMO_APPLICATIONS);
   const [liveLoaded, setLiveLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Application | null>(null);
+
+  // Nouvelle demande (US-C-13) — client KYC validé + produit actif.
+  const [createOpen, setCreateOpen] = useState(false);
+  const [clientsList, setClientsList] = useState<{ id: string; nom: string }[]>([]);
+  const [productsList, setProductsList] = useState<{ id: string; name: string }[]>([]);
+  const [cClientId, setCClientId] = useState('');
+  const [cProductId, setCProductId] = useState('');
+  const [cAmount, setCAmount] = useState('');
+  const [cDuration, setCDuration] = useState('');
+  const [cBusy, setCBusy] = useState(false);
+  const [cError, setCError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isDemo) return;
@@ -81,6 +95,90 @@ export default function DemandesPage() {
       }
     })();
   }, [isDemo]);
+
+  const openCreate = async (): Promise<void> => {
+    setCClientId('');
+    setCProductId('');
+    setCAmount('');
+    setCDuration('');
+    setCError(null);
+    setCreateOpen(true);
+    if (isDemo) return;
+    try {
+      if (clientsList.length === 0) {
+        const rows: ApiKycRow[] = await fetchClients();
+        setClientsList(
+          rows
+            .filter(c => c.status === 'client' || c.kycStatus === 'valide')
+            .map(c => ({ id: c.id, nom: `${c.firstName ?? ''} ${c.lastName ?? ''}`.trim() || c.phone || c.id }))
+        );
+      }
+      if (productsList.length === 0) {
+        const products: ApiProduct[] = await fetchProducts();
+        setProductsList(products.filter(p => p.status === 'actif').map(p => ({ id: p.id, name: `${p.name} (${p.code})` })));
+      }
+    } catch {
+      // les selects resteront vides — le serveur validera de toute façon
+    }
+  };
+
+  const submitCreate = async (): Promise<void> => {
+    if (!cClientId) {
+      setCError('Choisissez le client.');
+      return;
+    }
+    if (!cProductId) {
+      setCError('Choisissez le produit.');
+      return;
+    }
+    const amount = Number(cAmount.replace(/\s/g, ''));
+    const duration = Number(cDuration);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setCError('Montant invalide.');
+      return;
+    }
+    if (!Number.isFinite(duration) || duration <= 0) {
+      setCError('Durée invalide (en mois).');
+      return;
+    }
+    setCBusy(true);
+    setCError(null);
+    try {
+      if (!isDemo) {
+        await submitApplicationApi({ clientId: cClientId, productId: cProductId, amount, duration });
+        const list: ApiApplication[] = await fetchApplications();
+        setApplications(
+          list.map(a => ({
+            id: a.id,
+            client: a.clientName ?? '—',
+            produit: a.productName ?? '—',
+            montant: Number(a.amount),
+            duree: a.duration,
+            statut: a.status,
+            date: new Date(a.submittedAt).toLocaleDateString('fr-FR'),
+          }))
+        );
+      } else {
+        setApplications(prev => [
+          {
+            id: `DEM-${prev.length + 106}`,
+            client: clientsList.find(c => c.id === cClientId)?.nom ?? 'Client démo',
+            produit: productsList.find(p => p.id === cProductId)?.name ?? 'MCI',
+            montant: amount,
+            duree: duration,
+            statut: 'soumise',
+            date: new Date().toLocaleDateString('fr-FR'),
+          },
+          ...prev,
+        ]);
+      }
+      setCreateOpen(false);
+    } catch (err) {
+      setCError(err instanceof ApiError ? err.message : 'Soumission impossible.');
+    } finally {
+      setCBusy(false);
+    }
+  };
 
   const byStatus = (s: string) => applications.filter(a => a.statut === s).length;
   const enAttente = byStatus('en_evaluation') + byStatus('en_comite');
@@ -107,6 +205,13 @@ export default function DemandesPage() {
         eyebrow="Back-office · Crédits"
         title="Demandes de crédit"
         description="File des demandes — de la soumission à la décision (US-C-13 → 22)."
+        actions={
+          canCreer ? (
+            <Button size="sm" onClick={() => void openCreate()}>
+              Nouvelle demande
+            </Button>
+          ) : null
+        }
       />
 
       {error ? (
@@ -184,6 +289,64 @@ export default function DemandesPage() {
               </p>
             </>
           ) : null}
+        </div>
+      </Modal>
+
+      {/* Nouvelle demande de crédit */}
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="Nouvelle demande"
+        description="Client éligible (KYC validé + pièce d'identité) et produit actif requis."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setCreateOpen(false)}>
+              Annuler
+            </Button>
+            <Button loading={cBusy} disabled={cBusy} onClick={() => void submitCreate()}>
+              Soumettre la demande
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {cError ? (
+            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+              {cError}
+            </p>
+          ) : null}
+          <Select
+            label="Client"
+            value={cClientId}
+            onChange={e => setCClientId(e.target.value)}
+            placeholder={isDemo ? 'Démo : sélection simulée' : 'Choisir un client éligible'}
+            options={
+              isDemo
+                ? [
+                    { value: 'demo-client', label: 'Awa Diallo (KYC validé)' },
+                    { value: 'demo-client-2', label: 'Oumar Sarr (KYC validé)' },
+                  ]
+                : clientsList.map(c => ({ value: c.id, label: c.nom }))
+            }
+          />
+          <Select
+            label="Produit"
+            value={cProductId}
+            onChange={e => setCProductId(e.target.value)}
+            placeholder={isDemo ? 'Démo : sélection simulée' : 'Choisir un produit'}
+            options={
+              isDemo
+                ? [
+                    { value: 'demo-mci', label: 'Microcrédit individu MCI' },
+                    { value: 'demo-epg', label: 'Épargne groupe EPG' },
+                  ]
+                : productsList.map(p => ({ value: p.id, label: p.name }))
+            }
+          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input label="Montant" type="number" min={0} prefix="FCFA" value={cAmount} onChange={e => setCAmount(e.target.value)} placeholder="500 000" />
+            <Input label="Durée" type="number" min={1} suffix="mois" value={cDuration} onChange={e => setCDuration(e.target.value)} placeholder="12" />
+          </div>
         </div>
       </Modal>
     </div>
