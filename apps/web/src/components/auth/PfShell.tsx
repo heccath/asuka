@@ -113,7 +113,7 @@ export function PfShell({ children }: { children: ReactNode }) {
 
       {/* Panneau principal */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200/60 bg-[#F8F9FB]/90 px-4 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-black/[0.05] bg-[#F6F6FA]/85 px-4 backdrop-blur-md sm:px-6">
           <nav aria-label="Fil d'Ariane" className="hidden items-center gap-1.5 text-sm sm:flex">
             <span className="text-slate-400">Console plateforme</span>
             <svg aria-hidden className="size-3.5 text-slate-300" viewBox="0 0 20 20" fill="currentColor">

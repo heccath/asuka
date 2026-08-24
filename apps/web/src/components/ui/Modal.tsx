@@ -54,7 +54,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-slate-950/40 p-4 backdrop-blur-sm"
+      className="animate-overlay-in fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-slate-950/45 p-4 backdrop-blur-md"
       onMouseDown={e => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -64,11 +64,11 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
-        className={`w-full ${sizeClasses[size]} max-h-[85vh] flex flex-col shadow-pop rounded-3xl border border-slate-200 bg-white`}
+        className={`animate-panel-in w-full ${sizeClasses[size]} max-h-[85vh] flex flex-col shadow-pop rounded-3xl border border-black/[0.07] bg-white`}
       >
-        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
+        <header className="flex shrink-0 items-start justify-between gap-4 px-5 pt-4 pb-3">
           <div>
-            <h2 id="modal-title" className="text-base font-semibold text-slate-900">
+            <h2 id="modal-title" className="font-display text-base font-semibold tracking-tight text-slate-900">
               {title}
             </h2>
             {description ? <p className="mt-0.5 text-sm text-slate-500">{description}</p> : null}
@@ -77,16 +77,16 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="grid size-8 shrink-0 place-items-center rounded-xl text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+            className="grid size-9 shrink-0 place-items-center rounded-xl text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
             <svg aria-hidden className="size-5" viewBox="0 0 20 20" fill="currentColor">
               <path d="M6.3 6.3a1 1 0 0 1 1.4 0L10 8.6l2.3-2.3a1 1 0 1 1 1.4 1.4L11.4 10l2.3 2.3a1 1 0 0 1-1.4 1.4L10 11.4l-2.3 2.3a1 1 0 0 1-1.4-1.4L8.6 10 6.3 7.7a1 1 0 0 1 0-1.4Z" />
             </svg>
           </button>
         </header>
-        <div className="scrollbar-none min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="scrollbar-none min-h-0 flex-1 overflow-y-auto px-5 pb-4">{children}</div>
         {footer ? (
-          <footer className="flex shrink-0 justify-end gap-2 border-t border-slate-100 px-5 py-3">
+          <footer className="flex shrink-0 justify-end gap-2 rounded-b-3xl border-t border-black/[0.06] bg-slate-50/60 px-5 py-3">
             {footer}
           </footer>
         ) : null}

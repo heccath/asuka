@@ -273,8 +273,11 @@ export default function DashboardPage() {
                       <span className="font-medium text-slate-800">{l.name}</span>
                       <span className="tabular text-slate-600">{fmt(total)}</span>
                     </div>
-                    <div className="h-2 w-full rounded-full bg-slate-100">
-                      <div className="h-2 rounded-full bg-primary-600" style={{ width: `${(total / max) * 100}%` }} />
+                    <div className="h-1.5 w-full rounded-full bg-black/[0.05]">
+                      <div
+                        className="from-primary-500 to-fuchsia-500 h-1.5 rounded-full bg-gradient-to-r transition-[width] duration-500 ease-out"
+                        style={{ width: `${(total / max) * 100}%` }}
+                      />
                     </div>
                     <p className="text-xs text-slate-400">
                       Encours {fmt(l.encours)} · épargne {fmt(l.savings)} · flux du mois {fmt(l.cashFlowMonth)}

@@ -63,10 +63,37 @@
   --radius-lg: 18px;
   --radius-xl: 24px;
 
-  /* Ombres — douces, teintées violet */
+  /* Ombres — douces, teintées violet ; élévation progressive au survol */
   --shadow-card: 0 1px 2px rgb(23 15 35 / 0.04), 0 4px 14px rgb(23 15 35 / 0.05);
-  --shadow-pop: 0 16px 40px rgb(23 15 35 / 0.14), 0 4px 10px rgb(23 15 35 / 0.08);
+  --shadow-lift: 0 2px 4px rgb(23 15 35 / 0.05), 0 12px 28px rgb(23 15 35 / 0.09);
+  --shadow-pop: 0 24px 64px rgb(23 15 35 / 0.18), 0 8px 20px rgb(23 15 35 / 0.1);
   --shadow-glow: 0 0 0 1px rgb(124 58 237 / 0.12), 0 8px 24px rgb(124 58 237 / 0.16);
+
+  /* Motion — ease-out-quint, entrées courtes et assurées */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Choreographie d'entrée (modales) — respectée par prefers-reduced-motion
+ * via le garde-fou global de globals.css. */
+@keyframes overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.animate-overlay-in {
+  animation: overlay-in 160ms var(--ease-out) both;
+}
+.animate-panel-in {
+  animation: panel-in 200ms var(--ease-out) both;
 }
 
 /* Scrollbar invisible (sidebar, panneaux) — conserve le scroll sans barre visuelle */
@@ -81,9 +108,10 @@
 :root {
   /* Alias sémantiques (utilisés aussi hors utilitaires Tailwind) */
   --surface: #ffffff;
-  --canvas: #f8f9fb;
-  --ink: #0f172a;
+  --canvas: #f6f6fa;
+  --ink: #0c1222;
   --muted: #64748b;
+  --hairline: rgb(12 18 34 / 0.07);
   --border: #e2e6ef;
 
   /* Accent opérateur — échelle complète, surchargeable par opérateur

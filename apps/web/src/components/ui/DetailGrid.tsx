@@ -7,11 +7,11 @@ import type { ReactNode } from 'react';
 
 export function DetailGrid({ items }: { items: [string, ReactNode][] }) {
   return (
-    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+    <dl className="grid grid-cols-1 gap-x-6 gap-y-4 rounded-2xl bg-black/[0.025] p-4 sm:grid-cols-2">
       {items.map(([k, v]) => (
-        <div key={k} className="border-b border-slate-100 pb-2">
-          <dt className="text-xs font-medium text-slate-400 uppercase">{k}</dt>
-          <dd className="mt-0.5 text-sm font-medium text-slate-800">{v}</dd>
+        <div key={k} className="min-w-0">
+          <dt className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">{k}</dt>
+          <dd className="mt-1 truncate text-sm font-medium text-slate-800">{v}</dd>
         </div>
       ))}
     </dl>
@@ -58,6 +58,36 @@ export function IconAction({
       className="text-slate-400 grid size-8 place-items-center rounded-xl transition-colors hover:bg-primary-50 hover:text-primary-600"
     >
       {children}
+    </button>
+  );
+}
+
+const rowActionTones = {
+  neutral:
+    'border-black/[0.08] bg-white text-slate-600 hover:border-primary-200 hover:bg-primary-50 hover:text-primary-700',
+  danger: 'border-danger/25 bg-white text-danger hover:bg-danger-bg',
+} as const;
+
+/** Action de liste explicite — icône + libellé (jamais l'icône seule). */
+export function RowAction({
+  label,
+  onClick,
+  tone = 'neutral',
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  tone?: 'neutral' | 'danger';
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium shadow-sm transition-colors duration-150 ease-out active:scale-[0.98] ${rowActionTones[tone]}`}
+    >
+      {children}
+      {label}
     </button>
   );
 }

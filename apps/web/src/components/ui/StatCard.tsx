@@ -12,20 +12,25 @@ export interface StatCardProps {
 }
 
 const toneMap = {
-  brand: { icon: 'bg-primary-50 text-primary-700', ring: 'ring-primary-100' },
-  success: { icon: 'bg-success-bg text-success', ring: 'ring-success/15' },
-  warning: { icon: 'bg-warning-bg text-warning', ring: 'ring-warning/20' },
-  danger: { icon: 'bg-danger-bg text-danger', ring: 'ring-danger/15' },
-  neutral: { icon: 'bg-slate-100 text-slate-600', ring: 'ring-slate-200' },
+  brand: { icon: 'bg-primary-50 text-primary-700', bar: 'bg-primary-500' },
+  success: { icon: 'bg-success-bg text-success', bar: 'bg-success' },
+  warning: { icon: 'bg-warning-bg text-warning', bar: 'bg-warning' },
+  danger: { icon: 'bg-danger-bg text-danger', bar: 'bg-danger' },
+  neutral: { icon: 'bg-slate-100 text-slate-600', bar: 'bg-slate-300' },
 } as const;
 
-/** Indicateur clé (KPI) — montant en chiffres tabulaires, alignement précis. */
+const deltaPill = {
+  up: 'bg-success-bg text-success',
+  down: 'bg-danger-bg text-danger',
+  flat: 'bg-slate-100 text-slate-600',
+} as const;
+
+/** Indicateur clé (KPI) — chiffre display en tabulaire, « réglette registre »
+ *  verticale à gauche du montant (signature visuelle du back-office). */
 export function StatCard({ label, value, delta, icon, tone = 'brand', hint }: StatCardProps) {
   const t = toneMap[tone];
   return (
-    <article
-      className={`rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm ring-1 ring-inset ${t.ring}`}
-    >
+    <article className="group relative overflow-hidden rounded-2xl border border-black/[0.07] bg-white p-5 shadow-card transition-shadow duration-200 ease-out hover:shadow-lift">
       <div className="flex items-start justify-between gap-3">
         <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">{label}</p>
         {icon ? (
@@ -34,23 +39,26 @@ export function StatCard({ label, value, delta, icon, tone = 'brand', hint }: St
           </span>
         ) : null}
       </div>
-      <p className="font-display tabular mt-2 text-[26px] leading-tight font-semibold tracking-tight text-slate-900">
-        {value}
-      </p>
-      <div className="mt-1 flex items-center gap-2 text-xs">
+      <div className="mt-3 flex items-stretch gap-2.5">
+        <span aria-hidden className={`w-[3px] shrink-0 rounded-full ${t.bar}`} />
+        <p className="font-display tabular text-[28px] leading-none font-semibold tracking-tight text-slate-900">
+          {value}
+        </p>
+      </div>
+      <div className="mt-2.5 flex items-center gap-2 text-xs">
         {delta ? (
           <span
-            className={`inline-flex items-center gap-1 font-medium ${
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${
               delta.positive === false
-                ? 'text-danger'
+                ? deltaPill.down
                 : delta.positive === true
-                  ? 'text-success'
-                  : 'text-slate-500'
+                  ? deltaPill.up
+                  : deltaPill.flat
             }`}
           >
             <svg
               aria-hidden
-              className={`size-3 ${delta.direction === 'down' ? 'rotate-180' : ''}`}
+              className={`size-3 transition-transform ${delta.direction === 'down' ? 'rotate-180' : ''}`}
               viewBox="0 0 20 20"
               fill="currentColor"
             >
@@ -63,7 +71,7 @@ export function StatCard({ label, value, delta, icon, tone = 'brand', hint }: St
             {delta.value}
           </span>
         ) : null}
-        {hint ? <span className="text-slate-500">{hint}</span> : null}
+        {hint ? <span className="text-slate-400">{hint}</span> : null}
       </div>
     </article>
   );

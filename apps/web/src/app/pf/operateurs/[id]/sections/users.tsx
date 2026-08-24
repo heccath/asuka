@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 
 import { Badge, Button, Card, DataTable, Input, Modal, Select } from '../../../../../components/ui';
-import { DetailGrid, IconAction } from '../../../../../components/ui/DetailGrid';
+import { DetailGrid, RowAction } from '../../../../../components/ui/DetailGrid';
 import { useSession } from '../../../../../components/auth/AuthGate';
 import { ApiError } from '../../../../../lib/api';
 import { startImpersonation } from '../../../../../lib/auth';
@@ -255,18 +255,18 @@ export function UsersSection({ tenant }: UsersSectionProps) {
               align: 'right',
               render: r =>
                 r.email === currentEmail ? null : (
-                  <IconAction
-                    label={`Se connecter en tant que ${r.email}`}
+                  <RowAction
+                    label="Se connecter"
                     onClick={() => {
                       setToImpersonate({ id: r.id, email: r.email, roles: r.roles });
                       setImpMotif('');
                       setImpError(null);
                     }}
                   >
-                    <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+                    <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
                       <path d="M7 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-4.5 7a4.5 4.5 0 0 1 9 0 .75.75 0 0 1-.75.75h-7.5A.75.75 0 0 1 2.5 15Zm10.5-1.25a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 0 1.5h-3a.75.75 0 0 1-.75-.75Zm.75-2.5h2.25a.75.75 0 0 0 0-1.5h-2.25a.75.75 0 0 0 0 1.5Z" />
                     </svg>
-                  </IconAction>
+                  </RowAction>
                 ),
             },
           ]}

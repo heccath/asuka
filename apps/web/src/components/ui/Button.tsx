@@ -36,7 +36,7 @@ const sizeClasses: Record<Size, string> = {
 };
 
 const baseClasses =
-  'inline-flex items-center justify-center rounded-xl font-medium transition-colors select-none focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex items-center justify-center rounded-xl font-medium transition-all duration-150 ease-out select-none active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100';
 
 /** Bouton d'action — libellé explicite (« Valider le KYC », pas « OK » — §13). */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(

@@ -176,8 +176,8 @@ export function Sidebar({ groups, tenantLabel, onNavigate }: SidebarProps) {
                 aria-label={label}
                 className={`grid size-9 place-items-center rounded-xl transition-colors ${
                   active || (i === 0 && pathname === '/bo')
-                    ? 'bg-violet-500/20 text-violet-300'
-                    : 'text-violet-200/40 hover:bg-white/5 hover:text-violet-200'
+                    ? 'bg-white/10 text-white'
+                    : 'text-violet-200/40 hover:bg-white/5 hover:text-violet-100'
                 }`}
               >
                 <svg aria-hidden className="size-5" viewBox="0 0 20 20" fill="currentColor">
@@ -221,10 +221,10 @@ export function Sidebar({ groups, tenantLabel, onNavigate }: SidebarProps) {
                           href={entry.route}
                           onClick={onNavigate}
                           aria-current={active ? 'page' : undefined}
-                          className={`relative flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm transition-colors ${
+                          className={`relative flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm transition-all duration-150 ease-out ${
                             active
-                              ? 'from-violet-500 to-purple-500 bg-gradient-to-r font-medium text-white shadow-lg shadow-violet-500/25'
-                              : 'text-violet-200/60 hover:bg-white/5 hover:text-white'
+                              ? 'from-violet-500 to-purple-500 bg-gradient-to-r font-medium text-white shadow-lg shadow-violet-500/25 ring-1 ring-white/20 ring-inset'
+                              : 'text-violet-200/60 hover:bg-white/[0.06] hover:text-white'
                           }`}
                         >
                           <span

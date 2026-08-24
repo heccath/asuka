@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react';
 
 import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, StatCard, type Column } from '../../../components/ui';
-import { DetailGrid, IconAction } from '../../../components/ui/DetailGrid';
+import { DetailGrid, RowAction } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import { startImpersonation } from '../../../lib/auth';
@@ -266,18 +266,18 @@ export default function PfUtilisateursPage() {
       align: 'right',
       render: row =>
         row.email === currentEmail ? null : (
-          <IconAction
-            label={`Se connecter en tant que ${row.email}`}
+          <RowAction
+            label="Se connecter"
             onClick={() => {
               setToImpersonate({ ...row, tenant: 'Plateforme', role: ROLE_META[row.role].label, statut: row.statut, estDg: false });
               setImpMotif('');
               setImpError(null);
             }}
           >
-            <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+            <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
               <path d="M7 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-4.5 7a4.5 4.5 0 0 1 9 0 .75.75 0 0 1-.75.75h-7.5A.75.75 0 0 1 2.5 15Zm10.5-1.25a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 0 1.5h-3a.75.75 0 0 1-.75-.75Zm.75-2.5h2.25a.75.75 0 0 0 0-1.5h-2.25a.75.75 0 0 0 0 1.5Z" />
             </svg>
-          </IconAction>
+          </RowAction>
         ),
     },
   ];
@@ -299,28 +299,28 @@ export default function PfUtilisateursPage() {
       align: 'right',
       render: row =>
         row.email === currentEmail ? null : (
-          <div className="flex items-center justify-end gap-1">
-            <IconAction
-              label={`Se connecter en tant que ${row.email}`}
+          <div className="flex items-center justify-end gap-1.5">
+            <RowAction
+              label="Se connecter"
               onClick={() => {
                 setToImpersonate(row);
                 setImpMotif('');
                 setImpError(null);
               }}
             >
-              <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+              <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
                 <path d="M7 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-4.5 7a4.5 4.5 0 0 1 9 0 .75.75 0 0 1-.75.75h-7.5A.75.75 0 0 1 2.5 15Zm10.5-1.25a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 0 1.5h-3a.75.75 0 0 1-.75-.75Zm.75-2.5h2.25a.75.75 0 0 0 0-1.5h-2.25a.75.75 0 0 0 0 1.5Z" />
               </svg>
-            </IconAction>
-            <IconAction label={`Désactiver ${row.nom}`} onClick={() => openDelete(row)}>
-              <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+            </RowAction>
+            <RowAction label="Désactiver" tone="danger" onClick={() => openDelete(row)}>
+              <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
                 <path
                   fillRule="evenodd"
                   d="M7.5 3.75A1.5 1.5 0 0 1 9 2.25h2a1.5 1.5 0 0 1 1.5 1.5v.75H16a.75.75 0 0 1 0 1.5h-.75l-.72 10.1a2.25 2.25 0 0 1-2.25 2.15h-6.56a2.25 2.25 0 0 1-2.25-2.15l-.72-10.1H4a.75.75 0 0 1 0-1.5h3.5v-.75ZM9.75 6.75a.75.75 0 0 1 .75.75v6a.75.75 0 0 1-1.5 0v-6a.75.75 0 0 1 .75-.75Zm2.25.75v6a.75.75 0 0 0 1.5 0v-6a.75.75 0 0 0-1.5 0Z"
                   clipRule="evenodd"
                 />
               </svg>
-            </IconAction>
+            </RowAction>
           </div>
         ),
     },

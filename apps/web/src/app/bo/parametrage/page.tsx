@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react';
 
 import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, type Column } from '../../../components/ui';
-import { DetailGrid, IconAction } from '../../../components/ui/DetailGrid';
+import { DetailGrid, RowAction } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import {
@@ -464,33 +464,34 @@ export default function ParametragePage() {
       header: '',
       align: 'right',
       render: row => (
-        <span className="flex items-center justify-end gap-0.5">
-          <IconAction label={`Modifier ${row.nom}`} onClick={() => openProductModal({ mode: 'edit', row })}>
-            <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+        <span className="flex items-center justify-end gap-1.5">
+          <RowAction label="Modifier" onClick={() => openProductModal({ mode: 'edit', row })}>
+            <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
               <path d="m5.43 12.26 7.24-7.24a1.5 1.5 0 0 1 2.12 0l1.19 1.19a1.5 1.5 0 0 1 0 2.12l-7.24 7.24a1.5 1.5 0 0 1-.9.44l-2.8.46a.5.5 0 0 1-.58-.58l.46-2.8c.04-.34.18-.65.4-.9l.11.07Z" />
             </svg>
-          </IconAction>
-          <IconAction
-            label={row.statut === 'actif' ? `Suspendre ${row.nom}` : `Réactiver ${row.nom}`}
+          </RowAction>
+          <RowAction
+            label={row.statut === 'actif' ? 'Suspendre' : 'Réactiver'}
+            tone={row.statut === 'actif' ? 'danger' : 'neutral'}
             onClick={() => void toggleProduit(row)}
           >
-            <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+            <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
               <path
                 fillRule="evenodd"
                 d="M10 2a.75.75 0 0 1 .75.75v6.94l1.97-1.97a.75.75 0 1 1 1.06 1.06l-3.25 3.25a.75.75 0 0 1-1.06 0L6.22 8.78a.75.75 0 1 1 1.06-1.06l1.97 1.97V2.75A.75.75 0 0 1 10 2ZM4 13.25a.75.75 0 0 1 .75.75v1.25c0 .14.11.25.25.25h10a.25.25 0 0 0 .25-.25V14a.75.75 0 0 1 1.5 0v1.25A1.75 1.75 0 0 1 15 17H5a1.75 1.75 0 0 1-1.75-1.75V14A.75.75 0 0 1 4 13.25Z"
                 clipRule="evenodd"
               />
             </svg>
-          </IconAction>
-          <IconAction label={`Versionner ${row.nom}`} onClick={() => openProductModal({ mode: 'version', row })}>
-            <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+          </RowAction>
+          <RowAction label="Versionner" onClick={() => openProductModal({ mode: 'version', row })}>
+            <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
               <path
                 fillRule="evenodd"
                 d="M12.23 5.31a4.75 4.75 0 1 1 2.46 6.6v.34a1.75 1.75 0 0 1-3.5 0v-.34a4.75 4.75 0 0 1 1.04-6.6ZM7.77 5.31A4.75 4.75 0 1 1 5.31 11.9 4.75 4.75 0 0 1 7.77 5.3ZM10 3.75a.75.75 0 0 0-.75-.75H3a.75.75 0 0 0 0 1.5h6.25a.75.75 0 0 0 .75-.75Zm0 9.5a.75.75 0 0 0-.75-.75H3a.75.75 0 0 0 0 1.5h6.25a.75.75 0 0 0 .75-.75Zm7.75 0a.75.75 0 0 0-.75-.75h-2.1a.75.75 0 0 0 0 1.5h2.1a.75.75 0 0 0 .75-.75Z"
                 clipRule="evenodd"
               />
             </svg>
-          </IconAction>
+          </RowAction>
         </span>
       ),
     },
@@ -506,21 +507,21 @@ export default function ParametragePage() {
       header: '',
       align: 'right',
       render: row => (
-        <span className="flex items-center justify-end gap-0.5">
-          <IconAction label={`Modifier ${row.nom}`} onClick={() => openStructureModal(row)}>
-            <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+        <span className="flex items-center justify-end gap-1.5">
+          <RowAction label="Modifier" onClick={() => openStructureModal(row)}>
+            <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
               <path d="m5.43 12.26 7.24-7.24a1.5 1.5 0 0 1 2.12 0l1.19 1.19a1.5 1.5 0 0 1 0 2.12l-7.24 7.24a1.5 1.5 0 0 1-.9.44l-2.8.46a.5.5 0 0 1-.58-.58l.46-2.8c.04-.34.18-.65.4-.9l.11.07Z" />
             </svg>
-          </IconAction>
-          <IconAction label={`Fermer ${row.nom}`} onClick={() => void closeStructure(row)}>
-            <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+          </RowAction>
+          <RowAction label="Fermer" tone="danger" onClick={() => void closeStructure(row)}>
+            <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
               <path
                 fillRule="evenodd"
                 d="M7.5 3.75A1.5 1.5 0 0 1 9 2.25h2a1.5 1.5 0 0 1 1.5 1.5v.75H16a.75.75 0 0 1 0 1.5h-.75l-.72 10.1a2.25 2.25 0 0 1-2.25 2.15h-6.56a2.25 2.25 0 0 1-2.25-2.15l-.72-10.1H4a.75.75 0 0 1 0-1.5h3.5v-.75ZM9.75 6.75a.75.75 0 0 1 .75.75v6a.75.75 0 0 1-1.5 0v-6a.75.75 0 0 1 .75-.75Zm2.25.75v6a.75.75 0 0 0 1.5 0v-6a.75.75 0 0 0-1.5 0Z"
                 clipRule="evenodd"
               />
             </svg>
-          </IconAction>
+          </RowAction>
         </span>
       ),
     },

@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 
 import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, type Column } from '../../../components/ui';
-import { DetailGrid, IconAction } from '../../../components/ui/DetailGrid';
+import { DetailGrid, RowAction } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import { fetchDelegations, upsertDelegationApi, type ApiDelegation } from '../../../lib/delegations';
@@ -231,22 +231,22 @@ export default function RolesPage() {
       header: '',
       align: 'right',
       render: row => (
-        <span className="flex items-center justify-end gap-0.5">
-          <IconAction label={`Permissions de ${row.nom}`} onClick={() => openEditor(row)}>
-            <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+        <span className="flex items-center justify-end gap-1.5">
+          <RowAction label="Permissions" onClick={() => openEditor(row)}>
+            <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
               <path d="m5.43 12.26 7.24-7.24a1.5 1.5 0 0 1 2.12 0l1.19 1.19a1.5 1.5 0 0 1 0 2.12l-7.24 7.24a1.5 1.5 0 0 1-.9.44l-2.8.46a.5.5 0 0 1-.58-.58l.46-2.8c.04-.34.18-.65.4-.9l.11.07Z" />
             </svg>
-          </IconAction>
+          </RowAction>
           {!row.template && row.membres === 0 ? (
-            <IconAction label={`Supprimer ${row.nom}`} onClick={() => void removeRole(row)}>
-              <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+            <RowAction label="Supprimer" tone="danger" onClick={() => void removeRole(row)}>
+              <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
                 <path
                   fillRule="evenodd"
                   d="M7.5 3.75A1.5 1.5 0 0 1 9 2.25h2a1.5 1.5 0 0 1 1.5 1.5v.75H16a.75.75 0 0 1 0 1.5h-.75l-.72 10.1a2.25 2.25 0 0 1-2.25 2.15h-6.56a2.25 2.25 0 0 1-2.25-2.15l-.72-10.1H4a.75.75 0 0 1 0-1.5h3.5v-.75ZM9.75 6.75a.75.75 0 0 1 .75.75v6a.75.75 0 0 1-1.5 0v-6a.75.75 0 0 1 .75-.75Zm2.25.75v6a.75.75 0 0 0 1.5 0v-6a.75.75 0 0 0-1.5 0Z"
                   clipRule="evenodd"
                 />
               </svg>
-            </IconAction>
+            </RowAction>
           ) : null}
         </span>
       ),

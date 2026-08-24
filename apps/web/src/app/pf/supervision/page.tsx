@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react';
 
 import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, StatCard, type Column } from '../../../components/ui';
-import { DetailGrid, IconAction } from '../../../components/ui/DetailGrid';
+import { DetailGrid, RowAction } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import {
@@ -199,15 +199,15 @@ export default function PfSupervisionPage() {
                 align: 'right',
                 render: row =>
                   row.status_effectif === 'active' ? (
-                    <IconAction label={`Clôturer la session ${row.id}`} onClick={() => void closeSession(row.id)}>
-                      <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+                    <RowAction label="Clôturer" tone="danger" onClick={() => void closeSession(row.id)}>
+                      <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
                         <path
                           fillRule="evenodd"
                           d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM8.28 7.22a.75.75 0 0 0-1.06 1.06L8.94 10l-1.72 1.72a.75.75 0 1 0 1.06 1.06L10 11.06l1.72 1.72a.75.75 0 1 0 1.06-1.06L11.06 10l1.72-1.72a.75.75 0 0 0-1.06-1.06L10 8.94 8.28 7.22Z"
                           clipRule="evenodd"
                         />
                       </svg>
-                    </IconAction>
+                    </RowAction>
                   ) : null,
               },
             ]}

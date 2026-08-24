@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, StatCard, type Column } from '../../../components/ui';
-import { DetailGrid, IconAction } from '../../../components/ui/DetailGrid';
+import { DetailGrid, RowAction } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import {
@@ -248,22 +248,23 @@ export default function OperatorsPage() {
       header: '',
       align: 'right',
       render: row => (
-        <IconAction
-          label={row.status === 'suspendu' ? `Réactiver ${row.name}` : `Suspendre ${row.name}`}
+        <RowAction
+          label={row.status === 'suspendu' ? 'Réactiver' : 'Suspendre'}
+          tone={row.status === 'suspendu' ? 'neutral' : 'danger'}
           onClick={() => {
             setStatusTarget(row);
             setStatusSent(false);
             setStatusError(null);
           }}
         >
-          <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
+          <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
             <path
               fillRule="evenodd"
               d="M10 2a.75.75 0 0 1 .75.75v6.94l1.97-1.97a.75.75 0 1 1 1.06 1.06l-3.25 3.25a.75.75 0 0 1-1.06 0L6.22 8.78a.75.75 0 1 1 1.06-1.06l1.97 1.97V2.75A.75.75 0 0 1 10 2ZM4 13.25a.75.75 0 0 1 .75.75v1.25c0 .14.11.25.25.25h10a.25.25 0 0 0 .25-.25V14a.75.75 0 0 1 1.5 0v1.25A1.75 1.75 0 0 1 15 17H5a1.75 1.75 0 0 1-1.75-1.75V14A.75.75 0 0 1 4 13.25Z"
               clipRule="evenodd"
             />
           </svg>
-        </IconAction>
+        </RowAction>
       ),
     },
   ];
