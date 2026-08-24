@@ -50,9 +50,11 @@ export interface RegisterProspectInput {
 }
 
 /**
- * Crée un prospect : contrôle de gel (US-C-03), agence par zone (US-C-04),
- * statut kyc a_valider. Le téléphone est unique par tenant (contrainte 0001) →
- * une réinscription renvoie une erreur exploitable (récupération de compte).
+ * Crée un prospect : contrôle de gel (US-C-03), agence par zone (US-C-04) si
+ * résoluble, statut kyc a_valider. La zone est déclarative — sans agence
+ * correspondante, le dossier est créé **sans affectation** (0038) et pourra
+ * être rattaché plus tard. Le téléphone est unique par tenant (contrainte
+ * 0001) → une réinscription renvoie une erreur exploitable.
  */
 export async function registerProspect(input: RegisterProspectInput): Promise<{ id: string }> {
   const db = getDb();
@@ -64,19 +66,20 @@ export async function registerProspect(input: RegisterProspectInput): Promise<{ 
   const aml = await checkAml(fullName);
 
   // Agence par zone : première structure (agence) dont la zone correspond.
-  let structureId = input.structureId;
+  // Optionnel : sans correspondance (ou sans structureId imposé), le dossier
+  // naît non affecté — jamais bloqué (0038).
+  let structureId: string | null = input.structureId ?? null;
   if (!structureId) {
-    const rows = await db.execute<{ id: string }>(sql`
-      SELECT id FROM structures
-      WHERE type = 'agence'
-        AND (${input.zone ?? ''} = '' OR zone = ${input.zone ?? null})
-      ORDER BY (zone = ${input.zone ?? null}) DESC, created_at
-      LIMIT 1
-    `);
-    structureId = rows.rows[0]?.id;
-  }
-  if (!structureId) {
-    throw new Error('Aucune agence disponible pour la zone indiquée.');
+    structureId =
+      (await db
+        .execute<{ id: string }>(sql`
+          SELECT id FROM structures
+          WHERE type = 'agence'
+            AND (${input.zone ?? ''} = '' OR zone = ${input.zone ?? null})
+          ORDER BY (zone = ${input.zone ?? null}) DESC, created_at
+          LIMIT 1
+        `)
+        .then(r => r.rows[0]?.id)) ?? null;
   }
 
   const [row] = await db

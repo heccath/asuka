@@ -184,9 +184,8 @@ export const clients = pgTable(
     tenantId: uuid('tenant_id')
       .notNull()
       .references(() => tenants.id),
-    structureId: uuid('structure_id')
-      .notNull()
-      .references(() => structures.id),
+    // Optionnel — affectation d'agence différée (0038, zone déclarative).
+    structureId: uuid('structure_id').references(() => structures.id),
     type: varchar('type', { length: 20 }).notNull().default('personne_physique'),
     firstName: varchar('first_name', { length: 80 }),
     lastName: varchar('last_name', { length: 80 }),
