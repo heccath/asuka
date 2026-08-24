@@ -11,6 +11,7 @@ export interface ApiKycRow {
   email: string | null;
   status: string;
   kycStatus: string | null;
+  structureId: string | null;
   structureName: string | null;
   createdAt: string;
 }
@@ -31,6 +32,8 @@ export interface OpenDossierInput {
   phone: string;
   email?: string;
   zone?: string;
+  /** Agence imposée (guichet/agent) — sinon dérivée de la zone, sinon null. */
+  structureId?: string;
   /** Canal d'ouverture — défaut : guichet. */
   onboardingChannel?: 'guichet' | 'agent';
 }
@@ -49,4 +52,22 @@ export async function openDossierApi(input: OpenDossierInput): Promise<string> {
  *  POST /api/v1/clients/:id/convert. */
 export async function convertClientApi(clientId: string): Promise<void> {
   await apiFetch(`/api/v1/clients/${clientId}/convert`, { method: 'POST' });
+}
+
+export interface UpdateClientInput {
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  email?: string | null;
+  /** Agence de rattachement — null = désaffecter. */
+  structureId?: string | null;
+}
+
+/** Modifie un dossier (identité, agence) — clients.modifier, PATCH
+ *  /api/v1/clients/:id. Champs absents = inchangés. */
+export async function updateClientApi(clientId: string, input: UpdateClientInput): Promise<void> {
+  await apiFetch(`/api/v1/clients/${clientId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
 }

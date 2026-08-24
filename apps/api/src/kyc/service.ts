@@ -111,6 +111,92 @@ export async function registerProspect(input: RegisterProspectInput): Promise<{ 
 }
 
 // ---------------------------------------------------------------------------
+// Modification d'un dossier (identité + affectation d'agence)
+// ---------------------------------------------------------------------------
+export interface UpdateClientInput {
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  email?: string | null;
+  /** Agence de rattachement — null = désaffecter (0038). */
+  structureId?: string | null;
+}
+
+/**
+ * Met à jour les champs fournis d'un dossier (gate clients.modifier). Chaque
+ * champ absent est inchangé ; structureId explicite à null désaffecte.
+ * L'unicité du téléphone est garantie par la contrainte 0001 (→ conflit 409).
+ */
+export async function updateClient(
+  clientId: string,
+  input: UpdateClientInput
+): Promise<{ id: string }> {
+  const db = getDb();
+
+  const [existing] = await db
+    .select({
+      id: clients.id,
+      firstName: clients.firstName,
+      lastName: clients.lastName,
+      phone: clients.phone,
+      email: clients.email,
+      structureId: clients.structureId,
+    })
+    .from(clients)
+    .where(eq(clients.id, clientId))
+    .limit(1);
+  if (!existing) throw new Error('Dossier client introuvable.');
+
+  const patch: Partial<typeof clients.$inferInsert> = { updatedAt: new Date() };
+  if (input.firstName !== undefined) patch.firstName = input.firstName;
+  if (input.lastName !== undefined) patch.lastName = input.lastName;
+  if (input.phone !== undefined) patch.phone = input.phone;
+  if (input.email !== undefined) patch.email = input.email;
+
+  if (input.structureId !== undefined && input.structureId !== existing.structureId) {
+    if (input.structureId === null) {
+      patch.structureId = null;
+    } else {
+      // L'agence doit appartenir au tenant courant et être de type agence.
+      const [structure] = await db
+        .select({ id: structures.id })
+        .from(structures)
+        .where(and(eq(structures.id, input.structureId), eq(structures.type, 'agence')))
+        .limit(1);
+      if (!structure) {
+        throw new Error("Agence introuvable pour l'affectation.");
+      }
+      patch.structureId = structure.id;
+    }
+  }
+
+  await db.update(clients).set(patch).where(eq(clients.id, clientId));
+
+  await auditWrite({
+    action: 'clients.updated',
+    entityType: 'clients',
+    entityId: clientId,
+    before: {
+      firstName: existing.firstName,
+      lastName: existing.lastName,
+      phone: existing.phone,
+      email: existing.email,
+      structureId: existing.structureId,
+    },
+    after: {
+      firstName: patch.firstName ?? existing.firstName,
+      lastName: patch.lastName ?? existing.lastName,
+      phone: patch.phone ?? existing.phone,
+      email: patch.email ?? existing.email,
+      structureId:
+        'structureId' in patch ? (patch.structureId ?? null) : existing.structureId,
+    },
+  });
+
+  return { id: clientId };
+}
+
+// ---------------------------------------------------------------------------
 // Pièces d'identité (US-C-02) — OCR pré-rempli, validé par un humain
 // ---------------------------------------------------------------------------
 export interface AddDocumentInput {
@@ -161,6 +247,7 @@ export interface KycListRow {
   email: string | null;
   status: string;
   kycStatus: string | null;
+  structureId: string | null;
   structureName: string | null;
   createdAt: Date;
 }
@@ -176,6 +263,7 @@ async function listDossiers(statuses: string[]): Promise<KycListRow[]> {
       email: clients.email,
       status: clients.status,
       kycStatus: clients.kycStatus,
+      structureId: clients.structureId,
       structureName: structures.name,
       createdAt: clients.createdAt,
     })

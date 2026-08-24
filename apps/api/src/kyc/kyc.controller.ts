@@ -1,6 +1,6 @@
 // Controller KYC (SP21, ADR-006) — reproduit routes/kyc.ts (US-C-01 → 07)
 // + listes prospects/clients du back-office (prospects.lire / clients.lire).
-import { Body, Controller, Get, HttpCode, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
@@ -14,7 +14,9 @@ import {
   listClients,
   listProspects,
   registerProspect,
+  updateClient,
   type KycDecision,
+  type UpdateClientInput,
 } from './service.js';
 
 function stringParam(value: unknown): value is string {
@@ -182,6 +184,36 @@ export class KycController {
       motif: stringOptional(body.motif),
     });
     return { client: result };
+  }
+
+  // Modification d'un dossier (identité, agence) — clients.modifier.
+  @Patch('clients/:id')
+  async updateClient(
+    @Req() req: Request,
+    @Param('id') clientId: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    await gatePermission(req.auth.sub, 'clients', 'modifier');
+    const input: Record<string, unknown> = {};
+    for (const key of ['firstName', 'lastName', 'phone', 'email', 'structureId'] as const) {
+      if (key in body) input[key] = body[key];
+    }
+    if (input.firstName !== undefined && !stringParam(input.firstName)) {
+      throw new HttpError('firstName ne peut pas être vide.', 400, 'bad_request');
+    }
+    if (input.lastName !== undefined && !stringParam(input.lastName)) {
+      throw new HttpError('lastName ne peut pas être vide.', 400, 'bad_request');
+    }
+    if (input.phone !== undefined && !stringParam(input.phone)) {
+      throw new HttpError('phone ne peut pas être vide.', 400, 'bad_request');
+    }
+    try {
+      const result = await updateClient(clientId, input as UpdateClientInput);
+      return { client: result };
+    } catch (err) {
+      throw mapRegisterError(err);
+    }
   }
 
   // Conversion prospect → client (US-C-08) — clients.modifier. Un client est

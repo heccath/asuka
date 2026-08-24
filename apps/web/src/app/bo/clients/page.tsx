@@ -5,6 +5,8 @@
 import { useEffect, useState } from 'react';
 
 import { Badge, Button, Card, DataTable, Modal, PageHeader, Select, StatCard, type Column } from '../../../components/ui';
+import { RowAction } from '../../../components/ui/DetailGrid';
+import { ClientEditModal } from '../../../components/dossiers/ClientEditModal';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import { fetchClients, convertClientApi, fetchProspects, type ApiKycRow } from '../../../lib/kyc';
@@ -35,11 +37,14 @@ const KYC_META: Record<string, { label: string; tone: 'success' | 'neutral' | 'w
 export default function ClientsPage() {
   const { isDemo, permissions } = useSession();
   const canCreer = isDemo || permissions.some(p => p.module === 'clients' && p.action === 'creer');
-  const canModifier = isDemo || permissions.some(p => p.module === 'clients' && p.action === 'modifier');
+  const canModifier = !isDemo && permissions.some(p => p.module === 'clients' && p.action === 'modifier');
   const [clients, setClients] = useState<ClientRow[]>(DEMO_CLIENTS);
   const [liveLoaded, setLiveLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<ClientRow | null>(null);
+  // Données brutes de l'API — préremplissage de la modale d'édition.
+  const [rawRows, setRawRows] = useState<ApiKycRow[]>([]);
+  const [editRaw, setEditRaw] = useState<ApiKycRow | null>(null);
 
   // Conversion prospect qualifié → client (US-C-08).
   const [convBusy, setConvBusy] = useState(false);
@@ -91,6 +96,7 @@ export default function ClientsPage() {
         date: new Date(c.createdAt).toLocaleDateString('fr-FR'),
       }))
     );
+    setRawRows(list);
   };
 
   useEffect(() => {
@@ -176,6 +182,22 @@ export default function ClientsPage() {
       },
     },
     { key: 'date', header: 'Enregistré le', render: row => row.date },
+    {
+      key: 'actions',
+      header: '',
+      align: 'right',
+      render: row =>
+        canModifier ? (
+          <RowAction
+            label="Modifier"
+            onClick={() => setEditRaw(rawRows.find(r => r.id === row.id) ?? null)}
+          >
+            <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
+              <path d="m5.43 12.26 7.24-7.24a1.5 1.5 0 0 1 2.12 0l1.19 1.19a1.5 1.5 0 0 1 0 2.12l-7.24 7.24a1.5 1.5 0 0 1-.9.44l-2.8.46a.5.5 0 0 1-.58-.58l.46-2.8c.04-.34.18-.65.4-.9l.11.07Z" />
+            </svg>
+          </RowAction>
+        ) : null,
+    },
   ];
 
   return (
@@ -266,6 +288,9 @@ export default function ClientsPage() {
           </div>
         ) : null}
       </Modal>
+
+      {/* Modification d'un dossier (identité + agence) */}
+      <ClientEditModal dossier={editRaw} onClose={() => setEditRaw(null)} onSaved={() => reload()} />
 
       {/* Qualifier un prospect → client (US-C-08) */}
       <Modal

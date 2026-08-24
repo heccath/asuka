@@ -4,11 +4,13 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, PhoneInput, StatCard, isValidPhone, type Column } from '../../../components/ui';
+import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, PhoneInput, Select, StatCard, isValidPhone, type Column } from '../../../components/ui';
 import { RowAction } from '../../../components/ui/DetailGrid';
+import { ClientEditModal } from '../../../components/dossiers/ClientEditModal';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ApiError } from '../../../lib/api';
 import { convertClientApi, fetchProspects, openDossierApi, type ApiKycRow } from '../../../lib/kyc';
+import { fetchStructures } from '../../../lib/structures';
 
 interface ProspectRow {
   id: string;
@@ -43,11 +45,14 @@ const KYC_LABEL: Record<string, { label: string; tone: 'warning' | 'success' | '
 export default function ProspectsPage() {
   const { isDemo, permissions } = useSession();
   const canCreer = isDemo || permissions.some(p => p.module === 'prospects' && p.action === 'creer');
-  const canModifier = isDemo || permissions.some(p => p.module === 'clients' && p.action === 'modifier');
+  const canModifier = !isDemo && permissions.some(p => p.module === 'clients' && p.action === 'modifier');
   const [prospects, setProspects] = useState<ProspectRow[]>(DEMO_PROSPECTS);
   const [liveLoaded, setLiveLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<ProspectRow | null>(null);
+  // Données brutes de l'API — préremplissage de la modale d'édition.
+  const [rawRows, setRawRows] = useState<ApiKycRow[]>([]);
+  const [editRaw, setEditRaw] = useState<ApiKycRow | null>(null);
 
   // Conversion prospect → client (US-C-08) : prospect_qualifié + KYC validé.
   const [convId, setConvId] = useState<string | null>(null);
@@ -97,6 +102,8 @@ export default function ProspectsPage() {
   const [cPhone, setCPhone] = useState('');
   const [cEmail, setCEmail] = useState('');
   const [cZone, setCZone] = useState('');
+  const [cStructureId, setCStructureId] = useState('');
+  const [agences, setAgences] = useState<{ value: string; label: string }[]>([]);
   const [cBusy, setCBusy] = useState(false);
   const [cError, setCError] = useState<string | null>(null);
 
@@ -114,6 +121,7 @@ export default function ProspectsPage() {
         date: new Date(p.createdAt).toLocaleDateString('fr-FR'),
       }))
     );
+    setRawRows(list);
   };
 
   useEffect(() => {
@@ -135,8 +143,20 @@ export default function ProspectsPage() {
     setCPhone('');
     setCEmail('');
     setCZone('');
+    setCStructureId('');
     setCError(null);
     setCreateOpen(true);
+    if (isDemo) return;
+    // Agences du tenant pour l'affectation optionnelle (0038).
+    fetchStructures()
+      .then(rows =>
+        setAgences(
+          rows
+            .filter(s => s.type === 'agence' && s.active)
+            .map(s => ({ value: s.id, label: s.name }))
+        )
+      )
+      .catch(() => setAgences([]));
   };
 
   const submitCreate = async (): Promise<void> => {
@@ -158,6 +178,7 @@ export default function ProspectsPage() {
           phone: cPhone,
           email: cEmail.trim() || undefined,
           zone: cZone.trim() || undefined,
+          structureId: cStructureId || undefined,
           onboardingChannel: 'agent',
         });
         await reload();
@@ -203,22 +224,35 @@ export default function ProspectsPage() {
       key: 'actions',
       header: '',
       align: 'right',
-      render: row =>
-        canConvertir(row) ? (
-          <RowAction
-            label="Qualifier en client"
-            disabled={convBusy && convId !== row.id}
-            onClick={() => void convertRow(row)}
-          >
-            <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
-              <path
-                fillRule="evenodd"
-                d="M16.7 5.3a1 1 0 0 1 0 1.4l-7.5 7.5a1 1 0 0 1-1.4 0l-3.5-3.5a1 1 0 1 1 1.4-1.4l2.8 2.79 6.8-6.8a1 1 0 0 1 1.4 0Z"
-                clipRule="evenodd"
-              />
-            </svg>
-          </RowAction>
-        ) : null,
+      render: row => (
+        <span className="flex items-center justify-end gap-1.5">
+          {canConvertir(row) ? (
+            <RowAction
+              label="Qualifier en client"
+              disabled={convBusy && convId !== row.id}
+              onClick={() => void convertRow(row)}
+            >
+              <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
+                <path
+                  fillRule="evenodd"
+                  d="M16.7 5.3a1 1 0 0 1 0 1.4l-7.5 7.5a1 1 0 0 1-1.4 0l-3.5-3.5a1 1 0 1 1 1.4-1.4l2.8 2.79 6.8-6.8a1 1 0 0 1 1.4 0Z"
+                  clipRule="evenodd"
+                />
+              </svg>
+            </RowAction>
+          ) : null}
+          {canModifier ? (
+            <RowAction
+              label="Modifier"
+              onClick={() => setEditRaw(rawRows.find(r => r.id === row.id) ?? null)}
+            >
+              <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
+                <path d="m5.43 12.26 7.24-7.24a1.5 1.5 0 0 1 2.12 0l1.19 1.19a1.5 1.5 0 0 1 0 2.12l-7.24 7.24a1.5 1.5 0 0 1-.9.44l-2.8.46a.5.5 0 0 1-.58-.58l.46-2.8c.04-.34.18-.65.4-.9l.11.07Z" />
+              </svg>
+            </RowAction>
+          ) : null}
+        </span>
+      ),
     },
   ];
 
@@ -313,6 +347,9 @@ export default function ProspectsPage() {
         ) : null}
       </Modal>
 
+      {/* Modification d'un dossier (identité + agence) */}
+      <ClientEditModal dossier={editRaw} onClose={() => setEditRaw(null)} onSaved={() => reload()} />
+
       {/* Nouveau prospect (canal agent) */}
       <Modal
         open={createOpen}
@@ -343,8 +380,15 @@ export default function ProspectsPage() {
           <PhoneInput label="Téléphone" value={cPhone} onChange={setCPhone} />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input label="Email (optionnel)" type="email" value={cEmail} onChange={e => setCEmail(e.target.value)} placeholder="awa@mail.sn" />
-            <Input label="Zone / activité (optionnel)" value={cZone} onChange={e => setCZone(e.target.value)} placeholder="Pikine — commerce" />
+            <Input label="Zone (optionnel — affectation auto)" value={cZone} onChange={e => setCZone(e.target.value)} placeholder="Pikine" />
           </div>
+          <Select
+            label="Agence de rattachement"
+            value={cStructureId}
+            onChange={e => setCStructureId(e.target.value)}
+            options={[{ value: '', label: '— Affectation automatique par zone —' }, ...agences]}
+            hint="Optionnel — le dossier peut rester sans agence."
+          />
         </div>
       </Modal>
     </div>
