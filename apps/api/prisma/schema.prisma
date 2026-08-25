@@ -1340,6 +1340,8 @@ model ReportDefinition {
 
   tenant Tenant     @relation(fields: [tenantId], references: [id])
   runs   ReportRun[]
+
+  @@map("report_definitions")
 }
 
 model ReportRun {
@@ -1664,6 +1666,8 @@ model IntegrationProvider {
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
   configs IntegrationConfig[]
+
+  @@map("integration_providers")
 }
 
 model IntegrationConfig {
@@ -1759,6 +1763,8 @@ model BillingInvoice {
   tenant    Tenant            @relation(fields: [tenantId], references: [id])
   lineItems BillingLineItem[]
   payments  BillingPayment[]
+
+  @@map("billing_invoices")
 }
 
 model BillingLineItem {
