@@ -8,6 +8,11 @@
 //  - utilisateurs (US-P-12) : création avec rôles, désactivation (sessions
 //    révoquées via le statut), historique conservé (audit).
 // Toutes les requêtes sont scopées par la RLS du tenant courant (getDb).
+//
+// NOTE : ce service utilise Drizzle (getDb) car il est entièrement tenant-scopé.
+// Le RLS est posé sur le PoolClient via le middleware tenant ; Prisma utilise
+// son propre pool qui n'a pas ce contexte. La migration Prisma pour les
+// services tenant-scopés nécessite un partage de connexion (ex. @prisma/adapter-pg).
 import { randomBytes } from 'crypto';
 
 import { and, eq, inArray, sql } from 'drizzle-orm';

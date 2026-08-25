@@ -1,0 +1,1937 @@
+// Prisma schema — asuka microfinance platform
+// Converted from Drizzle ORM schema.ts — 74 tables, 50 enums
+
+generator client {
+  provider        = "prisma-client-js"
+  engineType      = "library"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =============================================================================
+// ENUMS
+// =============================================================================
+
+enum tenant_status {
+  essai
+  actif
+  suspendu
+  sortie
+}
+
+enum structure_type {
+  siege
+  agence
+  point_de_service
+}
+
+enum user_level {
+  plateforme
+  operateur
+  organisation
+  client
+}
+
+enum user_status {
+  actif
+  desactive
+  suspendu
+}
+
+enum entity_status {
+  prospect
+  prospect_qualifie
+  client
+  cloture
+  refuse
+}
+
+enum kyc_status {
+  a_valider
+  valide
+  pieces_demandees
+  bloque
+  refuse
+}
+
+enum aml_status {
+  ok
+  gel
+  vigilance_renforcee
+  ppe
+}
+
+enum product_type {
+  credit_individuel
+  credit_groupe
+  credit_micro_entreprise
+  epargne
+  tontine
+  compose
+}
+
+enum product_status {
+  actif
+  suspendu
+  archive
+}
+
+enum notification_status {
+  planifiee
+  envoyee
+  echouee
+}
+
+enum application_status {
+  brouillon
+  soumise
+  en_evaluation
+  en_comite
+  approuvee
+  refusee
+  complements
+  annulee
+}
+
+enum vote_type {
+  pour
+  contre
+  abstention
+}
+
+enum contract_type {
+  credit
+  epargne
+  credit_epargne
+}
+
+enum contract_status {
+  actif
+  solde
+  impaye
+  contentieux
+  radie
+  cloture
+}
+
+enum schedule_type {
+  initial
+  reechelonne
+  moratoire
+}
+
+enum installment_status {
+  a_venir
+  payee
+  partielle
+  impayee
+  suspendue
+}
+
+enum repayment_channel {
+  guichet
+  mobile_money
+  carte
+  virement
+  hors_ligne
+}
+
+enum excess_allocation {
+  echeances_suivantes
+  compte_attente
+}
+
+enum guarantee_type {
+  caution
+  nantissement
+  hypotheque
+  epargne_garantie
+}
+
+enum guarantee_status {
+  constituee
+  en_mise_en_demeure
+  evaluee
+  realisee
+  liberee
+}
+
+enum disbursement_status {
+  planifie
+  en_attente
+  execute
+  echec
+  annule
+}
+
+enum sync_status {
+  en_attente
+  confirme
+}
+
+enum cash_register_type {
+  principale
+  agence
+  point_service
+  mobile
+}
+
+enum cash_register_status {
+  fermee
+  ouverte
+}
+
+enum cash_op_type {
+  encaissement
+  decaissement
+  depot_banque
+  retrait_banque
+  transfert
+}
+
+enum cash_op_category {
+  echeance
+  epargne
+  tontine
+  caution
+  frais
+  credit
+  autre
+}
+
+enum cash_op_status {
+  enregistree
+  en_attente_double_validation
+  validee
+  resaisie
+  annulee
+}
+
+enum transfer_status {
+  emis
+  en_transit
+  receptionne
+  cloture
+}
+
+enum closure_status {
+  brouillon
+  soumise
+  validee
+}
+
+enum discrepancy_type {
+  excedent
+  deficit
+}
+
+enum discrepancy_status {
+  ouverte
+  en_entretien
+  regularisee
+}
+
+enum arrear_status {
+  sous_surveillance
+  douteuse
+  compromise
+  regularise
+}
+
+enum collection_action_type {
+  sms
+  appel
+  lettre
+  visite
+  mobilisation_caution
+  mise_en_demeure
+}
+
+enum litigation_status {
+  ouvert
+  avec_huissier
+  audience
+  clos
+}
+
+enum write_off_status {
+  proposee
+  validee
+  rejetee
+}
+
+enum report_periodicity {
+  quotidien
+  hebdomadaire
+  mensuel
+  a_la_demande
+}
+
+enum rescheduling_status {
+  demandee
+  approuvee
+  refusee
+}
+
+enum internal_transfer_status {
+  initie
+  execute
+  echoue
+  annule
+}
+
+enum transit_status {
+  en_attente
+  solde
+  anormal
+}
+
+enum account_class_type {
+  actif
+  passif
+  charge
+  produit
+  hors_bilan
+}
+
+enum journal_status {
+  brouillon
+  validee
+  contre_passee
+}
+
+enum period_status {
+  ouverte
+  cloturee
+  rouverte
+  verrouillee
+}
+
+enum depreciation_mode {
+  lineaire
+  degressif
+}
+
+enum asset_status {
+  en_service
+  cede
+  sortie
+}
+
+enum provision_category {
+  saine
+  sous_surveillance
+  douteuse
+  compromise
+}
+
+enum provision_status {
+  calculee
+  validee
+  ajustee
+}
+
+enum bank_statement_status {
+  importe
+  en_rapprochement
+  valide
+}
+
+enum reconciliation_status {
+  lettre
+  en_attente
+  ecart
+  justifie
+}
+
+enum savings_txn_type {
+  depot
+  retrait
+  interets_crediteurs
+  transfert
+}
+
+enum billing_status {
+  emise
+  payee
+  partielle
+}
+
+// =============================================================================
+// MODELS — PascalCase singulier, @@map vers tables DB existantes
+// =============================================================================
+
+model Tenant {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code         String        @unique @db.VarChar(20)
+  name         String        @db.VarChar(120)
+  country      String        @db.Char(2)
+  baseCurrency String        @map("base_currency") @db.Char(3)
+  status       tenant_status @default(essai)
+  config       Json          @default("{}")
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime      @default(now()) @map("updated_at") @db.Timestamptz
+  deletedAt    DateTime?     @map("deleted_at") @db.Timestamptz
+
+  structures            Structure[]
+  users                 User[]
+  products              Product[]
+  clients               Client[]
+  contracts             Contract[]
+  installments          Installment[]
+  cashRegisters         CashRegister[]
+  cashOperations        CashOperation[]
+  internalTransfers     InternalTransfer[]
+  arrears               Arrear[]
+  transitAccounts       TransitAccount[]
+  chartAccounts         ChartAccount[]
+  journalEntries        JournalEntry[]
+  journalLines          JournalLine[]
+  accountingPeriods     AccountingPeriod[]
+  bankAccounts          BankAccount[]
+  bankStatements        BankStatement[]
+  reconciliationItems   ReconciliationItem[]
+  fixedAssets           FixedAsset[]
+  assetDepreciations    AssetDepreciation[]
+  provisions            Provision[]
+  tenantWizardSteps     TenantWizardStep[]
+  integrationConfigs    IntegrationConfig[]
+  importJobs            ImportJob[]
+  tenantFeatureFlags    TenantFeatureFlag[]
+  billingInvoices       BillingInvoice[]
+  billingPayments       BillingPayment[]
+  notificationTemplates NotificationTemplate[]
+  notifications         Notification[]
+  tontines              Tontine[]
+  solidaryGroups        SolidaryGroup[]
+  disbursements         Disbursement[]
+  reportDefinitions     ReportDefinition[]
+  roles                 Role[]
+  permissionGroups      PermissionGroup[]
+  roleDelegations       RoleDelegation[]
+  kycRefusals           KycRefusal[]
+  savingsAccounts       SavingsAccount[]
+
+  @@map("tenants")
+}
+
+model Structure {
+  id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String         @map("tenant_id") @db.Uuid
+  parentId  String?        @map("parent_id") @db.Uuid
+  type      structure_type
+  name      String         @db.VarChar(120)
+  zone      String?        @db.VarChar(80)
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime       @default(now()) @map("updated_at") @db.Timestamptz
+  deletedAt DateTime?      @map("deleted_at") @db.Timestamptz
+
+  tenant          Tenant      @relation(fields: [tenantId], references: [id])
+  parent          Structure?  @relation("StructureParent", fields: [parentId], references: [id])
+  children        Structure[] @relation("StructureParent")
+  users           User[]
+  clients         Client[]
+  contracts       Contract[]
+  cashRegisters   CashRegister[]
+  journalLines    JournalLine[]
+  billingLineItems BillingLineItem[]
+
+  @@index([tenantId])
+  @@map("structures")
+}
+
+model User {
+  id              String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String?     @map("tenant_id") @db.Uuid
+  structureId     String?     @map("structure_id") @db.Uuid
+  level           user_level
+  email           String?     @db.VarChar(160)
+  phone           String?     @db.VarChar(20)
+  firstName       String?     @map("first_name") @db.VarChar(80)
+  lastName        String?     @map("last_name") @db.VarChar(80)
+  passwordHash    String      @map("password_hash") @db.VarChar(255)
+  inviteToken     String?     @map("invite_token") @db.VarChar(64)
+  inviteExpiresAt DateTime?   @map("invite_expires_at") @db.Timestamptz
+  status          user_status @default(actif)
+  mfaEnabled      Boolean     @default(false) @map("mfa_enabled")
+  failedAttempts  Int         @default(0) @map("failed_attempts") @db.SmallInt
+  lockedUntil     DateTime?   @map("locked_until") @db.Timestamptz
+  lastLoginAt     DateTime?   @map("last_login_at") @db.Timestamptz
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime    @default(now()) @map("updated_at") @db.Timestamptz
+  deletedAt       DateTime?   @map("deleted_at") @db.Timestamptz
+
+  tenant                    Tenant?              @relation(fields: [tenantId], references: [id])
+  structure                 Structure?           @relation(fields: [structureId], references: [id])
+  sessions                  UserSession[]
+  userRoles                 UserRole[]
+  userGroups                UserGroup[]
+  loanApplicationsCreated   LoanApplication[]    @relation("LoanAppCreatedBy")
+  loanApplicationsUpdated   LoanApplication[]    @relation("LoanAppUpdatedBy")
+  contractsCreated          Contract[]           @relation("ContractCreatedBy")
+  contractsUpdated          Contract[]           @relation("ContractUpdatedBy")
+  contractsApproved         Contract[]           @relation("ContractApprovedBy")
+  committeeVotes            CommitteeVote[]
+  decisionsMade             ApplicationDecision[] @relation("AppDecisionDecidedBy")
+  decisionsApproved         ApplicationDecision[] @relation("AppDecisionApprovedBy")
+  loanEvaluations           LoanEvaluation[]
+  cashRegistersResponsible  CashRegister[]       @relation("CashRegResponsible")
+  cashOpsCreated            CashOperation[]      @relation("CashOpCreatedBy")
+  cashOpsCounterpart        CashOperation[]      @relation("CashOpCounterpart")
+  cashTransfersReceived     CashTransfer[]       @relation("CashTransferReceived")
+  cashTransfersCreated      CashTransfer[]       @relation("CashTransferCreatedBy")
+  cashClosuresValidated     CashClosure[]        @relation("ClosureValidatedBy")
+  cashClosuresCreated       CashClosure[]        @relation("ClosureCreatedBy")
+  discrepancyProceduresCreated DiscrepancyProcedure[]
+  collectionActionsExecuted CollectionAction[]
+  reschedulingsRequested    Rescheduling[]       @relation("ReschedulingRequestedBy")
+  reschedulingsApproved     Rescheduling[]       @relation("ReschedulingApprovedBy")
+  writeOffsProposed         WriteOff[]           @relation("WriteOffProposedBy")
+  writeOffsApproved         WriteOff[]           @relation("WriteOffApprovedBy")
+  writeOffsApproved2        WriteOff[]           @relation("WriteOffApprovedBy2")
+  writeOffsRejected         WriteOff[]           @relation("WriteOffRejectedBy")
+  reportRuns                ReportRun[]
+  savingsTransactions       SavingsTransaction[]
+  internalTransfersCreated  InternalTransfer[]
+  journalEntriesCreated     JournalEntry[]       @relation("JournalEntryCreatedBy")
+  journalEntriesValidated   JournalEntry[]       @relation("JournalEntryValidated")
+  accountingPeriodsReopened AccountingPeriod[]   @relation("AccPeriodReopenedBy")
+  accountingPeriodsClosed   AccountingPeriod[]   @relation("AccPeriodClosedBy")
+  bankStatementsImported    BankStatement[]      @relation("BankStmtImportedBy")
+  bankStatementsValidated   BankStatement[]      @relation("BankStmtValidatedBy")
+  reconciliationItemsMatched ReconciliationItem[]
+  importJobs                ImportJob[]
+  integrationConfigsCreated IntegrationConfig[]  @relation("IntConfigCreatedBy")
+  integrationConfigsUpdated IntegrationConfig[]  @relation("IntConfigUpdatedBy")
+  tenantFeatureFlagsUpdated TenantFeatureFlag[]
+  billingPaymentsReceived   BillingPayment[]
+  clientsKycDecided         Client[]             @relation("ClientKycDecidedBy")
+  kycRefusals               KycRefusal[]
+  loanSchedulesGenerated    LoanSchedule[]       @relation("LoanScheduleGeneratedBy")
+  repaymentsCreated         Repayment[]          @relation("RepaymentCreatedBy")
+  disbursementsCreated      Disbursement[]       @relation("DisbursementCreatedBy")
+  litigationCasesOpened     LitigationCase[]     @relation("LitigationCaseOpenedBy")
+
+  @@index([tenantId])
+  @@map("users")
+}
+
+model UserSession {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenJti  String    @unique @map("token_jti") @db.VarChar(64)
+  ip        String?   @db.VarChar(45)
+  userAgent String?   @map("user_agent") @db.VarChar(255)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_sessions")
+}
+
+model Role {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String?   @map("tenant_id") @db.Uuid
+  code       String    @db.VarChar(40)
+  name       String    @db.VarChar(120)
+  isTemplate Boolean   @default(false) @map("is_template")
+  parentId   String?   @map("parent_id") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant      Tenant?           @relation(fields: [tenantId], references: [id])
+  parent      Role?             @relation("RoleParent", fields: [parentId], references: [id])
+  children    Role[]            @relation("RoleParent")
+  permissions RolePermission[]
+  userRoles   UserRole[]
+  delegations RoleDelegation[]
+
+  @@unique([tenantId, code])
+  @@map("roles")
+}
+
+model RolePermission {
+  id     String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  roleId String @map("role_id") @db.Uuid
+  module String @db.VarChar(80)
+  action String @db.VarChar(40)
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@index([roleId])
+  @@map("role_permissions")
+}
+
+model PermissionGroup {
+  id       String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId String?   @map("tenant_id") @db.Uuid
+  name     String    @db.VarChar(120)
+
+  tenant    Tenant?      @relation(fields: [tenantId], references: [id])
+  userGroups UserGroup[]
+
+  @@map("permission_groups")
+}
+
+model UserGroup {
+  userId  String @map("user_id") @db.Uuid
+  groupId String @map("group_id") @db.Uuid
+
+  user  User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group PermissionGroup  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([userId, groupId])
+  @@map("user_groups")
+}
+
+model UserRole {
+  userId String @map("user_id") @db.Uuid
+  roleId String @map("role_id") @db.Uuid
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+// --- Domaine 3 — Clients -----------------------------------------------------
+
+model Client {
+  id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String        @map("tenant_id") @db.Uuid
+  structureId       String?       @map("structure_id") @db.Uuid
+  type              String        @default("personne_physique") @db.VarChar(20)
+  firstName         String?       @map("first_name") @db.VarChar(80)
+  lastName          String?       @map("last_name") @db.VarChar(80)
+  legalName         String?       @map("legal_name") @db.VarChar(160)
+  phone             String?       @db.VarChar(20)
+  email             String?       @db.VarChar(160)
+  status            entity_status @default(prospect)
+  kycStatus         kyc_status    @default(a_valider) @map("kyc_status")
+  kycValidatedAt    DateTime?     @map("kyc_validated_at") @db.Timestamptz
+  amlStatus         aml_status    @default(ok) @map("aml_status")
+  amlCheckedAt      DateTime?     @map("aml_checked_at") @db.Timestamptz
+  kycRefusalMotif   String?       @map("kyc_refusal_motif")
+  onboardingChannel String        @default("guichet") @map("onboarding_channel") @db.VarChar(20)
+  kycDecidedBy      String?       @map("kyc_decided_by") @db.Uuid
+  kycDecidedAt      DateTime?     @map("kyc_decided_at") @db.Timestamptz
+  relationshipEnd   DateTime?     @map("relationship_end") @db.Date
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime      @default(now()) @map("updated_at") @db.Timestamptz
+  deletedAt         DateTime?     @map("deleted_at") @db.Timestamptz
+
+  tenant            Tenant              @relation(fields: [tenantId], references: [id])
+  structure         Structure?          @relation(fields: [structureId], references: [id])
+  kycDecidedByUser  User?               @relation("ClientKycDecidedBy", fields: [kycDecidedBy], references: [id])
+  kycRefusals       KycRefusal[]
+  loanApplications  LoanApplication[]
+  contracts         Contract[]
+  savingsAccounts   SavingsAccount[]
+  tontineMembers    TontineMember[]
+  groupMembers      GroupMember[]
+
+  @@index([tenantId])
+  @@index([structureId])
+  @@index([phone])
+  @@index([kycStatus])
+  @@map("clients")
+}
+
+model KycRefusal {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  clientId  String   @map("client_id") @db.Uuid
+  refusedBy String   @map("refused_by") @db.Uuid
+  motif     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  refuser User   @relation(fields: [refusedBy], references: [id])
+
+  @@index([clientId])
+  @@map("kyc_refusals")
+}
+
+// --- Domaine 4 — Produits ----------------------------------------------------
+
+model Product {
+  id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String         @map("tenant_id") @db.Uuid
+  code       String         @db.VarChar(40)
+  name       String         @db.VarChar(120)
+  type       product_type
+  currencies String[]       @default(["XOF"])
+  status     product_status @default(actif)
+  version    Int            @default(1)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime       @default(now()) @map("updated_at") @db.Timestamptz
+
+  tenant           Tenant             @relation(fields: [tenantId], references: [id])
+  parameters       ProductParameter[]
+  fees             ProductFee[]
+  loanApplications LoanApplication[]
+  contracts        Contract[]
+  savingsAccounts  SavingsAccount[]
+  solidaryGroups   SolidaryGroup[]
+
+  @@index([tenantId, code])
+  @@map("products")
+}
+
+model ProductParameter {
+  id        String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  productId String @map("product_id") @db.Uuid
+  key       String @db.VarChar(60)
+  value     Json
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, key])
+  @@map("product_parameters")
+}
+
+model ProductFee {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  productId  String   @map("product_id") @db.Uuid
+  feeType    String   @map("fee_type") @db.VarChar(40)
+  mode       String   @default("forfait") @db.VarChar(20)
+  value      Decimal  @db.Decimal(19, 2)
+  imputation String   @default("client") @db.VarChar(20)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, feeType])
+  @@map("product_fees")
+}
+
+// --- Domaine 8 — Notifications -----------------------------------------------
+
+model NotificationTemplate {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  code       String   @db.VarChar(40)
+  channel    String   @db.VarChar(20)
+  body       String
+  variables  String[] @default([])
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id])
+  notifications Notification[]
+
+  @@unique([tenantId, code])
+  @@map("notification_templates")
+}
+
+model Notification {
+  id            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String              @map("tenant_id") @db.Uuid
+  templateId    String?             @map("template_id") @db.Uuid
+  recipientType String              @map("recipient_type") @db.VarChar(20)
+  recipientId   String              @map("recipient_id") @db.Uuid
+  context       Json                @default("{}")
+  status        notification_status @default(planifiee)
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime            @default(now()) @map("updated_at") @db.Timestamptz
+
+  tenant    Tenant               @relation(fields: [tenantId], references: [id])
+  template  NotificationTemplate? @relation(fields: [templateId], references: [id])
+  deliveries NotificationDelivery[]
+
+  @@index([recipientId, createdAt])
+  @@index([tenantId])
+  @@map("notifications")
+}
+
+model NotificationDelivery {
+  id             String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  notificationId String     @map("notification_id") @db.Uuid
+  channel        String     @db.VarChar(20)
+  providerRef    String?    @map("provider_ref") @db.VarChar(120)
+  deliveredAt    DateTime?  @map("delivered_at") @db.Timestamptz
+  cost           Decimal    @default(0) @db.Decimal(19, 2)
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@index([notificationId])
+  @@map("notification_deliveries")
+}
+
+// --- Domaine 4 — Crédits & contrats ------------------------------------------
+
+model LoanApplication {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clientId         String             @map("client_id") @db.Uuid
+  productId        String             @map("product_id") @db.Uuid
+  amountRequested  Decimal            @map("amount_requested") @db.Decimal(19, 2)
+  duration         Int                @db.SmallInt
+  status           application_status @default(brouillon)
+  preQualification Json?              @map("pre_qualification")
+  consentVersion   String?            @map("consent_version") @db.VarChar(20)
+  consentAt        DateTime?          @map("consent_at") @db.Timestamptz
+  submittedAt      DateTime?          @map("submitted_at") @db.Timestamptz
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime           @default(now()) @map("updated_at") @db.Timestamptz
+  createdBy        String?            @map("created_by") @db.Uuid
+  updatedBy        String?            @map("updated_by") @db.Uuid
+
+  client    Client                @relation(fields: [clientId], references: [id])
+  product   Product               @relation(fields: [productId], references: [id])
+  creator   User?                 @relation("LoanAppCreatedBy", fields: [createdBy], references: [id])
+  updater   User?                 @relation("LoanAppUpdatedBy", fields: [updatedBy], references: [id])
+  votes     CommitteeVote[]
+  decisions ApplicationDecision[]
+  evaluations LoanEvaluation[]
+  disbursements Disbursement[]    @relation("DisbursementApplication")
+
+  @@index([clientId, status])
+  @@map("loan_applications")
+}
+
+model CommitteeVote {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicationId String    @map("application_id") @db.Uuid
+  voterId       String    @map("voter_id") @db.Uuid
+  vote          vote_type
+  comment       String?
+  votedAt       DateTime  @default(now()) @map("voted_at") @db.Timestamptz
+
+  application LoanApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  voter       User            @relation(fields: [voterId], references: [id])
+
+  @@unique([applicationId, voterId])
+  @@map("committee_votes")
+}
+
+model ApplicationDecision {
+  id            String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicationId String     @map("application_id") @db.Uuid
+  decidedBy     String     @map("decided_by") @db.Uuid
+  approvedBy    String?    @map("approved_by") @db.Uuid
+  otpVerifiedAt DateTime?  @map("otp_verified_at") @db.Timestamptz
+  decision      String     @db.VarChar(20)
+  decidedAt     DateTime   @default(now()) @map("decided_at") @db.Timestamptz
+
+  application LoanApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  decider     User            @relation("AppDecisionDecidedBy", fields: [decidedBy], references: [id])
+  approver    User?           @relation("AppDecisionApprovedBy", fields: [approvedBy], references: [id])
+
+  @@index([applicationId])
+  @@map("application_decisions")
+}
+
+model LoanEvaluation {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicationId   String    @map("application_id") @db.Uuid
+  version         Int       @default(1)
+  evaluatorId     String?   @map("evaluator_id") @db.Uuid
+  monthlyIncome   Decimal   @default(0) @map("monthly_income") @db.Decimal(19, 2)
+  monthlyExpenses Decimal   @default(0) @map("monthly_expenses") @db.Decimal(19, 2)
+  rnd             Decimal   @default(0) @db.Decimal(19, 2)
+  debtRatio       Decimal   @default(0) @map("debt_ratio") @db.Decimal(7, 4)
+  capacity        Decimal   @default(0) @db.Decimal(19, 2)
+  fiveC           Json      @default("{}") @map("five_c")
+  recommendation  String    @default("reserve") @db.VarChar(20)
+  justification   String?
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  application LoanApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  evaluator   User?           @relation(fields: [evaluatorId], references: [id])
+
+  @@unique([applicationId, version])
+  @@map("loan_evaluations")
+}
+
+model Contract {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String         @map("tenant_id") @db.Uuid
+  clientId       String         @map("client_id") @db.Uuid
+  productId      String         @map("product_id") @db.Uuid
+  structureId    String         @map("structure_id") @db.Uuid
+  contractNo     String         @map("contract_no") @db.VarChar(40)
+  type           contract_type
+  status         contract_status @default(actif)
+  amount         Decimal?       @db.Decimal(19, 2)
+  currency       String         @default("XOF") @db.Char(3)
+  interestRate   Decimal?       @map("interest_rate") @db.Decimal(7, 4)
+  paramsSnapshot Json           @default("{}") @map("params_snapshot")
+  issuedAt       DateTime?      @map("issued_at") @db.Date
+  maturityDate   DateTime?      @map("maturity_date") @db.Date
+  approvedBy     String?        @map("approved_by") @db.Uuid
+  otpVerifiedAt  DateTime?      @map("otp_verified_at") @db.Timestamptz
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime       @default(now()) @map("updated_at") @db.Timestamptz
+  createdBy      String?        @map("created_by") @db.Uuid
+  updatedBy      String?        @map("updated_by") @db.Uuid
+  deletedAt      DateTime?      @map("deleted_at") @db.Timestamptz
+
+  tenant       Tenant          @relation(fields: [tenantId], references: [id])
+  client       Client          @relation(fields: [clientId], references: [id])
+  product      Product         @relation(fields: [productId], references: [id])
+  structure    Structure       @relation(fields: [structureId], references: [id])
+  approver     User?           @relation("ContractApprovedBy", fields: [approvedBy], references: [id])
+  creator      User?           @relation("ContractCreatedBy", fields: [createdBy], references: [id])
+  updater      User?           @relation("ContractUpdatedBy", fields: [updatedBy], references: [id])
+  schedules    LoanSchedule[]
+  repayments   Repayment[]
+  guarantees   Guarantee[]
+  arrears      Arrear[]
+  disbursements Disbursement[]
+  reschedulings Rescheduling[]
+  litigationCases LitigationCase[]
+  writeOffs    WriteOff[]
+
+  @@unique([tenantId, contractNo])
+  @@map("contracts")
+}
+
+model LoanSchedule {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contractId  String        @map("contract_id") @db.Uuid
+  type        schedule_type @default(initial)
+  generatedAt DateTime      @default(now()) @map("generated_at") @db.Timestamptz
+  generatedBy String?       @map("generated_by") @db.Uuid
+
+  contract     Contract      @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  generator    User?         @relation("LoanScheduleGeneratedBy", fields: [generatedBy], references: [id])
+  installments Installment[]
+  reschedulings Rescheduling[]
+
+  @@index([contractId])
+  @@map("loan_schedules")
+}
+
+model Installment {
+  id         String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String            @map("tenant_id") @db.Uuid
+  scheduleId String            @map("schedule_id") @db.Uuid
+  dueDate    DateTime          @map("due_date") @db.Date
+  principal  Decimal           @default(0) @db.Decimal(19, 2)
+  interest   Decimal           @default(0) @db.Decimal(19, 2)
+  fees       Decimal           @default(0) @db.Decimal(19, 2)
+  total      Decimal           @db.Decimal(19, 2)
+  status     installment_status @default(a_venir)
+  paidAmount Decimal           @default(0) @map("paid_amount") @db.Decimal(19, 2)
+  paidAt     DateTime?         @map("paid_at") @db.Timestamptz
+  graceUntil DateTime?         @map("grace_until") @db.Date
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant    Tenant       @relation(fields: [tenantId], references: [id])
+  schedule  LoanSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  arrears   Arrear[]
+  repayments Repayment[]
+
+  @@index([scheduleId])
+  @@map("installments")
+}
+
+model Repayment {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contractId       String           @map("contract_id") @db.Uuid
+  installmentId    String?          @map("installment_id") @db.Uuid
+  amount           Decimal          @db.Decimal(19, 2)
+  currency         String           @default("XOF") @db.Char(3)
+  channel          repayment_channel
+  excessAllocation excess_allocation @default(echeances_suivantes) @map("excess_allocation")
+  lateInterest     Decimal          @default(0) @map("late_interest") @db.Decimal(19, 2)
+  receiptRef       String?          @map("receipt_ref") @db.VarChar(40)
+  clientUuid       String?          @map("client_uuid") @db.Uuid
+  syncStatus       sync_status      @default(confirme) @map("sync_status")
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  createdBy        String?          @map("created_by") @db.Uuid
+  updatedAt        DateTime         @default(now()) @map("updated_at") @db.Timestamptz
+
+  contract    Contract     @relation(fields: [contractId], references: [id])
+  installment Installment? @relation(fields: [installmentId], references: [id])
+  creator     User?        @relation("RepaymentCreatedBy", fields: [createdBy], references: [id])
+
+  @@index([contractId])
+  @@map("repayments")
+}
+
+model Guarantee {
+  id          String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contractId  String          @map("contract_id") @db.Uuid
+  type        guarantee_type
+  description String?         @db.VarChar(255)
+  valuation   Decimal?        @db.Decimal(19, 2)
+  status      guarantee_status @default(constituee)
+  realization Json?
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime        @default(now()) @map("updated_at") @db.Timestamptz
+
+  contract Contract @relation(fields: [contractId], references: [id])
+
+  @@index([contractId])
+  @@map("guarantees")
+}
+
+model Disbursement {
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String              @map("tenant_id") @db.Uuid
+  contractId        String              @map("contract_id") @db.Uuid
+  applicationId     String?             @map("application_id") @db.Uuid
+  registerId        String?             @map("register_id") @db.Uuid
+  channel           repayment_channel   @default(guichet)
+  grossAmount       Decimal             @map("gross_amount") @db.Decimal(19, 2)
+  feesTotal         Decimal             @default(0) @map("fees_total") @db.Decimal(19, 2)
+  insurancePremium  Decimal             @default(0) @map("insurance_premium") @db.Decimal(19, 2)
+  savingsBlocked    Decimal             @default(0) @map("savings_blocked") @db.Decimal(19, 2)
+  netAmount         Decimal             @default(0) @map("net_amount") @db.Decimal(19, 2)
+  status            disbursement_status @default(planifie)
+  providerRef       String?             @map("provider_ref") @db.VarChar(120)
+  receiptNo         String?             @map("receipt_no") @db.VarChar(40)
+  otpVerifiedAt     DateTime?           @map("otp_verified_at") @db.Timestamptz
+  syncStatus        sync_status         @default(confirme) @map("sync_status")
+  clientUuid        String?             @map("client_uuid") @db.Uuid
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  createdBy         String?             @map("created_by") @db.Uuid
+  updatedAt         DateTime            @default(now()) @map("updated_at") @db.Timestamptz
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id])
+  contract    Contract         @relation(fields: [contractId], references: [id])
+  application LoanApplication? @relation("DisbursementApplication", fields: [applicationId], references: [id])
+  register    CashRegister?    @relation(fields: [registerId], references: [id])
+  creator     User?            @relation("DisbursementCreatedBy", fields: [createdBy], references: [id])
+
+  @@unique([tenantId, contractId, status])
+  @@index([contractId])
+  @@map("disbursements")
+}
+
+// --- Domaine 5 — Caisse & trésorerie -----------------------------------------
+
+model SavingsAccount {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  clientId      String    @map("client_id") @db.Uuid
+  productId     String    @map("product_id") @db.Uuid
+  accountNo     String    @map("account_no") @db.VarChar(40)
+  balance       Decimal   @default(0) @db.Decimal(19, 2)
+  blockedAmount Decimal   @default(0) @map("blocked_amount") @db.Decimal(19, 2)
+  interestRate  Decimal?  @map("interest_rate") @db.Decimal(7, 4)
+  status        String    @default("actif") @db.VarChar(20)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  tenant      Tenant               @relation(fields: [tenantId], references: [id])
+  client      Client               @relation(fields: [clientId], references: [id])
+  product     Product              @relation(fields: [productId], references: [id])
+  transactions SavingsTransaction[]
+  internalTransfersFrom InternalTransfer[] @relation("IntTransferFrom")
+  internalTransfersTo   InternalTransfer[] @relation("IntTransferTo")
+
+  @@unique([tenantId, accountNo])
+  @@map("savings_accounts")
+}
+
+model CashRegister {
+  id            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String              @map("tenant_id") @db.Uuid
+  structureId   String              @map("structure_id") @db.Uuid
+  type          cash_register_type
+  name          String              @db.VarChar(80)
+  currencies    String[]            @default(["XOF"])
+  fundFloor     Decimal             @default(0) @map("fund_floor") @db.Decimal(19, 2)
+  cashCap       Decimal             @default(0) @map("cash_cap") @db.Decimal(19, 2)
+  opCap         Decimal             @default(0) @map("op_cap") @db.Decimal(19, 2)
+  responsibleId String?             @map("responsible_id") @db.Uuid
+  status        cash_register_status @default(fermee)
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime            @default(now()) @map("updated_at") @db.Timestamptz
+
+  tenant    Tenant          @relation(fields: [tenantId], references: [id])
+  structure Structure       @relation(fields: [structureId], references: [id])
+  responsible User?         @relation("CashRegResponsible", fields: [responsibleId], references: [id])
+  operations  CashOperation[]
+  transfersFrom CashTransfer[] @relation("CashTransferFrom")
+  transfersTo   CashTransfer[] @relation("CashTransferTo")
+  closures    CashClosure[]
+  disbursements Disbursement[]
+
+  @@index([structureId])
+  @@map("cash_registers")
+}
+
+model CashOperation {
+  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String          @map("tenant_id") @db.Uuid
+  registerId      String          @map("register_id") @db.Uuid
+  operationDate   DateTime        @default(now()) @map("operation_date") @db.Date
+  type            cash_op_type
+  category        cash_op_category @default(autre)
+  amount          Decimal         @db.Decimal(19, 2)
+  currency        String          @default("XOF") @db.Char(3)
+  exchangeRate    Decimal         @default(1) @map("exchange_rate") @db.Decimal(19, 6)
+  clientId        String?         @map("client_id") @db.Uuid
+  contractId      String?         @map("contract_id") @db.Uuid
+  accountId       String?         @map("account_id") @db.Uuid
+  counterpartUser String?         @map("counterpart_user") @db.Uuid
+  otpVerifiedAt   DateTime?       @map("otp_verified_at") @db.Timestamptz
+  status          cash_op_status  @default(enregistree)
+  receiptNo       String?         @map("receipt_no") @db.VarChar(40)
+  clientUuid      String?         @map("client_uuid") @db.Uuid
+  syncStatus      sync_status     @default(confirme) @map("sync_status")
+  resaisieFlag    Boolean         @default(false) @map("resaisie_flag")
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  createdBy       String?         @map("created_by") @db.Uuid
+  updatedAt       DateTime        @default(now()) @map("updated_at") @db.Timestamptz
+
+  tenant     Tenant       @relation(fields: [tenantId], references: [id])
+  register   CashRegister @relation(fields: [registerId], references: [id])
+  counterpart User?       @relation("CashOpCounterpart", fields: [counterpartUser], references: [id])
+  creator    User?        @relation("CashOpCreatedBy", fields: [createdBy], references: [id])
+
+  @@index([registerId, operationDate])
+  @@map("cash_operations")
+}
+
+model CashTransfer {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fromRegister String    @map("from_register") @db.Uuid
+  toRegister   String    @map("to_register") @db.Uuid
+  amount       Decimal   @db.Decimal(19, 2)
+  currency     String    @default("XOF") @db.Char(3)
+  transportRef String?   @map("transport_ref") @db.VarChar(80)
+  status       transfer_status @default(emis)
+  receivedBy   String?   @map("received_by") @db.Uuid
+  receivedAt   DateTime? @map("received_at") @db.Timestamptz
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  createdBy    String?   @map("created_by") @db.Uuid
+
+  fromRegisterRel CashRegister @relation("CashTransferFrom", fields: [fromRegister], references: [id])
+  toRegisterRel   CashRegister @relation("CashTransferTo", fields: [toRegister], references: [id])
+  receiver        User?        @relation("CashTransferReceived", fields: [receivedBy], references: [id])
+  creator         User?        @relation("CashTransferCreatedBy", fields: [createdBy], references: [id])
+
+  @@index([fromRegister])
+  @@map("cash_transfers")
+}
+
+model CashClosure {
+  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  registerId        String         @map("register_id") @db.Uuid
+  closureDate       DateTime       @default(now()) @map("closure_date") @db.Date
+  journalNo         Int
+  theoreticalBalance Decimal        @default(0) @map("theoretical_balance") @db.Decimal(19, 2)
+  countedBalance    Decimal        @default(0) @map("counted_balance") @db.Decimal(19, 2)
+  discrepancy       Decimal        @default(0) @db.Decimal(19, 2)
+  status            closure_status @default(brouillon)
+  validatedBy       String?        @map("validated_by") @db.Uuid
+  otpVerifiedAt     DateTime?      @map("otp_verified_at") @db.Timestamptz
+  pvNo              String?        @map("pv_no") @db.VarChar(40)
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  createdBy         String?        @map("created_by") @db.Uuid
+
+  register    CashRegister         @relation(fields: [registerId], references: [id])
+  validator   User?                @relation("ClosureValidatedBy", fields: [validatedBy], references: [id])
+  creator     User?                @relation("ClosureCreatedBy", fields: [createdBy], references: [id])
+  counts      CashCount[]
+  discrepancies DiscrepancyProcedure[]
+
+  @@unique([registerId, closureDate])
+  @@map("cash_closures")
+}
+
+model CashCount {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  closureId   String   @map("closure_id") @db.Uuid
+  denomination Decimal @db.Decimal(19, 2)
+  quantity    Int
+  amount      Decimal  @db.Decimal(19, 2)
+
+  closure CashClosure @relation(fields: [closureId], references: [id], onDelete: Cascade)
+
+  @@index([closureId])
+  @@map("cash_counts")
+}
+
+model DiscrepancyProcedure {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  closureId       String            @map("closure_id") @db.Uuid
+  type            discrepancy_type
+  procedureStatus discrepancy_status @default(ouverte) @map("procedure_status")
+  pvRef           String?           @map("pv_ref") @db.VarChar(80)
+  otpVerifiedAt   DateTime?         @map("otp_verified_at") @db.Timestamptz
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  createdBy       String?           @map("created_by") @db.Uuid
+
+  closure CashClosure @relation(fields: [closureId], references: [id], onDelete: Cascade)
+  creator User?       @relation(fields: [createdBy], references: [id])
+
+  @@index([closureId])
+  @@map("discrepancy_procedures")
+}
+
+// --- Domaine 6 bis — Recouvrement & difficultés ------------------------------
+
+model Arrear {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String        @map("tenant_id") @db.Uuid
+  contractId     String        @map("contract_id") @db.Uuid
+  installmentId  String        @map("installment_id") @db.Uuid
+  dueDate        DateTime      @map("due_date") @db.Date
+  daysOverdue    Int           @default(0) @map("days_overdue") @db.SmallInt
+  status         arrear_status @default(sous_surveillance)
+  collectionScore Int?         @map("collection_score") @db.SmallInt
+  nextAction     String?       @map("next_action") @db.VarChar(40)
+  nextActionAt   DateTime?     @map("next_action_at") @db.Date
+  nextActionDue  DateTime?     @map("next_action_due") @db.Date
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime      @default(now()) @map("updated_at") @db.Timestamptz
+
+  tenant      Tenant            @relation(fields: [tenantId], references: [id])
+  contract    Contract          @relation(fields: [contractId], references: [id])
+  installment Installment       @relation(fields: [installmentId], references: [id])
+  actions     CollectionAction[]
+
+  @@unique([installmentId])
+  @@map("arrears")
+}
+
+model CollectionAction {
+  id         String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  arrearId   String                 @map("arrear_id") @db.Uuid
+  actionType collection_action_type @map("action_type")
+  executedBy String                 @map("executed_by") @db.Uuid
+  result     String?
+  executedAt DateTime               @default(now()) @map("executed_at") @db.Timestamptz
+  channelRef String?                @map("channel_ref") @db.VarChar(80)
+
+  arrear   Arrear @relation(fields: [arrearId], references: [id], onDelete: Cascade)
+  executor User   @relation(fields: [executedBy], references: [id])
+
+  @@index([arrearId])
+  @@map("collection_actions")
+}
+
+model Rescheduling {
+  id            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contractId    String              @map("contract_id") @db.Uuid
+  requestedBy   String              @map("requested_by") @db.Uuid
+  downPayment   Decimal             @default(0) @map("down_payment") @db.Decimal(19, 2)
+  newScheduleId String?             @map("new_schedule_id") @db.Uuid
+  counter       Int                 @default(0) @db.SmallInt
+  status        rescheduling_status @default(demandee)
+  approvedBy    String?             @map("approved_by") @db.Uuid
+  otpVerifiedAt DateTime?           @map("otp_verified_at") @db.Timestamptz
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz
+
+  contract    Contract      @relation(fields: [contractId], references: [id])
+  requester   User          @relation("ReschedulingRequestedBy", fields: [requestedBy], references: [id])
+  newSchedule LoanSchedule? @relation(fields: [newScheduleId], references: [id])
+  approver    User?         @relation("ReschedulingApprovedBy", fields: [approvedBy], references: [id])
+
+  @@index([contractId])
+  @@map("reschedulings")
+}
+
+model TransitAccount {
+  id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String         @map("tenant_id") @db.Uuid
+  name      String         @db.VarChar(80)
+  balance   Decimal        @default(0) @db.Decimal(19, 2)
+  status    transit_status @default(en_attente)
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@map("transit_accounts")
+}
+
+// --- Domaine 7bis — Contentieux, radiation & fin de cycle ---------------------
+
+model LitigationCase {
+  id         String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contractId String           @map("contract_id") @db.Uuid
+  openedAt   DateTime         @default(now()) @map("opened_at") @db.Date
+  openedBy   String           @map("opened_by") @db.Uuid
+  status     litigation_status @default(ouvert)
+  totalCosts Decimal          @default(0) @map("total_costs") @db.Decimal(19, 2)
+  recovered  Decimal          @default(0) @db.Decimal(19, 2)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime         @default(now()) @map("updated_at") @db.Timestamptz
+
+  contract Contract        @relation(fields: [contractId], references: [id])
+  opener   User            @relation("LitigationCaseOpenedBy", fields: [openedBy], references: [id])
+  events   LitigationEvent[]
+  costs    LitigationCost[]
+
+  @@index([contractId])
+  @@map("litigation_cases")
+}
+
+model LitigationEvent {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  caseId      String    @map("case_id") @db.Uuid
+  eventType   String    @map("event_type") @db.VarChar(40)
+  description String?
+  amount      Decimal?  @db.Decimal(19, 2)
+  eventAt     DateTime  @default(now()) @map("event_at") @db.Timestamptz
+
+  case LitigationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId])
+  @@map("litigation_events")
+}
+
+model LitigationCost {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  caseId     String   @map("case_id") @db.Uuid
+  costType   String   @map("cost_type") @db.VarChar(40)
+  amount     Decimal  @db.Decimal(19, 2)
+  imputation String   @default("client") @db.VarChar(20)
+  invoiced   Boolean  @default(false)
+
+  case LitigationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId])
+  @@map("litigation_costs")
+}
+
+model WriteOff {
+  id                     String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contractId             String           @map("contract_id") @db.Uuid
+  proposedBy             String           @map("proposed_by") @db.Uuid
+  approvedBy             String?          @map("approved_by") @db.Uuid
+  approvedBy2            String?          @map("approved_by_2") @db.Uuid
+  otpVerifiedAt          DateTime?        @map("otp_verified_at") @db.Timestamptz
+  amount                 Decimal          @db.Decimal(19, 2)
+  status                 write_off_status @default(proposee)
+  reason                 String?
+  rejectedBy             String?          @map("rejected_by") @db.Uuid
+  rejectedAt             DateTime?        @map("rejected_at") @db.Timestamptz
+  offBalanceSince        DateTime?        @map("off_balance_since") @db.Date
+  postWriteoffRecovered  Decimal          @default(0) @map("post_writeoff_recovered") @db.Decimal(19, 2)
+  createdAt              DateTime         @default(now()) @map("created_at") @db.Timestamptz
+
+  contract Contract @relation(fields: [contractId], references: [id])
+  proposer User     @relation("WriteOffProposedBy", fields: [proposedBy], references: [id])
+  approver User?    @relation("WriteOffApprovedBy", fields: [approvedBy], references: [id])
+  approver2 User?   @relation("WriteOffApprovedBy2", fields: [approvedBy2], references: [id])
+  rejector User?    @relation("WriteOffRejectedBy", fields: [rejectedBy], references: [id])
+
+  @@index([contractId])
+  @@index([status])
+  @@map("write_offs")
+}
+
+model ReportDefinition {
+  id          String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String              @map("tenant_id") @db.Uuid
+  name        String              @db.VarChar(120)
+  type        String              @db.VarChar(20)
+  config      Json                @default("{}")
+  recipients  String[]            @default([])
+  periodicity report_periodicity  @default(mensuel)
+  nextRunAt   DateTime?           @map("next_run_at") @db.Timestamptz
+  enabled     Boolean             @default(true)
+  format      String              @default("csv") @db.VarChar(10)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant Tenant     @relation(fields: [tenantId], references: [id])
+  runs   ReportRun[]
+}
+
+model ReportRun {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  definitionId String     @map("definition_id") @db.Uuid
+  runAt        DateTime   @default(now()) @map("run_at") @db.Timestamptz
+  params       Json       @default("{}")
+  fileRef      String?    @map("file_ref") @db.VarChar(255)
+  createdBy    String?    @map("created_by") @db.Uuid
+
+  definition ReportDefinition @relation(fields: [definitionId], references: [id], onDelete: Cascade)
+  creator    User?            @relation(fields: [createdBy], references: [id])
+
+  @@index([definitionId, runAt])
+  @@map("report_runs")
+}
+
+model SavingsTransaction {
+  id         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId  String          @map("account_id") @db.Uuid
+  type       savings_txn_type
+  amount     Decimal         @db.Decimal(19, 2)
+  channel    repayment_channel @default(guichet)
+  receiptRef String?         @map("receipt_ref") @db.VarChar(40)
+  preavisOk  Boolean         @default(false) @map("preavis_ok")
+  clientUuid String?         @map("client_uuid") @db.Uuid
+  syncStatus sync_status     @default(confirme) @map("sync_status")
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  createdBy  String?         @map("created_by") @db.Uuid
+
+  account SavingsAccount @relation(fields: [accountId], references: [id])
+  creator User?          @relation(fields: [createdBy], references: [id])
+
+  @@index([accountId])
+  @@map("savings_transactions")
+}
+
+model InternalTransfer {
+  id            String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String                   @map("tenant_id") @db.Uuid
+  fromAccountId String                   @map("from_account_id") @db.Uuid
+  toAccountId   String                   @map("to_account_id") @db.Uuid
+  amount        Decimal                  @db.Decimal(19, 2)
+  fee           Decimal                  @default(0) @db.Decimal(19, 2)
+  status        internal_transfer_status @default(initie)
+  debitTxnId    String?                  @map("debit_txn_id") @db.Uuid
+  creditTxnId   String?                  @map("credit_txn_id") @db.Uuid
+  clientUuid    String?                  @map("client_uuid") @db.Uuid
+  syncStatus    sync_status              @default(confirme) @map("sync_status")
+  createdAt     DateTime                 @default(now()) @map("created_at") @db.Timestamptz
+  createdBy     String?                  @map("created_by") @db.Uuid
+  updatedAt     DateTime                 @default(now()) @map("updated_at") @db.Timestamptz
+
+  tenant      Tenant          @relation(fields: [tenantId], references: [id])
+  fromAccount SavingsAccount  @relation("IntTransferFrom", fields: [fromAccountId], references: [id])
+  toAccount   SavingsAccount  @relation("IntTransferTo", fields: [toAccountId], references: [id])
+  creator     User?           @relation(fields: [createdBy], references: [id])
+
+  @@index([tenantId])
+  @@map("internal_transfers")
+}
+
+// --- Domaine 10 — Comptabilité ------------------------------------------------
+
+model ChartAccount {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String            @map("tenant_id") @db.Uuid
+  code        String            @db.VarChar(20)
+  label       String            @db.VarChar(160)
+  class       Int               @db.SmallInt
+  type        account_class_type
+  isSystem    Boolean           @default(false) @map("is_system")
+  isHidden    Boolean           @default(false) @map("is_hidden")
+  analytics   Json              @default("{}")
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant       Tenant            @relation(fields: [tenantId], references: [id])
+  journalLines JournalLine[]
+  bankAccounts BankAccount[]
+  fixedAssetsChart       FixedAsset[] @relation("FixedAssetChartAcc")
+  fixedAssetsDepreciation FixedAsset[] @relation("FixedAssetDeprecAcc")
+
+  @@unique([tenantId, code])
+  @@map("chart_accounts")
+}
+
+model JournalEntry {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String        @map("tenant_id") @db.Uuid
+  journal     String        @db.VarChar(40)
+  entryNo     String        @map("entry_no") @db.VarChar(40)
+  entryDate   DateTime      @default(now()) @map("entry_date") @db.Date
+  sourceType  String?       @map("source_type") @db.VarChar(40)
+  sourceId    String?       @map("source_id") @db.Uuid
+  status      journal_status @default(brouillon)
+  createdBy   String?       @map("created_by") @db.Uuid
+  validatedBy String?       @map("validated_by") @db.Uuid
+  validatedAt DateTime?     @map("validated_at") @db.Timestamptz
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  creator  User?     @relation("JournalEntryCreatedBy", fields: [createdBy], references: [id])
+  validator User?    @relation("JournalEntryValidated", fields: [validatedBy], references: [id])
+  lines    JournalLine[]
+  reconciliationItems ReconciliationItem[]
+
+  @@unique([tenantId, journal, entryNo])
+  @@map("journal_entries")
+}
+
+model JournalLine {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  entryId        String   @map("entry_id") @db.Uuid
+  accountId      String   @map("account_id") @db.Uuid
+  debit          Decimal  @default(0) @db.Decimal(19, 2)
+  credit         Decimal  @default(0) @db.Decimal(19, 2)
+  amountCurrency String   @default("XOF") @map("amount_currency") @db.Char(3)
+  structureId    String?  @map("structure_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant    Tenant       @relation(fields: [tenantId], references: [id])
+  entry     JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  account   ChartAccount @relation(fields: [accountId], references: [id])
+  structure Structure?   @relation(fields: [structureId], references: [id])
+
+  @@index([entryId])
+  @@map("journal_lines")
+}
+
+model AccountingPeriod {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String        @map("tenant_id") @db.Uuid
+  year         Int           @db.SmallInt
+  month        Int?          @db.SmallInt
+  status       period_status @default(ouverte)
+  reopenedBy   String?       @map("reopened_by") @db.Uuid
+  reopenReason String?       @map("reopen_reason")
+  closedBy     String?       @map("closed_by") @db.Uuid
+  closedAt     DateTime?     @map("closed_at") @db.Timestamptz
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  reopener User?  @relation("AccPeriodReopenedBy", fields: [reopenedBy], references: [id])
+  closer   User?  @relation("AccPeriodClosedBy", fields: [closedBy], references: [id])
+
+  @@unique([tenantId, year, month])
+  @@map("accounting_periods")
+}
+
+model BankAccount {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  accountNo     String    @map("account_no") @db.VarChar(40)
+  bankName      String    @map("bank_name") @db.VarChar(120)
+  label         String    @db.VarChar(120)
+  currency      String    @default("XOF") @db.Char(3)
+  chartAccountId String   @map("chart_account_id") @db.Uuid
+  isActive      Boolean   @default(true) @map("is_active")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant      Tenant          @relation(fields: [tenantId], references: [id])
+  chartAccount ChartAccount   @relation(fields: [chartAccountId], references: [id])
+  statements  BankStatement[]
+
+  @@unique([tenantId, accountNo])
+  @@map("bank_accounts")
+}
+
+model BankStatement {
+  id             String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String               @map("tenant_id") @db.Uuid
+  bankAccountId  String               @map("bank_account_id") @db.Uuid
+  periodStart    DateTime             @map("period_start") @db.Date
+  periodEnd      DateTime             @map("period_end") @db.Date
+  openingBalance Decimal              @default(0) @map("opening_balance") @db.Decimal(19, 2)
+  closingBalance Decimal              @default(0) @map("closing_balance") @db.Decimal(19, 2)
+  status         bank_statement_status @default(importe)
+  fileName       String?              @map("file_name") @db.VarChar(255)
+  importedBy     String?              @map("imported_by") @db.Uuid
+  importedAt     DateTime             @default(now()) @map("imported_at") @db.Timestamptz
+  validatedBy    String?              @map("validated_by") @db.Uuid
+  validatedAt    DateTime?            @map("validated_at") @db.Timestamptz
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id])
+  bankAccount BankAccount       @relation(fields: [bankAccountId], references: [id])
+  importer   User?              @relation("BankStmtImportedBy", fields: [importedBy], references: [id])
+  validator  User?              @relation("BankStmtValidatedBy", fields: [validatedBy], references: [id])
+  lines      BankStatementLine[]
+
+  @@index([bankAccountId, periodStart])
+  @@map("bank_statements")
+}
+
+model BankStatementLine {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  statementId String   @map("statement_id") @db.Uuid
+  lineDate    DateTime @map("line_date") @db.Date
+  label       String   @db.VarChar(255)
+  amount      Decimal  @db.Decimal(19, 2)
+  ref         String?  @db.VarChar(80)
+  balanceAfter Decimal? @map("balance_after") @db.Decimal(19, 2)
+
+  statement BankStatement @relation(fields: [statementId], references: [id], onDelete: Cascade)
+  reconciliationItem ReconciliationItem?
+
+  @@index([statementId])
+  @@map("bank_statement_lines")
+}
+
+model ReconciliationItem {
+  id              String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String              @map("tenant_id") @db.Uuid
+  statementLineId String              @map("statement_line_id") @db.Uuid
+  entryId         String?             @map("entry_id") @db.Uuid
+  status          reconciliation_status @default(en_attente)
+  justification   String?
+  matchedBy       String?             @map("matched_by") @db.Uuid
+  matchedAt       DateTime?           @map("matched_at") @db.Timestamptz
+
+  tenant        Tenant            @relation(fields: [tenantId], references: [id])
+  statementLine BankStatementLine @relation(fields: [statementLineId], references: [id], onDelete: Cascade)
+  entry         JournalEntry?     @relation(fields: [entryId], references: [id])
+  matcher       User?             @relation(fields: [matchedBy], references: [id])
+
+  @@unique([statementLineId])
+  @@map("reconciliation_items")
+}
+
+// --- Domaine 10bis — Immobilisations & provisions -----------------------------
+
+model FixedAsset {
+  id                    String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId              String           @map("tenant_id") @db.Uuid
+  name                  String           @db.VarChar(120)
+  acquisitionValue      Decimal          @map("acquisition_value") @db.Decimal(19, 2)
+  acquisitionDate       DateTime?        @map("acquisition_date") @db.Date
+  depreciationMode      depreciation_mode @default(lineaire) @map("depreciation_mode")
+  usefulLife            Int              @map("useful_life") @db.SmallInt
+  netBookValue          Decimal          @map("net_book_value") @db.Decimal(19, 2)
+  chartAccountId        String?          @map("chart_account_id") @db.Uuid
+  depreciationAccountId String?          @map("depreciation_account_id") @db.Uuid
+  status                asset_status     @default(en_service)
+  disposalDate          DateTime?        @map("disposal_date") @db.Date
+  disposalValue         Decimal?         @map("disposal_value") @db.Decimal(19, 2)
+  soldTo                String?          @map("sold_to") @db.VarChar(120)
+  createdAt             DateTime         @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant       Tenant          @relation(fields: [tenantId], references: [id])
+  chartAccount  ChartAccount?  @relation("FixedAssetChartAcc", fields: [chartAccountId], references: [id])
+  depreciationAccount ChartAccount? @relation("FixedAssetDeprecAcc", fields: [depreciationAccountId], references: [id])
+  depreciations AssetDepreciation[]
+
+  @@index([tenantId])
+  @@map("fixed_assets")
+}
+
+model AssetDepreciation {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  assetId    String   @map("asset_id") @db.Uuid
+  period     DateTime @db.Date
+  amount     Decimal  @db.Decimal(19, 2)
+  cumulative Decimal  @db.Decimal(19, 2)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant Tenant     @relation(fields: [tenantId], references: [id])
+  asset  FixedAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@unique([assetId, period])
+  @@index([tenantId, period])
+  @@map("asset_depreciations")
+}
+
+model Provision {
+  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String             @map("tenant_id") @db.Uuid
+  period          DateTime           @db.Date
+  category        provision_category
+  rate            Decimal            @db.Decimal(7, 4)
+  baseAmount      Decimal            @default(0) @map("base_amount") @db.Decimal(19, 2)
+  provisionAmount Decimal            @default(0) @map("provision_amount") @db.Decimal(19, 2)
+  status          provision_status   @default(calculee)
+  justification   String?
+  validatedBy     String?            @map("validated_by") @db.Uuid
+  adjustedBy      String?            @map("adjusted_by") @db.Uuid
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, period, category])
+  @@index([tenantId, period])
+  @@map("provisions")
+}
+
+// --- Domaine 9 — Plateforme & onboarding --------------------------------------
+
+model TenantWizardStep {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  stepKey     String    @map("step_key") @db.VarChar(40)
+  status      String    @default("a_faire") @db.VarChar(12)
+  data        Json      @default("{}")
+  completedAt DateTime? @map("completed_at") @db.Timestamptz
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, stepKey])
+  @@map("tenant_wizard_steps")
+}
+
+// --- Domaine 10 — Intégrations & imports --------------------------------------
+
+model IntegrationProvider {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code             String    @unique @db.VarChar(40)
+  name             String    @db.VarChar(120)
+  category         String    @db.VarChar(20)
+  isAggregator     Boolean   @default(false) @map("is_aggregator")
+  supportsWebhooks Boolean   @default(true) @map("supports_webhooks")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  configs IntegrationConfig[]
+}
+
+model IntegrationConfig {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId           String    @map("tenant_id") @db.Uuid
+  providerId         String    @map("provider_id") @db.Uuid
+  environment        String    @default("sandbox") @db.VarChar(12)
+  status             String    @default("configured") @db.VarChar(12)
+  credentials        Json      @default("{}")
+  merchantCode       String?   @map("merchant_code") @db.VarChar(60)
+  thresholds         Json      @default("{}")
+  fees               Json      @default("{}")
+  sandboxValidatedAt DateTime? @map("sandbox_validated_at") @db.Timestamptz
+  activatedAt        DateTime? @map("activated_at") @db.Timestamptz
+  createdBy          String?   @map("created_by") @db.Uuid
+  updatedBy          String?   @map("updated_by") @db.Uuid
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  tenant   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  provider IntegrationProvider @relation(fields: [providerId], references: [id])
+  creator  User?              @relation("IntConfigCreatedBy", fields: [createdBy], references: [id])
+  updater  User?              @relation("IntConfigUpdatedBy", fields: [updatedBy], references: [id])
+
+  @@unique([tenantId, providerId, environment])
+  @@map("integration_configs")
+}
+
+model ImportJob {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  importType   String   @map("import_type") @db.VarChar(30)
+  filename     String   @db.VarChar(255)
+  status       String   @default("en_attente") @db.VarChar(12)
+  totalRows    Int      @default(0) @map("total_rows")
+  validRows    Int      @default(0) @map("valid_rows")
+  errorRows    Int      @default(0) @map("error_rows")
+  importedRows Int      @default(0) @map("imported_rows")
+  report       Json     @default("{}")
+  createdBy    String   @map("created_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  finishedAt   DateTime? @map("finished_at") @db.Timestamptz
+
+  tenant Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  creator User          @relation(fields: [createdBy], references: [id])
+  errors ImportError[]
+
+  @@index([tenantId])
+  @@map("import_jobs")
+}
+
+model ImportError {
+  id          String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  importJobId String @map("import_job_id") @db.Uuid
+  rowNumber   Int    @map("row_number")
+  columnName  String? @map("column_name") @db.VarChar(80)
+  message     String
+  rawRow      Json   @default("{}") @map("raw_row")
+
+  job ImportJob @relation(fields: [importJobId], references: [id], onDelete: Cascade)
+
+  @@index([importJobId])
+  @@map("import_errors")
+}
+
+// --- Domaine 11 — Portail self-service & facturation -------------------------
+
+model TenantFeatureFlag {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  flagKey   String    @map("flag_key") @db.VarChar(80)
+  enabled   Boolean   @default(false)
+  updatedBy String?   @map("updated_by") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  updater User?  @relation(fields: [updatedBy], references: [id])
+
+  @@unique([tenantId, flagKey])
+  @@map("tenant_feature_flags")
+}
+
+model BillingInvoice {
+  id         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String        @map("tenant_id") @db.Uuid
+  period     DateTime      @db.Date
+  status     billing_status @default(emise)
+  amount     Decimal       @db.Decimal(19, 2)
+  amountPaid Decimal       @default(0) @map("amount_paid") @db.Decimal(19, 2)
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime      @default(now()) @map("updated_at") @db.Timestamptz
+
+  tenant    Tenant            @relation(fields: [tenantId], references: [id])
+  lineItems BillingLineItem[]
+  payments  BillingPayment[]
+}
+
+model BillingLineItem {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoiceId   String    @map("invoice_id") @db.Uuid
+  type        String    @db.VarChar(40)
+  structureId String?   @map("structure_id") @db.Uuid
+  qty         Int       @default(1)
+  unitPrice   Decimal   @map("unit_price") @db.Decimal(19, 2)
+  amount      Decimal   @db.Decimal(19, 2)
+
+  invoice   BillingInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  structure Structure?     @relation(fields: [structureId], references: [id])
+
+  @@index([invoiceId])
+  @@map("billing_line_items")
+}
+
+model BillingPayment {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoiceId  String   @map("invoice_id") @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  amount     Decimal  @db.Decimal(19, 2)
+  method     String   @db.VarChar(30)
+  reference  String?  @db.VarChar(120)
+  paidAt     DateTime @default(now()) @map("paid_at") @db.Timestamptz
+  receivedBy String   @map("received_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  invoice  BillingInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  receiver User           @relation(fields: [receivedBy], references: [id])
+
+  @@index([invoiceId])
+  @@map("billing_payments")
+}
+
+// --- Domaine 12 — Tontines ---------------------------------------------------
+
+model Tontine {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  name         String   @db.VarChar(120)
+  type         String   @default("rotative") @db.VarChar(20)
+  periodicity  String   @default("mensuelle") @db.VarChar(20)
+  contribution Decimal  @db.Decimal(19, 2)
+  cycleLength  Int      @default(12) @map("cycle_length") @db.SmallInt
+  management   String   @default("imf") @db.VarChar(20)
+  status       String   @default("actif") @db.VarChar(20)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id])
+  members  TontineMember[]
+  sessions TontineSession[]
+
+  @@index([tenantId])
+  @@map("tontines")
+}
+
+model TontineMember {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tontineId     String   @map("tontine_id") @db.Uuid
+  clientId      String   @map("client_id") @db.Uuid
+  rotationOrder Int?     @map("rotation_order") @db.SmallInt
+  status        String   @default("actif") @db.VarChar(20)
+
+  tontine       Tontine             @relation(fields: [tontineId], references: [id], onDelete: Cascade)
+  client        Client              @relation(fields: [clientId], references: [id])
+  wonSessions   TontineSession[]
+  contributions TontineContribution[]
+
+  @@unique([tontineId, clientId])
+  @@index([tontineId])
+  @@map("tontine_members")
+}
+
+model TontineSession {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tontineId  String   @map("tontine_id") @db.Uuid
+  sessionNo  Int      @map("session_no") @db.SmallInt
+  date       DateTime @db.Date
+  potAmount  Decimal? @map("pot_amount") @db.Decimal(19, 2)
+  winnerId   String?  @map("winner_id") @db.Uuid
+  status     String   @default("planifiee") @db.VarChar(20)
+
+  tontine       Tontine              @relation(fields: [tontineId], references: [id], onDelete: Cascade)
+  winner        TontineMember?       @relation(fields: [winnerId], references: [id])
+  contributions TontineContribution[]
+
+  @@unique([tontineId, sessionNo])
+  @@map("tontine_sessions")
+}
+
+model TontineContribution {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId       String   @map("session_id") @db.Uuid
+  memberId        String   @map("member_id") @db.Uuid
+  amount          Decimal  @db.Decimal(19, 2)
+  cashOperationId String?  @map("cash_operation_id") @db.Uuid
+  penalty         Decimal  @default(0) @db.Decimal(19, 2)
+  status          String   @default("payee") @db.VarChar(20)
+
+  session TontineSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  member  TontineMember  @relation(fields: [memberId], references: [id])
+
+  @@index([sessionId])
+  @@map("tontine_contributions")
+}
+
+// --- Groupes solidaires ------------------------------------------------------
+
+model SolidaryGroup {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  name      String   @db.VarChar(120)
+  productId String   @map("product_id") @db.Uuid
+  status    String   @default("actif") @db.VarChar(20)
+  rules     Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  tenant  Tenant        @relation(fields: [tenantId], references: [id])
+  product Product       @relation(fields: [productId], references: [id])
+  members GroupMember[]
+  cycles  GroupCycle[]
+
+  @@index([tenantId])
+  @@map("solidary_groups")
+}
+
+model GroupMember {
+  id       String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  groupId  String    @map("group_id") @db.Uuid
+  clientId String    @map("client_id") @db.Uuid
+  role     String?   @db.VarChar(40)
+  joinedAt DateTime  @default(now()) @map("joined_at") @db.Date
+  leftAt   DateTime? @map("left_at") @db.Date
+  status   String    @default("actif") @db.VarChar(20)
+
+  group  SolidaryGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  client Client        @relation(fields: [clientId], references: [id])
+
+  @@unique([groupId, clientId])
+  @@map("group_members")
+}
+
+model GroupCycle {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  groupId     String    @map("group_id") @db.Uuid
+  cycleNo     Int       @map("cycle_no") @db.SmallInt
+  startAt     DateTime? @map("start_at") @db.Date
+  endAt       DateTime? @map("end_at") @db.Date
+  amountTotal Decimal?  @map("amount_total") @db.Decimal(19, 2)
+  status      String    @default("actif") @db.VarChar(20)
+
+  group SolidaryGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, cycleNo])
+  @@map("group_cycles")
+}
+
+// --- Domaine 13 — Délégations par montant -------------------------------------
+
+model RoleDelegation {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  roleId    String   @map("role_id") @db.Uuid
+  action    String   @db.VarChar(40)
+  maxAmount Decimal  @map("max_amount") @db.Decimal(19, 2)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  role   Role   @relation(fields: [roleId], references: [id])
+
+  @@unique([roleId, action])
+  @@map("role_delegations")
+}

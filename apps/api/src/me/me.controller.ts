@@ -1,6 +1,10 @@
 // Controller « moi » (SP21, ADR-006) — reproduit routes/me.ts : profil de
 // l'utilisateur connecté + permissions effectives + menu dynamique (actors.md
 // §6.1 — le menu est un reflet SERVEUR des permissions).
+//
+// NOTE : ce controller utilise Drizzle (getDb) car il est entièrement tenant-scopé.
+// Le RLS est posé sur le PoolClient via le middleware tenant ; Prisma utilise
+// son propre pool qui n'a pas ce contexte.
 import { Body, Controller, Get, Post, Req } from '@nestjs/common';
 import { eq, sql } from 'drizzle-orm';
 import type { Request } from 'express';
@@ -98,7 +102,7 @@ export class MeController {
 
     // Profil : user + structure + tenant (requêtes scopées RLS).
     // Super admin plateforme (level 'plateforme', sans tenant) : invisible
-    // pour la RLS tenant → lecture via app_me_get (SECURITY DEFINER, 0018).
+    // pour la RLS → lecture via app_me_get (SECURITY DEFINER, 0018).
     const row: Record<string, unknown> | undefined =
       req.auth.lvl === 'plateforme'
         ? (

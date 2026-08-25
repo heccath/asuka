@@ -6,6 +6,10 @@
 // (posés par le middleware tenant : app.tenant_id / app.structure_id /
 // app.user_id) : un appel dans une route scopée trace la bonne structure sans
 // que le service ait à connaître req.
+//
+// HYBRIDE Drizzle/Prisma : utilise getDb() (Drizzle) pour appeler les fonctions
+// SQL SECURITY DEFINER. Prisma peut aussi être utilisé via getPrisma() pour les
+// opérations CRUD typées.
 import { sql } from 'drizzle-orm';
 
 import { getDb } from './context.js';

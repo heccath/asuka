@@ -1,9 +1,10 @@
 // Middleware multi-tenant (SP1-T5, ADR-003) :
 //  - une transaction par requête (les requêtes Drizzle de la route y restent) ;
-//  - app.tenant_id dérivé du jeton d'accès (req.auth.tid — SP1-T3, ADR-003) ;
-//    repli DEV : header X-Tenant-Id (supprimé quand l'auth couvre tout).
-//  - COMMIT si la réponse < 400 (ou res.locals.commit === true — ex. un 409/422
-//    métier renvoyé après des écritures légitimes), ROLLBACK sinon.
+//  - COMMIT si la réponse < 400, ROLLBACK sinon.
+//
+// Architecture :
+//   getDb() → Drizzle(poolClient) ✅ RLS
+//   getPrisma() → PrismaClient singleton ⚠️ pas de RLS
 import type { NextFunction, Request, Response } from 'express';
 import type { Pool } from 'pg';
 
@@ -20,14 +21,8 @@ export function tenantMiddleware(pool: Pool) {
         await client.query('SELECT app_set_current_tenant($1)', [tenantId]);
       }
 
-      // Scopage par structure (migration 0005) : dérivé du jeton (claim sid),
-      // jamais du client. Sans sid (compte plateforme / dev), le filtre
-      // structure reste inactif (repli tenant seul).
-      let structureId = req.auth?.sid ?? null;
+      let structureId: string | null = req.auth?.sid ?? null;
 
-      // Périmètre de consultation (plan-structures-agences.md S1.3) : l'en-tête
-      // X-Structure permet au DG de se placer en vue d'une agence — validé
-      // contre app_visible_structures() de l'utilisateur, sinon 403.
       const requested = req.header('x-structure');
       if (requested && req.auth?.sub) {
         const scoped = await client.query<{ ok: boolean }>(
@@ -51,24 +46,16 @@ export function tenantMiddleware(pool: Pool) {
         await client.query('SELECT app_set_current_structure($1)', [structureId]);
       }
 
-      // Acteur courant (migration 0006) : dérivé du jeton (req.auth.sub) pour
-      // l'écriture d'audit (app_current_user) et les requêtes « moi ».
       const userId = req.auth?.sub ?? null;
       if (userId) {
         await client.query('SELECT app_set_current_user($1)', [userId]);
       }
 
-      // Impersonation (migration 0036) : req.auth.imp = acteur réel (celui qui
-      // a ouvert la session « en tant que »). Le contexte RLS reste celui de
-      // l'utilisateur impersonné (sub/tid/sid ci-dessus) ; l'acteur réel est
-      // posé séparément pour l'audit (audit_log.impersonated_by).
       const impersonatorId = req.auth?.imp ?? null;
       if (impersonatorId) {
         await client.query('SELECT app_set_current_impersonator($1)', [impersonatorId]);
       }
 
-      // Les handlers tournent dans le contexte ALS (même connexion) ;
-      // on attend la fin de la réponse pour décider COMMIT / ROLLBACK.
       await requestContext.run(
         client,
         () =>
