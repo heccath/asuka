@@ -630,6 +630,7 @@ model Client {
   tenant            Tenant              @relation(fields: [tenantId], references: [id])
   structure         Structure?          @relation(fields: [structureId], references: [id])
   kycDecidedByUser  User?               @relation("ClientKycDecidedBy", fields: [kycDecidedBy], references: [id])
+  createdBy         String?         @map("created_by") @db.Uuid
   kycRefusals       KycRefusal[]
   loanApplications  LoanApplication[]
   contracts         Contract[]

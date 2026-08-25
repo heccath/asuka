@@ -1,14 +1,13 @@
 // Service Imports de migration initiale (SP17 — US-P-10, integrations.md §6) :
-//  - import tracé (import_jobs : qui, quand, fichier, compteurs) ;
-//  - contrôle qualité ligne à ligne : AUCUNE ligne invalide n'est importée,
-//    un rapport d'erreurs (import_errors) est fourni pour correction ;
-//  - types supportés en v1 : clients (création directe). Les contrats/épargne
-//    arrivent au Sprint 18-19 (import contrats lié au pipeline crédit).
-import { eq, sql } from 'drizzle-orm';
+//  - import tracé (import_jobs) ;
+//  - contrôle qualité ligne à ligne ;
+//  - types supportés en v1 : clients.
+//
+// HYBRIDE Drizzle/Prisma : Prisma pour le CRUD, Drizzle pour les SQL functions RLS.
+import { sql } from 'drizzle-orm';
 
 import { auditWrite } from '../db/audit.js';
-import { getDb } from '../db/context.js';
-import { clients, importErrors, importJobs } from '../db/schema.js';
+import { getDb, getPrisma } from '../db/context.js';
 import { HttpError } from '../http-errors.js';
 
 export type ImportType = 'clients';
@@ -33,7 +32,6 @@ const REQUIRED_CLIENT_COLUMNS = ['first_name', 'last_name', 'phone'];
 export function parseCsv(text: string): ParsedRow[] {
   const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
   if (lines.length < 2) throw new HttpError('Fichier vide : en-têtes + au moins une ligne attendus.', 400, 'bad_request');
-  // Le délimiteur est détecté une fois sur l'en-tête (pas par ligne).
   const delimiter = lines[0].includes(';') ? ';' : ',';
   const header = splitCsvLine(lines[0], delimiter);
   return lines.slice(1).map((line, i) => {
@@ -92,10 +90,6 @@ function validateClientRow(row: ParsedRow): RowError[] {
 
 /**
  * Importe les clients d'un fichier CSV (migration initiale — US-P-10).
- * - chaque ligne est validée indépendamment ; les lignes invalides sont listées
- *   dans import_errors (aucune intégration) ;
- * - les lignes valides sont créées (status 'prospect' → KYC à valider) ;
- * - le job est tracé (import_jobs) avec compteurs et rapport.
  */
 export async function importClients(input: {
   filename: string;
@@ -103,24 +97,27 @@ export async function importClients(input: {
   structureId: string;
   actor: string;
 }): Promise<ImportResult> {
+  const prisma = getPrisma();
   const db = getDb();
+
+  // SQL function RLS — doit passer par Drizzle
   const tenantId = (await db.execute<{ id: string }>(sql`SELECT app_current_tenant()::text AS id`)).rows[0]
     ?.id;
   if (!tenantId) throw new HttpError('Tenant non résolu (requête hors contexte tenant).', 400, 'bad_request');
 
   const rows = parseCsv(input.content);
 
-  const job = await db
-    .insert(importJobs)
-    .values({
+  const job = await prisma.importJob.create({
+    data: {
       tenantId,
       importType: 'clients',
       filename: input.filename,
       status: 'en_cours',
       totalRows: rows.length,
       createdBy: input.actor,
-    })
-    .returning({ id: importJobs.id });
+    },
+    select: { id: true },
+  });
 
   const errors: { rowNumber: number; column?: string; message: string; rawRow: ParsedRow['data'] }[] = [];
   const valid: ParsedRow[] = [];
@@ -134,33 +131,31 @@ export async function importClients(input: {
     }
   }
 
-  // Insère uniquement les lignes valides (transaction du job). Une erreur de
-  // contrainte DB (FK structureId, uuid…) annule l'import et trace le job en
-  // échec avec le motif — le rapport reste consultable.
   let imported = 0;
   if (valid.length > 0) {
-    const values: (typeof clients.$inferInsert)[] = valid.map(row => ({
-      tenantId,
-      structureId: input.structureId,
-      type: row.data.type === 'personne_morale' ? 'personne_morale' : 'personne_physique',
-      firstName: row.data.first_name || null,
-      lastName: row.data.last_name || null,
-      legalName: row.data.legal_name || null,
-      phone: row.data.phone || null,
-      email: row.data.email || null,
-      status: 'prospect',
-      kycStatus: 'a_valider',
-      createdBy: input.actor,
-    }));
     try {
-      await db.insert(clients).values(values);
+      await prisma.client.createMany({
+        data: valid.map(row => ({
+          tenantId,
+          structureId: input.structureId,
+          type: row.data.type === 'personne_morale' ? 'personne_morale' : 'personne_physique',
+          firstName: row.data.first_name || null,
+          lastName: row.data.last_name || null,
+          legalName: row.data.legal_name || null,
+          phone: row.data.phone || null,
+          email: row.data.email || null,
+          status: 'prospect',
+          kycStatus: 'a_valider',
+          createdBy: input.actor,
+        })),
+      });
       imported = valid.length;
     } catch (err) {
       const cause = err as { cause?: { message?: string } };
       const message = cause.cause?.message ?? (err as Error).message;
-      await db
-        .update(importJobs)
-        .set({
+      await prisma.importJob.update({
+        where: { id: job.id },
+        data: {
           status: 'echec',
           validRows: 0,
           importedRows: 0,
@@ -170,28 +165,28 @@ export async function importClients(input: {
             sampleErrors: [],
           },
           finishedAt: new Date(),
-        })
-        .where(eq(importJobs.id, job[0].id));
+        },
+      });
       throw err;
     }
   }
 
   if (errors.length > 0) {
-    await db.insert(importErrors).values(
-      errors.map(e => ({
-        importJobId: job[0].id,
+    await prisma.importError.createMany({
+      data: errors.map(e => ({
+        importJobId: job.id,
         rowNumber: e.rowNumber,
         columnName: e.column ?? null,
         message: e.message,
-        rawRow: e.rawRow,
-      }))
-    );
+        rawRow: e.rawRow as never,
+      })),
+    });
   }
 
   const status = imported === rows.length ? 'termine' : imported > 0 ? 'partiel' : 'echec';
-  await db
-    .update(importJobs)
-    .set({
+  await prisma.importJob.update({
+    where: { id: job.id },
+    data: {
       status,
       validRows: valid.length,
       errorRows: errors.length,
@@ -207,18 +202,18 @@ export async function importClients(input: {
         sampleErrors: errors.slice(0, 5).map(e => ({ row: e.rowNumber, column: e.column, message: e.message })),
       },
       finishedAt: new Date(),
-    })
-    .where(eq(importJobs.id, job[0].id));
+    },
+  });
 
   await auditWrite({
     action: 'imports.clients',
     entityType: 'import_jobs',
-    entityId: job[0].id,
+    entityId: job.id,
     after: { filename: input.filename, total: rows.length, imported, errors: errors.length },
   });
 
   return {
-    jobId: job[0].id,
+    jobId: job.id,
     status,
     totalRows: rows.length,
     validRows: valid.length,
@@ -229,19 +224,20 @@ export async function importClients(input: {
 
 /** Liste des imports du tenant (traçabilité US-P-10). */
 export async function listImports(): Promise<unknown[]> {
-  const db = getDb();
-  return db.select().from(importJobs).orderBy(sql`created_at desc`);
+  const prisma = getPrisma();
+  return prisma.importJob.findMany({
+    orderBy: { createdAt: 'desc' },
+  });
 }
 
 /** Détail d'un import + ses erreurs (rapport de contrôle qualité). */
 export async function getImportDetail(jobId: string): Promise<{ job: unknown; errors: unknown[] }> {
-  const db = getDb();
-  const job = await db.select().from(importJobs).where(eq(importJobs.id, jobId)).limit(1).then(r => r[0]);
+  const prisma = getPrisma();
+  const job = await prisma.importJob.findFirst({ where: { id: jobId } });
   if (!job) throw new HttpError('Import introuvable.', 404, 'not_found');
-  const errors = await db
-    .select()
-    .from(importErrors)
-    .where(eq(importErrors.importJobId, jobId))
-    .orderBy(importErrors.rowNumber);
+  const errors = await prisma.importError.findMany({
+    where: { importJobId: jobId },
+    orderBy: { rowNumber: 'asc' },
+  });
   return { job, errors };
 }
