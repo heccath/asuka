@@ -2,14 +2,12 @@
 // retrait (complément du dépôt/transfert existants dans repayments). Gates :
 // epargne.lire (lecture) / epargne.executer (retrait).
 import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
-import { desc, eq, sql } from 'drizzle-orm';
 import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
 import { gatePermission } from '../common/auth/permissions.js';
 import { auditWrite } from '../db/audit.js';
-import { getDb } from '../db/context.js';
-import { clients, savingsAccounts, savingsTransactions } from '../db/schema.js';
+import { getPrisma, getTenantId } from '../db/context.js';
 import { HttpError } from '../http-errors.js';
 
 async function gate(req: Request, action: string): Promise<string> {
@@ -24,22 +22,32 @@ export class SavingsController {
   @Get('accounts')
   async accounts(@Req() req: Request): Promise<Record<string, unknown>> {
     await gate(req, 'lire');
-    const db = getDb();
-    const rows = await db
-      .select({
-        id: savingsAccounts.id,
-        accountNo: savingsAccounts.accountNo,
-        balance: savingsAccounts.balance,
-        blockedAmount: savingsAccounts.blockedAmount,
-        status: savingsAccounts.status,
-        clientId: clients.id,
-        clientName: clients.lastName,
-      })
-      .from(savingsAccounts)
-      .innerJoin(clients, eq(clients.id, savingsAccounts.clientId))
-      .where(eq(savingsAccounts.status, 'actif'))
-      .orderBy(savingsAccounts.accountNo);
-    return { accounts: rows };
+    const prisma = getPrisma();
+    const tenantId = await getTenantId();
+    const rows = await prisma.savingsAccount.findMany({
+      where: { tenantId, status: 'actif' },
+      select: {
+        id: true,
+        accountNo: true,
+        balance: true,
+        blockedAmount: true,
+        status: true,
+        clientId: true,
+        client: { select: { lastName: true } },
+      },
+      orderBy: { accountNo: 'asc' },
+    });
+    return {
+      accounts: rows.map(r => ({
+        id: r.id,
+        accountNo: r.accountNo,
+        balance: r.balance,
+        blockedAmount: r.blockedAmount,
+        status: r.status,
+        clientId: r.clientId,
+        clientName: r.client?.lastName ?? null,
+      })),
+    };
   }
 
   // Journal d'un compte (dernières opérations d'abord).
@@ -49,13 +57,12 @@ export class SavingsController {
     @Param('id') accountId: string
   ): Promise<Record<string, unknown>> {
     await gate(req, 'lire');
-    const db = getDb();
-    const rows = await db
-      .select()
-      .from(savingsTransactions)
-      .where(eq(savingsTransactions.accountId, accountId))
-      .orderBy(desc(savingsTransactions.createdAt))
-      .limit(50);
+    const prisma = getPrisma();
+    const rows = await prisma.savingsTransaction.findMany({
+      where: { accountId },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
     return { transactions: rows };
   }
 
@@ -72,12 +79,10 @@ export class SavingsController {
     if (!Number.isFinite(amount) || amount <= 0) {
       throw new HttpError('amount doit être un montant positif.', 400, 'bad_request');
     }
-    const db = getDb();
-    const [account] = await db
-      .select()
-      .from(savingsAccounts)
-      .where(eq(savingsAccounts.id, accountId))
-      .limit(1);
+    const prisma = getPrisma();
+    const account = await prisma.savingsAccount.findUnique({
+      where: { id: accountId },
+    });
     if (!account) throw new HttpError('Compte introuvable.', 404, 'not_found');
 
     const available = Number(account.balance) - Number(account.blockedAmount);
@@ -85,21 +90,23 @@ export class SavingsController {
       throw new HttpError('Solde disponible insuffisant pour ce retrait.', 400, 'bad_request');
     }
 
-    await db
-      .update(savingsAccounts)
-      .set({ balance: sql`${savingsAccounts.balance} - ${amount}`, updatedAt: sql`now()` })
-      .where(eq(savingsAccounts.id, accountId));
-    const [txn] = await db
-      .insert(savingsTransactions)
-      .values({
+    await prisma.savingsAccount.update({
+      where: { id: accountId },
+      data: {
+        balance: { decrement: amount },
+      },
+    });
+    const txn = await prisma.savingsTransaction.create({
+      data: {
         accountId,
         type: 'retrait',
         amount: String(amount),
         channel: typeof body.channel === 'string' ? (body.channel as never) : 'guichet',
         receiptRef: typeof body.receiptRef === 'string' ? body.receiptRef : undefined,
         createdBy: actor,
-      })
-      .returning({ id: savingsTransactions.id });
+      },
+      select: { id: true },
+    });
 
     await auditWrite({
       action: 'savings.withdraw',

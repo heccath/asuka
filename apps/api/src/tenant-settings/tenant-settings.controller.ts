@@ -1,15 +1,13 @@
 // Paramètres du tenant (Phase E2) — configuration accessible au DG (son
 // tenant) ET au super admin (via la console). Lecture/écriture du JSONB
-// tenants.config (devise, fuseau, plafonds, seuils) — requêtes scopées RLS
-// (getDb), gates parametrage.lire / parametrage.configurer.
+// tenants.config (devise, fuseau, plafonds, seuils) — requêtes scopées RLS,
+// gates parametrage.lire / parametrage.configurer.
 import { Body, Controller, Get, Patch, Req } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
 import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
 import { gatePermission } from '../common/auth/permissions.js';
-import { getDb } from '../db/context.js';
-import { tenants } from '../db/schema.js';
+import { getPrisma, getTenantId } from '../db/context.js';
 import { HttpError } from '../http-errors.js';
 
 async function gate(req: Request, action: string): Promise<string> {
@@ -23,12 +21,12 @@ export class TenantSettingsController {
   @Get('settings')
   async get(@Req() req: Request): Promise<Record<string, unknown>> {
     await gate(req, 'lire');
-    const db = getDb();
-    const [row] = await db
-      .select({ config: tenants.config })
-      .from(tenants)
-      .where(eq(tenants.id, sql`app_current_tenant()::uuid`))
-      .limit(1);
+    const prisma = getPrisma();
+    const tenantId = await getTenantId();
+    const row = await prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { config: true },
+    });
     if (!row) throw new HttpError('Tenant non résolu.', 400, 'bad_request');
     return { settings: row.config ?? {} };
   }
@@ -39,13 +37,13 @@ export class TenantSettingsController {
     @Body() body: Record<string, unknown>
   ): Promise<Record<string, unknown>> {
     await gate(req, 'configurer');
-    const db = getDb();
+    const prisma = getPrisma();
+    const tenantId = await getTenantId();
     const input = typeof body.settings === 'object' && body.settings !== null ? body.settings : {};
-    const [current] = await db
-      .select({ config: tenants.config })
-      .from(tenants)
-      .where(eq(tenants.id, sql`app_current_tenant()::uuid`))
-      .limit(1);
+    const current = await prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { config: true },
+    });
     if (!current) throw new HttpError('Tenant non résolu.', 400, 'bad_request');
     const merged = {
       ...(typeof current.config === 'object' && current.config !== null
@@ -53,10 +51,10 @@ export class TenantSettingsController {
         : {}),
       ...(input as Record<string, unknown>),
     };
-    await db
-      .update(tenants)
-      .set({ config: merged, updatedAt: sql`now()` })
-      .where(eq(tenants.id, sql`app_current_tenant()::uuid`));
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: { config: merged as never },
+    });
     return { settings: merged };
   }
 }

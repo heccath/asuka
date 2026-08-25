@@ -2,19 +2,12 @@
 // rotative — liste, création, cotisation et clôture de levée. Gates :
 // tontines.lire / tontines.creer / tontines.executer.
 import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
 import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
 import { gatePermission } from '../common/auth/permissions.js';
 import { auditWrite } from '../db/audit.js';
-import { getDb } from '../db/context.js';
-import {
-  tontineContributions,
-  tontineMembers,
-  tontines,
-  tontineSessions,
-} from '../db/schema.js';
+import { getPrisma, getTenantId } from '../db/context.js';
 import { HttpError } from '../http-errors.js';
 
 async function gate(req: Request, action: string): Promise<string> {
@@ -29,15 +22,19 @@ export class TontinesController {
   @Get()
   async list(@Req() req: Request): Promise<Record<string, unknown>> {
     await gate(req, 'lire');
-    const db = getDb();
-    const rows = await db.select().from(tontines).orderBy(tontines.createdAt);
+    const prisma = getPrisma();
+    const tenantId = await getTenantId();
+    const rows = await prisma.tontine.findMany({
+      where: { tenantId },
+      orderBy: { createdAt: 'asc' },
+    });
     const result = [];
     for (const t of rows) {
-      const [members, sessions] = await Promise.all([
-        db.select({ n: sql<number>`count(*)::int` }).from(tontineMembers).where(eq(tontineMembers.tontineId, t.id)),
-        db.select({ n: sql<number>`count(*)::int` }).from(tontineSessions).where(eq(tontineSessions.tontineId, t.id)),
+      const [memberCount, sessionCount] = await Promise.all([
+        prisma.tontineMember.count({ where: { tontineId: t.id } }),
+        prisma.tontineSession.count({ where: { tontineId: t.id } }),
       ]);
-      result.push({ ...t, members: members[0]?.n ?? 0, sessions: sessions[0]?.n ?? 0 });
+      result.push({ ...t, members: memberCount, sessions: sessionCount });
     }
     return { tontines: result };
   }
@@ -46,7 +43,8 @@ export class TontinesController {
   @Post()
   async create(@Req() req: Request, @Body() body: Record<string, unknown>): Promise<Record<string, unknown>> {
     await gate(req, 'creer');
-    const db = getDb();
+    const prisma = getPrisma();
+    const tenantId = await getTenantId();
     const name = typeof body.name === 'string' ? body.name.trim() : '';
     const contribution = Number(body.contribution);
     const cycleLength = Number(body.cycleLength) || 12;
@@ -54,14 +52,9 @@ export class TontinesController {
     if (!Number.isFinite(contribution) || contribution <= 0) {
       throw new HttpError('contribution doit être un montant positif.', 400, 'bad_request');
     }
-    const tenantId = (
-      await db.execute<{ id: string }>(sql`SELECT app_current_tenant()::text AS id`)
-    ).rows[0]?.id;
-    if (!tenantId) throw new HttpError('Tenant non résolu (requête hors contexte tenant).', 400, 'bad_request');
 
-    const [created] = await db
-      .insert(tontines)
-      .values({
+    const created = await prisma.tontine.create({
+      data: {
         tenantId,
         name,
         type: typeof body.type === 'string' ? body.type : 'rotative',
@@ -69,8 +62,9 @@ export class TontinesController {
         contribution: String(contribution),
         cycleLength,
         management: typeof body.management === 'string' ? body.management : 'imf',
-      })
-      .returning({ id: tontines.id });
+      },
+      select: { id: true },
+    });
 
     await auditWrite({
       action: 'tontines.created',
@@ -91,33 +85,31 @@ export class TontinesController {
     @Body() body: Record<string, unknown>
   ): Promise<Record<string, unknown>> {
     await gate(req, 'executer');
-    const db = getDb();
-    const [tontine] = await db.select().from(tontines).where(eq(tontines.id, tontineId)).limit(1);
+    const prisma = getPrisma();
+    const tontine = await prisma.tontine.findUnique({ where: { id: tontineId } });
     if (!tontine) throw new HttpError('Tontine introuvable.', 404, 'not_found');
 
     const memberId = typeof body.memberId === 'string' ? body.memberId : '';
     if (!memberId) throw new HttpError('memberId est requis.', 400, 'bad_request');
 
     // Session planifiée la plus récente.
-    const [session] = await db
-      .select()
-      .from(tontineSessions)
-      .where(eq(tontineSessions.tontineId, tontineId))
-      .orderBy(sql`${tontineSessions.sessionNo} DESC`)
-      .limit(1);
+    const session = await prisma.tontineSession.findFirst({
+      where: { tontineId },
+      orderBy: { sessionNo: 'desc' },
+    });
     if (!session) throw new HttpError('Aucune session planifiée pour ce cycle.', 400, 'bad_request');
 
     const penalty = Number(body.penalty) || 0;
-    const [created] = await db
-      .insert(tontineContributions)
-      .values({
+    const created = await prisma.tontineContribution.create({
+      data: {
         sessionId: session.id,
         memberId,
         amount: String(Number(tontine.contribution) + penalty),
         penalty: String(penalty),
         status: 'payee',
-      })
-      .returning({ id: tontineContributions.id });
+      },
+      select: { id: true },
+    });
 
     await auditWrite({
       action: 'tontines.contribution',
@@ -139,37 +131,35 @@ export class TontinesController {
     @Body() body: Record<string, unknown>
   ): Promise<Record<string, unknown>> {
     await gate(req, 'executer');
-    const db = getDb();
-    const [session] = await db
-      .select()
-      .from(tontineSessions)
-      .where(sql`${tontineSessions.tontineId} = ${tontineId}::uuid AND ${tontineSessions.sessionNo} = ${Number(sessionNo)}`)
-      .limit(1);
+    const prisma = getPrisma();
+    const session = await prisma.tontineSession.findFirst({
+      where: { tontineId, sessionNo: Number(sessionNo) },
+    });
     if (!session) throw new HttpError('Session introuvable.', 404, 'not_found');
 
-    const [pot] = await db
-      .select({ total: sql<string>`COALESCE(sum(${tontineContributions.amount}), 0)::text` })
-      .from(tontineContributions)
-      .where(eq(tontineContributions.sessionId, session.id));
+    const potAgg = await prisma.tontineContribution.aggregate({
+      where: { sessionId: session.id },
+      _sum: { amount: true },
+    });
 
     const winnerId = typeof body.winnerId === 'string' ? body.winnerId : null;
-    await db
-      .update(tontineSessions)
-      .set({
+    await prisma.tontineSession.update({
+      where: { id: session.id },
+      data: {
         status: 'cloturee',
-        potAmount: pot?.total ?? '0',
+        potAmount: String(potAgg._sum.amount ?? 0),
         winnerId: winnerId ?? undefined,
-      })
-      .where(eq(tontineSessions.id, session.id));
+      },
+    });
 
     await auditWrite({
       action: 'tontines.levy_closed',
       entityType: 'tontine_sessions',
       entityId: session.id,
       before: { status: session.status },
-      after: { status: 'cloturee', pot: pot?.total ?? '0', winnerId },
+      after: { status: 'cloturee', pot: String(potAgg._sum.amount ?? 0), winnerId },
     });
 
-    return { session: { id: session.id, status: 'cloturee', pot: pot?.total ?? '0' } };
+    return { session: { id: session.id, status: 'cloturee', pot: String(potAgg._sum.amount ?? 0) } };
   }
 }

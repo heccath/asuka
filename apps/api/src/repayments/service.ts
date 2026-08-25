@@ -1,31 +1,12 @@
 // Service Remboursements — Sprint 7–8 (US-C-29 → 36, US-O-02).
-// Règles clés (cash-management.md §4.2) :
-//  - imputation exacte : l'encaissement règle d'abord les échéances impayées
-//    dans l'ordre chronologique (intérêts de retard inclus), puis les
-//    échéances courantes ;
-//  - trop-perçu : réaffecté aux échéances suivantes ou en compte d'attente
-//    selon la règle du produit (excess_allocation) ;
-//  - chaque opération est tracée (repayments + cash_operations + auditWrite).
-import { eq, sql } from 'drizzle-orm';
-
+// Prisma pour le CRUD, getDb() pour les SQL functions (RLS).
 import {
   postInternalTransferEntry,
   postRepaymentEntry,
   postSavingsDepositEntry,
 } from '../accounting/service.js';
 import { auditWrite } from '../db/audit.js';
-import { getDb } from '../db/context.js';
-import {
-  cashRegisters,
-  contracts,
-  installments,
-  internalTransfers,
-  loanSchedules,
-  repayments,
-  reschedulings,
-  savingsAccounts,
-  savingsTransactions,
-} from '../db/schema.js';
+import { getPrisma, getTenantId } from '../db/context.js';
 
 // ---------------------------------------------------------------------------
 // Liste des remboursements (back-office) — remboursements.lire
@@ -41,24 +22,26 @@ export interface RepaymentRow {
 }
 
 export async function listRepayments(limit = 200): Promise<RepaymentRow[]> {
-  const db = getDb();
-  const rows = await db
-    .select({
-      id: repayments.id,
-      contractId: repayments.contractId,
-      contractNo: contracts.contractNo,
-      amount: repayments.amount,
-      channel: repayments.channel,
-      lateInterest: repayments.lateInterest,
-      createdAt: repayments.createdAt,
-    })
-    .from(repayments)
-    .innerJoin(contracts, eq(contracts.id, repayments.contractId))
-    .orderBy(sql`${repayments.createdAt} desc`)
-    .limit(limit);
+  const prisma = getPrisma();
+  const rows = await prisma.repayment.findMany({
+    take: limit,
+    orderBy: { createdAt: 'desc' },
+    select: {
+      id: true,
+      contractId: true,
+      contract: { select: { contractNo: true } },
+      amount: true,
+      channel: true,
+      lateInterest: true,
+      createdAt: true,
+    },
+  });
   return rows.map(r => ({
-    ...r,
+    id: r.id,
+    contractId: r.contractId,
+    contractNo: r.contract?.contractNo ?? null,
     amount: Number(r.amount),
+    channel: r.channel,
     lateInterest: Number(r.lateInterest),
     createdAt: new Date(r.createdAt),
   }));
@@ -77,37 +60,34 @@ function daysBetween(from: Date, to: Date): number {
 
 /** Intérêts de retard : % par jour de retard (product_parameters 'penalite_retard'). */
 async function lateRatePerDay(contractId: string, fallback: number): Promise<number> {
-  const db = getDb();
-  const contract = await db
-    .select({ params: contracts.paramsSnapshot })
-    .from(contracts)
-    .where(eq(contracts.id, contractId))
-    .limit(1)
-    .then(r => r[0]);
+  const prisma = getPrisma();
+  const contract = await prisma.contract.findUnique({
+    where: { id: contractId },
+    select: { paramsSnapshot: true },
+  });
   if (!contract) return fallback;
-  const snap = (contract.params as Record<string, unknown> | null) ?? {};
+  const snap = (contract.paramsSnapshot as Record<string, unknown> | null) ?? {};
   const penalites = snap.penalites as { retard?: number } | undefined;
   return (penalites?.retard ?? fallback) / 100;
 }
 
 /** Échéances du contrat, dans l'ordre chronologique (échéancier initial). */
 async function getInstallments(contractId: string) {
-  const db = getDb();
-  return db
-    .select({
-      id: installments.id,
-      dueDate: installments.dueDate,
-      principal: installments.principal,
-      interest: installments.interest,
-      fees: installments.fees,
-      total: installments.total,
-      status: installments.status,
-      paidAmount: installments.paidAmount,
-    })
-    .from(installments)
-    .innerJoin(loanSchedules, eq(loanSchedules.id, installments.scheduleId))
-    .where(eq(loanSchedules.contractId, contractId))
-    .orderBy(sql`due_date asc`);
+  const prisma = getPrisma();
+  return prisma.installment.findMany({
+    where: { schedule: { contractId } },
+    select: {
+      id: true,
+      dueDate: true,
+      principal: true,
+      interest: true,
+      fees: true,
+      total: true,
+      status: true,
+      paidAmount: true,
+    },
+    orderBy: { dueDate: 'asc' },
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -117,9 +97,9 @@ export interface RecordRepaymentInput {
   contractId: string;
   amount: number;
   channel: 'guichet' | 'mobile_money' | 'carte' | 'virement' | 'hors_ligne';
-  registerId?: string; // guichet
+  registerId?: string;
   excessAllocation?: 'echeances_suivantes' | 'compte_attente';
-  clientUuid?: string; // idempotence hors-ligne
+  clientUuid?: string;
   requestedBy: string;
   otpCode?: string;
   counterpartUser?: string;
@@ -132,24 +112,14 @@ export interface RepaymentResult {
   excessAllocation: string;
 }
 
-/**
- * Imputation exacte d'un encaissement (US-C-32, US-O-02) :
- *  1. échéances impayées par ordre chronologique (principal + intérêts + frais
- *     + intérêts de retard calculés depuis la date d'échéance) ;
- *  2. échéances à venir ensuite ;
- *  3. trop-perçu → échéances suivantes ou compte d'attente.
- * Une opération de caisse est tracée si channel = guichet (US-O-02).
- */
 export async function recordRepayment(
   input: RecordRepaymentInput
 ): Promise<RepaymentResult> {
-  const db = getDb();
-  const contract = await db
-    .select({ id: contracts.id, status: contracts.status, structureId: contracts.structureId })
-    .from(contracts)
-    .where(eq(contracts.id, input.contractId))
-    .limit(1)
-    .then(r => r[0]);
+  const prisma = getPrisma();
+  const contract = await prisma.contract.findUnique({
+    where: { id: input.contractId },
+    select: { id: true, status: true, structureId: true },
+  });
   if (!contract) throw new Error('Contrat inconnu.');
   if (contract.status !== 'actif' && contract.status !== 'impaye') {
     throw new Error(`Remboursement refusé : contrat au statut « ${contract.status} ».`);
@@ -170,7 +140,6 @@ export async function recordRepayment(
     const outstanding = roundMoney(Math.max(0, dueTotal - alreadyPaid));
     if (outstanding <= 0) continue;
 
-    // Intérêts de retard si échéance dépassée
     const overdueDays = daysBetween(new Date(inst.dueDate), now);
     const lateInterest = inst.status === 'impayee' || inst.status === 'partielle'
       ? roundMoney(outstanding * rate * overdueDays)
@@ -182,14 +151,14 @@ export async function recordRepayment(
     const newStatus =
       newPaid >= dueTotal ? 'payee' : newPaid > 0 ? 'partielle' : inst.status;
 
-    await db
-      .update(installments)
-      .set({
+    await prisma.installment.update({
+      where: { id: inst.id },
+      data: {
         paidAmount: String(newPaid),
         status: newStatus,
         paidAt: newStatus === 'payee' ? now : null,
-      })
-      .where(eq(installments.id, inst.id));
+      },
+    });
     allocated.push({
       installmentId: inst.id,
       amount: roundMoney(pay - Math.min(lateInterest, pay)),
@@ -200,10 +169,8 @@ export async function recordRepayment(
 
   const excess = remaining;
 
-  // Tracé du paiement (repayments) — un seul enregistrement par encaissement.
-  const rep = await db
-    .insert(repayments)
-    .values({
+  const rep = await prisma.repayment.create({
+    data: {
       contractId: input.contractId,
       installmentId: allocated[0]?.installmentId ?? null,
       amount: String(input.amount),
@@ -212,11 +179,11 @@ export async function recordRepayment(
       lateInterest: String(allocated.reduce((s, a) => s + a.lateInterest, 0)),
       clientUuid: input.clientUuid,
       createdBy: input.requestedBy,
-    })
-    .returning({ id: repayments.id });
+    },
+    select: { id: true },
+  });
 
-  // Guichet → opération de caisse tracée (US-O-02) — sans postage double :
-  // l'écriture comptable DÉTAILLÉE est postée ci-dessous (SP10-T1).
+  // Guichet → opération de caisse tracée (US-O-02)
   if (input.channel === 'guichet' && input.registerId) {
     const { recordCashOperation } = await import('../cash/service.js');
     await recordCashOperation({
@@ -231,33 +198,29 @@ export async function recordRepayment(
       postAccounting: false,
     });
   }
-  // SP10-T1 — écriture automatique détaillée (accounting.md §3) :
-  //   D Caisse | C 411 principal + C 761 intérêts + C 763 pénalités
-  //   + C 471 trop-perçu (ou avance sur capital) + C 416 épargne éventuelle.
+  // SP10-T1 — écriture automatique détaillée
   const registerType = input.registerId
-    ? await getDb()
-        .select({ type: cashRegisters.type })
-        .from(cashRegisters)
-        .where(eq(cashRegisters.id, input.registerId))
-        .limit(1)
-        .then(r => r[0]?.type)
+    ? await prisma.cashRegister.findUnique({
+        where: { id: input.registerId },
+        select: { type: true },
+      })
     : undefined;
   await postRepaymentEntry({
-    repaymentId: rep[0].id,
+    repaymentId: rep.id,
     contractId: input.contractId,
     amount: input.amount,
     channel: input.channel,
-    registerType: registerType ?? null,
-    excess: excess,
+    registerType: registerType?.type ?? null,
+    excess,
     excessAllocation: input.excessAllocation ?? 'echeances_suivantes',
     allocations: allocated,
     structureId: contract.structureId,
     createdBy: input.requestedBy,
     entryDate: new Date(),
   });
-  await auditWrite({ entityType: 'repayments', entityId: rep[0].id, action: 'created' });
+  await auditWrite({ entityType: 'repayments', entityId: rep.id, action: 'created' });
   return {
-    repaymentId: rep[0].id,
+    repaymentId: rep.id,
     allocated,
     excess,
     excessAllocation: input.excessAllocation ?? 'echeances_suivantes',
@@ -269,13 +232,12 @@ export async function recordRepayment(
 // ---------------------------------------------------------------------------
 export interface EarlyRepaymentQuote {
   contractId: string;
-  capitalOutstanding: number; // capital restant
-  interestToDate: number;     // intérêts courus jusqu'à aujourd'hui
-  totalDue: number;           // montant total à payer pour solder
+  capitalOutstanding: number;
+  interestToDate: number;
+  totalDue: number;
   partial: boolean;
 }
 
-/** Calcule le solde exact pour solder le crédit (US-C-33). */
 export async function quoteEarlyRepayment(contractId: string): Promise<EarlyRepaymentQuote> {
   const list = await getInstallments(contractId);
   const capitalOutstanding = roundMoney(
@@ -293,17 +255,12 @@ export async function quoteEarlyRepayment(contractId: string): Promise<EarlyRepa
   };
 }
 
-/**
- * Anticipation partielle : réduit le capital (les échéances futures sont
- * recalculées à la baisse — règle produit « montant ou durée »). En socle :
- * réduction proportionnelle du capital restant, intérêts futurs recalculés.
- */
 export async function partialEarlyRepayment(
   contractId: string,
   amount: number,
   requestedBy: string
 ): Promise<{ id: string }> {
-  const db = getDb();
+  const prisma = getPrisma();
   const list = await getInstallments(contractId);
   const totalRemaining = roundMoney(
     list.reduce((s, i) => s + Math.max(0, Number(i.total) - Number(i.paidAmount)), 0)
@@ -312,28 +269,27 @@ export async function partialEarlyRepayment(
   if (ratio >= 1) {
     throw new Error('Anticipation partielle : montant inférieur au solde requis.');
   }
-  // Règle simplifiée : on réduit le principal des échéances futures à venir.
   for (const inst of list) {
     if (inst.status === 'payee') continue;
     const outstanding = Number(inst.total) - Number(inst.paidAmount);
     const reduction = roundMoney(outstanding * ratio);
     const newTotal = roundMoney(Number(inst.total) - reduction);
-    await db
-      .update(installments)
-      .set({ total: String(newTotal), principal: String(Math.max(0, Number(inst.principal) - reduction)) })
-      .where(eq(installments.id, inst.id));
+    await prisma.installment.update({
+      where: { id: inst.id },
+      data: { total: String(newTotal), principal: String(Math.max(0, Number(inst.principal) - reduction)) },
+    });
   }
-  const rep = await db
-    .insert(repayments)
-    .values({
+  const rep = await prisma.repayment.create({
+    data: {
       contractId,
       amount: String(amount),
       channel: 'guichet',
       createdBy: requestedBy,
-    })
-    .returning({ id: repayments.id });
-  await auditWrite({ entityType: 'repayments', entityId: rep[0].id, action: 'early.partial' });
-  return { id: rep[0].id };
+    },
+    select: { id: true },
+  });
+  await auditWrite({ entityType: 'repayments', entityId: rep.id, action: 'early.partial' });
+  return { id: rep.id };
 }
 
 // ---------------------------------------------------------------------------
@@ -349,17 +305,16 @@ export interface MoratoriumInput {
 export async function requestMoratorium(
   input: MoratoriumInput
 ): Promise<{ id: string; status: string }> {
-  const db = getDb();
+  const prisma = getPrisma();
   const list = await getInstallments(input.contractId);
   const future = list.filter(i => new Date(i.dueDate) >= new Date());
-  // Décale les échéances futures de `months` mois (US-C-34)
   for (const inst of future.slice(0, input.months)) {
     const d = new Date(inst.dueDate);
     d.setMonth(d.getMonth() + input.months);
-    await db
-      .update(installments)
-      .set({ status: 'suspendue', graceUntil: d })
-      .where(eq(installments.id, inst.id));
+    await prisma.installment.update({
+      where: { id: inst.id },
+      data: { status: 'suspendue', graceUntil: d },
+    });
   }
   await auditWrite({
     entityType: 'contracts',
@@ -381,32 +336,27 @@ export interface SavingsDepositInput {
 }
 
 export async function depositSavings(input: SavingsDepositInput): Promise<{ id: string }> {
-  const db = getDb();
-  const account = await db
-    .select({ id: savingsAccounts.id, balance: savingsAccounts.balance })
-    .from(savingsAccounts)
-    .where(eq(savingsAccounts.id, input.accountId))
-    .limit(1)
-    .then(r => r[0]);
-  if (!account) throw new Error('Compte d’épargne inconnu.');
+  const prisma = getPrisma();
+  const account = await prisma.savingsAccount.findUnique({
+    where: { id: input.accountId },
+    select: { id: true, balance: true },
+  });
+  if (!account) throw new Error('Compte d\'épargne inconnu.');
 
-  const txn = await db
-    .insert(savingsTransactions)
-    .values({
+  const txn = await prisma.savingsTransaction.create({
+    data: {
       accountId: input.accountId,
       type: 'depot',
       amount: String(input.amount),
       channel: input.channel,
       createdBy: input.requestedBy,
-    })
-    .returning({ id: savingsTransactions.id });
-  await db
-    .update(savingsAccounts)
-    .set({
-      balance: String(roundMoney(Number(account.balance) + input.amount)),
-      updatedAt: new Date(),
-    })
-    .where(eq(savingsAccounts.id, input.accountId));
+    },
+    select: { id: true },
+  });
+  await prisma.savingsAccount.update({
+    where: { id: input.accountId },
+    data: { balance: String(roundMoney(Number(account.balance) + input.amount)) },
+  });
 
   if (input.channel === 'guichet' && input.registerId) {
     const { recordCashOperation } = await import('../cash/service.js');
@@ -420,38 +370,28 @@ export async function depositSavings(input: SavingsDepositInput): Promise<{ id: 
       postAccounting: false,
     });
   }
-  // SP10-T1 — écriture automatique épargne : D Caisse | C 416 (accounting.md §3).
+  // SP10-T1 — écriture automatique épargne
   const registerType = input.registerId
-    ? await getDb()
-        .select({ type: cashRegisters.type })
-        .from(cashRegisters)
-        .where(eq(cashRegisters.id, input.registerId))
-        .limit(1)
-        .then(r => r[0]?.type)
-    : undefined;
-  const registerStructure = input.registerId
-    ? await getDb()
-        .select({ structureId: cashRegisters.structureId })
-        .from(cashRegisters)
-        .where(eq(cashRegisters.id, input.registerId))
-        .limit(1)
-        .then(r => r[0]?.structureId)
+    ? await prisma.cashRegister.findUnique({
+        where: { id: input.registerId },
+        select: { type: true, structureId: true },
+      })
     : undefined;
   await postSavingsDepositEntry({
-    txnId: txn[0].id,
+    txnId: txn.id,
     amount: input.amount,
     channel: input.channel,
-    registerType: registerType ?? null,
-    structureId: registerStructure ?? null,
+    registerType: registerType?.type ?? null,
+    structureId: registerType?.structureId ?? null,
     createdBy: input.requestedBy,
     entryDate: new Date(),
   });
-  await auditWrite({ entityType: 'savings_transactions', entityId: txn[0].id, action: 'deposit' });
-  return { id: txn[0].id };
+  await auditWrite({ entityType: 'savings_transactions', entityId: txn.id, action: 'deposit' });
+  return { id: txn.id };
 }
 
 // ---------------------------------------------------------------------------
-// US-C-36 — Transfert interne entre clients (paire débit/crédit + commission)
+// US-C-36 — Transfert interne entre clients
 // ---------------------------------------------------------------------------
 export interface InternalTransferInput {
   fromAccountId: string;
@@ -464,23 +404,19 @@ export interface InternalTransferInput {
 export async function internalTransfer(
   input: InternalTransferInput
 ): Promise<{ id: string; status: string }> {
-  const db = getDb();
+  const prisma = getPrisma();
   if (input.fromAccountId === input.toAccountId) {
     throw new Error('Transfert impossible vers le même compte.');
   }
-  const from = await db
-    .select({ id: savingsAccounts.id, balance: savingsAccounts.balance })
-    .from(savingsAccounts)
-    .where(eq(savingsAccounts.id, input.fromAccountId))
-    .limit(1)
-    .then(r => r[0]);
-  const to = await db
-    .select({ id: savingsAccounts.id, balance: savingsAccounts.balance })
-    .from(savingsAccounts)
-    .where(eq(savingsAccounts.id, input.toAccountId))
-    .limit(1)
-    .then(r => r[0]);
-  if (!from || !to) throw new Error('Compte d’épargne inconnu.');
+  const from = await prisma.savingsAccount.findUnique({
+    where: { id: input.fromAccountId },
+    select: { id: true, balance: true },
+  });
+  const to = await prisma.savingsAccount.findUnique({
+    where: { id: input.toAccountId },
+    select: { id: true, balance: true },
+  });
+  if (!from || !to) throw new Error('Compte d\'épargne inconnu.');
 
   const totalDebit = roundMoney(input.amount + input.fee);
   if (Number(from.balance) < totalDebit) {
@@ -488,58 +424,54 @@ export async function internalTransfer(
   }
 
   const receiptRef = `TRF-${Date.now()}`;
-  const debit = await db
-    .insert(savingsTransactions)
-    .values({
+  const debit = await prisma.savingsTransaction.create({
+    data: {
       accountId: input.fromAccountId,
       type: 'transfert',
       amount: String(totalDebit),
       channel: 'guichet',
       receiptRef,
       createdBy: input.requestedBy,
-    })
-    .returning({ id: savingsTransactions.id });
-  const credit = await db
-    .insert(savingsTransactions)
-    .values({
+    },
+    select: { id: true },
+  });
+  const credit = await prisma.savingsTransaction.create({
+    data: {
       accountId: input.toAccountId,
       type: 'transfert',
       amount: String(input.amount),
       channel: 'guichet',
       receiptRef,
       createdBy: input.requestedBy,
-    })
-    .returning({ id: savingsTransactions.id });
-  await db
-    .update(savingsAccounts)
-    .set({ balance: String(roundMoney(Number(from.balance) - totalDebit)), updatedAt: new Date() })
-    .where(eq(savingsAccounts.id, input.fromAccountId));
-  await db
-    .update(savingsAccounts)
-    .set({ balance: String(roundMoney(Number(to.balance) + input.amount)), updatedAt: new Date() })
-    .where(eq(savingsAccounts.id, input.toAccountId));
+    },
+    select: { id: true },
+  });
+  await prisma.savingsAccount.update({
+    where: { id: input.fromAccountId },
+    data: { balance: String(roundMoney(Number(from.balance) - totalDebit)) },
+  });
+  await prisma.savingsAccount.update({
+    where: { id: input.toAccountId },
+    data: { balance: String(roundMoney(Number(to.balance) + input.amount)) },
+  });
 
-  const tenantId = await db
-    .execute<{ id: string }>(sql`SELECT app_current_tenant()::text AS id`)
-    .then(r => r.rows[0]?.id);
-  const transfer = await db
-    .insert(internalTransfers)
-    .values({
-      tenantId: tenantId ?? '',
+  const tenantId = await getTenantId();
+  const transfer = await prisma.internalTransfer.create({
+    data: {
+      tenantId,
       fromAccountId: input.fromAccountId,
       toAccountId: input.toAccountId,
       amount: String(input.amount),
       fee: String(input.fee),
       status: 'execute',
-      debitTxnId: debit[0].id,
-      creditTxnId: credit[0].id,
+      debitTxnId: debit.id,
+      creditTxnId: credit.id,
       createdBy: input.requestedBy,
-    })
-    .returning({ id: internalTransfers.id, status: internalTransfers.status });
-  // SP10-T1 — transfert interne : D 416 émetteur (montant + commission)
-  // | C 416 bénéficiaire (montant) + C 762 commission (accounting.md §3).
+    },
+    select: { id: true, status: true },
+  });
   await postInternalTransferEntry({
-    transferId: transfer[0].id,
+    transferId: transfer.id,
     amount: input.amount,
     fee: input.fee,
     createdBy: input.requestedBy,
@@ -547,10 +479,10 @@ export async function internalTransfer(
   });
   await auditWrite({
     entityType: 'internal_transfers',
-    entityId: transfer[0].id,
+    entityId: transfer.id,
     action: 'executed',
   });
-  return { id: transfer[0].id, status: transfer[0].status };
+  return { id: transfer.id, status: transfer.status };
 }
 
 // ---------------------------------------------------------------------------
@@ -566,30 +498,28 @@ export interface ReschedulingInput {
 export async function requestRescheduling(
   input: ReschedulingInput
 ): Promise<{ id: string; status: string }> {
-  const db = getDb();
-  const existing = await db
-    .select({ counter: reschedulings.counter })
-    .from(reschedulings)
-    .where(eq(reschedulings.contractId, input.contractId))
-    .orderBy(sql`counter desc`)
-    .limit(1)
-    .then(r => r[0]);
+  const prisma = getPrisma();
+  const existing = await prisma.rescheduling.findFirst({
+    where: { contractId: input.contractId },
+    orderBy: { counter: 'desc' },
+    select: { counter: true },
+  });
   if ((existing?.counter ?? 0) >= 1) {
     throw new Error('Rééchelonnement au-delà du maximum (1 par défaut) : refusé (US-C-39).');
   }
-  const rows = await db
-    .insert(reschedulings)
-    .values({
+  const rows = await prisma.rescheduling.create({
+    data: {
       contractId: input.contractId,
       requestedBy: input.requestedBy,
       downPayment: String(input.downPayment),
       counter: (existing?.counter ?? 0) + 1,
-    })
-    .returning({ id: reschedulings.id, status: reschedulings.status });
+    },
+    select: { id: true, status: true },
+  });
   await auditWrite({
     entityType: 'reschedulings',
-    entityId: rows[0].id,
+    entityId: rows.id,
     action: 'requested',
   });
-  return { id: rows[0].id, status: rows[0].status };
+  return { id: rows.id, status: rows.status };
 }

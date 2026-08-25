@@ -1,14 +1,9 @@
 // Service d'authentification (SP1-T3 — security.md §2) :
-//  - login : identification par email/téléphone + mot de passe (bcrypt), avec
-//    verrouillage après échecs répétés et trace d'audit (audit_log) ;
-//  - OTP (security.md §8.1) : émission/vérification pour le login (mfa_enabled)
-//    et pour les actions sensibles (appelé ensuite par les services métier) ;
-//  - sessions : émission (user_sessions), révocation (logout / déconnexion).
-//
-// Les requêtes passent par le pool applicatif (rôle asuka_app) et par des
-// fonctions SECURITY DEFINER (0003_auth) : le login a lieu AVANT la pose du
-// tenant — le RLS empêcherait de retrouver l'utilisateur par identifiant.
+//  - login, OTP, sessions, impersonation, password reset, invitation.
+// Le login a lieu AVANT la pose du tenant — Prisma est utilisé avec
+// $queryRaw/$executeRaw pour les SQL functions SECURITY DEFINER.
 import { pool } from '../db/client.js';
+import { getPrisma } from '../db/context.js';
 
 import { AuthError } from './errors.js';
 import {
@@ -86,18 +81,14 @@ async function audit(
   terminal: string | null,
   structureId: string | null = null
 ): Promise<void> {
-  await pool.query(
-    `SELECT app_audit($1::uuid, $2::uuid, $3::varchar, $4::varchar, $5::uuid, $6::text, $7::uuid)`,
-    [tenantId, userId, action, entityType, entityId, terminal, structureId]
-  );
+  const prisma = getPrisma();
+  await prisma.$executeRaw`SELECT app_audit(${tenantId}::uuid, ${userId}::uuid, ${action}::varchar, ${entityType}::varchar, ${entityId}::uuid, ${terminal}::text, ${structureId}::uuid)`;
 }
 
 async function recordFailure(userId: string): Promise<Date | null> {
-  const res = await pool.query<{ locked_until: Date | null }>(
-    'SELECT app_auth_record_failure($1::uuid) AS locked_until',
-    [userId]
-  );
-  return res.rows[0]?.locked_until ?? null;
+  const prisma = getPrisma();
+  const rows = await prisma.$queryRaw<{ locked_until: Date | null }[]>`SELECT app_auth_record_failure(${userId}::uuid) AS locked_until`;
+  return rows[0]?.locked_until ?? null;
 }
 
 async function issueOtp(
@@ -106,12 +97,9 @@ async function issueOtp(
   purpose: string,
   tenantId: string | null
 ): Promise<void> {
+  const prisma = getPrisma();
   const code = generateOtpCode();
-  await pool.query(
-    `INSERT INTO otp_codes (user_id, purpose, code_hash, expires_at)
-     VALUES ($1::uuid, $2, $3, now() + make_interval(secs => $4))`,
-    [userId, purpose, hashOtpCode(code), OTP_TTL_SECONDS]
-  );
+  await prisma.$executeRaw`INSERT INTO otp_codes (user_id, purpose, code_hash, expires_at) VALUES (${userId}::uuid, ${purpose}, ${hashOtpCode(code)}, now() + make_interval(secs => ${OTP_TTL_SECONDS}))`;
   await getOtpSender().send({ recipient, purpose, code });
   await audit(tenantId, userId, `otp.issued.${purpose}`, 'user', userId, null);
 }
@@ -146,7 +134,8 @@ async function issueTokens(
     level: user.level,
     jti: session.jti,
   });
-  await pool.query('SELECT app_auth_record_success($1::uuid)', [user.id]);
+  const prisma = getPrisma();
+  await prisma.$executeRaw`SELECT app_auth_record_success(${user.id}::uuid)`;
   await audit(user.tenantId, user.id, 'auth.login_ok', 'user', user.id, terminal, user.structureId);
   return {
     token,
@@ -173,7 +162,6 @@ export async function login(
 ): Promise<LoginResult> {
   const user = await findUser(identifier);
   if (!user) {
-    // bcrypt « leurre » : même temps de réponse que pour un mauvais mot de passe
     await verifyPassword(password, await getDummyHash());
     await audit(null, null, 'auth.login_failed', 'user', null, terminal);
     throw new AuthError('invalid_credentials', 'Identifiants invalides.');
@@ -182,9 +170,7 @@ export async function login(
     await audit(
       user.tenantId,
       user.id,
-      'auth.login_failed',
-      'user',
-      user.id,
+      'auth.login_failed', 'user', user.id,
       terminal,
       user.structureId
     );
@@ -194,9 +180,7 @@ export async function login(
     await audit(
       user.tenantId,
       user.id,
-      'auth.login_locked',
-      'user',
-      user.id,
+      'auth.login_locked', 'user', user.id,
       terminal,
       user.structureId
     );
@@ -209,9 +193,7 @@ export async function login(
     await audit(
       user.tenantId,
       user.id,
-      'auth.login_failed',
-      'user',
-      user.id,
+      'auth.login_failed', 'user', user.id,
       terminal,
       user.structureId
     );
@@ -222,8 +204,6 @@ export async function login(
   }
 
   if (user.mfaEnabled) {
-    // Login en 2 temps : un OTP 'login' est émis ; le jeton n'est délivré
-    // qu'après vérification (completeLoginWithOtp).
     await issueOtp(user.id, user.phone ?? user.email ?? 'utilisateur', 'login', user.tenantId);
     return { requiresOtp: true, expiresIn: OTP_TTL_SECONDS, delivery: 'sms' };
   }
@@ -239,7 +219,6 @@ export async function completeLoginWithOtp(
 ): Promise<Exclude<LoginResult, { requiresOtp: true }>> {
   const user = await findUser(identifier);
   if (!user) {
-    // bcrypt « leurre » : même temps de réponse que pour un code invalide
     await verifyPassword(code, await getDummyHash());
     throw new AuthError('invalid_credentials', 'Identifiants invalides.');
   }
@@ -263,18 +242,14 @@ export async function requestOtp(
 
 /** Vérifie un code OTP (consomme le code : verified_at). */
 export async function verifyOtp(userId: string, purpose: string, code: string): Promise<boolean> {
-  const res = await pool.query<{ id: string; code_hash: string; attempts: number }>(
-    `SELECT id, code_hash, attempts FROM otp_codes
-     WHERE user_id = $1::uuid AND purpose = $2 AND verified_at IS NULL AND expires_at > now()
-     ORDER BY created_at DESC LIMIT 1`,
-    [userId, purpose]
-  );
-  const row = res.rows[0];
+  const prisma = getPrisma();
+  const rows = await prisma.$queryRaw<{ id: string; code_hash: string; attempts: number }[]>`SELECT id, code_hash, attempts FROM otp_codes WHERE user_id = ${userId}::uuid AND purpose = ${purpose} AND verified_at IS NULL AND expires_at > now() ORDER BY created_at DESC LIMIT 1`;
+  const row = rows[0];
   if (!row) {
     throw new AuthError('otp_expired', 'Code expiré ou absent. Demandez un nouveau code.', 400);
   }
   if (row.attempts >= OTP_MAX_ATTEMPTS) {
-    await pool.query('UPDATE otp_codes SET verified_at = now() WHERE id = $1::uuid', [row.id]);
+    await prisma.$executeRaw`UPDATE otp_codes SET verified_at = now() WHERE id = ${row.id}::uuid`;
     throw new AuthError(
       'otp_attempts_exceeded',
       'Trop de tentatives. Demandez un nouveau code.',
@@ -282,10 +257,10 @@ export async function verifyOtp(userId: string, purpose: string, code: string): 
     );
   }
   if (hashOtpCode(code) !== row.code_hash) {
-    await pool.query('UPDATE otp_codes SET attempts = attempts + 1 WHERE id = $1::uuid', [row.id]);
+    await prisma.$executeRaw`UPDATE otp_codes SET attempts = attempts + 1 WHERE id = ${row.id}::uuid`;
     throw new AuthError('otp_invalid', 'Code incorrect.', 400);
   }
-  await pool.query('UPDATE otp_codes SET verified_at = now() WHERE id = $1::uuid', [row.id]);
+  await prisma.$executeRaw`UPDATE otp_codes SET verified_at = now() WHERE id = ${row.id}::uuid`;
   return true;
 }
 
@@ -305,11 +280,7 @@ export interface ImpersonationTarget {
   role_codes: string[];
 }
 
-/** Ouvre une session d'impersonation (migration 0036) : l'acteur (system,
- *  super admin plateforme, ou super admin d'un opérateur) agit en tant que la
- *  cible. La validation d'autorisation est faite par la fonction SQL
- *  SECURITY DEFINER ; on signe ensuite un jeton portant les claims de la cible
- *  + imp (acteur réel). */
+/** Ouvre une session d'impersonation (migration 0036). */
 export async function startImpersonation(
   operatorId: string,
   targetId: string,
@@ -320,12 +291,9 @@ export async function startImpersonation(
   if (!motif.trim()) {
     throw new AuthError('impersonation_motif_required', 'Un motif est obligatoire.', 400);
   }
-  const res = await pool.query<ImpersonationTarget>(
-    `SELECT user_id, email, level, tenant_id, tenant_code, structure_id, structure_name, role_codes
-     FROM app_platform_start_impersonation($1::uuid, $2::uuid, $3)`,
-    [operatorId, targetId, motif.trim()]
-  );
-  const target = res.rows[0];
+  const prisma = getPrisma();
+  const rows = await prisma.$queryRaw<ImpersonationTarget[]>`SELECT user_id, email, level, tenant_id, tenant_code, structure_id, structure_name, role_codes FROM app_platform_start_impersonation(${operatorId}::uuid, ${targetId}::uuid, ${motif.trim()})`;
+  const target = rows[0];
   if (!target) {
     throw new AuthError('impersonation_failed', 'Impossible d\'ouvrir la session d\'impersonation.', 400);
   }
@@ -356,22 +324,18 @@ export async function startImpersonation(
   };
 }
 
-/** Clôture la session d'impersonation courante (révocation + audit). */
+/** Clôture la session d'impersonation courante. */
 export async function stopImpersonation(
   operatorId: string,
   targetId: string,
   jti: string
 ): Promise<void> {
-  await pool.query(
-    `SELECT app_platform_stop_impersonation($1::uuid, $2::uuid, $3)`,
-    [operatorId, targetId, jti]
-  );
+  const prisma = getPrisma();
+  await prisma.$executeRaw`SELECT app_platform_stop_impersonation(${operatorId}::uuid, ${targetId}::uuid, ${jti})`;
 }
 
 /**
- * « Mot de passe oublié » : émet un OTP purpose 'reset_password' si le compte
- * existe et est actif. Réponse volontairement générique (pas d'énumération de
- * comptes, security.md).
+ * « Mot de passe oublié » : émet un OTP purpose 'reset_password'.
  */
 export async function forgotPassword(identifier: string): Promise<{ expiresIn: number }> {
   const user = await findUser(identifier);
@@ -379,15 +343,13 @@ export async function forgotPassword(identifier: string): Promise<{ expiresIn: n
     const recipient = user.email ?? user.phone ?? identifier;
     return requestOtp(user.id, 'reset_password', recipient, user.tenantId);
   }
-  // Compte inconnu ou désactivé : même forme de réponse.
   return { expiresIn: OTP_TTL_SECONDS };
 }
 
 const PASSWORD_POLICY = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
 
 /**
- * Réinitialisation du mot de passe (OTP vérifié) — révocation des sessions et
- * audit via app_auth_reset_password (SECURITY DEFINER, migration 0022).
+ * Réinitialisation du mot de passe (OTP vérifié).
  */
 export async function resetPassword(
   identifier: string,
@@ -407,11 +369,12 @@ export async function resetPassword(
   }
   await verifyOtp(user.id, 'reset_password', otpCode);
   const hash = await hashPassword(newPassword);
-  await pool.query('SELECT app_auth_reset_password($1::uuid, $2, NULL::uuid)', [user.id, hash]);
+  const prisma = getPrisma();
+  await prisma.$executeRaw`SELECT app_auth_reset_password(${user.id}::uuid, ${hash}, NULL::uuid)`;
 }
 
 // ---------------------------------------------------------------------------
-// Invitation : vérification et acceptation du token d'invitation.
+// Invitation
 // ---------------------------------------------------------------------------
 
 export interface InviteInfo {
@@ -420,20 +383,13 @@ export interface InviteInfo {
   expiresAt: string | null;
 }
 
-/**
- * Vérifie un token d'invitation — retourne les infos du compte si le token
- * est valide et non expiré.
- */
 export async function verifyInvite(token: string): Promise<InviteInfo> {
-  const result = await pool.query<{ email: string; invite_expires_at: string | null }>(
-    `SELECT email, invite_expires_at FROM users
-     WHERE invite_token = $1 AND deleted_at IS NULL LIMIT 1`,
-    [token]
-  );
-  if (result.rows.length === 0) {
+  const prisma = getPrisma();
+  const rows = await prisma.$queryRaw<{ email: string; invite_expires_at: string | null }[]>`SELECT email, invite_expires_at FROM users WHERE invite_token = ${token} AND deleted_at IS NULL LIMIT 1`;
+  if (rows.length === 0) {
     return { valid: false, email: null, expiresAt: null };
   }
-  const row = result.rows[0];
+  const row = rows[0];
   if (row.invite_expires_at && new Date(row.invite_expires_at) < new Date()) {
     return { valid: false, email: null, expiresAt: null };
   }
@@ -444,10 +400,6 @@ export async function verifyInvite(token: string): Promise<InviteInfo> {
   };
 }
 
-/**
- * Accepte une invitation : vérifie le token, définit le mot de passe,
- * efface le token d'invitation, révoque les sessions existantes.
- */
 export async function acceptInvite(
   token: string,
   newPassword: string
@@ -459,30 +411,17 @@ export async function acceptInvite(
       400
     );
   }
-  const result = await pool.query<{ id: string; invite_expires_at: string | null }>(
-    `SELECT id, invite_expires_at FROM users
-     WHERE invite_token = $1 AND deleted_at IS NULL LIMIT 1`,
-    [token]
-  );
-  if (result.rows.length === 0) {
+  const prisma = getPrisma();
+  const rows = await prisma.$queryRaw<{ id: string; invite_expires_at: string | null }[]>`SELECT id, invite_expires_at FROM users WHERE invite_token = ${token} AND deleted_at IS NULL LIMIT 1`;
+  if (rows.length === 0) {
     throw new AuthError('invite_invalid', 'Lien d\'invitation invalide ou déjà utilisé.', 400);
   }
-  const user = result.rows[0];
+  const user = rows[0];
   if (user.invite_expires_at && new Date(user.invite_expires_at) < new Date()) {
     throw new AuthError('invite_expired', 'Lien d\'invitation expiré. Demandez une nouvelle invitation.', 400);
   }
   const hash = await hashPassword(newPassword);
-  await pool.query(
-    `UPDATE users
-     SET password_hash = $2, invite_token = NULL, invite_expires_at = NULL, updated_at = now()
-     WHERE id = $1`,
-    [user.id, hash]
-  );
-  // Révoquer les sessions existantes (sécurité)
-  await pool.query('DELETE FROM user_sessions WHERE user_id = $1', [user.id]);
-  // Audit
-  await pool.query(
-    `SELECT app_audit(NULL::uuid, 'user.invite_accepted', 'users', $1, NULL, NULL, NULL)`,
-    [user.id]
-  );
+  await prisma.$executeRaw`UPDATE users SET password_hash = ${hash}, invite_token = NULL, invite_expires_at = NULL, updated_at = now() WHERE id = ${user.id}`;
+  await prisma.$executeRaw`DELETE FROM user_sessions WHERE user_id = ${user.id}::uuid`;
+  await prisma.$executeRaw`SELECT app_audit(NULL::uuid, 'user.invite_accepted', 'users', ${user.id}::uuid, NULL, NULL, NULL)`;
 }

@@ -1,14 +1,12 @@
 // Délégations par montant (P5 — point-systeme-complet.md) : plafonds de
 // validation par rôle et par action. Gate : roles.modifier (DG + super admin).
 import { Body, Controller, Get, Put, Req } from '@nestjs/common';
-import { sql } from 'drizzle-orm';
 import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
 import { gatePermission } from '../common/auth/permissions.js';
 import { auditWrite } from '../db/audit.js';
-import { getDb } from '../db/context.js';
-import { roleDelegations } from '../db/schema.js';
+import { getPrisma, getTenantId } from '../db/context.js';
 import { HttpError } from '../http-errors.js';
 
 export const DELEGATION_ACTIONS = [
@@ -26,20 +24,16 @@ async function gate(req: Request, action: string): Promise<string> {
 
 @Controller('api/v1/delegations')
 export class DelegationsController {
-  // Délégations du tenant, jointes au rôle.
+  // Délégations du tenant.
   @Get()
   async list(@Req() req: Request): Promise<Record<string, unknown>> {
     await gate(req, 'lire');
-    const db = getDb();
-    const rows = await db
-      .select({
-        id: roleDelegations.id,
-        roleId: roleDelegations.roleId,
-        action: roleDelegations.action,
-        maxAmount: roleDelegations.maxAmount,
-      })
-      .from(roleDelegations)
-      .where(sql`${roleDelegations.tenantId} = app_current_tenant()::uuid`);
+    const prisma = getPrisma();
+    const tenantId = await getTenantId();
+    const rows = await prisma.roleDelegation.findMany({
+      where: { tenantId },
+      select: { id: true, roleId: true, action: true, maxAmount: true },
+    });
     return { delegations: rows };
   }
 
@@ -47,7 +41,8 @@ export class DelegationsController {
   @Put()
   async upsert(@Req() req: Request, @Body() body: Record<string, unknown>): Promise<Record<string, unknown>> {
     await gate(req, 'modifier');
-    const db = getDb();
+    const prisma = getPrisma();
+    const tenantId = await getTenantId();
     const roleId = typeof body.roleId === 'string' ? body.roleId : '';
     const action = typeof body.action === 'string' ? body.action : '';
     const maxAmount = body.maxAmount === null || body.maxAmount === undefined ? null : Number(body.maxAmount);
@@ -57,9 +52,9 @@ export class DelegationsController {
     }
 
     if (maxAmount === null) {
-      await db.delete(roleDelegations).where(
-        sql`${roleDelegations.roleId} = ${roleId}::uuid AND ${roleDelegations.action} = ${action}`
-      );
+      await prisma.roleDelegation.deleteMany({
+        where: { roleId, action },
+      });
       await auditWrite({
         action: 'delegations.removed',
         entityType: 'role_delegations',
@@ -68,13 +63,11 @@ export class DelegationsController {
       return { removed: true };
     }
 
-    await db
-      .insert(roleDelegations)
-      .values({ tenantId: sql`app_current_tenant()`, roleId, action, maxAmount: String(maxAmount) })
-      .onConflictDoUpdate({
-        target: [roleDelegations.roleId, roleDelegations.action],
-        set: { maxAmount: String(maxAmount), updatedAt: sql`now()` },
-      });
+    await prisma.roleDelegation.upsert({
+      where: { roleId_action: { roleId, action } },
+      create: { tenantId, roleId, action, maxAmount: String(maxAmount) },
+      update: { maxAmount: String(maxAmount) },
+    });
     await auditWrite({
       action: 'delegations.upserted',
       entityType: 'role_delegations',

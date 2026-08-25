@@ -4,13 +4,11 @@
 //
 // ARCHITECTURE :
 //   getDb() → Drizzle(poolClient avec RLS) ✅ pour les opérations tenant-scopées
-//   getPrisma() → PrismaClient singleton ⚠️ pour les opérations hors scope RLS
-//
-// PrismaPg utilise le pool pg mais obtient ses propres PoolClients. Les requêtes
-// Prisma ne voient PAS le RLS. Utilisez getDb() pour tout ce qui est tenant-scopé.
+//   getPrisma() → PrismaClient singleton → Prisma sans RLS, filtre tenantId manuel
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 import type { PrismaClient } from '@prisma/client';
+import { sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { PoolClient } from 'pg';
 
@@ -30,10 +28,28 @@ export function getDb(): NodePgDatabase<typeof schema> {
 }
 
 /**
- * PrismaClient singleton. Les opérations tenant-scopées doivent utiliser
- * getDb() (Drizzle) car PrismaPg a son propre pool qui ne voit pas le RLS.
- * getPrisma() est utile pour les opérations hors scope RLS (scripts, tests).
+ * PrismaClient singleton. Les opérations tenant-scopées utilisent
+ * getDb() (Drizzle) pour le RLS, ou getPrisma() avec filtre tenantId manuel.
  */
 export function getPrisma(): PrismaClient {
   return globalPrisma;
+}
+
+/**
+ * Résout le tenantId courant via la fonction SQL (RLS).
+ * Nécessaire quand on utilise Prisma (qui n'a pas le RLS) pour filtrer
+ * manuellement les données du tenant.
+ *
+ * Utilisation :
+ *   const tenantId = await getTenantId();
+ *   const rows = await getPrisma().someModel.findMany({ where: { tenantId } });
+ */
+export async function getTenantId(): Promise<string> {
+  const db = getDb();
+  const rows = await db.execute<{ id: string }>(
+    sql`SELECT app_current_tenant()::text AS id`
+  );
+  const id = rows.rows[0]?.id;
+  if (!id) throw new Error('Tenant non résolu (requête hors contexte tenant).');
+  return id;
 }

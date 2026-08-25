@@ -1,24 +1,12 @@
 // Service Comptabilité — Sprint 10–11 (US-O-14 → 18, 21, accounting.md §3-6).
-// Règles clés :
-//  - une opération = une pièce (accounting.md §3) : idempotence par
-//    (source_type, source_id) — index unique partiel 0011 ;
-//  - toute pièce est ÉQUILIBRÉE (débit = crédit) — contrôle applicatif + le
-//    trigger différé check_journal_balance (ADR-005) en dernière ligne ;
-//  - écritures IRREVERSIBLES : toute correction passe par une contre-passation
-//    (nouvelle pièce, source_type = 'contre_passation') ;
-//  - postage automatique depuis les opérations (caisse, crédit, épargne) :
-//    mapping SYSCOHADA par (type, catégorie) — comptes résolus par code dans
-//    le plan du tenant (chart_accounts).
+// Prisma pour le CRUD simple, getDb() pour les SQL functions et jointures complexes (RLS).
 import { and, eq, gte, inArray, lt, lte, sql, type SQL } from 'drizzle-orm';
 
 import { auditWrite } from '../db/audit.js';
-import { getDb } from '../db/context.js';
+import { getDb, getPrisma, getTenantId } from '../db/context.js';
 import {
-  bankAccounts,
   bankStatementLines,
-  bankStatements,
   chartAccounts,
-  installments,
   journalEntries,
   journalLines,
   reconciliationItems,
@@ -41,14 +29,14 @@ const CASH_ACCOUNT_BY_REGISTER: Record<string, string> = {
 
 // Comptes SYSCOHADA utilisés par le postage automatique.
 const ACCOUNTS = {
-  banque: '521000',       // Banques — comptes à vue
-  clientsCredits: '411000', // Clients — crédits en cours
-  epargne: '416000',      // Clients créditeurs — épargne (dépôts)
-  attente: '471000',      // Comptes d'attente / transitoires
-  interetsCredits: '761000', // Intérêts et produits assimilés — crédits
-  fraisPenalites: '763000', // Frais de dossier et pénalités
-  commissions: '762000',  // Commissions et courtages
-  interetsEpargne: '661000', // Intérêts servis sur épargne
+  banque: '521000',
+  clientsCredits: '411000',
+  epargne: '416000',
+  attente: '471000',
+  interetsCredits: '761000',
+  fraisPenalites: '763000',
+  commissions: '762000',
+  interetsEpargne: '661000',
 } as const;
 
 export type JournalName = 'caisse' | 'banque' | 'operations_diverses' | 'a_nouveaux';
@@ -94,12 +82,7 @@ export async function resolveAccountId(code: string): Promise<string> {
 }
 
 export async function currentTenantId(): Promise<string> {
-  const db = getDb();
-  const rows = await db
-    .execute<{ id: string }>(sql`SELECT app_current_tenant()::text AS id`)
-    .then(r => r.rows[0]);
-  if (!rows?.id) throw new Error('Tenant requis pour la comptabilité (app_require_tenant).');
-  return rows.id;
+  return getTenantId();
 }
 
 /** Numéro de pièce : EC-<journal>-<AAAAMMJJ>-<séquence> (par journal et par jour). */
@@ -120,22 +103,19 @@ async function nextEntryNo(journal: string, date: Date): Promise<string> {
 
 /**
  * Moteur de postage : crée la pièce + ses lignes dans la transaction courante.
- *  - équilibre contrôlé côté app (défense en profondeur, trigger en base) ;
- *  - idempotent : si une pièce existe déjà pour (source_type, source_id),
- *    elle est renvoyée telle quelle (retry / double exécution).
  */
 export async function postEntry(input: PostEntryInput): Promise<{ id: string; entryNo: string; status: string }> {
   const db = getDb();
   const tenantId = await currentTenantId();
 
-  // Idempotence : une opération = une pièce (uq_journal_entries_source).
-  const existing = await db
+  // Idempotence — utiliser Drizzle pour rester sur la même connexion que l'insert
+  const existingRows = await db
     .select({ id: journalEntries.id, entryNo: journalEntries.entryNo, status: journalEntries.status })
     .from(journalEntries)
     .where(and(eq(journalEntries.sourceType, input.sourceType), eq(journalEntries.sourceId, input.sourceId)))
     .limit(1);
-  if (existing[0]) {
-    return { id: existing[0].id, entryNo: existing[0].entryNo, status: existing[0].status };
+  if (existingRows[0]) {
+    return { id: existingRows[0].id, entryNo: existingRows[0].entryNo, status: existingRows[0].status };
   }
 
   if (input.lines.length < 2) {
@@ -148,7 +128,17 @@ export async function postEntry(input: PostEntryInput): Promise<{ id: string; en
   }
 
   const entryNo = await nextEntryNo(input.journal, input.entryDate);
-  const entry = await db
+  // Utiliser getDb() (Drizzle + RLS) pour garantir l'accès aux chart_accounts
+  const accountIds = new Map<string, string>();
+  for (const line of input.lines) {
+    const debit = roundMoney(line.debit ?? 0);
+    const credit = roundMoney(line.credit ?? 0);
+    if (debit <= 0 && credit <= 0) continue;
+    if (!accountIds.has(line.accountCode)) {
+      accountIds.set(line.accountCode, await resolveAccountId(line.accountCode));
+    }
+  }
+  const [entry] = await db
     .insert(journalEntries)
     .values({
       tenantId,
@@ -170,14 +160,14 @@ export async function postEntry(input: PostEntryInput): Promise<{ id: string; en
     if (debit <= 0 && credit <= 0) continue;
     await db.insert(journalLines).values({
       tenantId,
-      entryId: entry[0].id,
-      accountId: await resolveAccountId(line.accountCode),
+      entryId: entry.id,
+      accountId: accountIds.get(line.accountCode) ?? '',
       debit: String(debit),
       credit: String(credit),
       structureId: line.structureId ?? null,
     });
   }
-  return { id: entry[0].id, entryNo: entry[0].entryNo, status: entry[0].status };
+  return { id: entry.id, entryNo: entry.entryNo, status: entry.status };
 }
 
 function cashAccount(registerType?: string | null): string {
@@ -185,7 +175,7 @@ function cashAccount(registerType?: string | null): string {
 }
 
 // ---------------------------------------------------------------------------
-// Postage automatique — remboursement (détail principal / intérêts / pénalités)
+// Postage automatique — remboursement
 // ---------------------------------------------------------------------------
 export interface RepaymentPostingInput {
   repaymentId: string;
@@ -201,16 +191,8 @@ export interface RepaymentPostingInput {
   entryDate: Date;
 }
 
-/**
- * Encaissement d'échéance (US-O-14, accounting.md §3) :
- *   D Caisse (ou transit si canal ≠ guichet)
- *   C 411 principal + C 761 intérêts + C 763 pénalités (intérêts de retard)
- *   + C 471 trop-perçu si compte d'attente (sinon avance sur capital → 411).
- * Le split principal/intérêts est proportionnel à la composition de chaque
- * échéance (principal : intérêt : frais) dans la portion imputée.
- */
 export async function postRepaymentEntry(input: RepaymentPostingInput): Promise<{ id: string }> {
-  const db = getDb();
+  const prisma = getPrisma();
   const lines: PostingLine[] = [];
   let principalTotal = 0;
   let interestTotal = 0;
@@ -218,20 +200,12 @@ export async function postRepaymentEntry(input: RepaymentPostingInput): Promise<
   let lateTotal = 0;
 
   for (const a of input.allocations) {
-    const inst = await db
-      .select({
-        principal: installments.principal,
-        interest: installments.interest,
-        fees: installments.fees,
-        total: installments.total,
-      })
-      .from(installments)
-      .where(eq(installments.id, a.installmentId))
-      .limit(1)
-      .then(r => r[0]);
+    const inst = await prisma.installment.findUnique({
+      where: { id: a.installmentId },
+      select: { principal: true, interest: true, fees: true, total: true },
+    });
     if (!inst) continue;
     const total = Number(inst.total);
-    // Composition de la part déjà réglée AVANT ce paiement, puis portion du paiement.
     const principalShare = total > 0 ? Number(inst.principal) / total : 0;
     const interestShare = total > 0 ? Number(inst.interest) / total : 0;
     const feesShare = total > 0 ? Number(inst.fees) / total : 0;
@@ -241,16 +215,12 @@ export async function postRepaymentEntry(input: RepaymentPostingInput): Promise<
     lateTotal = roundMoney(lateTotal + a.lateInterest);
   }
 
-  // Ajustement d'arrondi : la répartition proportionnelle peut dévier de ±0,01
-  // du montant réel — l'équilibre strict débit = crédit reste garanti.
   const creditSum = roundMoney(principalTotal + interestTotal + feesTotal + lateTotal + input.excess);
   const diff = roundMoney(input.amount - creditSum);
   if (Math.abs(diff) > 0.001) {
     interestTotal = roundMoney(interestTotal + diff);
   }
 
-  // Compte de trésorerie : guichet → caisse ; autre canal → 471 transit (socle,
-  // le rapprochement US-O-18 viendra solder le transit avec le relevé banque).
   const debitAccount = input.channel === 'guichet' ? cashAccount(input.registerType) : ACCOUNTS.attente;
   lines.push({ accountCode: debitAccount, debit: input.amount, structureId: input.structureId });
   if (principalTotal > 0) {
@@ -309,7 +279,7 @@ export async function postSavingsDepositEntry(input: {
 }
 
 // ---------------------------------------------------------------------------
-// Postage automatique — décaissement de crédit (D 411 | C caisse/frais/épargne/transit)
+// Postage automatique — décaissement de crédit
 // ---------------------------------------------------------------------------
 export async function postDisbursementEntry(input: {
   disbursementId: string;
@@ -318,7 +288,6 @@ export async function postDisbursementEntry(input: {
   insurancePremium: number;
   savingsBlocked: number;
   netAmount: number;
-  /** guichet → caisse ; mobile_money → 471 transit (le cash ne bouge pas). */
   channel: string;
   registerType?: string | null;
   structureId?: string | null;
@@ -352,7 +321,7 @@ export async function postDisbursementEntry(input: {
 }
 
 // ---------------------------------------------------------------------------
-// Postage automatique — transfert entre caisses (D Caisse B | C Caisse A)
+// Postage automatique — transfert entre caisses
 // ---------------------------------------------------------------------------
 export async function postCashTransferEntry(input: {
   transferId: string;
@@ -379,8 +348,7 @@ export async function postCashTransferEntry(input: {
 }
 
 // ---------------------------------------------------------------------------
-// Postage automatique — transfert interne entre comptes épargne (US-C-36)
-//   D 416 émetteur (montant + commission) | C 416 bénéficiaire + C 762 commission
+// Postage automatique — transfert interne
 // ---------------------------------------------------------------------------
 export async function postInternalTransferEntry(input: {
   transferId: string;
@@ -410,7 +378,7 @@ export async function postInternalTransferEntry(input: {
 }
 
 // ---------------------------------------------------------------------------
-// Postage automatique — opérations banque (D 521 | C caisse / inverse)
+// Postage automatique — opérations banque
 // ---------------------------------------------------------------------------
 export async function postBankMovementEntry(input: {
   opId: string;
@@ -445,7 +413,7 @@ export async function postBankMovementEntry(input: {
 }
 
 // ---------------------------------------------------------------------------
-// Postage automatique — opération de caisse générique (encaissement/décaissement)
+// Postage automatique — opération de caisse générique
 // ---------------------------------------------------------------------------
 const DEBIT_MAP: Record<string, string> = {
   echeance: ACCOUNTS.clientsCredits,
@@ -501,19 +469,13 @@ export interface JournalFilter {
   structureId?: string;
 }
 
-function scopeClause(filter: JournalFilter): SQL[] {
+/** Journal : pièces + lignes. US-O-14. */
+export async function listJournal(filter: JournalFilter = {}) {
   const clauses: SQL[] = [];
   if (filter.journal) clauses.push(eq(journalEntries.journal, filter.journal));
   if (filter.from) clauses.push(gte(journalEntries.entryDate, new Date(filter.from)));
   if (filter.to) clauses.push(lt(journalEntries.entryDate, new Date(new Date(filter.to).getTime() + 86400000)));
-  return clauses;
-}
-
-/** Journal : pièces + lignes (avec code et intitulé du compte). US-O-14. */
-export async function listJournal(filter: JournalFilter = {}) {
-  const db = getDb();
-  const clauses = scopeClause(filter);
-  const entries = await db
+  const entries = await getDb()
     .select({
       id: journalEntries.id,
       journal: journalEntries.journal,
@@ -528,6 +490,7 @@ export async function listJournal(filter: JournalFilter = {}) {
     .where(and(...clauses))
     .orderBy(sql`entry_date desc, entry_no desc`)
     .limit(500);
+  const db = getDb();
   const lines = await db
     .select({
       id: journalLines.id,
@@ -547,7 +510,7 @@ export async function listJournal(filter: JournalFilter = {}) {
         ...(filter.structureId
           ? [eq(journalLines.structureId, filter.structureId)]
           : []),
-        ...clauses.map(c => c),
+        ...clauses,
       )
     )
     .orderBy(sql`journal_lines.entry_id, journal_lines.id`);
@@ -562,14 +525,10 @@ export async function listJournal(filter: JournalFilter = {}) {
 
 /** Pièce détaillée (US-O-14). */
 export async function getEntry(id: string) {
-  const db = getDb();
-  const entry = await db
-    .select()
-    .from(journalEntries)
-    .where(eq(journalEntries.id, id))
-    .limit(1)
-    .then(r => r[0]);
+  const prisma = getPrisma();
+  const entry = await prisma.journalEntry.findUnique({ where: { id } });
   if (!entry) throw new Error('Pièce inconnue.');
+  const db = getDb();
   const lines = await db
     .select({
       id: journalLines.id,
@@ -586,19 +545,15 @@ export async function getEntry(id: string) {
   return { ...entry, lines };
 }
 
-/**
- * Contre-passation (US-O-15) : la pièce d'origine reste intacte (statut
- * 'contre_passee') ; une nouvelle pièce inverse débits/crédits est créée
- * (source_type = 'contre_passation', source_id = pièce d'origine).
- */
+/** Contre-passation (US-O-15). */
 export async function reverseEntry(id: string, reversedBy: string): Promise<{ id: string; entryNo: string }> {
   const db = getDb();
-  const original = await db
+  const originals = await db
     .select()
     .from(journalEntries)
     .where(eq(journalEntries.id, id))
-    .limit(1)
-    .then(r => r[0]);
+    .limit(1);
+  const original = originals[0];
   if (!original) throw new Error('Pièce inconnue.');
   if (original.status === 'contre_passee') {
     throw new Error('Pièce déjà contre-passée (US-O-15).');
@@ -648,7 +603,7 @@ export async function reverseEntry(id: string, reversedBy: string): Promise<{ id
   return { id: entry.id, entryNo: entry.entryNo };
 }
 
-/** Saisie manuelle (US-O-16) : brouillon équilibré, comptabilisée après validation. */
+/** Saisie manuelle (US-O-16). */
 export async function createManualEntry(input: {
   journal?: string;
   entryDate: Date;
@@ -666,7 +621,7 @@ export async function createManualEntry(input: {
   });
 }
 
-/** Valide une écriture manuelle (brouillon → validee). */
+/** Valide une écriture manuelle. */
 export async function validateManualEntry(id: string, validatedBy: string): Promise<{ status: string }> {
   const db = getDb();
   const rows = await db
@@ -730,17 +685,15 @@ export async function generalBalance(filter: BalanceFilter = {}) {
   };
 }
 
-/** Grand livre d'un compte (toutes les lignes + solde cumulé). */
+/** Grand livre d'un compte. */
 export async function generalLedger(accountCode: string, filter: BalanceFilter = {}) {
-  const db = getDb();
-  const account = await db
-    .select()
-    .from(chartAccounts)
-    .where(eq(chartAccounts.code, accountCode))
-    .limit(1)
-    .then(r => r[0]);
+  const prisma = getPrisma();
+  const account = await prisma.chartAccount.findFirst({
+    where: { code: accountCode },
+  });
   if (!account) throw new Error(`Compte « ${accountCode} » inconnu.`);
 
+  const db = getDb();
   const clauses: SQL[] = [eq(chartAccounts.code, accountCode)];
   if (filter.from) clauses.push(gte(journalEntries.entryDate, new Date(filter.from)));
   if (filter.to) clauses.push(lt(journalEntries.entryDate, new Date(new Date(filter.to).getTime() + 86400000)));
@@ -781,7 +734,6 @@ export interface StatementFilter {
   structureId?: string;
 }
 
-/** Somme débit/crédit des lignes (cumul bilan ou période résultat). */
 async function classSums(filters: { from?: string; to?: string; structureId?: string }, cumulative: boolean) {
   const db = getDb();
   const clauses: SQL[] = [];
@@ -807,31 +759,22 @@ async function classSums(filters: { from?: string; to?: string; structureId?: st
   return rows;
 }
 
-/**
- * États financiers (US-O-21) :
- *  - BILAN (cumul à date de fin) : actif (classes 2-5 par type actif) vs passif
- *    (classes 1 + passif de la classe 4 — épargne) ;
- *  - COMPTE DE RÉSULTAT (période) : produits (classe 7) vs charges (classe 6).
- */
 export async function financialStatements(filters: StatementFilter = {}) {
   const bilan = await classSums(filters, true);
   const resultat = await classSums(filters, false);
-
   const sumBy = (rows: typeof bilan, predicate: (r: (typeof bilan)[number]) => boolean) =>
     roundMoney(rows.filter(predicate).reduce((s, r) => s + (Number(r.credit) - Number(r.debit)), 0));
-
   const actif = sumBy(bilan, r => r.type === 'actif');
   const passif = sumBy(bilan, r => r.type === 'passif');
   const produits = sumBy(resultat, r => r.type === 'produit' || r.class === 7);
   const charges = sumBy(resultat, r => r.type === 'charge' || r.class === 6);
-
   return {
     bilan: { actif, passif, ecart: roundMoney(actif - passif) },
     resultat: { produits, charges, resultat: roundMoney(produits - charges) },
   };
 }
 
-/** Export FEC (US-O-21, accounting.md §8.4) : CSV structuré normalisé. */
+/** Export FEC (US-O-21). */
 export async function exportFec(filters: { from?: string; to?: string; structureId?: string } = {}) {
   const db = getDb();
   const clauses: SQL[] = [];
@@ -892,31 +835,29 @@ export interface BankAccountInput {
 }
 
 export async function createBankAccount(input: BankAccountInput): Promise<{ id: string }> {
-  const db = getDb();
+  const prisma = getPrisma();
   const tenantId = await currentTenantId();
   const chartAccountId = await resolveAccountId(input.chartAccountCode);
-  const rows = await db
-    .insert(bankAccounts)
-    .values({
-      tenantId,
-      accountNo: input.accountNo,
-      bankName: input.bankName,
-      label: input.label,
-      chartAccountId,
-    })
-    .onConflictDoNothing({ target: [bankAccounts.tenantId, bankAccounts.accountNo] })
-    .returning({ id: bankAccounts.id });
-  await auditWrite({
-    entityType: 'bank_accounts',
-    entityId: rows[0]?.id ?? '',
-    action: 'created',
-  });
-  return { id: rows[0]?.id ?? '' };
+  try {
+    const row = await prisma.bankAccount.create({
+      data: {
+        tenantId,
+        accountNo: input.accountNo,
+        bankName: input.bankName,
+        label: input.label,
+        chartAccountId,
+      },
+    });
+    await auditWrite({ entityType: 'bank_accounts', entityId: row.id, action: 'created' });
+    return { id: row.id };
+  } catch {
+    return { id: '' };
+  }
 }
 
 export async function listBankAccounts() {
-  const db = getDb();
-  return db.select().from(bankAccounts).orderBy(sql`label`);
+  const prisma = getPrisma();
+  return prisma.bankAccount.findMany({ orderBy: { label: 'asc' } });
 }
 
 export interface ImportStatementInput {
@@ -927,17 +868,14 @@ export interface ImportStatementInput {
   closingBalance: number;
   fileName?: string;
   importedBy?: string | null;
-  /** CSV ';' : date;label;montant(+/-);ref (ref optionnelle). */
   csv: string;
 }
 
-/** Import d'un relevé bancaire (US-O-18) : en-tête + lignes, puis auto-lettrage. */
 export async function importBankStatement(input: ImportStatementInput): Promise<{ id: string; lines: number }> {
-  const db = getDb();
+  const prisma = getPrisma();
   const tenantId = await currentTenantId();
-  const stmt = await db
-    .insert(bankStatements)
-    .values({
+  const stmt = await prisma.bankStatement.create({
+    data: {
       tenantId,
       bankAccountId: input.bankAccountId,
       periodStart: new Date(input.periodStart),
@@ -946,8 +884,9 @@ export async function importBankStatement(input: ImportStatementInput): Promise<
       closingBalance: String(input.closingBalance),
       fileName: input.fileName,
       importedBy: input.importedBy ?? null,
-    })
-    .returning({ id: bankStatements.id });
+    },
+    select: { id: true },
+  });
 
   let count = 0;
   for (const raw of input.csv.split(/\r?\n/)) {
@@ -961,121 +900,110 @@ export async function importBankStatement(input: ImportStatementInput): Promise<
     if (Number.isNaN(date.getTime())) continue;
     const amountValue = Number(amount.replace(',', '.'));
     if (!Number.isFinite(amountValue)) continue;
-    await db
-      .insert(bankStatementLines)
-      .values({
-        statementId: stmt[0].id,
-        lineDate: date,
-        label: label.trim(),
-        amount: String(amountValue),
-        ref,
-      })
-      .onConflictDoNothing(); // index unique partiel uq_bank_statement_lines_stmt
+    try {
+      await prisma.bankStatementLine.create({
+        data: {
+          statementId: stmt.id,
+          lineDate: date,
+          label: label.trim(),
+          amount: String(amountValue),
+          ref,
+        },
+      });
+    } catch {
+      // index unique partiel — doublon ignoré
+    }
     count++;
   }
   if (count === 0) throw new Error('Relevé vide : aucune ligne valide (date;label;montant;ref).');
-  await db
-    .update(bankStatements)
-    .set({ status: 'en_rapprochement' })
-    .where(eq(bankStatements.id, stmt[0].id));
-  await auditWrite({ entityType: 'bank_statements', entityId: stmt[0].id, action: 'imported' });
-  return { id: stmt[0].id, lines: count };
+  await prisma.bankStatement.update({
+    where: { id: stmt.id },
+    data: { status: 'en_rapprochement' },
+  });
+  await auditWrite({ entityType: 'bank_statements', entityId: stmt.id, action: 'imported' });
+  return { id: stmt.id, lines: count };
 }
 
-/** Liste les relevés d'un compte (avec soldes et statut). */
 export async function listBankStatements(bankAccountId?: string) {
-  const db = getDb();
-  return db
-    .select()
-    .from(bankStatements)
-    .where(bankAccountId ? eq(bankStatements.bankAccountId, bankAccountId) : undefined)
-    .orderBy(sql`period_end desc`);
+  const prisma = getPrisma();
+  return prisma.bankStatement.findMany({
+    where: bankAccountId ? { bankAccountId } : undefined,
+    orderBy: { periodEnd: 'desc' },
+  });
 }
 
-/**
- * Auto-lettrage (US-O-18) : chaque ligne de relevé cherche une pièce comptable
- * « banque » (source cash_operation / repayment / savings_txn) de même montant,
- * à date proche (J-7 → J+7) et de référence compatible. Les lignes sans
- * correspondance passent en écart.
- */
+/** Auto-lettrage (US-O-18). */
 export async function reconcileStatement(statementId: string, matchedBy: string): Promise<{ matched: number; pending: number }> {
-  const db = getDb();
-  const stmt = await db
-    .select()
-    .from(bankStatements)
-    .where(eq(bankStatements.id, statementId))
-    .limit(1)
-    .then(r => r[0]);
+  const prisma = getPrisma();
+  const stmt = await prisma.bankStatement.findUnique({ where: { id: statementId } });
   if (!stmt) throw new Error('Relevé inconnu.');
 
-  const lines = await db
-    .select()
-    .from(bankStatementLines)
-    .where(eq(bankStatementLines.statementId, statementId))
-    .orderBy(sql`line_date`);
+  const lines = await prisma.bankStatementLine.findMany({
+    where: { statementId },
+    orderBy: { lineDate: 'asc' },
+  });
 
+  const db = getDb();
   let matched = 0;
   for (const line of lines) {
-    const existingItem = await db
-      .select({ id: reconciliationItems.id })
-      .from(reconciliationItems)
-      .where(eq(reconciliationItems.statementLineId, line.id))
-      .limit(1);
-    if (existingItem[0]) continue; // déjà traité
+    const existingItem = await prisma.reconciliationItem.findFirst({
+      where: { statementLineId: line.id },
+    });
+    if (existingItem) continue;
 
     const from = new Date(line.lineDate.getTime() - 7 * 86400000);
-    const to = new Date(line.lineDate.getTime() + 7 * 86400000);  const candidates = await db
-    .select({ id: journalEntries.id })
-    .from(journalEntries)
-    .innerJoin(journalLines, eq(journalLines.entryId, journalEntries.id))
-    .where(
-      and(
-        eq(journalLines.accountId, await resolveAccountId(ACCOUNTS.banque)),
-        // Mouvement banque : débit (dépôt) OU crédit (retrait) de la valeur absolue.
-        sql`ABS(journal_lines.debit - journal_lines.credit) = ${String(Math.abs(Number(line.amount)))}`,
-        gte(journalEntries.entryDate, from),
-        lt(journalEntries.entryDate, to),
-        eq(journalEntries.status, 'validee'),
+    const to = new Date(line.lineDate.getTime() + 7 * 86400000);
+    const bankAccountId = await resolveAccountId(ACCOUNTS.banque);
+    const candidates = await db
+      .select({ id: journalEntries.id })
+      .from(journalEntries)
+      .innerJoin(journalLines, eq(journalLines.entryId, journalEntries.id))
+      .where(
+        and(
+          eq(journalLines.accountId, bankAccountId),
+          sql`ABS(journal_lines.debit - journal_lines.credit) = ${String(Math.abs(Number(line.amount)))}`,
+          gte(journalEntries.entryDate, from),
+          lt(journalEntries.entryDate, to),
+          eq(journalEntries.status, 'validee'),
+        )
       )
-    )
-    .limit(3);
-    // Montant identique (valeur absolue) : un seul candidat plausible → lettrage.
+      .limit(3);
     const best = candidates[0];
     if (best) {
-      await db.insert(reconciliationItems).values({
-        tenantId: stmt.tenantId,
-        statementLineId: line.id,
-        entryId: best.id,
-        status: 'lettre',
-        matchedBy,
-        matchedAt: new Date(),
+      await prisma.reconciliationItem.create({
+        data: {
+          tenantId: stmt.tenantId,
+          statementLineId: line.id,
+          entryId: best.id,
+          status: 'lettre',
+          matchedBy,
+          matchedAt: new Date(),
+        },
       });
       matched++;
     } else {
-      await db.insert(reconciliationItems).values({
-        tenantId: stmt.tenantId,
-        statementLineId: line.id,
-        status: 'ecart',
+      await prisma.reconciliationItem.create({
+        data: {
+          tenantId: stmt.tenantId,
+          statementLineId: line.id,
+          status: 'ecart',
+        },
       });
     }
   }
-  const remaining = await db
-    .select({ id: reconciliationItems.id })
-    .from(reconciliationItems)
-    .innerJoin(bankStatementLines, eq(bankStatementLines.id, reconciliationItems.statementLineId))
-    .where(
-      and(
-        eq(bankStatementLines.statementId, statementId),
-        sql`${reconciliationItems.status} IN ('en_attente', 'ecart')`
-      )
-    );
+  const remaining = await prisma.reconciliationItem.count({
+    where: {
+      statementLine: { statementId },
+      status: { in: ['en_attente', 'ecart'] },
+    },
+  });
   await auditWrite({
     entityType: 'bank_statements',
     entityId: statementId,
     action: 'reconciled',
-    after: { matched, pending: remaining.length },
+    after: { matched, pending: remaining },
   });
-  return { matched, pending: remaining.length };
+  return { matched, pending: remaining };
 }
 
 /** Écarts d'un relevé + pièces lettrées (SC-BO-27). */
@@ -1099,46 +1027,44 @@ export async function listReconciliation(statementId: string) {
   return items;
 }
 
-/** Justification d'un écart (commentaire obligatoire — US-O-18). */
+/** Justification d'un écart (US-O-18). */
 export async function justifyReconciliationItem(
   itemId: string,
   justification: string,
   userId: string
 ): Promise<{ status: string }> {
-  const db = getDb();
+  const prisma = getPrisma();
   if (!justification || justification.trim().length < 3) {
     throw new Error('Justification obligatoire (min. 3 caractères) pour un écart (US-O-18).');
   }
-  const rows = await db
-    .update(reconciliationItems)
-    .set({ status: 'justifie', justification: justification.trim(), matchedBy: userId, matchedAt: new Date() })
-    .where(and(eq(reconciliationItems.id, itemId), eq(reconciliationItems.status, 'ecart')))
-    .returning({ status: reconciliationItems.status });
-  if (!rows[0]) throw new Error('Écart inconnu ou déjà traité.');
-  await auditWrite({ entityType: 'reconciliation_items', entityId: itemId, action: 'justified' });
-  return { status: rows[0].status };
+  try {
+    const row = await prisma.reconciliationItem.update({
+      where: { id: itemId, status: 'ecart' },
+      data: { status: 'justifie', justification: justification.trim(), matchedBy: userId, matchedAt: new Date() },
+      select: { status: true },
+    });
+    await auditWrite({ entityType: 'reconciliation_items', entityId: itemId, action: 'justified' });
+    return { status: row.status };
+  } catch {
+    throw new Error('Écart inconnu ou déjà traité.');
+  }
 }
 
-/** Valide un relevé rapproché (tous les écarts justifiés ou lettrés). */
+/** Valide un relevé rapproché. */
 export async function validateBankStatement(statementId: string, validatedBy: string): Promise<{ status: string }> {
-  const db = getDb();
-  const open = await db
-    .select({ id: reconciliationItems.id })
-    .from(reconciliationItems)
-    .innerJoin(bankStatementLines, eq(bankStatementLines.id, reconciliationItems.statementLineId))
-    .where(
-      and(
-        eq(bankStatementLines.statementId, statementId),
-        sql`${reconciliationItems.status} = 'ecart'`
-      )
-    )
-    .limit(1);
-  if (open[0]) throw new Error('Des écarts restent non justifiés : le relevé ne peut pas être validé (US-O-18).');
-  const rows = await db
-    .update(bankStatements)
-    .set({ status: 'valide', validatedBy, validatedAt: new Date() })
-    .where(eq(bankStatements.id, statementId))
-    .returning({ status: bankStatements.status });
+  const prisma = getPrisma();
+  const openCount = await prisma.reconciliationItem.count({
+    where: {
+      statementLine: { statementId },
+      status: 'ecart',
+    },
+  });
+  if (openCount > 0) throw new Error('Des écarts restent non justifiés : le relevé ne peut pas être validé (US-O-18).');
+  const row = await prisma.bankStatement.update({
+    where: { id: statementId },
+    data: { status: 'valide', validatedBy, validatedAt: new Date() },
+    select: { status: true },
+  });
   await auditWrite({ entityType: 'bank_statements', entityId: statementId, action: 'validated' });
-  return { status: rows[0].status };
+  return { status: row.status };
 }

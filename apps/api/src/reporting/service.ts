@@ -6,23 +6,13 @@
 //  - Rapport réglementaire LCB-FT (US-O-35) : alertes, déclarations, gel ;
 //  - Rapport social (reporting.md §4) : portée, KYC, distribution ;
 //  - Rapports programmés (reporting.md §6) : définitions + historique des runs.
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 
 import { auditWrite } from '../db/audit.js';
-import { getDb } from '../db/context.js';
-import { reportDefinitions, reportRuns, structures } from '../db/schema.js';
+import { getDb, getPrisma, getTenantId } from '../db/context.js';
 
 function roundMoney(v: number): number {
   return Math.round((v + Number.EPSILON) * 100) / 100;
-}
-
-async function currentTenantId(): Promise<string> {
-  const db = getDb();
-  const rows = await db
-    .execute<{ id: string }>(sql`SELECT app_current_tenant()::text AS id`)
-    .then(r => r.rows[0]);
-  if (!rows?.id) throw new Error('Tenant requis (app_require_tenant).');
-  return rows.id;
 }
 
 function toNumber(v: string | null | undefined): number {
@@ -34,7 +24,7 @@ function toNumber(v: string | null | undefined): number {
 // ---------------------------------------------------------------------------
 export async function dashboardKpis() {
   const db = getDb();
-  const tenantId = await currentTenantId();
+  const tenantId = await getTenantId();
 
   const encoursRows = await db.execute<{ amount: string }>(sql`
     SELECT COALESCE(SUM(i.total - i.paid_amount), 0)::text AS amount
@@ -115,18 +105,14 @@ export async function dashboardKpis() {
 // ---------------------------------------------------------------------------
 export async function consolidatedReport() {
   const db = getDb();
-  const tenantId = await currentTenantId();
+  const prisma = getPrisma();
+  const tenantId = await getTenantId();
 
-  const branches = await db
-    .select({
-      id: structures.id,
-      name: structures.name,
-      type: structures.type,
-      zone: structures.zone,
-    })
-    .from(structures)
-    .where(eq(structures.tenantId, tenantId))
-    .orderBy(structures.name);
+  const branches = await prisma.structure.findMany({
+    where: { tenantId },
+    select: { id: true, name: true, type: true, zone: true },
+    orderBy: { name: 'asc' },
+  });
 
   const encoursByStructure = await db.execute<{ structure_id: string; amount: string }>(sql`
     SELECT c.structure_id, COALESCE(SUM(i.total - i.paid_amount), 0)::text AS amount
@@ -148,9 +134,7 @@ export async function consolidatedReport() {
     WHERE sa.tenant_id = ${tenantId} AND sa.status = 'actif'
     GROUP BY cl.structure_id
   `);
-  const savingsBy = new Map(
-    savingsByStructure.rows.map(r => [r.structure_id, toNumber(r.balance)])
-  );
+  const savingsBy = new Map(savingsByStructure.rows.map(r => [r.structure_id, toNumber(r.balance)]));
 
   const opsByStructure = await db.execute<{ structure_id: string; amount: string }>(sql`
     SELECT cr.structure_id, COALESCE(SUM(co.amount), 0)::text AS amount
@@ -221,7 +205,7 @@ export async function consolidatedReport() {
 // ---------------------------------------------------------------------------
 export async function regulatoryReport() {
   const db = getDb();
-  const tenantId = await currentTenantId();
+  const tenantId = await getTenantId();
 
   const alerts = await db.execute<{ status: string; count: string }>(sql`
     SELECT status, COUNT(*)::text AS count
@@ -267,7 +251,7 @@ export async function regulatoryReport() {
 // ---------------------------------------------------------------------------
 export async function socialReport() {
   const db = getDb();
-  const tenantId = await currentTenantId();
+  const tenantId = await getTenantId();
 
   const rows = await db.execute<{ actifs: string; kyc_ok: string; femmes: string; guichet: string }>(sql`
     SELECT
@@ -293,8 +277,6 @@ export async function socialReport() {
       activeClients: actifs,
       kycValidated: Number(rows.rows[0]?.kyc_ok ?? 0),
       kycCoverage: actifs > 0 ? roundMoney((Number(rows.rows[0]?.kyc_ok ?? 0) / actifs) * 100) : 0,
-      // NB : le genre et la ruralité ne sont pas encore saisis (évolution produit
-      // prévue — reporting.md §4). Le compteur reste disponible pour la v2.
       femaleShare: 0,
       ruralShare: 0,
     },
@@ -319,8 +301,8 @@ export async function createReportDefinition(input: {
   periodicity?: string;
   format?: string;
 }): Promise<{ id: string }> {
-  const db = getDb();
-  const tenantId = await currentTenantId();
+  const prisma = getPrisma();
+  const tenantId = await getTenantId();
   const periodicity = input.periodicity ?? 'mensuel';
   const format = input.format ?? 'csv';
   if (!(REPORT_PERIODICITIES as readonly string[]).includes(periodicity)) {
@@ -329,48 +311,43 @@ export async function createReportDefinition(input: {
   if (!(REPORT_FORMATS as readonly string[]).includes(format)) {
     throw new Error(`Format invalide : ${format} (csv).`);
   }
-  const rows = await db
-    .insert(reportDefinitions)
-    .values({
+  const row = await prisma.reportDefinition.create({
+    data: {
       tenantId,
       name: input.name,
       type: input.type,
-      config: input.config ?? {},
+      config: (input.config ?? {}) as never,
       recipients: input.recipients ?? [],
       periodicity: periodicity as (typeof REPORT_PERIODICITIES)[number],
       format: format as (typeof REPORT_FORMATS)[number],
-      nextRunAt: null,
       enabled: true,
-    })
-    .returning({ id: reportDefinitions.id });
-  const id = rows[0].id;
+    },
+  });
   await auditWrite({
     entityType: 'report_definitions',
-    entityId: id,
+    entityId: row.id,
     action: 'created',
     after: { name: input.name, type: input.type },
   });
-  return { id };
+  return { id: row.id };
 }
 
 export async function listReportDefinitions() {
-  const db = getDb();
-  const tenantId = await currentTenantId();
-  return db
-    .select()
-    .from(reportDefinitions)
-    .where(eq(reportDefinitions.tenantId, tenantId))
-    .orderBy(desc(reportDefinitions.createdAt));
+  const prisma = getPrisma();
+  const tenantId = await getTenantId();
+  return prisma.reportDefinition.findMany({
+    where: { tenantId },
+    orderBy: { createdAt: 'desc' },
+  });
 }
 
 export async function deleteReportDefinition(id: string): Promise<{ status: string }> {
-  const db = getDb();
-  const tenantId = await currentTenantId();
-  const deleted = await db
-    .delete(reportDefinitions)
-    .where(and(eq(reportDefinitions.id, id), eq(reportDefinitions.tenantId, tenantId)))
-    .returning({ id: reportDefinitions.id });
-  if (!deleted[0]) throw new Error('Définition de rapport introuvable.');
+  const prisma = getPrisma();
+  const tenantId = await getTenantId();
+  const deleted = await prisma.reportDefinition.deleteMany({
+    where: { id, tenantId },
+  });
+  if (deleted.count === 0) throw new Error('Définition de rapport introuvable.');
   await auditWrite({
     entityType: 'report_definitions',
     entityId: id,
@@ -385,14 +362,11 @@ export async function runReport(
   definitionId: string,
   requestedBy: string
 ): Promise<{ runId: string; type: string; data: unknown }> {
-  const db = getDb();
-  const tenantId = await currentTenantId();
-  const defs = await db
-    .select()
-    .from(reportDefinitions)
-    .where(and(eq(reportDefinitions.id, definitionId), eq(reportDefinitions.tenantId, tenantId)))
-    .limit(1);
-  const def = defs[0];
+  const prisma = getPrisma();
+  const tenantId = await getTenantId();
+  const def = await prisma.reportDefinition.findFirst({
+    where: { id: definitionId, tenantId },
+  });
   if (!def) throw new Error('Définition de rapport introuvable.');
 
   const data =
@@ -404,39 +378,30 @@ export async function runReport(
           ? await socialReport()
           : await dashboardKpis();
 
-  const runRows = await db
-    .insert(reportRuns)
-    .values({
+  const runRow = await prisma.reportRun.create({
+    data: {
       definitionId,
       params: { config: def.config },
       fileRef: `${def.type}-${new Date().toISOString().slice(0, 10)}-${definitionId.slice(0, 8)}.csv`,
       createdBy: requestedBy,
-    })
-    .returning({ id: reportRuns.id });
+    },
+  });
   await auditWrite({
     entityType: 'report_runs',
-    entityId: runRows[0].id,
+    entityId: runRow.id,
     action: 'generated',
     after: { definitionId, type: def.type },
   });
-  return { runId: runRows[0].id, type: def.type, data };
+  return { runId: runRow.id, type: def.type, data };
 }
 
 export async function listReportRuns(definitionId?: string) {
-  const db = getDb();
-  const base = db
-    .select({
-      id: reportRuns.id,
-      definitionId: reportRuns.definitionId,
-      runAt: reportRuns.runAt,
-      fileRef: reportRuns.fileRef,
-    })
-    .from(reportRuns)
-    .orderBy(desc(reportRuns.runAt));
-  if (definitionId) {
-    return base.where(eq(reportRuns.definitionId, definitionId));
-  }
-  return base;
+  const prisma = getPrisma();
+  return prisma.reportRun.findMany({
+    where: definitionId ? { definitionId } : undefined,
+    select: { id: true, definitionId: true, runAt: true, fileRef: true },
+    orderBy: { runAt: 'desc' },
+  });
 }
 
 /** Aplatit un objet imbriqué en lignes [chemin, valeur] (KPIs, LCB-FT, social). */
@@ -450,7 +415,6 @@ function flattenObject(prefix: string, obj: Record<string, unknown>): Array<[str
 
 /** Sérialise un rapport en CSV (export reporting.exporter). */
 export function reportToCsv(data: unknown): string {
-  // Rapport consolidé : une ligne par structure.
   const rows = Array.isArray(data) ? data : data && typeof data === 'object' && 'byStructure' in data
     ? (data as { byStructure: unknown[] }).byStructure
     : null;
@@ -463,7 +427,6 @@ export function reportToCsv(data: unknown): string {
     const keys = [...new Set(rows.flatMap(r => Object.keys(r as Record<string, unknown>)))];
     return [keys.join(';'), ...rows.map(r => keys.map(k => esc((r as Record<string, unknown>)[k])).join(';'))].join('\n');
   }
-  // Autres rapports : aplatissement clé/valeur.
   if (data && typeof data === 'object') {
     const lines = flattenObject('', data as Record<string, unknown>);
     if (lines.length === 0) return '';

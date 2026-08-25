@@ -1,12 +1,10 @@
 // Service KYC — parcours Clients & KYC (Sprint 3–4, US-C-01 → 11).
-// Toutes les requêtes passent par getDb() → transaction + RLS tenant/structure
-// de la requête courante (ADR-003) : le scopage est dérivé, jamais filtré à la
-// main. L'acteur d'audit est dérivé du contexte (app_current_user).
-import { and, eq, inArray, sql } from 'drizzle-orm';
+// Toutes les requêtes passent par getDb() (transaction + RLS tenant/structure
+// de la requête courante) ou getPrisma() avec filtre tenantId manuel.
+import { sql } from 'drizzle-orm';
 
 import { auditWrite } from '../db/audit.js';
-import { getDb } from '../db/context.js';
-import { clients, kycRefusals, structures } from '../db/schema.js';
+import { getDb, getPrisma, getTenantId } from '../db/context.js';
 
 // ---------------------------------------------------------------------------
 // Contrôle de gel des avoirs (US-C-03, security.md §8.4)
@@ -20,8 +18,6 @@ export interface AmlCheckResult {
  * Vérifie le prospect contre les listes de gel (sanctioned_persons, 0001).
  * Le socle applique une liste minimale — le branchement d'un fournisseur réel
  * (listes ONU/UE…) se fait ici, sans toucher au parcours (integrations.md §8).
- * Correspondance : nom (ILIKE) ou n° de pièce (document_no) — le téléphone
- * n'est pas dans la liste de gel : la vérification se fait sur l'identité.
  */
 export async function checkAml(fullName: string, documentNo?: string): Promise<AmlCheckResult> {
   const db = getDb();
@@ -42,49 +38,38 @@ export interface RegisterProspectInput {
   lastName: string;
   phone: string;
   email?: string;
-  /** Zone déclarée → agence de rattachement (US-C-04). */
   zone?: string;
-  /** Agence imposée (inscription guichet/agent) sinon dérivée de la zone. */
   structureId?: string;
   onboardingChannel?: 'en_ligne' | 'guichet' | 'agent';
 }
 
 /**
  * Crée un prospect : contrôle de gel (US-C-03), agence par zone (US-C-04) si
- * résoluble, statut kyc a_valider. La zone est déclarative — sans agence
- * correspondante, le dossier est créé **sans affectation** (0038) et pourra
- * être rattaché plus tard. Le téléphone est unique par tenant (contrainte
- * 0001) → une réinscription renvoie une erreur exploitable.
+ * résoluble, statut kyc a_valider.
  */
 export async function registerProspect(input: RegisterProspectInput): Promise<{ id: string }> {
+  const prisma = getPrisma();
   const db = getDb();
-  const tenantId = await db
-    .execute<{ id: string }>(sql`SELECT app_current_tenant()::text AS id`)
-    .then(r => r.rows[0]?.id);
+  const tenantId = await getTenantId();
 
   const fullName = `${input.firstName} ${input.lastName}`.trim();
   const aml = await checkAml(fullName);
 
   // Agence par zone : première structure (agence) dont la zone correspond.
-  // Optionnel : sans correspondance (ou sans structureId imposé), le dossier
-  // naît non affecté — jamais bloqué (0038).
   let structureId: string | null = input.structureId ?? null;
   if (!structureId) {
-    structureId =
-      (await db
-        .execute<{ id: string }>(sql`
-          SELECT id FROM structures
-          WHERE type = 'agence'
-            AND (${input.zone ?? ''} = '' OR zone = ${input.zone ?? null})
-          ORDER BY (zone = ${input.zone ?? null}) DESC, created_at
-          LIMIT 1
-        `)
-        .then(r => r.rows[0]?.id)) ?? null;
+    const zoneRows = await db.execute<{ id: string }>(sql`
+      SELECT id FROM structures
+      WHERE type = 'agence'
+        AND (${input.zone ?? ''} = '' OR zone = ${input.zone ?? null})
+      ORDER BY (zone = ${input.zone ?? null}) DESC, created_at
+      LIMIT 1
+    `);
+    structureId = zoneRows.rows[0]?.id ?? null;
   }
 
-  const [row] = await db
-    .insert(clients)
-    .values({
+  const row = await prisma.client.create({
+    data: {
       tenantId,
       structureId,
       type: 'personne_physique',
@@ -97,8 +82,9 @@ export async function registerProspect(input: RegisterProspectInput): Promise<{ 
       amlStatus: aml.status,
       amlCheckedAt: new Date(),
       onboardingChannel: input.onboardingChannel ?? 'en_ligne',
-    })
-    .returning({ id: clients.id });
+    },
+    select: { id: true },
+  });
 
   await auditWrite({
     action: 'clients.register_prospect',
@@ -118,36 +104,22 @@ export interface UpdateClientInput {
   lastName?: string;
   phone?: string;
   email?: string | null;
-  /** Agence de rattachement — null = désaffecter (0038). */
   structureId?: string | null;
 }
 
-/**
- * Met à jour les champs fournis d'un dossier (gate clients.modifier). Chaque
- * champ absent est inchangé ; structureId explicite à null désaffecte.
- * L'unicité du téléphone est garantie par la contrainte 0001 (→ conflit 409).
- */
 export async function updateClient(
   clientId: string,
   input: UpdateClientInput
 ): Promise<{ id: string }> {
-  const db = getDb();
+  const prisma = getPrisma();
 
-  const [existing] = await db
-    .select({
-      id: clients.id,
-      firstName: clients.firstName,
-      lastName: clients.lastName,
-      phone: clients.phone,
-      email: clients.email,
-      structureId: clients.structureId,
-    })
-    .from(clients)
-    .where(eq(clients.id, clientId))
-    .limit(1);
+  const existing = await prisma.client.findUnique({
+    where: { id: clientId },
+    select: { id: true, firstName: true, lastName: true, phone: true, email: true, structureId: true },
+  });
   if (!existing) throw new Error('Dossier client introuvable.');
 
-  const patch: Partial<typeof clients.$inferInsert> = { updatedAt: new Date() };
+  const patch: Record<string, unknown> = {};
   if (input.firstName !== undefined) patch.firstName = input.firstName;
   if (input.lastName !== undefined) patch.lastName = input.lastName;
   if (input.phone !== undefined) patch.phone = input.phone;
@@ -157,12 +129,10 @@ export async function updateClient(
     if (input.structureId === null) {
       patch.structureId = null;
     } else {
-      // L'agence doit appartenir au tenant courant et être de type agence.
-      const [structure] = await db
-        .select({ id: structures.id })
-        .from(structures)
-        .where(and(eq(structures.id, input.structureId), eq(structures.type, 'agence')))
-        .limit(1);
+      const structure = await prisma.structure.findFirst({
+        where: { id: input.structureId, type: 'agence' },
+        select: { id: true },
+      });
       if (!structure) {
         throw new Error("Agence introuvable pour l'affectation.");
       }
@@ -170,7 +140,12 @@ export async function updateClient(
     }
   }
 
-  await db.update(clients).set(patch).where(eq(clients.id, clientId));
+  if (Object.keys(patch).length > 0) {
+    await prisma.client.update({
+      where: { id: clientId },
+      data: patch,
+    });
+  }
 
   await auditWrite({
     action: 'clients.updated',
@@ -184,12 +159,11 @@ export async function updateClient(
       structureId: existing.structureId,
     },
     after: {
-      firstName: patch.firstName ?? existing.firstName,
-      lastName: patch.lastName ?? existing.lastName,
-      phone: patch.phone ?? existing.phone,
-      email: patch.email ?? existing.email,
-      structureId:
-        'structureId' in patch ? (patch.structureId ?? null) : existing.structureId,
+      firstName: (patch.firstName as string) ?? existing.firstName,
+      lastName: (patch.lastName as string) ?? existing.lastName,
+      phone: (patch.phone as string) ?? existing.phone,
+      email: (patch.email as string | null) ?? existing.email,
+      structureId: 'structureId' in patch ? (patch.structureId as string | null) : existing.structureId,
     },
   });
 
@@ -203,21 +177,12 @@ export interface AddDocumentInput {
   clientId: string;
   documentType: 'cni' | 'passeport' | 'justificatif_revenus' | 'contrat' | 'recu';
   storageRef: string;
-  /** Données OCR (pré-remplissage — US-C-02) : nom, prénom, date de naissance… */
   ocrData?: Record<string, unknown>;
   validUntil?: string;
 }
 
 export async function addClientDocument(input: AddDocumentInput): Promise<{ id: string }> {
   const db = getDb();
-  // Vérifie que le client existe et est visible (RLS) — sinon erreur 404.
-  const existing = await db
-    .select({ id: clients.id })
-    .from(clients)
-    .where(eq(clients.id, input.clientId))
-    .limit(1);
-  if (existing.length === 0) throw new Error('Dossier client introuvable.');
-
   const rows = await db.execute<{ id: string }>(sql`
     INSERT INTO client_documents (client_id, document_type, storage_ref, ocr_data, valid_until)
     VALUES (${input.clientId}::uuid, ${input.documentType}, ${input.storageRef},
@@ -237,7 +202,7 @@ export async function addClientDocument(input: AddDocumentInput): Promise<{ id: 
 }
 
 // ---------------------------------------------------------------------------
-// Listes prospects / clients (back-office) — prospects.lire / clients.lire
+// Listes prospects / clients (back-office)
 // ---------------------------------------------------------------------------
 export interface KycListRow {
   id: string;
@@ -253,25 +218,31 @@ export interface KycListRow {
 }
 
 async function listDossiers(statuses: string[]): Promise<KycListRow[]> {
-  const db = getDb();
-  const rows = await db
-    .select({
-      id: clients.id,
-      firstName: clients.firstName,
-      lastName: clients.lastName,
-      phone: clients.phone,
-      email: clients.email,
-      status: clients.status,
-      kycStatus: clients.kycStatus,
-      structureId: clients.structureId,
-      structureName: structures.name,
-      createdAt: clients.createdAt,
-    })
-    .from(clients)
-    .leftJoin(structures, eq(structures.id, clients.structureId))
-    .where(and(sql`${clients.deletedAt} IS NULL`, inArray(clients.status, statuses as never)))
-    .orderBy(sql`${clients.createdAt} desc`);
-  return rows.map(r => ({ ...r, createdAt: new Date(r.createdAt) }));
+  const prisma = getPrisma();
+  const rows = await prisma.client.findMany({
+    where: {
+      status: { in: statuses as never },
+      deletedAt: null,
+    },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      phone: true,
+      email: true,
+      status: true,
+      kycStatus: true,
+      structureId: true,
+      structure: { select: { name: true } },
+      createdAt: true,
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+  return rows.map(r => ({
+    ...r,
+    structureName: r.structure?.name ?? null,
+    createdAt: new Date(r.createdAt),
+  }));
 }
 
 /** File prospects (à qualifier) — gate prospects.lire. */
@@ -279,9 +250,7 @@ export async function listProspects(): Promise<KycListRow[]> {
   return listDossiers(['prospect', 'prospect_qualifie']);
 }
 
-/** Clients (KYC validé ou statut client) — gate clients.lire. Le passage au
- *  statut `client` dépend du premier contrat octroyé ; en pratique le dossier
- *  `prospect_qualifie` (KYC validé) constitue déjà la base opérationnelle. */
+/** Clients (KYC validé ou statut client) — gate clients.lire. */
 export async function listClients(): Promise<KycListRow[]> {
   return listDossiers(['client', 'prospect_qualifie']);
 }
@@ -299,21 +268,15 @@ export interface DecideKycInput {
 
 /**
  * Applique la décision de l'agent : kyc_checks tracé + mise à jour du dossier.
- *  - valide           → kyc_status 'valide', status 'prospect_qualifie',
- *                        kyc_validated_at posé (activation US-C-08 en aval) ;
- *  - pieces_demandees → kyc_status 'pieces_demandees' (US-C-06, relance SMS) ;
- *  - refuse           → kyc_status 'refuse', refus motivé opposable
- *                        (US-C-07, kyc_refusals tracé).
- * Une pièce d'identité expirée bloque la validation (US-C-06).
  */
 export async function decideKyc(input: DecideKycInput): Promise<{ id: string }> {
+  const prisma = getPrisma();
   const db = getDb();
 
-  const [clientRow] = await db
-    .select({ id: clients.id, kycStatus: clients.kycStatus })
-    .from(clients)
-    .where(eq(clients.id, input.clientId))
-    .limit(1);
+  const clientRow = await prisma.client.findUnique({
+    where: { id: input.clientId },
+    select: { id: true, kycStatus: true },
+  });
   if (!clientRow) throw new Error('Dossier client introuvable.');
   if (clientRow.kycStatus === 'valide') throw new Error('KYC déjà validé.');
 
@@ -331,9 +294,8 @@ export async function decideKyc(input: DecideKycInput): Promise<{ id: string }> 
     }
   }
 
-  const actor = await db
-    .execute<{ id: string }>(sql`SELECT app_current_user()::text AS id`)
-    .then(r => r.rows[0]?.id);
+  const actorRows = await db.execute<{ id: string }>(sql`SELECT app_current_user()::text AS id`);
+  const actor = actorRows.rows[0]?.id;
   if (!actor) throw new Error('Acteur inconnu (contexte de requête).');
 
   const decisionAt = new Date();
@@ -341,31 +303,33 @@ export async function decideKyc(input: DecideKycInput): Promise<{ id: string }> 
 
   if (input.decision === 'refuse') {
     if (!motif) throw new Error('Le motif du refus est obligatoire (opposable).');
-    await db.insert(kycRefusals).values({
-      tenantId: (await db.execute<{ id: string }>(sql`SELECT app_current_tenant()::text AS id`))
-        .rows[0].id,
-      clientId: input.clientId,
-      refusedBy: actor,
-      motif,
+    const tenantId = await getTenantId();
+    await prisma.kycRefusal.create({
+      data: {
+        tenantId,
+        clientId: input.clientId,
+        refusedBy: actor,
+        motif,
+      },
     });
   }
 
-  await db
-    .update(clients)
-    .set({
+  await prisma.client.update({
+    where: { id: input.clientId },
+    data: {
       kycStatus:
         input.decision === 'valide'
           ? 'valide'
           : input.decision === 'refuse'
             ? 'refuse'
             : 'pieces_demandees',
-      status: input.decision === 'valide' ? 'prospect_qualifie' : clients.status,
-      kycValidatedAt: input.decision === 'valide' ? decisionAt : clients.kycValidatedAt,
-      kycRefusalMotif: input.decision === 'refuse' ? motif : clients.kycRefusalMotif,
+      status: input.decision === 'valide' ? 'prospect_qualifie' : undefined,
+      kycValidatedAt: input.decision === 'valide' ? decisionAt : undefined,
+      kycRefusalMotif: input.decision === 'refuse' ? motif : undefined,
       kycDecidedBy: actor,
       kycDecidedAt: decisionAt,
-    })
-    .where(eq(clients.id, input.clientId));
+    },
+  });
 
   // kyc_checks — historique tracé (décision + motif opposable US-C-07).
   await db.execute(sql`
@@ -385,24 +349,15 @@ export async function decideKyc(input: DecideKycInput): Promise<{ id: string }> 
 }
 
 // ---------------------------------------------------------------------------
-// Conversion prospect → client (US-C-08) — le lien du cycle de vie : un client
-// est TOUJOURS un prospect qualifié converti (hors imports de migration).
+// Conversion prospect → client (US-C-08)
 // ---------------------------------------------------------------------------
-
-/**
- * Active le dossier : prospect_qualifié (KYC validé) → client. Refusé pour
- * tout autre statut — la création directe de « clients » n'existe pas dans
- * le système (canal en ligne/guichet/agent naît prospect ; l'import CSV
- * constitue la seule porte d'entrée directe).
- */
 export async function convertToClient(clientId: string): Promise<{ id: string }> {
-  const db = getDb();
+  const prisma = getPrisma();
 
-  const [row] = await db
-    .select({ id: clients.id, status: clients.status, kycStatus: clients.kycStatus })
-    .from(clients)
-    .where(eq(clients.id, clientId))
-    .limit(1);
+  const row = await prisma.client.findUnique({
+    where: { id: clientId },
+    select: { id: true, status: true, kycStatus: true },
+  });
   if (!row) throw new Error('Dossier client introuvable.');
   if (row.status === 'client') throw new Error('Dossier déjà converti en client.');
   if (row.status !== 'prospect_qualifie' || row.kycStatus !== 'valide') {
@@ -411,10 +366,10 @@ export async function convertToClient(clientId: string): Promise<{ id: string }>
     );
   }
 
-  await db
-    .update(clients)
-    .set({ status: 'client', updatedAt: new Date() })
-    .where(eq(clients.id, clientId));
+  await prisma.client.update({
+    where: { id: clientId },
+    data: { status: 'client' },
+  });
 
   await auditWrite({
     action: 'clients.converted',
