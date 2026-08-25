@@ -72,7 +72,7 @@ export async function listUsers(): Promise<UserView[]> {
   return [...byId.values()];
 }
 
-export interface CreateUserInput { email?: string; phone: string; firstName?: string; lastName?: string; password?: string; structureId: string; roleCodes: string[]; }
+export interface CreateUserInput { email?: string; phone: string; firstName: string; lastName: string; password?: string; structureId: string; roleCodes: string[]; }
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const DUMMY_HASH = '$2a$12$invalidplaceholder0000000000000000000000000000000';
 
@@ -90,11 +90,11 @@ export async function createUser(_actor: string, input: CreateUserInput): Promis
   if (missing.length > 0) throw new HttpError(`Rôle(s) inconnu(s) : ${missing.join(', ')}`, 400, 'bad_request');
   let passwordHash: string; let inviteToken: string | null = null; let inviteExpiresAt: Date | null = null;
   if (isInvite) { passwordHash = DUMMY_HASH; inviteToken = randomBytes(32).toString('hex'); inviteExpiresAt = new Date(Date.now() + INVITE_TTL_MS); } else { passwordHash = await hashPassword(input.password!); }
-  const inserted = await prisma.user.create({ data: { tenantId, structureId: input.structureId, level: 'operateur', email: input.email ?? null, phone: input.phone, firstName: input.firstName ?? null, lastName: input.lastName ?? null, passwordHash, inviteToken, inviteExpiresAt, status: 'actif' }, select: { id: true } });
+  const inserted = await prisma.user.create({ data: { tenantId, structureId: input.structureId, level: 'operateur', email: input.email ?? null, phone: input.phone, firstName: input.firstName, lastName: input.lastName, passwordHash, inviteToken, inviteExpiresAt, status: 'actif' }, select: { id: true } });
   await prisma.userRole.createMany({ data: roleRows.map(role => ({ userId: inserted.id, roleId: role.id })) });
   await auditWrite({ action: isInvite ? 'portal.user_invited' : 'portal.user_created', entityType: 'users', entityId: inserted.id, after: { email: input.email ?? null, phone: input.phone, roles: input.roleCodes, invited: isInvite } });
   if (isInvite) console.log(`[INVITE] ${input.email ?? input.phone} : /invite?token=${inviteToken}`);
-  return { id: inserted.id, email: input.email ?? null, phone: input.phone, firstName: input.firstName ?? null, lastName: input.lastName ?? null, structure: null, roles: input.roleCodes, status: 'actif' };
+  return { id: inserted.id, email: input.email ?? null, phone: input.phone, firstName: input.firstName, lastName: input.lastName, structure: null, roles: input.roleCodes, status: 'actif' };
 }
 
 export type UserLifecycleStatus = 'actif' | 'desactive';

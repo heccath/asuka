@@ -195,6 +195,8 @@ describe('portail self-service (SP18)', () => {
         email: 'caisse2@test.test',
         phone: '+221770000111',
         password: 'MotDePasse123!',
+        firstName: 'Caisse',
+        lastName: 'Deux',
         structureId,
         roleCodes: ['caissier'],
       });
@@ -216,6 +218,8 @@ describe('portail self-service (SP18)', () => {
         await createUser(userId, {
           phone: '+221770000112',
           password: 'MotDePasse123!',
+          firstName: 'Inconnu',
+          lastName: 'Test',
           structureId,
           roleCodes: ['role_inexistant'],
         });
@@ -227,12 +231,13 @@ describe('portail self-service (SP18)', () => {
     // Auto-suffisant : crée sa propre cible (la suite tourne en parallèle,
     // dépendre de l'utilisateur du test précédent rendait ce test flaky).
     let targetId!: string;
-    await asRequest({ tenantId, structureId, userId }, async () => {
-      targetId = (
+    await asRequest({ tenantId, structureId, userId }, async () => {        targetId = (
         await createUser(userId, {
           email: 'caisse3@test.test',
           phone: '+221770000113',
           password: 'MotDePasse123!',
+          firstName: 'Caisse',
+          lastName: 'Trois',
           structureId,
           roleCodes: ['caissier'],
         })
@@ -267,6 +272,8 @@ describe('portail self-service (SP18)', () => {
           email: 'roles@test.test',
           phone: '+221770000114',
           password: 'MotDePasse123!',
+          firstName: 'Roles',
+          lastName: 'Test',
           structureId,
           roleCodes: ['caissier'],
         })

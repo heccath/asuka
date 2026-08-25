@@ -244,6 +244,8 @@ export interface CreateTenantUserInput {
   structureId: string;
   email: string;
   password: string; // en clair — haché ici (bcrypt), comme la création du tenant
+  firstName: string;
+  lastName: string;
   roleCodes: string[];
 }
 
@@ -259,7 +261,8 @@ export async function createTenantUser(
     result = await getDb().execute<Row<unknown>>(
       sql`SELECT app_platform_create_tenant_user(
         ${userId}::uuid, ${tenantId}::uuid, ${input.structureId}::uuid,
-        ${input.email}, ${passwordHash}, ${JSON.stringify(input.roleCodes)}::jsonb
+        ${input.email}, ${passwordHash}, ${JSON.stringify(input.roleCodes)}::jsonb,
+        ${input.firstName}, ${input.lastName}
       ) AS value`
     );
   } catch (err) {

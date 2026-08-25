@@ -214,11 +214,18 @@ export class PlatformController {
         'bad_request'
       );
     }
+    const firstName = typeof body.firstName === 'string' ? body.firstName : '';
+    const lastName = typeof body.lastName === 'string' ? body.lastName : '';
+    if (!firstName.trim() || !lastName.trim()) {
+      throw new HttpError('Prénom et nom sont requis.', 400, 'bad_request');
+    }
     return {
       user: await createTenantUser(userId, tenantId, {
         structureId,
         email,
         password,
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
         roleCodes,
       }),
     };
@@ -441,10 +448,13 @@ export class PlatformController {
     const email = typeof body.email === 'string' ? body.email : '';
     const password = typeof body.password === 'string' ? body.password : '';
     const roleCode = typeof body.roleCode === 'string' ? body.roleCode : '';
-    const firstName = typeof body.firstName === 'string' ? body.firstName : undefined;
-    const lastName = typeof body.lastName === 'string' ? body.lastName : undefined;
+    const firstName = typeof body.firstName === 'string' ? body.firstName : '';
+    const lastName = typeof body.lastName === 'string' ? body.lastName : '';
     if (!email || !password || !roleCode) {
       throw new HttpError('email, password et roleCode sont requis.', 400, 'bad_request');
+    }
+    if (!firstName.trim() || !lastName.trim()) {
+      throw new HttpError('Prénom et nom sont requis.', 400, 'bad_request');
     }
     const id = await createPlatformUser(userId, { email, password, roleCode, firstName, lastName });
     return { user: { id } };

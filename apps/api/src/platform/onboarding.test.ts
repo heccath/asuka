@@ -451,6 +451,8 @@ describe('onboarding opérateur (SP16)', () => {
         structureId: struct.rows[0].id,
         email: 'comptable@testpf.imf',
         password: 'Asuka2026!Comptable',
+        firstName: 'Comptable',
+        lastName: 'Test',
         roleCodes: ['comptable', 'caissier'],
       })) as typeof created;
     });
@@ -472,6 +474,8 @@ describe('onboarding opérateur (SP16)', () => {
           structureId: struct.rows[0].id,
           email: 'comptable@testpf.imf',
           password: 'Asuka2026!Comptable',
+          firstName: 'Comptable',
+          lastName: 'Test',
           roleCodes: ['caissier'],
         });
       })
@@ -639,6 +643,8 @@ describe('onboarding opérateur (SP16)', () => {
         structureId: structure.id,
         email: 'caissier-plateau@testpf.imf',
         password: 'Asuka2026!Test',
+        firstName: 'Caissier',
+        lastName: 'Plateau',
         roleCodes: ['caissier'],
       })) as typeof user;
     });

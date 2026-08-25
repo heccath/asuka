@@ -28,8 +28,8 @@ export interface PlatformUserRow {
 
 export interface CreatePlatformUserInput {
   email: string;
-  firstName?: string;
-  lastName?: string;
+  firstName: string;
+  lastName: string;
   password?: string;
   roleCode: string;
 }

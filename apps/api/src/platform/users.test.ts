@@ -190,6 +190,8 @@ describe('utilisateurs plateforme (Phase E3)', () => {
         email: 'support-new@test.test',
         password: 'Asuka2026!Support',
         roleCode: 'support',
+        firstName: 'Support',
+        lastName: 'Nouveau',
       });
     });
     expect(supportId).toBeTruthy();
