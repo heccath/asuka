@@ -8,9 +8,23 @@
 import { apiFetch } from './api';
 export { fetchTenantUsers, type ApiTenantUser } from './structures';
 
+export async function updateUserProfileApi(userId: string, input: {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+}): Promise<void> {
+  await apiFetch(`/api/v1/portal/users/${userId}/profile`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
 export interface TenantUserCreateInput {
   email?: string;
   phone?: string;
+  firstName?: string;
+  lastName?: string;
   password?: string;
   structureId: string;
   roleCodes: string[];

@@ -50,6 +50,8 @@ export interface UserView {
   id: string;
   email: string | null;
   phone: string | null;
+  firstName: string | null;
+  lastName: string | null;
   structure: string | null;
   roles: string[];
   status: string;
@@ -239,11 +241,12 @@ export async function setFeatureFlag(actor: string, flagKey: string, enabled: bo
 // ---------------------------------------------------------------------------
 export async function listUsers(): Promise<UserView[]> {
   const db = getDb();
-  const rows = await db
-    .select({
+  const rows = await db      .select({
       id: users.id,
       email: users.email,
       phone: users.phone,
+      firstName: users.firstName,
+      lastName: users.lastName,
       status: users.status,
       structureName: structures.name,
       roleCode: roles.code,
@@ -262,6 +265,8 @@ export async function listUsers(): Promise<UserView[]> {
         id: r.id,
         email: r.email,
         phone: r.phone,
+        firstName: r.firstName,
+        lastName: r.lastName,
         structure: r.structureName,
         roles: [],
         status: r.status,
@@ -275,6 +280,8 @@ export async function listUsers(): Promise<UserView[]> {
 export interface CreateUserInput {
   email?: string;
   phone: string;
+  firstName?: string;
+  lastName?: string;
   password?: string;
   structureId: string;
   roleCodes: string[];
@@ -342,6 +349,8 @@ export async function createUser(_actor: string, input: CreateUserInput): Promis
       level: 'operateur',
       email: input.email ?? null,
       phone: input.phone,
+      firstName: input.firstName ?? null,
+      lastName: input.lastName ?? null,
       passwordHash,
       inviteToken,
       inviteExpiresAt,
@@ -370,6 +379,8 @@ export async function createUser(_actor: string, input: CreateUserInput): Promis
     id: inserted[0].id,
     email: input.email ?? null,
     phone: input.phone,
+    firstName: input.firstName ?? null,
+    lastName: input.lastName ?? null,
     structure: null,
     roles: input.roleCodes,
     status: 'actif',
@@ -426,7 +437,97 @@ export async function setUserRoles(
   });
 
   void actor;
-  return { id: userId, email: null, phone: null, structure: null, roles: roleCodes, status: 'actif' };
+  const updated = await db.select({ firstName: users.firstName, lastName: users.lastName }).from(users).where(eq(users.id, userId)).limit(1).then(r => r[0]);
+  return { id: userId, email: null, phone: null, firstName: updated?.firstName ?? null, lastName: updated?.lastName ?? null, structure: null, roles: roleCodes, status: 'actif' };
+}
+
+// --- Mise à jour du profil (nom, prénoms, email, téléphone) ----------------
+export interface UpdateUserProfileInput {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+}
+
+export async function updateUserProfile(
+  actor: string,
+  userId: string,
+  input: UpdateUserProfileInput
+): Promise<UserView> {
+  const db = getDb();
+  const row = await db
+    .select({ id: users.id, email: users.email, phone: users.phone })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1)
+    .then(r => r[0]);
+  if (!row) throw new HttpError('Utilisateur introuvable.', 404, 'not_found');
+
+  if (input.email && input.email.includes('@')) {
+    const dup = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, input.email.toLowerCase().trim()))
+      .limit(1)
+      .then(r => r[0]);
+    if (dup && dup.id !== userId) {
+      throw new HttpError('Cet email est déjà utilisé par un autre compte.', 409, 'conflict');
+    }
+  }
+
+  const before = { email: row.email, phone: row.phone };
+  await db
+    .update(users)
+    .set({
+      firstName: input.firstName !== undefined ? input.firstName : undefined,
+      lastName: input.lastName !== undefined ? input.lastName : undefined,
+      email: input.email !== undefined ? input.email.toLowerCase().trim() : undefined,
+      phone: input.phone !== undefined ? input.phone : undefined,
+      updatedAt: new Date(),
+    })
+    .where(eq(users.id, userId));
+
+  await auditWrite({
+    action: 'portal.user_profile_updated',
+    entityType: 'users',
+    entityId: userId,
+    before: before as unknown as Record<string, unknown>,
+    after: { email: input.email ?? row.email, phone: input.phone ?? row.phone },
+  });
+
+  const full = await db
+    .select({
+      id: users.id,
+      email: users.email,
+      phone: users.phone,
+      firstName: users.firstName,
+      lastName: users.lastName,
+      status: users.status,
+      structureName: structures.name,
+    })
+    .from(users)
+    .leftJoin(structures, eq(structures.id, users.structureId))
+    .where(eq(users.id, userId))
+    .limit(1)
+    .then(r => r[0]);
+
+  const roleCodes = await db
+    .select({ code: roles.code })
+    .from(userRoles)
+    .innerJoin(roles, eq(roles.id, userRoles.roleId))
+    .where(eq(userRoles.userId, userId));
+
+  void actor;
+  return {
+    id: full.id,
+    email: full.email,
+    phone: full.phone,
+    firstName: full.firstName,
+    lastName: full.lastName,
+    structure: full.structureName,
+    roles: roleCodes.map(r => r.code),
+    status: full.status,
+  };
 }
 
 export async function setUserStatus(actor: string, userId: string, status: UserLifecycleStatus): Promise<UserView> {
@@ -451,5 +552,6 @@ export async function setUserStatus(actor: string, userId: string, status: UserL
     after: { status },
   });
 
-  return { id: userId, email: null, phone: null, structure: null, roles: [], status };
+  const updated = await db.select({ firstName: users.firstName, lastName: users.lastName }).from(users).where(eq(users.id, userId)).limit(1).then(r => r[0]);
+  return { id: userId, email: null, phone: null, firstName: updated?.firstName ?? null, lastName: updated?.lastName ?? null, structure: null, roles: [], status };
 }

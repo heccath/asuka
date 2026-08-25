@@ -98,6 +98,8 @@ export const users = pgTable(
     level: userLevel('level').notNull(),
     email: varchar('email', { length: 160 }),
     phone: varchar('phone', { length: 20 }),
+    firstName: varchar('first_name', { length: 80 }),
+    lastName: varchar('last_name', { length: 80 }),
     passwordHash: varchar('password_hash', { length: 255 }).notNull(),
     inviteToken: varchar('invite_token', { length: 64 }),
     inviteExpiresAt: timestamp('invite_expires_at', { withTimezone: true, mode: 'date' }),

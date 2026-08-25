@@ -65,6 +65,8 @@ export interface ApiTenantUser {
   id: string;
   email: string | null;
   phone: string | null;
+  firstName: string | null;
+  lastName: string | null;
   structure: string | null;
   roles: string[];
   status: string;

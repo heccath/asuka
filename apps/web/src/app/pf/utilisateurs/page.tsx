@@ -25,6 +25,8 @@ interface PfAccountRow {
   id: string;
   nom: string;
   email: string;
+  firstName: string | null;
+  lastName: string | null;
   role: 'super_admin' | 'support';
   statut: 'actif' | 'suspendu';
   dernierAcces: string;
@@ -34,6 +36,8 @@ interface TenantUserRow {
   id: string;
   nom: string;
   email: string;
+  firstName: string | null;
+  lastName: string | null;
   tenant: string;
   role: string;
   statut: 'actif' | 'suspendu';
@@ -41,19 +45,19 @@ interface TenantUserRow {
 }
 
 const DEMO_PF_ACCOUNTS: PfAccountRow[] = [
-  { id: 'PU-1', nom: 'El Hadji Ndiaye', email: 'recit-pf@test.test', role: 'super_admin', statut: 'actif', dernierAcces: 'il y a 2 min' },
-  { id: 'PU-2', nom: 'Sokhna Diallo', email: 'support@asuka.sn', role: 'support', statut: 'actif', dernierAcces: 'il y a 1 h' },
-  { id: 'PU-3', nom: 'Ibrahima Sy', email: 'i.sy@asuka.sn', role: 'support', statut: 'suspendu', dernierAcces: 'il y a 8 j' },
+  { id: 'PU-1', nom: 'El Hadji Ndiaye', email: 'recit-pf@test.test', firstName: 'El Hadji', lastName: 'Ndiaye', role: 'super_admin', statut: 'actif', dernierAcces: 'il y a 2 min' },
+  { id: 'PU-2', nom: 'Sokhna Diallo', email: 'support@asuka.sn', firstName: 'Sokhna', lastName: 'Diallo', role: 'support', statut: 'actif', dernierAcces: 'il y a 1 h' },
+  { id: 'PU-3', nom: 'Ibrahima Sy', email: 'i.sy@asuka.sn', firstName: 'Ibrahima', lastName: 'Sy', role: 'support', statut: 'suspendu', dernierAcces: 'il y a 8 j' },
 ];
 
 const DEMO_TENANT_USERS: TenantUserRow[] = [
-  { id: 'TU-1', nom: 'Mamadou Ndiaye', email: 'dg@soleil.imf', tenant: 'PILOT1', role: 'Directeur général', statut: 'actif', estDg: true },
-  { id: 'TU-2', nom: 'Awa Cissé', email: 'comptable@soleil.imf', tenant: 'PILOT1', role: 'Comptable', statut: 'actif', estDg: false },
-  { id: 'TU-3', nom: 'Oumar Sarr', email: 'caissier@soleil.imf', tenant: 'PILOT1', role: 'Caissier', statut: 'actif', estDg: false },
-  { id: 'TU-4', nom: 'Fatou Ba', email: 'agent@soleil.imf', tenant: 'PILOT1', role: 'Agent de crédit', statut: 'actif', estDg: false },
-  { id: 'TU-5', nom: 'Jean Dupont', email: 'dg@imf-dakar.sn', tenant: 'DEMO', role: 'Directeur général', statut: 'actif', estDg: true },
-  { id: 'TU-6', nom: 'Idrissa Kane', email: 'caissier@imf-dakar.sn', tenant: 'DEMO', role: 'Caissier', statut: 'suspendu', estDg: false },
-  { id: 'TU-7', nom: 'El Hadji Ndiaye', email: 'recit-pf@test.test', tenant: 'Plateforme', role: 'Super admin', statut: 'actif', estDg: false },
+  { id: 'TU-1', nom: 'Mamadou Ndiaye', email: 'dg@soleil.imf', firstName: 'Mamadou', lastName: 'Ndiaye', tenant: 'PILOT1', role: 'Directeur général', statut: 'actif', estDg: true },
+  { id: 'TU-2', nom: 'Awa Cissé', email: 'comptable@soleil.imf', firstName: 'Awa', lastName: 'Cissé', tenant: 'PILOT1', role: 'Comptable', statut: 'actif', estDg: false },
+  { id: 'TU-3', nom: 'Oumar Sarr', email: 'caissier@soleil.imf', firstName: 'Oumar', lastName: 'Sarr', tenant: 'PILOT1', role: 'Caissier', statut: 'actif', estDg: false },
+  { id: 'TU-4', nom: 'Fatou Ba', email: 'agent@soleil.imf', firstName: 'Fatou', lastName: 'Ba', tenant: 'PILOT1', role: 'Agent de crédit', statut: 'actif', estDg: false },
+  { id: 'TU-5', nom: 'Jean Dupont', email: 'dg@imf-dakar.sn', firstName: 'Jean', lastName: 'Dupont', tenant: 'DEMO', role: 'Directeur général', statut: 'actif', estDg: true },
+  { id: 'TU-6', nom: 'Idrissa Kane', email: 'caissier@imf-dakar.sn', firstName: 'Idrissa', lastName: 'Kane', tenant: 'DEMO', role: 'Caissier', statut: 'suspendu', estDg: false },
+  { id: 'TU-7', nom: 'El Hadji Ndiaye', email: 'recit-pf@test.test', firstName: 'El Hadji', lastName: 'Ndiaye', tenant: 'Plateforme', role: 'Super admin', statut: 'actif', estDg: false },
 ];
 
 const ROLE_META: Record<PfAccountRow['role'], { label: string; tone: 'brand' | 'neutral' }> = {
@@ -89,7 +93,8 @@ export default function PfUtilisateursPage() {
 
   const [selected, setSelected] = useState<PfAccountRow | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [inviteNom, setInviteNom] = useState('');
+  const [inviteFirstName, setInviteFirstName] = useState('');
+  const [inviteLastName, setInviteLastName] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
   const [invitePassword, setInvitePassword] = useState('');
   const [inviteRole, setInviteRole] = useState('support');
@@ -131,25 +136,37 @@ export default function PfUtilisateursPage() {
   // Lignes affichées : API en mode réel, démo sinon.
   const livePfAccounts: PfAccountRow[] = (liveUsers ?? [])
     .filter(u => u.level === 'plateforme')
-    .map(u => ({
-      id: u.id,
-      nom: u.email.split('@')[0],
-      email: u.email,
-      role: u.roleCodes.includes('super_admin') ? 'super_admin' : 'support',
-      statut: u.status === 'actif' ? 'actif' : 'suspendu',
-      dernierAcces: '—',
-    }));
+    .map(u => {
+      const fName = u.firstName ?? '';
+      const lName = u.lastName ?? '';
+      return {
+        id: u.id,
+        nom: [fName, lName].filter(Boolean).join(' ') || u.email.split('@')[0],
+        email: u.email,
+        firstName: u.firstName,
+        lastName: u.lastName,
+        role: u.roleCodes.includes('super_admin') ? 'super_admin' : 'support',
+        statut: u.status === 'actif' ? 'actif' : 'suspendu',
+        dernierAcces: '—',
+      };
+    });
   const liveTenantUsers: TenantUserRow[] = (liveUsers ?? [])
     .filter(u => u.level !== 'plateforme')
-    .map(u => ({
-      id: u.id,
-      nom: u.email.split('@')[0],
-      email: u.email,
-      tenant: u.tenantCode ?? 'Plateforme',
+    .map(u => {
+      const fName = u.firstName ?? '';
+      const lName = u.lastName ?? '';
+      return {
+        id: u.id,
+        nom: [fName, lName].filter(Boolean).join(' ') || u.email.split('@')[0],
+        email: u.email,
+        firstName: u.firstName,
+        lastName: u.lastName,
+        tenant: u.tenantCode ?? 'Plateforme',
       role: u.roleCodes.length > 0 ? (ROLE_LABEL[u.roleCodes[0]] ?? u.roleCodes[0]) : '—',
-      statut: u.status === 'actif' ? 'actif' : 'suspendu',
-      estDg: u.roleCodes.includes('dg'),
-    }));
+        statut: u.status === 'actif' ? 'actif' : 'suspendu',
+        estDg: u.roleCodes.includes('dg'),
+      };
+    });
 
   const shownPfAccounts = liveUsers ? livePfAccounts : pfAccounts;
   const shownTenantUsers = liveUsers ? liveTenantUsers : tenantUsers;
@@ -215,13 +232,17 @@ export default function PfUtilisateursPage() {
     setInviteBusy(true);
     setInviteError(null);
     try {
+      const fName = inviteFirstName.trim() || undefined;
+      const lName = inviteLastName.trim() || undefined;
       if (isDemo) {
         setPfAccounts(prev => [
           ...prev,
           {
             id: `PU-${prev.length + 1}`,
-            nom: inviteNom || inviteEmail.split('@')[0],
+            nom: [fName, lName].filter(Boolean).join(' ') || inviteEmail.split('@')[0],
             email: inviteEmail,
+            firstName: fName ?? null,
+            lastName: lName ?? null,
             role: inviteRole as 'super_admin' | 'support',
             statut: 'actif',
             dernierAcces: '—',
@@ -230,6 +251,8 @@ export default function PfUtilisateursPage() {
       } else {
         await createPlatformUserApi({
           email: inviteEmail,
+          firstName: fName,
+          lastName: lName,
           password: invitePassword.length > 0 ? invitePassword : undefined,
           roleCode: inviteRole,
         });
@@ -418,7 +441,7 @@ export default function PfUtilisateursPage() {
               Annuler
             </Button>
             <Button
-              disabled={!inviteNom.trim() || !inviteEmail.trim() || inviteBusy}
+              disabled={!(inviteLastName.trim() || inviteFirstName.trim()) || !inviteEmail.trim() || inviteBusy}
               loading={inviteBusy}
               onClick={() => void createAccount()}
             >
@@ -438,13 +461,20 @@ export default function PfUtilisateursPage() {
               Compte plateforme créé pour {inviteEmail} — {isDemo ? 'invitation envoyée.' : 'actif immédiatement.'}
             </p>
           ) : null}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Input
-              label="Nom complet"
-              placeholder="ex. Amina Sow"
-              value={inviteNom}
-              onChange={e => setInviteNom(e.target.value)}
-              autoComplete="off"
+              label="Nom (famille)"
+              placeholder="ex. Ndiaye"
+              value={inviteLastName}
+              onChange={e => setInviteLastName(e.target.value)}
+              autoComplete="family-name"
+            />
+            <Input
+              label="Prénom(s)"
+              placeholder="ex. Amina"
+              value={inviteFirstName}
+              onChange={e => setInviteFirstName(e.target.value)}
+              autoComplete="given-name"
             />
             <Input
               label="Email"
@@ -455,6 +485,7 @@ export default function PfUtilisateursPage() {
               autoComplete="off"
             />
           </div>
+          <p className="-mt-2 text-xs text-slate-400">Si le nom complet est rempli, les champs Nom/Prénom sont pré-remplis automatiquement.</p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {!isDemo ? (
               <Input

@@ -17,6 +17,7 @@ import {
   fetchTenantUsers,
   setTenantUserRolesApi,
   setTenantUserStatusApi,
+  updateUserProfileApi,
   type ApiTenantUser,
 } from '../../../lib/utilisateurs';
 
@@ -24,6 +25,9 @@ interface UserRow {
   id: string;
   identifiant: string;
   phone: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  fullName: string;
   roles: string;
   structure: string;
   roleCodes: string[];
@@ -31,11 +35,11 @@ interface UserRow {
 }
 
 const DEMO_USERS: UserRow[] = [
-  { id: 'US-501', identifiant: 'm.ndiaye@imf-dakar.sn', phone: '+221 77 123 45 67', roles: 'Directeur général', structure: 'Siège — Dakar Plateau', roleCodes: ['dg'], statut: 'actif' },
-  { id: 'US-502', identifiant: 'a.cisse@imf-dakar.sn', phone: null, roles: 'Comptable', structure: 'Siège — Dakar Plateau', roleCodes: ['comptable'], statut: 'actif' },
-  { id: 'US-503', identifiant: 'o.sarr@imf-dakar.sn', phone: '+221 78 456 78 90', roles: 'Caissier', structure: 'Agence Dakar — Médina', roleCodes: ['caissier'], statut: 'actif' },
-  { id: 'US-504', identifiant: 'f.ba@imf-dakar.sn', phone: null, roles: 'Agent de crédit', structure: 'Agence Dakar — Médina', roleCodes: ['agent'], statut: 'actif' },
-  { id: 'US-505', identifiant: 'n.sy@imf-dakar.sn', phone: '+221 76 789 01 23', roles: 'Caissier', structure: 'Agence Pikine', roleCodes: ['caissier'], statut: 'desactive' },
+  { id: 'US-501', identifiant: 'm.ndiaye@imf-dakar.sn', phone: '+221 77 123 45 67', firstName: 'Mamadou', lastName: 'Ndiaye', fullName: 'Mamadou Ndiaye', roles: 'Directeur général', structure: 'Siège — Dakar Plateau', roleCodes: ['dg'], statut: 'actif' },
+  { id: 'US-502', identifiant: 'a.cisse@imf-dakar.sn', phone: null, firstName: 'Awa', lastName: 'Cissé', fullName: 'Awa Cissé', roles: 'Comptable', structure: 'Siège — Dakar Plateau', roleCodes: ['comptable'], statut: 'actif' },
+  { id: 'US-503', identifiant: 'o.sarr@imf-dakar.sn', phone: '+221 78 456 78 90', firstName: 'Oumar', lastName: 'Sarr', fullName: 'Oumar Sarr', roles: 'Caissier', structure: 'Agence Dakar — Médina', roleCodes: ['caissier'], statut: 'actif' },
+  { id: 'US-504', identifiant: 'f.ba@imf-dakar.sn', phone: null, firstName: 'Fatou', lastName: 'Ba', fullName: 'Fatou Ba', roles: 'Agent de crédit', structure: 'Agence Dakar — Médina', roleCodes: ['agent'], statut: 'actif' },
+  { id: 'US-505', identifiant: 'n.sy@imf-dakar.sn', phone: '+221 76 789 01 23', firstName: 'Ndeye', lastName: 'Sy', fullName: 'Ndeye Sy', roles: 'Caissier', structure: 'Agence Pikine', roleCodes: ['caissier'], statut: 'desactive' },
 ];
 
 const STATUS_META: Record<UserRow['statut'], { label: string; tone: 'success' | 'danger' }> = {
@@ -56,15 +60,21 @@ export default function UtilisateursPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [createIdentifiant, setCreateIdentifiant] = useState('');
   const [createPhone, setCreatePhone] = useState('');
+  const [createFirstName, setCreateFirstName] = useState('');
+  const [createLastName, setCreateLastName] = useState('');
   const [createPassword, setCreatePassword] = useState('');
   const [createStructureId, setCreateStructureId] = useState('');
   const [createRoleCodes, setCreateRoleCodes] = useState<string[]>([]);
   const [createBusy, setCreateBusy] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
-  // Détail / rôles / statut.
+  // Détail / rôles / statut / profil.
   const [selected, setSelected] = useState<UserRow | null>(null);
   const [selectedRoleCodes, setSelectedRoleCodes] = useState<string[]>([]);
+  const [selectedFirstName, setSelectedFirstName] = useState('');
+  const [selectedLastName, setSelectedLastName] = useState('');
+  const [selectedEmail, setSelectedEmail] = useState('');
+  const [selectedPhone, setSelectedPhone] = useState('');
   const [detailBusy, setDetailBusy] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detailDone, setDetailDone] = useState<string | null>(null);
@@ -85,15 +95,22 @@ export default function UtilisateursPage() {
   const reload = async (): Promise<void> => {
     const list: ApiTenantUser[] = await fetchTenantUsers();
     setUsers(
-      list.map(u => ({
-        id: u.id,
-        identifiant: u.email ?? u.phone ?? u.id,
-        phone: u.phone,
-        roles: u.roles.length > 0 ? u.roles.join(', ') : '—',
-        structure: u.structure ?? '—',
-        roleCodes: u.roles,
-        statut: u.status === 'actif' ? 'actif' : 'desactive',
-      }))
+      list.map(u => {
+        const fName = u.firstName ?? '';
+        const lName = u.lastName ?? '';
+        return {
+          id: u.id,
+          identifiant: u.email ?? u.phone ?? u.id,
+          phone: u.phone,
+          firstName: u.firstName,
+          lastName: u.lastName,
+          fullName: [fName, lName].filter(Boolean).join(' ') || '—',
+          roles: u.roles.length > 0 ? u.roles.join(', ') : '—',
+          structure: u.structure ?? '—',
+          roleCodes: u.roles,
+          statut: u.status === 'actif' ? 'actif' : 'desactive',
+        };
+      })
     );
   };
 
@@ -116,6 +133,8 @@ export default function UtilisateursPage() {
     setCreatePassword('');
     setCreateIdentifiant('');
     setCreatePhone('');
+    setCreateFirstName('');
+    setCreateLastName('');
     setCreateStructureId('');
     setCreateRoleCodes([]);
     if (isDemo) return;
@@ -129,11 +148,16 @@ export default function UtilisateursPage() {
 
   const createUser = async () => {
     if (isDemo) {
+      const fName = createFirstName.trim();
+      const lName = createLastName.trim();
       setUsers(prev => [
         {
           id: `US-${prev.length + 501}`,
           identifiant: createIdentifiant || createPhone,
           phone: createPhone || null,
+          firstName: fName || null,
+          lastName: lName || null,
+          fullName: [fName, lName].filter(Boolean).join(' ') || '—',
           roles: createRoleCodes.join(', '),
           structure: structures.find(s => s.id === createStructureId)?.name ?? '—',
           roleCodes: createRoleCodes,
@@ -142,6 +166,10 @@ export default function UtilisateursPage() {
         ...prev,
       ]);
       setCreateOpen(false);
+      return;
+    }
+    if (!createFirstName.trim() && !createLastName.trim()) {
+      setCreateError('Nom et prénom sont requis.');
       return;
     }
     if (!createIdentifiant.trim() && !createPhone.trim()) {
@@ -170,6 +198,8 @@ export default function UtilisateursPage() {
       await createTenantUserApi({
         email: createIdentifiant.includes('@') ? createIdentifiant.trim() : undefined,
         phone: createPhone.trim() || undefined,
+        firstName: createFirstName.trim() || undefined,
+        lastName: createLastName.trim() || undefined,
         password: createPassword.length > 0 ? createPassword : undefined,
         structureId: createStructureId,
         roleCodes: createRoleCodes,
@@ -186,8 +216,49 @@ export default function UtilisateursPage() {
   const openDetail = (row: UserRow) => {
     setSelected(row);
     setSelectedRoleCodes(row.roleCodes);
+    setSelectedFirstName(row.firstName ?? '');
+    setSelectedLastName(row.lastName ?? '');
+    setSelectedEmail(row.identifiant);
+    setSelectedPhone(row.phone ?? '');
     setDetailError(null);
     setDetailDone(null);
+  };
+
+  const saveProfile = async () => {
+    if (!selected) return;
+    if (isDemo) {
+      setUsers(prev => prev.map(u => {
+        if (u.id !== selected.id) return u;
+        const fName = selectedFirstName.trim();
+        const lName = selectedLastName.trim();
+        return {
+          ...u,
+          firstName: fName || null,
+          lastName: lName || null,
+          fullName: [fName, lName].filter(Boolean).join(' ') || '—',
+          identifiant: selectedEmail.trim() || u.identifiant,
+          phone: selectedPhone.trim() || null,
+        };
+      }));
+      setDetailDone('Profil enregistré (démo).');
+      return;
+    }
+    setDetailBusy(true);
+    setDetailError(null);
+    try {
+      await updateUserProfileApi(selected.id, {
+        firstName: selectedFirstName.trim() || undefined,
+        lastName: selectedLastName.trim() || undefined,
+        email: selectedEmail.trim() || undefined,
+        phone: selectedPhone.trim() || undefined,
+      });
+      setDetailDone('Profil enregistré.');
+      await reload();
+    } catch (err) {
+      setDetailError(err instanceof ApiError ? err.message : 'Enregistrement impossible.');
+    } finally {
+      setDetailBusy(false);
+    }
   };
 
   const saveRoles = async () => {
@@ -272,7 +343,8 @@ export default function UtilisateursPage() {
   const actifs = users.filter(u => u.statut === 'actif').length;
 
   const columns: Column<UserRow>[] = [
-    { key: 'identifiant', header: 'Identifiant', sortable: true, render: row => <span className="font-medium">{row.identifiant}</span> },
+    { key: 'fullName', header: 'Nom', sortable: true, render: row => <span className="font-medium">{row.fullName}</span> },
+    { key: 'identifiant', header: 'Identifiant', sortable: true, render: row => row.identifiant },
     { key: 'roles', header: 'Rôles', render: row => row.roles },
     { key: 'structure', header: 'Structure', render: row => row.structure },
     {
@@ -371,6 +443,22 @@ export default function UtilisateursPage() {
               {createError}
             </p>
           ) : null}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label="Nom (famille)"
+              value={createLastName}
+              onChange={e => setCreateLastName(e.target.value)}
+              placeholder="ex. Ndiaye"
+              autoComplete="family-name"
+            />
+            <Input
+              label="Prénom(s)"
+              value={createFirstName}
+              onChange={e => setCreateFirstName(e.target.value)}
+              placeholder="ex. Mamadou"
+              autoComplete="given-name"
+            />
+          </div>
           <Input
             label="Email"
             type="email"
@@ -436,8 +524,11 @@ export default function UtilisateursPage() {
             </Button>
             {(isDemo || canConfigure) && (
               <>
+                <Button variant="secondary" loading={detailBusy} disabled={detailBusy} onClick={() => void saveProfile()}>
+                  Enregistrer le profil
+                </Button>
                 <Button variant="secondary" loading={detailBusy} disabled={detailBusy} onClick={() => void saveRoles()}>
-                  Enregistrer
+                  Enregistrer les rôles
                 </Button>
                 <Button
                   variant={selected?.statut === 'actif' ? 'danger' : 'success'}
@@ -481,8 +572,42 @@ export default function UtilisateursPage() {
               </Button>
             </div>
           ) : null}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label="Nom (famille)"
+              value={selectedLastName}
+              onChange={e => setSelectedLastName(e.target.value)}
+              placeholder="ex. Ndiaye"
+              autoComplete="family-name"
+            />
+            <Input
+              label="Prénom(s)"
+              value={selectedFirstName}
+              onChange={e => setSelectedFirstName(e.target.value)}
+              placeholder="ex. Mamadou"
+              autoComplete="given-name"
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label="Email"
+              type="email"
+              value={selectedEmail}
+              onChange={e => setSelectedEmail(e.target.value)}
+              placeholder="caissier@imf.sn"
+            />
+            <PhoneInput
+              label="Téléphone"
+              value={selectedPhone}
+              onChange={setSelectedPhone}
+              error={
+                selectedPhone.trim() && !isValidPhone(selectedPhone.trim())
+                  ? 'Numéro incomplet pour le pays choisi.'
+                  : undefined
+              }
+            />
+          </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
-            {selected?.phone ? <p className="text-slate-600">Tél : <span className="font-medium text-slate-800">{selected.phone}</span></p> : null}
             <p className="text-slate-600">Statut : <Badge tone={STATUS_META[selected?.statut ?? 'actif'].tone}>{STATUS_META[selected?.statut ?? 'actif'].label}</Badge></p>
           </div>
           <div>

@@ -17,6 +17,8 @@ export interface PlatformUserRow {
   id: string;
   email: string;
   phone: string | null;
+  firstName: string | null;
+  lastName: string | null;
   level: string;
   status: string;
   tenantId: string | null;
@@ -26,6 +28,8 @@ export interface PlatformUserRow {
 
 export interface CreatePlatformUserInput {
   email: string;
+  firstName?: string;
+  lastName?: string;
   password?: string;
   roleCode: string;
 }
@@ -39,7 +43,8 @@ export async function listPlatformUsers(operatorId: string): Promise<PlatformUse
   let res: Awaited<ReturnType<typeof db.execute>>;
   try {
     res = await db.execute<Record<string, unknown>>(
-      sql`SELECT id, email, phone, level, status, tenant_id AS "tenantId",
+      sql`SELECT id, email, phone, first_name AS "firstName", last_name AS "lastName",
+                 level, status, tenant_id AS "tenantId",
                  tenant_code AS "tenantCode", role_codes AS "roleCodes"
           FROM app_platform_list_users(${operatorId}::uuid)`
     );
@@ -50,6 +55,8 @@ export async function listPlatformUsers(operatorId: string): Promise<PlatformUse
     id: String(r.id),
     email: String(r.email),
     phone: r.phone == null ? null : String(r.phone),
+    firstName: r.firstName == null ? null : String(r.firstName),
+    lastName: r.lastName == null ? null : String(r.lastName),
     level: String(r.level),
     status: String(r.status),
     tenantId: r.tenantId == null ? null : String(r.tenantId),
@@ -70,7 +77,7 @@ export async function createPlatformUser(
   if (!isInvite) {
     try {
       const res = await db.execute<{ id: string }>(
-        sql`SELECT app_platform_create_user(${operatorId}::uuid, ${input.email}, ${await hashPassword(input.password!)}, ${input.roleCode}) AS id`
+        sql`SELECT app_platform_create_user(${operatorId}::uuid, ${input.email}, ${await hashPassword(input.password!)}, ${input.roleCode}, ${input.firstName ?? null}, ${input.lastName ?? null}) AS id`
       );
       return res.rows[0]?.id;
     } catch (err) {
@@ -100,6 +107,8 @@ export async function createPlatformUser(
       structureId: null,
       level: 'plateforme',
       email: input.email.toLowerCase(),
+      firstName: input.firstName ?? null,
+      lastName: input.lastName ?? null,
       passwordHash: DUMMY_HASH,
       inviteToken,
       inviteExpiresAt,

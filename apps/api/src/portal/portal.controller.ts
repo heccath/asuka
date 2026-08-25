@@ -18,6 +18,7 @@ import {
   setUserRoles,
   setUserStatus,
   updateBranding,
+  updateUserProfile,
   updateSettings,
   type BrandingInput,
   type SettingsInput,
@@ -103,6 +104,8 @@ export class PortalController {
     const sub = await gate(req, 'utilisateurs', 'configurer');
     const phone = str(body.phone);
     const email = str(body.email);
+    const firstName = str(body.firstName);
+    const lastName = str(body.lastName);
     const password = typeof body.password === 'string' && body.password.length > 0 ? body.password : undefined;
     const structureId = str(body.structureId);
     const roleCodes = Array.isArray(body.roleCodes) ? (body.roleCodes as string[]) : [];
@@ -115,6 +118,8 @@ export class PortalController {
     const user = await createUser(sub, {
       email,
       phone: phone ?? '',
+      firstName,
+      lastName,
       password,
       structureId,
       roleCodes,
@@ -135,6 +140,23 @@ export class PortalController {
       throw new HttpError('status : actif | desactive.', 400, 'bad_request');
     }
     return setUserStatus(sub, userId, status);
+  }
+
+  // Mise à jour du profil (nom, prénoms, email, téléphone) — utilisateurs.configurer.
+  @Patch('users/:id/profile')
+  async updateUserProfileHandler(
+    @Req() req: Request,
+    @Param('id') userId: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const sub = await gate(req, 'utilisateurs', 'configurer');
+    const user = await updateUserProfile(sub, userId, {
+      firstName: str(body.firstName),
+      lastName: str(body.lastName),
+      email: str(body.email),
+      phone: typeof body.phone === 'string' ? body.phone : undefined,
+    });
+    return { user };
   }
 
   // Changement de rôles (utilisateurs.configurer) — remplacement complet.

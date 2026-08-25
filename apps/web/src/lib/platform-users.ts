@@ -7,6 +7,8 @@ export interface ApiPlatformUser {
   id: string;
   email: string;
   phone: string | null;
+  firstName: string | null;
+  lastName: string | null;
   level: string;
   status: string;
   tenantId: string | null;
@@ -21,6 +23,8 @@ export async function fetchPlatformUsers(): Promise<ApiPlatformUser[]> {
 
 export async function createPlatformUserApi(input: {
   email: string;
+  firstName?: string;
+  lastName?: string;
   password?: string;
   roleCode: string;
 }): Promise<{ id: string }> {

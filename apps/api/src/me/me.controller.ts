@@ -16,6 +16,8 @@ interface MeRow {
   id: string;
   email: string | null;
   phone: string | null;
+  firstName: string | null;
+  lastName: string | null;
   level: string;
   status: string;
   mfaEnabled: boolean;
@@ -101,7 +103,8 @@ export class MeController {
       req.auth.lvl === 'plateforme'
         ? (
             await db.execute<Record<string, unknown>>(
-              sql`SELECT id, email, phone, level, status, mfa_enabled,
+              sql`SELECT id, email, phone, first_name AS "firstName", last_name AS "lastName",
+                         level, status, mfa_enabled,
                          structure_id AS "structureId", structure_name AS "structureName",
                          structure_type AS "structureType", tenant_id AS "tenantId",
                          tenant_name AS "tenantName", tenant_code AS "tenantCode"
@@ -114,6 +117,8 @@ export class MeController {
                 id: users.id,
                 email: users.email,
                 phone: users.phone,
+                firstName: users.firstName,
+                lastName: users.lastName,
                 level: users.level,
                 status: users.status,
                 mfaEnabled: users.mfaEnabled,
@@ -139,6 +144,8 @@ export class MeController {
       id: String(r.id),
       email: r.email == null ? null : String(r.email),
       phone: r.phone == null ? null : String(r.phone),
+      firstName: r.firstName == null ? null : String(r.firstName),
+      lastName: r.lastName == null ? null : String(r.lastName),
       level: String(r.level),
       status: String(r.status),
       mfaEnabled: Boolean(r.mfaEnabled),
@@ -174,6 +181,8 @@ export class MeController {
         id: userRow.id,
         email: userRow.email,
         phone: userRow.phone,
+        firstName: userRow.firstName,
+        lastName: userRow.lastName,
         level: userRow.level,
         status: userRow.status,
         mfaEnabled: userRow.mfaEnabled,
