@@ -217,8 +217,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
         setPermissions(me.permissions);
         setImpersonatedBy(me.impersonatedBy ?? null);
         setStatus('ready');
+        // Super admin plateforme → console /pf ; opérateur → back-office /bo.
+        // Redirige uniquement si l'utilisateur n'est pas déjà sur la bonne section.
         if (me.user.level === 'plateforme' && !window.location.pathname.startsWith('/pf')) {
           router.replace('/pf');
+        } else if (me.user.level !== 'plateforme' && window.location.pathname.startsWith('/pf')) {
+          router.replace('/bo');
         }
         return;
       } catch (err) {
