@@ -92,6 +92,7 @@ export default function PfUtilisateursPage() {
   const [liveError, setLiveError] = useState<string | null>(null);
 
   const [selected, setSelected] = useState<PfAccountRow | null>(null);
+  const [selectedTenant, setSelectedTenant] = useState<TenantUserRow | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteFirstName, setInviteFirstName] = useState('');
   const [inviteLastName, setInviteLastName] = useState('');
@@ -401,7 +402,7 @@ export default function PfUtilisateursPage() {
           />
         }
       >
-        <DataTable columns={tenantColumns} data={filteredTenantUsers} rowKey={r => r.id} />
+        <DataTable columns={tenantColumns} data={filteredTenantUsers} rowKey={r => r.id} onRowClick={row => setSelectedTenant(row)} />
       </Card>
 
       {/* Détail compte */}
@@ -421,11 +422,40 @@ export default function PfUtilisateursPage() {
         {selected ? (
           <DetailGrid
             items={[
-              ['Nom', selected.nom],
+              ['Nom', selected.lastName || '—'],
+              ['Prénom', selected.firstName || '—'],
               ['Email', selected.email],
               ['Rôle', ROLE_META[selected.role].label],
               ['Statut', selected.statut === 'actif' ? 'Actif' : 'Désactivé'],
               ['Dernier accès', selected.dernierAcces],
+            ]}
+          />
+        ) : null}
+      </Modal>
+
+      {/* Détail utilisateur opérateur */}
+      <Modal
+        open={selectedTenant !== null}
+        onClose={() => setSelectedTenant(null)}
+        title={selectedTenant ? `${selectedTenant.lastName || ''} ${selectedTenant.firstName || ''}`.trim() || selectedTenant.email : 'Utilisateur'}
+        description={selectedTenant ? `${selectedTenant.email} · ${selectedTenant.tenant}` : undefined}
+        footer={
+          selectedTenant ? (
+            <Button variant="secondary" onClick={() => setSelectedTenant(null)}>
+              Fermer
+            </Button>
+          ) : null
+        }
+      >
+        {selectedTenant ? (
+          <DetailGrid
+            items={[
+              ['Nom', selectedTenant.lastName || '—'],
+              ['Prénom', selectedTenant.firstName || '—'],
+              ['Email', selectedTenant.email],
+              ['Opérateur', selectedTenant.tenant],
+              ['Rôle', selectedTenant.role],
+              ['Statut', selectedTenant.statut === 'actif' ? 'Actif' : 'Désactivé'],
             ]}
           />
         ) : null}

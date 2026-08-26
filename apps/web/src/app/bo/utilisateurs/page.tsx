@@ -516,8 +516,8 @@ export default function UtilisateursPage() {
       <Modal
         open={selected !== null}
         onClose={() => setSelected(null)}
-        title={selected ? selected.identifiant : ''}
-        description={selected ? `${selected.structure} · ${selected.roles || 'aucun rôle'}` : ''}
+        title={selected ? [selected.lastName, selected.firstName].filter(Boolean).join(' ') || selected.identifiant : ''}
+        description={selected ? `${selected.identifiant} · ${selected.structure} · ${selected.roles || 'aucun rôle'}` : ''}
         footer={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button variant="secondary" onClick={() => setSelected(null)}>
