@@ -217,7 +217,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         setPermissions(me.permissions);
         setImpersonatedBy(me.impersonatedBy ?? null);
         setStatus('ready');
-        if (me.user.level === 'plateforme') {
+        if (me.user.level === 'plateforme' && !window.location.pathname.startsWith('/pf')) {
           router.replace('/pf');
         }
         return;
