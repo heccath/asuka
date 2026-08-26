@@ -114,6 +114,8 @@ export type LoginResult =
         structureId: string | null;
         email: string | null;
         phone: string | null;
+        firstName?: string | null;
+        lastName?: string | null;
         level: string;
         status: string;
         mfaEnabled: boolean;
@@ -272,6 +274,8 @@ export async function logout(jti: string): Promise<void> {
 export interface ImpersonationTarget {
   user_id: string;
   email: string;
+  first_name: string | null;
+  last_name: string | null;
   level: string;
   tenant_id: string | null;
   tenant_code: string | null;
@@ -292,7 +296,7 @@ export async function startImpersonation(
     throw new AuthError('impersonation_motif_required', 'Un motif est obligatoire.', 400);
   }
   const prisma = getPrisma();
-  const rows = await prisma.$queryRaw<ImpersonationTarget[]>`SELECT user_id, email, level, tenant_id, tenant_code, structure_id, structure_name, role_codes FROM app_platform_start_impersonation(${operatorId}::uuid, ${targetId}::uuid, ${motif.trim()})`;
+  const rows = await prisma.$queryRaw<ImpersonationTarget[]>`SELECT user_id, email, first_name, last_name, level, tenant_id, tenant_code, structure_id, structure_name, role_codes FROM app_platform_start_impersonation(${operatorId}::uuid, ${targetId}::uuid, ${motif.trim()})`;
   const target = rows[0];
   if (!target) {
     throw new AuthError('impersonation_failed', 'Impossible d\'ouvrir la session d\'impersonation.', 400);
@@ -317,6 +321,8 @@ export async function startImpersonation(
       structureId: target.structure_id,
       email: target.email,
       phone: null,
+      firstName: target.first_name,
+      lastName: target.last_name,
       level: target.level,
       status: 'actif',
       mfaEnabled: false,

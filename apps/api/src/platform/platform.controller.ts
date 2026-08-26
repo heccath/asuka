@@ -110,6 +110,8 @@ export class PlatformController {
       throw new HttpError('currency : ISO 4217 (3 lettres).', 400, 'bad_request');
     }
 
+    const adminFirstName = str(body.adminFirstName) ?? '';
+    const adminLastName = str(body.adminLastName) ?? '';
     const tenant = await createTenant(userId, {
       code,
       name,
@@ -117,6 +119,8 @@ export class PlatformController {
       currency,
       adminEmail,
       adminPassword,
+      adminFirstName,
+      adminLastName,
       config,
     });
     return { tenant };

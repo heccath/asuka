@@ -617,7 +617,7 @@ export default function PfUtilisateursPage() {
       <Modal
         open={toImpersonate !== null}
         onClose={() => setToImpersonate(null)}
-        title={toImpersonate ? `Se connecter en tant que ${toImpersonate.email}` : 'Impersonation'}
+        title={toImpersonate ? `Se connecter en tant que ${[toImpersonate.lastName, toImpersonate.firstName].filter(Boolean).join(' ') || toImpersonate.email}` : 'Impersonation'}
         description={
           toImpersonate
             ? `${toImpersonate.nom} · ${toImpersonate.tenant} · ${toImpersonate.role} — chaque action sera tracée à votre nom (audit).`

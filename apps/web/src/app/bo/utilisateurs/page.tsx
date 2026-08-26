@@ -634,8 +634,8 @@ export default function UtilisateursPage() {
       <Modal
         open={impOpen}
         onClose={() => setImpOpen(false)}
-        title={selected ? `Se connecter en tant que ${selected.identifiant}` : 'Impersonation'}
-        description="Chaque action effectuée sera tracée à votre nom (audit)."
+        title={selected ? `Se connecter en tant que ${[selected.lastName, selected.firstName].filter(Boolean).join(' ') || selected.identifiant}` : 'Impersonation'}
+        description={selected ? `${selected.identifiant} · ${selected.structure} · Chaque action sera tracée à votre nom (audit).` : 'Chaque action effectuée sera tracée à votre nom (audit).'}
         footer={
           <>
             <Button variant="secondary" onClick={() => setImpOpen(false)}>

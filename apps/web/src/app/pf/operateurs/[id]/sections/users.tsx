@@ -67,7 +67,7 @@ export function UsersSection({ tenant }: UsersSectionProps) {
   const [sent, setSent] = useState(false);
 
   // Impersonation (migration 0036).
-  const [toImpersonate, setToImpersonate] = useState<{ id: string; email: string; roles: string[] } | null>(null);
+  const [toImpersonate, setToImpersonate] = useState<{ id: string; email: string; firstName?: string | null; lastName?: string | null; roles: string[] } | null>(null);
   const [impMotif, setImpMotif] = useState('');
   const [impBusy, setImpBusy] = useState(false);
   const [impError, setImpError] = useState<string | null>(null);
@@ -274,7 +274,7 @@ export function UsersSection({ tenant }: UsersSectionProps) {
                   <RowAction
                     label="Se connecter"
                     onClick={() => {
-                      setToImpersonate({ id: r.id, email: r.email, roles: r.roles });
+                      setToImpersonate({ id: r.id, email: r.email, firstName: r.firstName, lastName: r.lastName, roles: r.roles });
                       setImpMotif('');
                       setImpError(null);
                     }}
@@ -295,10 +295,12 @@ export function UsersSection({ tenant }: UsersSectionProps) {
       <Modal
         open={!!toImpersonate}
         onClose={() => setToImpersonate(null)}
-        title={`Se connecter en tant que ${toImpersonate?.email ?? ''}`}
+        title={`Se connecter en tant que ${([toImpersonate?.lastName, toImpersonate?.firstName].filter(Boolean).join(' ') || (toImpersonate?.email ?? ''))}`}
       >
         <DetailGrid
           items={[
+            ['Nom', toImpersonate?.lastName ?? ''],
+            ['Prénom', toImpersonate?.firstName ?? ''],
             ['Email', toImpersonate?.email ?? ''],
             ['Profils', (toImpersonate?.roles ?? []).map(r => ROLE_LABEL[r] ?? r).join(', ') || '—'],
           ]}

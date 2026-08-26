@@ -68,6 +68,8 @@ export async function createOperatorApi(input: {
   currency: string;
   adminEmail: string;
   adminPassword: string;
+  adminFirstName: string;
+  adminLastName: string;
 }): Promise<ApiTenantCreated> {
   const res = await apiFetch<{ tenant: ApiTenantCreated }>('/api/v1/platform/tenants', {
     method: 'POST',

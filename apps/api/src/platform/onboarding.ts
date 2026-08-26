@@ -60,6 +60,8 @@ export interface CreateTenantInput {
   currency: string; // ISO 4217 (3 lettres)
   adminEmail: string;
   adminPassword: string; // mot de passe en clair — haché ici (bcrypt)
+  adminFirstName?: string;
+  adminLastName?: string;
   config?: Record<string, unknown>;
 }
 
@@ -103,6 +105,7 @@ export async function createTenant(
         ${input.currency},
         ${input.adminEmail},
         ${passwordHash},
+        ${input.adminFirstName ?? ''}, ${input.adminLastName ?? ''},
         ${config}::jsonb
       ) AS value`
     );

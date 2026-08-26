@@ -62,6 +62,8 @@ export default function OperatorsPage() {
   const [name, setName] = useState('');
   const [country, setCountry] = useState('SN');
   const [currency, setCurrency] = useState('XOF');
+  const [adminFirstName, setAdminFirstName] = useState('');
+  const [adminLastName, setAdminLastName] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
   const [stdProducts, setStdProducts] = useState({ MCI: true, EPN: true, TON: true });
@@ -177,6 +179,8 @@ export default function OperatorsPage() {
           currency,
           adminEmail: adminEmail.trim(),
           adminPassword,
+          adminFirstName: adminFirstName.trim(),
+          adminLastName: adminLastName.trim(),
         });
         tenantId = created.tenant_id;
         if (customProduct.code.trim() && customProduct.name.trim()) {
@@ -407,7 +411,9 @@ export default function OperatorsPage() {
         ) : null}
 
         {step === 1 ? (
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <Input label="Nom (famille)" placeholder="ex. Ndiaye" value={adminLastName} onChange={e => setAdminLastName(e.target.value)} autoComplete="family-name" />
+            <Input label="Prénom(s)" placeholder="ex. Mamadou" value={adminFirstName} onChange={e => setAdminFirstName(e.target.value)} autoComplete="given-name" />
             <Input label="Email administrateur" placeholder="admin@operateur.imf" value={adminEmail} onChange={e => setAdminEmail(e.target.value)} hint="Super admin de l'opérateur (connexion sur le portail)." />
             <Input label="Mot de passe" type="password" placeholder="8 caractères minimum" value={adminPassword} onChange={e => setAdminPassword(e.target.value)} />
           </div>
