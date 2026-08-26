@@ -19,6 +19,8 @@ const DEMO_USERS: Awaited<ReturnType<typeof fetchTenantUsers>> = [
   {
     id: 'U1',
     email: 'dg@soleil.imf',
+    firstName: 'Mamadou',
+    lastName: 'Ndiaye',
     level: 'operateur',
     status: 'actif',
     last_login_at: '2026-08-14T09:12:00Z',
@@ -30,6 +32,8 @@ const DEMO_USERS: Awaited<ReturnType<typeof fetchTenantUsers>> = [
   {
     id: 'U2',
     email: 'comptable@soleil.imf',
+    firstName: 'Awa',
+    lastName: 'Cissé',
     level: 'operateur',
     status: 'actif',
     last_login_at: null,
@@ -53,6 +57,8 @@ export function UsersSection({ tenant }: UsersSectionProps) {
       : []
   );
   const [error, setError] = useState<string | null>(null);
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [structureId, setStructureId] = useState('');
@@ -119,6 +125,8 @@ export function UsersSection({ tenant }: UsersSectionProps) {
           structureId,
           email: email.trim(),
           password,
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
           roleCodes: roles,
         });
         await refresh();
@@ -128,6 +136,8 @@ export function UsersSection({ tenant }: UsersSectionProps) {
           {
             id: `U${Date.now()}`,
             email: email.trim(),
+            firstName: firstName.trim(),
+            lastName: lastName.trim(),
             level: 'operateur',
             status: 'actif',
             last_login_at: null,
@@ -140,6 +150,8 @@ export function UsersSection({ tenant }: UsersSectionProps) {
       }
       setEmail('');
       setPassword('');
+      setFirstName('');
+      setLastName('');
       setRoles([]);
       setSent(true);
     } catch (err) {
@@ -171,7 +183,9 @@ export function UsersSection({ tenant }: UsersSectionProps) {
   return (
     <div className="space-y-4">
       <Card title="Nouveau compte" subtitle="accès immédiat au portail opérateur">
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <Input label="Nom (famille)" placeholder="ex. Ndiaye" value={lastName} onChange={e => setLastName(e.target.value)} autoComplete="family-name" />
+          <Input label="Prénom(s)" placeholder="ex. Mamadou" value={firstName} onChange={e => setFirstName(e.target.value)} autoComplete="given-name" />
           <Input label="Email" placeholder="comptable@operateur.imf" value={email} onChange={e => setEmail(e.target.value)} />
           <Input label="Mot de passe" type="password" placeholder="8 caractères minimum" value={password} onChange={e => setPassword(e.target.value)} />
           <Select
@@ -219,7 +233,7 @@ export function UsersSection({ tenant }: UsersSectionProps) {
           </p>
         ) : null}
         <div className="mt-4 flex items-center gap-3">
-          <Button variant="primary" loading={busy} disabled={busy || !email.trim() || !password || roles.length === 0} onClick={() => void create()}>
+          <Button variant="primary" loading={busy} disabled={busy || !firstName.trim() || !lastName.trim() || !email.trim() || !password || roles.length === 0} onClick={() => void create()}>
             Créer le compte
           </Button>
           {sent ? <p className="text-sm text-emerald-600">✓ Compte créé — accès immédiat au portail opérateur</p> : null}
@@ -233,6 +247,8 @@ export function UsersSection({ tenant }: UsersSectionProps) {
       <Card title="Comptes de l'opérateur">
         <DataTable
           columns={[
+            { key: 'lastName', header: 'Nom', render: r => <span className="font-medium">{r.lastName || '—'}</span> },
+            { key: 'firstName', header: 'Prénom', render: r => r.firstName || '—' },
             { key: 'email', header: 'Email', render: r => <span className="font-medium">{r.email}</span> },
             { key: 'structure', header: 'Structure', render: r => r.structure_name ?? '—' },
             {

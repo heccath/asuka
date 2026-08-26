@@ -162,6 +162,8 @@ export async function updateWizardApi(
 export interface ApiTenantUser {
   id: string;
   email: string;
+  firstName: string | null;
+  lastName: string | null;
   level: string;
   status: string;
   last_login_at: string | null;
@@ -180,7 +182,7 @@ export async function fetchTenantUsers(tenantId: string): Promise<ApiTenantUser[
 
 export async function createTenantUserApi(
   tenantId: string,
-  input: { structureId: string; email: string; password: string; roleCodes: string[] }
+  input: { structureId: string; email: string; password: string; firstName: string; lastName: string; roleCodes: string[] }
 ): Promise<ApiTenantUser> {
   const res = await apiFetch<{ user: ApiTenantUser }>(
     `/api/v1/platform/tenants/${tenantId}/users`,
