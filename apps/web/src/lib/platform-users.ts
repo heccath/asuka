@@ -23,8 +23,8 @@ export async function fetchPlatformUsers(): Promise<ApiPlatformUser[]> {
 
 export async function createPlatformUserApi(input: {
   email: string;
-  firstName?: string;
-  lastName?: string;
+  firstName: string;
+  lastName: string;
   password?: string;
   roleCode: string;
 }): Promise<{ id: string }> {

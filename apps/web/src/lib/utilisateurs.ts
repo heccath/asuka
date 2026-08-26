@@ -23,8 +23,8 @@ export async function updateUserProfileApi(userId: string, input: {
 export interface TenantUserCreateInput {
   email?: string;
   phone?: string;
-  firstName?: string;
-  lastName?: string;
+  firstName: string;
+  lastName: string;
   password?: string;
   structureId: string;
   roleCodes: string[];

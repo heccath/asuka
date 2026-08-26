@@ -232,8 +232,8 @@ export default function PfUtilisateursPage() {
     setInviteBusy(true);
     setInviteError(null);
     try {
-      const fName = inviteFirstName.trim() || undefined;
-      const lName = inviteLastName.trim() || undefined;
+      const fName = inviteFirstName.trim();
+      const lName = inviteLastName.trim();
       if (isDemo) {
         setPfAccounts(prev => [
           ...prev,
@@ -251,8 +251,8 @@ export default function PfUtilisateursPage() {
       } else {
         await createPlatformUserApi({
           email: inviteEmail,
-          firstName: fName,
-          lastName: lName,
+          firstName: inviteFirstName.trim(),
+          lastName: inviteLastName.trim(),
           password: invitePassword.length > 0 ? invitePassword : undefined,
           roleCode: inviteRole,
         });
@@ -268,7 +268,8 @@ export default function PfUtilisateursPage() {
   };
 
   const pfColumns: Column<PfAccountRow>[] = [
-    { key: 'nom', header: 'Utilisateur', sortable: true, render: row => <span className="font-medium">{row.nom}</span> },
+    { key: 'lastName', header: 'Nom', sortable: true, render: row => <span className="font-medium">{row.lastName || '—'}</span> },
+    { key: 'firstName', header: 'Prénom', sortable: true, render: row => row.firstName || '—' },
     { key: 'email', header: 'Email', render: row => row.email },
     {
       key: 'role',
@@ -306,7 +307,8 @@ export default function PfUtilisateursPage() {
   ];
 
   const tenantColumns: Column<TenantUserRow>[] = [
-    { key: 'nom', header: 'Utilisateur', sortable: true, render: row => <span className="font-medium">{row.nom}</span> },
+    { key: 'lastName', header: 'Nom', sortable: true, render: row => <span className="font-medium">{row.lastName || '—'}</span> },
+    { key: 'firstName', header: 'Prénom', sortable: true, render: row => row.firstName || '—' },
     { key: 'email', header: 'Email', render: row => row.email },
     { key: 'tenant', header: 'Opérateur', sortable: true, render: row => row.tenant },
     { key: 'role', header: 'Rôle', render: row => row.role },
@@ -441,7 +443,7 @@ export default function PfUtilisateursPage() {
               Annuler
             </Button>
             <Button
-              disabled={!(inviteLastName.trim() || inviteFirstName.trim()) || !inviteEmail.trim() || inviteBusy}
+              disabled={!inviteLastName.trim() || !inviteFirstName.trim() || !inviteEmail.trim() || inviteBusy}
               loading={inviteBusy}
               onClick={() => void createAccount()}
             >

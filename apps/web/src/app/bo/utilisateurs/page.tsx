@@ -168,7 +168,7 @@ export default function UtilisateursPage() {
       setCreateOpen(false);
       return;
     }
-    if (!createFirstName.trim() && !createLastName.trim()) {
+    if (!createFirstName.trim() || !createLastName.trim()) {
       setCreateError('Nom et prénom sont requis.');
       return;
     }
@@ -198,8 +198,8 @@ export default function UtilisateursPage() {
       await createTenantUserApi({
         email: createIdentifiant.includes('@') ? createIdentifiant.trim() : undefined,
         phone: createPhone.trim() || undefined,
-        firstName: createFirstName.trim() || undefined,
-        lastName: createLastName.trim() || undefined,
+        firstName: createFirstName.trim(),
+        lastName: createLastName.trim(),
         password: createPassword.length > 0 ? createPassword : undefined,
         structureId: createStructureId,
         roleCodes: createRoleCodes,
@@ -343,7 +343,8 @@ export default function UtilisateursPage() {
   const actifs = users.filter(u => u.statut === 'actif').length;
 
   const columns: Column<UserRow>[] = [
-    { key: 'fullName', header: 'Nom', sortable: true, render: row => <span className="font-medium">{row.fullName}</span> },
+    { key: 'lastName', header: 'Nom', sortable: true, render: row => <span className="font-medium">{row.lastName || '—'}</span> },
+    { key: 'firstName', header: 'Prénom', sortable: true, render: row => row.firstName || '—' },
     { key: 'identifiant', header: 'Identifiant', sortable: true, render: row => row.identifiant },
     { key: 'roles', header: 'Rôles', render: row => row.roles },
     { key: 'structure', header: 'Structure', render: row => row.structure },
