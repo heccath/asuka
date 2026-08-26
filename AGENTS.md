@@ -24,6 +24,7 @@ Microfinance platform monorepo (multi-tenant, multi-operator). Product docs are 
 
 ## Rules
 
+- **Never commit or push without explicit user request**: do not run `git commit` or `git push` unless the user explicitly asks for it. Before committing, always run quality gates (`yarn lint`, `yarn typecheck`, affected tests) and present the results to the user.
 - **Validate before finishing / committing**: at the end of every task, AND every time the user asks to commit or push, run the quality gates first — `yarn lint`, `yarn typecheck`, and the affected tests (`yarn workspace @repo/api test`, `yarn workspace @repo/web test`, `yarn build`) — fix every error they surface before continuing or committing. Do not commit or push if any gate fails.
 - **Monitor long-running commands**: every command with a long timeout must be polled for progress and must never run unattended. If it exceeds a reasonable time, check its output/log, kill the stuck process, and retry or report.
 - Server startup / long-running dev processes (`dev`, `e2e`) are started in background with output redirected to a log file under `%TEMP%\opencode\`; poll the log + health endpoint instead of blocking. Check port liveness (`Invoke-WebRequest` / `Test-NetConnection`) before starting a second instance — `EADDRINUSE` means one is already up.
