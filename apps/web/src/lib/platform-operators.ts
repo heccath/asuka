@@ -175,22 +175,54 @@ export interface ApiTenantUser {
   roles: string[];
 }
 
+function normalizeTenantUser(raw: Record<string, unknown>): ApiTenantUser {
+  const r = raw as Record<string, unknown> & {
+    first_name?: string;
+    last_name?: string;
+    lastName?: string;
+    firstName?: string;
+  };
+  return {
+    id: String(r.id),
+    email: String(r.email ?? ''),
+    firstName: r.firstName ?? r.first_name ?? null,
+    lastName: r.lastName ?? r.last_name ?? null,
+    level: String(r.level ?? ''),
+    status: String(r.status ?? ''),
+    last_login_at: (r.last_login_at ?? (r as Record<string, unknown>).lastLoginAt ?? null) as
+      string | null,
+    created_at: String(r.created_at ?? (r as Record<string, unknown>).createdAt ?? ''),
+    structure_name: (r.structure_name ?? (r as Record<string, unknown>).structureName ?? null) as
+      string | null,
+    structure_type: (r.structure_type ?? (r as Record<string, unknown>).structureType ?? null) as
+      string | null,
+    roles: (r.roles as string[]) ?? [],
+  };
+}
+
 export async function fetchTenantUsers(tenantId: string): Promise<ApiTenantUser[]> {
-  const res = await apiFetch<{ users: ApiTenantUser[] }>(
+  const res = await apiFetch<{ users: Record<string, unknown>[] }>(
     `/api/v1/platform/tenants/${tenantId}/users`
   );
-  return res.users;
+  return res.users.map(normalizeTenantUser);
 }
 
 export async function createTenantUserApi(
   tenantId: string,
-  input: { structureId: string; email: string; password: string; firstName: string; lastName: string; roleCodes: string[] }
+  input: {
+    structureId: string;
+    email: string;
+    password: string;
+    firstName: string;
+    lastName: string;
+    roleCodes: string[];
+  }
 ): Promise<ApiTenantUser> {
-  const res = await apiFetch<{ user: ApiTenantUser }>(
+  const res = await apiFetch<{ user: Record<string, unknown> }>(
     `/api/v1/platform/tenants/${tenantId}/users`,
     { method: 'POST', body: JSON.stringify(input) }
   );
-  return res.user;
+  return normalizeTenantUser(res.user);
 }
 
 export interface ApiTenantProduct {
