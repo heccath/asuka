@@ -44,6 +44,11 @@ const PF_MENU: PfMenuEntry[] = [
     d: 'M10 1.75a3.25 3.25 0 1 0 0 6.5 3.25 3.25 0 0 0 0-6.5ZM2.5 15.25A5.25 5.25 0 0 1 7.75 10h4.5a5.25 5.25 0 0 1 5.25 5.25V15a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v.25Z',
   },
   {
+    label: 'Les Profils',
+    route: '/pf/profils',
+    d: 'M7.5 3.75A1.5 1.5 0 0 1 9 2.25h2a1.5 1.5 0 0 1 1.5 1.5v.75H16a.75.75 0 0 1 0 1.5h-.75l-.72 10.1a2.25 2.25 0 0 1-2.25 2.15h-6.56a2.25 2.25 0 0 1-2.25-2.15l-.72-10.1H4a.75.75 0 0 1 0-1.5h3.5v-.75ZM9.75 6.75a.75.75 0 0 1 .75.75v6a.75.75 0 0 1-1.5 0v-6a.75.75 0 0 1 .75-.75Zm2.25.75v6a.75.75 0 0 0 1.5 0v-6a.75.75 0 0 0-1.5 0Z M10 13.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z',
+  },
+  {
     label: 'Journal d’audit',
     route: '/pf/audit',
     d: 'M12 2.5a1.5 1.5 0 0 0-1.06.44l-2.4 2.4A1.5 1.5 0 0 0 8 6.4v7.2a1.5 1.5 0 0 0 1.5 1.5H15a1.5 1.5 0 0 0 1.5-1.5v-1.1a1.5 1.5 0 0 0-1.5-1.5h-2a1 1 0 0 1-1-1v-.6a1 1 0 0 1 1-1h2A1.5 1.5 0 0 0 16.5 6.9v-2.4A2 2 0 0 0 14.5 2.5H12Zm-7.75 2A.75.75 0 0 1 5 3.75h3.5a.75.75 0 0 1 0 1.5H5a.75.75 0 0 0-.75.75v8.25c0 .41.34.75.75.75H5.5v-2.25c0-1.24 1-2.25 2.25-2.25h.6a.75.75 0 0 1 0 1.5h-.6a.75.75 0 0 0-.75.75V15c0 .41.34.75.75.75h8.25a.75.75 0 0 0 .75-.75v-1.25h-2.25a2.25 2.25 0 0 0-2.25 2.25v1.5a.75.75 0 0 1-1.5 0V14A2.25 2.25 0 0 0 9.25 11.75h-.9a2.25 2.25 0 0 0-2.25 2.25V15H5A2.25 2.25 0 0 1 2.75 12.75v-8.25H4.25Z',
@@ -61,15 +66,19 @@ export function PfShell({ children }: { children: ReactNode }) {
       <aside className="sticky top-0 hidden h-screen w-[300px] shrink-0 border-r border-white/10 lg:block">
         <nav
           aria-label="Navigation console plateforme"
-          className="from-[#1A1225] to-[#2D1B3D] flex h-full flex-col bg-gradient-to-br"
+          className="flex h-full flex-col bg-gradient-to-br from-[#1A1225] to-[#2D1B3D]"
         >
           <div className="flex items-center gap-3 px-5 pt-6 pb-7">
-            <span className="from-violet-500 to-fuchsia-500 grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-sm font-bold text-white shadow-lg shadow-violet-500/25">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-500 text-sm font-bold text-white shadow-lg shadow-violet-500/25">
               A
             </span>
             <div className="min-w-0">
-              <p className="font-display truncate text-sm leading-tight font-semibold text-white">Asuka</p>
-              <p className="truncate text-xs leading-tight text-violet-200/50">Console plateforme</p>
+              <p className="font-display truncate text-sm leading-tight font-semibold text-white">
+                Asuka
+              </p>
+              <p className="truncate text-xs leading-tight text-violet-200/50">
+                Console plateforme
+              </p>
             </div>
           </div>
 
@@ -87,12 +96,17 @@ export function PfShell({ children }: { children: ReactNode }) {
                       aria-current={isActive ? 'page' : undefined}
                       className={`relative flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm transition-colors ${
                         isActive
-                          ? 'from-violet-500 to-purple-500 bg-gradient-to-r font-medium text-white shadow-lg shadow-violet-500/25'
+                          ? 'bg-gradient-to-r from-violet-500 to-purple-500 font-medium text-white shadow-lg shadow-violet-500/25'
                           : 'text-violet-200/60 hover:bg-white/5 hover:text-white'
                       }`}
                     >
                       <span className={isActive ? 'text-white' : 'text-violet-200/40'}>
-                        <svg aria-hidden className="size-4.5 shrink-0" viewBox="0 0 20 20" fill="currentColor">
+                        <svg
+                          aria-hidden
+                          className="size-4.5 shrink-0"
+                          viewBox="0 0 20 20"
+                          fill="currentColor"
+                        >
                           <path fillRule="evenodd" d={entry.d} clipRule="evenodd" />
                         </svg>
                       </span>
@@ -116,14 +130,19 @@ export function PfShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-black/[0.05] bg-[#F6F6FA]/85 px-4 backdrop-blur-md sm:px-6">
           <nav aria-label="Fil d'Ariane" className="hidden items-center gap-1.5 text-sm sm:flex">
             <span className="text-slate-400">Console plateforme</span>
-            <svg aria-hidden className="size-3.5 text-slate-300" viewBox="0 0 20 20" fill="currentColor">
+            <svg
+              aria-hidden
+              className="size-3.5 text-slate-300"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+            >
               <path
                 fillRule="evenodd"
                 d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.17 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z"
                 clipRule="evenodd"
               />
             </svg>
-            <span className="text-violet-600 font-medium">{active?.label ?? 'Console'}</span>
+            <span className="font-medium text-violet-600">{active?.label ?? 'Console'}</span>
           </nav>
 
           <div className="min-w-0 flex-1" />
@@ -139,7 +158,11 @@ export function PfShell({ children }: { children: ReactNode }) {
           <div className="hidden text-right sm:block">
             <p className="text-sm leading-tight font-medium text-slate-800">{user?.name}</p>
             <p className="text-xs leading-tight text-slate-500">
-              {isDemo ? 'Mode démo' : tenant ? `${tenant.name} · ${tenant.code}` : 'Super admin plateforme'}
+              {isDemo
+                ? 'Mode démo'
+                : tenant
+                  ? `${tenant.name} · ${tenant.code}`
+                  : 'Super admin plateforme'}
             </p>
           </div>
           <button
@@ -152,7 +175,7 @@ export function PfShell({ children }: { children: ReactNode }) {
         </header>
 
         {demoNotice ? (
-          <div className="border-b border-warning/20 bg-warning-bg px-6 py-2 text-center text-sm font-medium text-warning">
+          <div className="border-warning/20 bg-warning-bg text-warning border-b px-6 py-2 text-center text-sm font-medium">
             {demoNotice}
           </div>
         ) : null}

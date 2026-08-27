@@ -38,7 +38,9 @@ test.describe('Refonte web — connexion + back-office', () => {
       await page.goto('/login');
       await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible();
       await page.getByLabel('Identifiant').fill(fixture.emails.dg);
-      await page.getByLabel('Mot de passe', { exact: true }).fill(process.env.E2E_PASSWORD ?? 'E2ePass2026!');
+      await page
+        .getByLabel('Mot de passe', { exact: true })
+        .fill(process.env.E2E_PASSWORD ?? 'E2ePass2026!');
       await page.getByRole('button', { name: 'Se connecter' }).click();
       await expect(page).toHaveURL(/\/bo$/);
       await expect(page.getByRole('heading', { name: 'Tableau de bord' })).toBeVisible();
@@ -58,7 +60,9 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible();
     });
 
-    test('connexion rapide (dev) : bouton « Super admin plateforme » → console /pf', async ({ page }) => {
+    test('connexion rapide (dev) : bouton « Super admin plateforme » → console /pf', async ({
+      page,
+    }) => {
       // Compte plateforme provisionné (recit-pf@test.test, migration 0026).
       await page.addInitScript(() => window.localStorage.clear());
       await page.goto('/login');
@@ -98,7 +102,9 @@ test.describe('Refonte web — connexion + back-office', () => {
         window.localStorage.setItem('asuka.auth.demo', '1');
       });
       await page.goto('/bo');
-      const links = page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link');
+      const links = page
+        .getByRole('navigation', { name: 'Navigation principale' })
+        .getByRole('link');
       const count = await links.count();
       expect(count).toBeGreaterThan(10);
       for (let i = 0; i < count; i += 1) {
@@ -109,19 +115,23 @@ test.describe('Refonte web — connexion + back-office', () => {
       }
     });
 
-    test('aucun lien du menu console plateforme ne renvoie une 404 (mode démo)', async ({ page }) => {
+    test('aucun lien du menu console plateforme ne renvoie une 404 (mode démo)', async ({
+      page,
+    }) => {
       test.setTimeout(300_000);
       await page.addInitScript(() => {
         window.localStorage.clear();
         window.localStorage.setItem('asuka.auth.demo', '1');
       });
       await page.goto('/pf');
-      await expect(page.getByRole('heading', { name: 'Tableau de bord', exact: true })).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'Tableau de bord', exact: true })
+      ).toBeVisible();
       const links = page
         .getByRole('navigation', { name: 'Navigation console plateforme' })
         .getByRole('link');
       const count = await links.count();
-      expect(count).toBe(6);
+      expect(count).toBe(7);
       for (let i = 0; i < count; i += 1) {
         const href = await links.nth(i).getAttribute('href');
         expect(href, `lien ${i} sans href`).toBeTruthy();
@@ -135,7 +145,10 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(page.getByText('API connectée')).toBeVisible({ timeout: 10_000 });
     });
 
-    test('file KYC : prospect créé via l’API → visible à valider (US-C-05 → 07)', async ({ page, request }) => {
+    test('file KYC : prospect créé via l’API → visible à valider (US-C-05 → 07)', async ({
+      page,
+      request,
+    }) => {
       const phone = `+22176${String(Date.now()).slice(-8)}`;
       const reg = await request.post(`${API_URL}/api/v1/prospects`, {
         headers: { 'X-Tenant-Id': fixture.tenantId },
@@ -149,7 +162,10 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(page.getByText('À valider').first()).toBeVisible();
     });
 
-    test('détail en modale depuis la liste clients (dossier KYC validé)', async ({ page, request }) => {
+    test('détail en modale depuis la liste clients (dossier KYC validé)', async ({
+      page,
+      request,
+    }) => {
       // Crée + valide un dossier KYC complet via l'API (pièce + décision agent).
       const phone = `+22176${String(Date.now()).slice(-8)}`;
       const reg = await request.post(`${API_URL}/api/v1/prospects`, {
@@ -162,7 +178,11 @@ test.describe('Refonte web — connexion + back-office', () => {
       const agentToken = await loginHttp(API_URL, fixture.emails.agent);
       const doc = await request.post(`${API_URL}/api/v1/clients/${prospect.id}/docs`, {
         headers: { Authorization: `Bearer ${agentToken}` },
-        data: { documentType: 'cni', storageRef: 's3://e2e/cni-detail.png', validUntil: '2030-12-31' },
+        data: {
+          documentType: 'cni',
+          storageRef: 's3://e2e/cni-detail.png',
+          validUntil: '2030-12-31',
+        },
       });
       expect(doc.status()).toBe(201);
       await fixture.admin.query(
@@ -176,7 +196,9 @@ test.describe('Refonte web — connexion + back-office', () => {
       expect(kyc.status()).toBe(200);
 
       await page.goto('/bo/clients');
-      await expect(page.getByRole('heading', { name: 'Clients', exact: true }).first()).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'Clients', exact: true }).first()
+      ).toBeVisible();
       await expect(page.getByText('DetailE2E Client')).toBeVisible({ timeout: 10_000 });
       // Un simple clic sur la ligne ouvre le détail en modale.
       await page.getByRole('row', { name: /DetailE2E Client/ }).click();
@@ -186,7 +208,9 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(dialog.getByText('KYC validé')).toBeVisible();
     });
 
-    test('paramétrage : produits chargés depuis l’API + création réelle (Phase E)', async ({ page }) => {
+    test('paramétrage : produits chargés depuis l’API + création réelle (Phase E)', async ({
+      page,
+    }) => {
       await page.goto('/bo/parametrage');
       await expect(page.getByRole('heading', { name: 'Paramètres' })).toBeVisible();
       // Produit du tenant E2E (support.ts) listé depuis /api/v1/products.
@@ -207,7 +231,10 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(page.getByText('300 000 FCFA')).toBeVisible();
     });
 
-    test('périmètre de consultation : sélecteur d’agence + switch (Phase S3)', async ({ page, request }) => {
+    test('périmètre de consultation : sélecteur d’agence + switch (Phase S3)', async ({
+      page,
+      request,
+    }) => {
       // Création d'une 2ᵉ agence via l'API (le sélecteur apparaît à partir de 2).
       const created = await request.post('http://localhost:4004/api/v1/structures', {
         headers: { Authorization: `Bearer ${token}` },
@@ -220,13 +247,17 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(selector).toBeVisible({ timeout: 10_000 });
       await selector.selectOption({ label: 'Agence E2E Sud · Agence' });
       // Le switch recharge la page avec l'en-tête X-Structure validé par l'API.
-      await expect(page.getByRole('heading', { name: 'Clients', exact: true }).first()).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'Clients', exact: true }).first()
+      ).toBeVisible();
       await expect(page.getByText('API connectée')).toBeVisible();
       const value = await selector.inputValue();
       expect(value).toBeTruthy();
       // Retour « Toutes les agences ».
       await selector.selectOption({ label: 'Toutes les agences' });
-      await expect(page.getByRole('heading', { name: 'Clients', exact: true }).first()).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'Clients', exact: true }).first()
+      ).toBeVisible();
     });
 
     test('crédits : contrats actifs et encours (US-C-23 → 28)', async ({ page }) => {
@@ -268,7 +299,9 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(page.getByText('Écart').first()).toBeVisible();
     });
 
-    test('comptabilité : balance équilibrée + clôtures non exposées (US-O-14 → 23)', async ({ page }) => {
+    test('comptabilité : balance équilibrée + clôtures non exposées (US-O-14 → 23)', async ({
+      page,
+    }) => {
       await page.goto('/bo/comptabilite');
       await expect(page.getByRole('heading', { name: 'Comptabilité', exact: true })).toBeVisible();
       await page.getByRole('tab', { name: 'Balance' }).click();
@@ -277,7 +310,10 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(page.getByText("ne sont pas exposées par l'API")).toBeVisible();
     });
 
-    test('groupes solidaires : constitution via API (agent) + liste et détail', async ({ page, request }) => {
+    test('groupes solidaires : constitution via API (agent) + liste et détail', async ({
+      page,
+      request,
+    }) => {
       // Produit credit_groupe + 3 clients pour le tenant E2E (SQL direct).
       const p = await fixture.admin.query<{ id: string }>(
         `INSERT INTO products (tenant_id, code, name, type, status)
@@ -317,7 +353,10 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(dialog.getByText(/Groupe E2E 1/).first()).toBeVisible();
     });
 
-    test('agences : création via API + transfert de membre + fermeture avec motif (S5.2)', async ({ page, request }) => {
+    test('agences : création via API + transfert de membre + fermeture avec motif (S5.2)', async ({
+      page,
+      request,
+    }) => {
       const created = await request.post(`${API_URL}/api/v1/structures`, {
         headers: { Authorization: `Bearer ${token}` },
         data: { name: 'Agence E2E Nord', type: 'agence', zone: 'Dakar Nord' },
@@ -337,7 +376,9 @@ test.describe('Refonte web — connexion + back-office', () => {
 
       await page.goto('/bo/agences');
       await expect(page.getByRole('heading', { name: 'Agences', exact: true })).toBeVisible();
-      await expect(page.getByText('Agence E2E Nord', { exact: true })).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByText('Agence E2E Nord', { exact: true })).toBeVisible({
+        timeout: 10_000,
+      });
 
       // Transfert d'un membre depuis la modale.
       await page.getByRole('row', { name: /Agence E2E Nord/ }).click();
@@ -403,7 +444,10 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(page.getByLabel('Périmètre de consultation')).toHaveCount(0);
     });
 
-    test('utilisateurs : le DG crée un caissier rattaché à une agence + change ses rôles (test direction)', async ({ page, request }) => {
+    test('utilisateurs : le DG crée un caissier rattaché à une agence + change ses rôles (test direction)', async ({
+      page,
+      request,
+    }) => {
       // Agence dédiée pour le rattachement.
       const created = await request.post(`${API_URL}/api/v1/structures`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -420,7 +464,9 @@ test.describe('Refonte web — connexion + back-office', () => {
       const dialog = page.getByRole('dialog');
       await dialog.getByLabel('Email').fill('caissier-rh@e2e.test');
       await dialog.getByLabel('Mot de passe provisoire').fill(E2E_PASSWORD);
-      await dialog.getByLabel('Agence de rattachement').selectOption({ label: 'Agence E2E RH · Agence' });
+      await dialog
+        .getByLabel('Agence de rattachement')
+        .selectOption({ label: 'Agence E2E RH · Agence' });
       await dialog.getByRole('checkbox', { name: /Caissier/ }).check();
       await dialog.getByRole('button', { name: 'Créer le compte' }).click();
       await expect(page.getByText('caissier-rh@e2e.test')).toBeVisible({ timeout: 10_000 });
@@ -439,10 +485,15 @@ test.describe('Refonte web — connexion + back-office', () => {
       await detail2.getByRole('button', { name: 'Désactiver' }).click();
       await expect(detail2.getByText('Statut mis à jour.')).toBeVisible();
       await detail2.getByText('Fermer', { exact: true }).click();
-      await expect(page.getByRole('row', { name: /caissier-rh@e2e.test/ }).getByText('Désactivé')).toBeVisible();
+      await expect(
+        page.getByRole('row', { name: /caissier-rh@e2e.test/ }).getByText('Désactivé')
+      ).toBeVisible();
     });
 
-    test('caisses : le DG crée une caisse rattachée à une agence (test direction)', async ({ page, request }) => {
+    test('caisses : le DG crée une caisse rattachée à une agence (test direction)', async ({
+      page,
+      request,
+    }) => {
       const created = await request.post(`${API_URL}/api/v1/structures`, {
         headers: { Authorization: `Bearer ${token}` },
         data: { name: 'Agence E2E Cash', type: 'agence', zone: 'Mbao' },
@@ -451,7 +502,9 @@ test.describe('Refonte web — connexion + back-office', () => {
       const { structure } = (await created.json()) as { structure: { id: string } };
 
       await page.goto('/bo/agences');
-      await expect(page.getByText('Agence E2E Cash', { exact: true })).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByText('Agence E2E Cash', { exact: true })).toBeVisible({
+        timeout: 10_000,
+      });
       await page.getByRole('row', { name: /Agence E2E Cash/ }).click();
       const dialog = page.getByRole('dialog');
       await expect(dialog.getByText('Caisses de l’agence')).toBeVisible();
@@ -462,7 +515,9 @@ test.describe('Refonte web — connexion + back-office', () => {
       await dialog.getByLabel('Fond de caisse (FCFA)', { exact: true }).fill('25000');
       await dialog.getByLabel('Plafond de caisse (FCFA)', { exact: true }).fill('500000');
       await dialog.getByRole('button', { name: 'Créer la caisse' }).click();
-      await expect(dialog.getByText('Caisse créée — ouverture au guichet (caisse.ouvrir).')).toBeVisible();
+      await expect(
+        dialog.getByText('Caisse créée — ouverture au guichet (caisse.ouvrir).')
+      ).toBeVisible();
       await expect(dialog.getByText('Caisse principale E2E')).toBeVisible();
 
       // Vérification API : la caisse est bien rattachée à l'agence, fermée.
@@ -479,9 +534,14 @@ test.describe('Refonte web — connexion + back-office', () => {
       expect(caisse?.status).toBe('fermee');
     });
 
-    test('caisse : le caissier ouvre la journée et enregistre une opération (réel)', async ({ page }) => {
+    test('caisse : le caissier ouvre la journée et enregistre une opération (réel)', async ({
+      page,
+    }) => {
       const caissierToken = await loginHttp(API_URL, fixture.emails.caissier1);
-      await page.addInitScript(t => window.localStorage.setItem('asuka.auth.token', t), caissierToken);
+      await page.addInitScript(
+        t => window.localStorage.setItem('asuka.auth.token', t),
+        caissierToken
+      );
       await page.goto('/bo/caisse');
       await expect(page.getByRole('heading', { name: 'Caisse', exact: true })).toBeVisible();
       // La caisse seedée (fermée par le parcours clôture) est sélectionnée.
@@ -494,7 +554,9 @@ test.describe('Refonte web — connexion + back-office', () => {
       const openDialog = page.getByRole('dialog');
       await openDialog.getByLabel('Fonds de départ (FCFA)').fill('50000');
       await openDialog.getByRole('button', { name: 'Ouvrir', exact: true }).click();
-      await expect(page.getByText('Journée ouverte — la caisse accepte les opérations.')).toBeVisible();
+      await expect(
+        page.getByText('Journée ouverte — la caisse accepte les opérations.')
+      ).toBeVisible();
 
       // Encaissement sous le plafond → validé immédiatement.
       await page.getByRole('button', { name: 'Nouvelle opération' }).click();
@@ -506,7 +568,9 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(page.getByText('25 000 FCFA', { exact: true })).toBeVisible({ timeout: 10_000 });
     });
 
-    test('tableau de bord par agence : les KPIs suivent le sélecteur (S4.2, démo)', async ({ page }) => {
+    test('tableau de bord par agence : les KPIs suivent le sélecteur (S4.2, démo)', async ({
+      page,
+    }) => {
       // Attention : addInitScript s'exécute à CHAQUE navigation — ne pas
       // effacer localStorage (le périmètre choisi doit survivre au reload).
       await page.addInitScript(() => {
@@ -539,7 +603,10 @@ test.describe('Refonte web — connexion + back-office', () => {
           async () => {
             const visible = await page.getByText('Numéro de téléphone invalide.').isVisible();
             if (!visible) {
-              await page.getByRole('button', { name: 'Recevoir un code' }).click().catch(() => undefined);
+              await page
+                .getByRole('button', { name: 'Recevoir un code' })
+                .click()
+                .catch(() => undefined);
             }
             return visible;
           },
