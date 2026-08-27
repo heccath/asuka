@@ -1,0 +1,32 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/**/*.mjs", "turbo.json"],
+      "project": ["scripts/**/*.mjs"]
+    },
+    "apps/api": {
+      "entry": ["src/main.ts", "src/**/*.ts", "dev.mjs"],
+      "project": ["src/**/*.ts"]
+    },
+    "apps/web": {
+      "entry": [
+        "src/app/**/page.tsx",
+        "src/app/**/layout.tsx",
+        "src/components/**/*.tsx",
+        "next.config.*"
+      ],
+      "project": ["src/**/*.{ts,tsx}"]
+    },
+    "packages/database": {
+      "entry": ["scripts/**/*.mjs"],
+      "project": ["**/*.ts"]
+    },
+    "e2e": {
+      "entry": ["playwright.config.ts", "tests/**/*.ts"],
+      "project": ["**/*.ts"]
+    }
+  },
+  "ignore": ["**/*.test.ts", "**/*.spec.ts", "**/*.stories.tsx"],
+  "ignoreDependencies": ["@yarnpkg/pnpify", "pg"]
+}

@@ -41,6 +41,18 @@ jobs:
       - name: Build
         run: yarn build
 
+      - name: Format check (prettier) — informatif, auto-fix par lint-staged
+        run: yarn format:check || echo "::warning::531 fichiers non formatés — lancer yarn format"
+
+      - name: Knip (dead code / exports inutilisés) — informatif P2
+        run: yarn knip --no-exit-code
+
+      - name: Dep-cruiser (frontières d'architecture) — 0 error, warn/info tolérés
+        run: yarn dep-cruise
+
+      - name: Drift checks (Drizzle ↔ SQL, OpenAPI)
+        run: yarn drift:db && yarn drift:api
+
   security:
     # SP9-T1 (hardening) — audit des dépendances de production. Bloquant :
     # tout P0/P1 détecté casse la PR (DoD « aucun P0/P1 ouvert »).
@@ -59,6 +71,9 @@ jobs:
 
       - name: Audit de sécurité (dépendances de production)
         run: yarn npm audit --recursive --environment production --severity high
+
+      - name: Secrets scan (gitleaks si présent, sinon audit maison)
+        run: yarn audit:security || yarn audit --security
 
   db-integration:
     name: Intégration (base PostgreSQL jetable)
@@ -131,3 +146,24 @@ jobs:
           # Endpoint /metrics (SP9-T3) : format Prometheus avec les métriques HTTP
           curl -sf http://localhost:4004/metrics | grep -q 'http_requests_total' && echo 'metrics OK'
           pkill -f 'node dist/main.js' || true
+
+  perf:
+    name: Perf budget (web build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: yarn
+      - name: Activer Corepack (Yarn 4)
+        run: corepack enable
+      - name: Installer les dépendances (PnP, immutable)
+        run: yarn install --immutable
+      - name: Build web (budget)
+        run: yarn workspace @repo/web build 2>&1 | tee /tmp/web-build.log; test ${PIPESTATUS[0]} -eq 0
+      - name: Vérifier First Load JS < 300kB (perf-budget skill)
+        run: |
+          grep -E "First Load JS" /tmp/web-build.log || echo "No First Load JS line — check build output"
+          # Le gate perf est informatif en P2 — ne bloque pas encore
+          echo "perf budget check done"

@@ -39,6 +39,12 @@
     "format:check": {
       "outputs": []
     },
+    "knip": {
+      "outputs": []
+    },
+    "dep-cruise": {
+      "outputs": []
+    },
     "clean": {
       "cache": false
     }

@@ -52,6 +52,14 @@ module.exports = {
     'no-console': ['warn', { allow: ['warn', 'error'] }],
     'prefer-const': 'error',
     'no-var': 'error',
+    'no-restricted-syntax': [
+      'warn',
+      { selector: "CallExpression[callee.name='eval']", message: 'eval interdit (security)' },
+      {
+        selector: "MemberExpression[property.name='innerHTML']",
+        message: 'innerHTML — préférer textContent / sanitize',
+      },
+    ],
   },
   ignorePatterns: [
     'node_modules',

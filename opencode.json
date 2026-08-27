@@ -1,0 +1,21 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": ["AGENTS.md", "docs/architecture.md", "docs/test-strategy.md"],
+  "skills": {
+    "paths": [".opencode/skills", ".agents/skills"]
+  },
+  "references": {
+    "docs": {
+      "path": "./docs",
+      "description": "Product docs (French), architecture, security, multi-tenant"
+    },
+    "api": {
+      "path": "./apps/api/src",
+      "description": "NestJS API source — modules, middleware, db layer"
+    },
+    "web": {
+      "path": "./apps/web/src",
+      "description": "Next.js web source — App Router, components, lib"
+    }
+  }
+}

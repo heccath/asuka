@@ -12,5 +12,11 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'json', 'html'],
+      thresholds: { lines: 65, branches: 55, functions: 65, statements: 65 },
+      exclude: ['node_modules/', 'dist/', '**/*.config.*', '**/*.stories.*', '**/types/'],
+    },
   },
 });

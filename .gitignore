@@ -48,3 +48,9 @@ Thumbs.db
 # Misc
 *.tgz
 .cache
+.dependency-graph.svg
+
+# Skills (generated, lockfile is source of truth)
+.agents/
+.claude/
+.skills/

@@ -1,0 +1,24 @@
+title = "gitleaks config for asuka"
+
+[[rules]]
+  id = "asuka-generic-secret"
+  description = "Generic secret"
+  regex = '''(?i)(api[_-]?key|secret|password)["'\s]*[:=]["']?[A-Za-z0-9_\-]{16,}'''
+  tags = ["secret"]
+
+[allowlist]
+  description = "Allowlisted paths and patterns"
+  paths = [
+    '''yarn.lock''',
+    '''\.pnp\.cjs''',
+    '''storybook-static/''',
+    '''\.next/''',
+    '''coverage/''',
+    '''node_modules/''',
+  ]
+  regexes = [
+    '''example''',
+    '''placeholder''',
+    '''localhost''',
+    '''127\.0\.0\.1''',
+  ]
