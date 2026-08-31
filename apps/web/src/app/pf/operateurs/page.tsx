@@ -5,12 +5,23 @@
 // Produits standards → Récapitulatif), puis fiche opérateur par section.
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, StatCard, type Column } from '../../../components/ui';
-import { DetailGrid, RowAction } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  StatCard,
+  type Column,
+} from '../../../components/ui';
+import { DetailGrid, RowAction } from '../../../components/ui/DetailGrid';
 import { ApiError } from '../../../lib/api';
 import {
   createOperatorApi,
@@ -19,6 +30,7 @@ import {
   fetchTenants,
   updateTenantStatusApi,
 } from '../../../lib/platform-operators';
+
 import {
   COUNTRY_OPTIONS,
   CURRENCY_OPTIONS,
@@ -91,13 +103,26 @@ export default function OperatorsPage() {
             status: (t.status as TenantRow['status']) ?? 'essai',
             products: t.products,
             users: t.users,
+            legalName: t.legal_name,
+            sigle: t.sigle,
+            city: t.city,
+            region: t.region,
+            headquartersAddress: t.headquarters_address,
+            contactPhone: t.contact_phone,
+            contactEmail: t.contact_email,
+            website: t.website,
+            directorName: t.director_name,
+            logoUrl: t.logo_url,
+            primaryColor: t.primary_color,
           }))
         );
         setBillingCa(billing.totals.ca_abonnements);
         setLiveLoaded(true);
       } catch (err) {
         if (cancelled) return;
-        setTenantsError(err instanceof ApiError ? err.message : 'Chargement des opérateurs impossible.');
+        setTenantsError(
+          err instanceof ApiError ? err.message : 'Chargement des opérateurs impossible.'
+        );
       }
     }
     void load();
@@ -119,11 +144,23 @@ export default function OperatorsPage() {
           status: (t.status as TenantRow['status']) ?? 'essai',
           products: t.products,
           users: t.users,
+          legalName: t.legal_name,
+          city: t.city,
+          region: t.region,
+          headquartersAddress: t.headquarters_address,
+          contactPhone: t.contact_phone,
+          contactEmail: t.contact_email,
+          website: t.website,
+          directorName: t.director_name,
+          logoUrl: t.logo_url,
+          primaryColor: t.primary_color,
         }))
       );
       return list;
     } catch (err) {
-      setTenantsError(err instanceof ApiError ? err.message : 'Rechargement des opérateurs impossible.');
+      setTenantsError(
+        err instanceof ApiError ? err.message : 'Rechargement des opérateurs impossible.'
+      );
       return [];
     }
   };
@@ -133,7 +170,11 @@ export default function OperatorsPage() {
     return tenants.filter(t => {
       if (filterStatus !== 'tous' && t.status !== filterStatus) return false;
       if (!q) return true;
-      return t.code.toLowerCase().includes(q) || t.name.toLowerCase().includes(q) || t.country.toLowerCase().includes(q);
+      return (
+        t.code.toLowerCase().includes(q) ||
+        t.name.toLowerCase().includes(q) ||
+        t.country.toLowerCase().includes(q)
+      );
     });
   }, [tenants, search, filterStatus]);
 
@@ -224,7 +265,9 @@ export default function OperatorsPage() {
       setStatusSent(true);
       setTimeout(() => setStatusTarget(null), 1400);
     } catch (err) {
-      setStatusError(err instanceof ApiError ? err.message : 'Changement de statut impossible — réessayez.');
+      setStatusError(
+        err instanceof ApiError ? err.message : 'Changement de statut impossible — réessayez.'
+      );
     } finally {
       setStatusBusy(false);
     }
@@ -232,7 +275,12 @@ export default function OperatorsPage() {
 
   const tenantColumns: Column<TenantRow>[] = [
     { key: 'code', header: 'Code', render: row => row.code },
-    { key: 'name', header: 'Opérateur', sortable: true, render: row => <span className="font-medium">{row.name}</span> },
+    {
+      key: 'name',
+      header: 'Opérateur',
+      sortable: true,
+      render: row => <span className="font-medium">{row.name}</span>,
+    },
     { key: 'country', header: 'Pays', render: row => row.country },
     { key: 'currency', header: 'Devise', render: row => row.currency },
     {
@@ -240,7 +288,9 @@ export default function OperatorsPage() {
       header: 'Statut',
       align: 'center',
       render: row => (
-        <Badge tone={row.status === 'actif' ? 'success' : row.status === 'essai' ? 'warning' : 'danger'}>
+        <Badge
+          tone={row.status === 'actif' ? 'success' : row.status === 'essai' ? 'warning' : 'danger'}
+        >
           {row.status}
         </Badge>
       ),
@@ -290,13 +340,20 @@ export default function OperatorsPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <StatCard label="Opérateurs actifs" value={String(tenants.filter(t => t.status === 'actif').length)} />
-        <StatCard label="Onboarding en cours" value={String(tenants.filter(t => t.status === 'essai').length)} />
+        <StatCard
+          label="Opérateurs actifs"
+          value={String(tenants.filter(t => t.status === 'actif').length)}
+        />
+        <StatCard
+          label="Onboarding en cours"
+          value={String(tenants.filter(t => t.status === 'essai').length)}
+        />
         <StatCard
           label="CA abonnements (mois)"
           value={
             billingCa > 0
-              ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(billingCa) + ' FCFA'
+              ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(billingCa) +
+                ' FCFA'
               : isDemo
                 ? '4,2 M FCFA'
                 : '0 FCFA'
@@ -333,7 +390,10 @@ export default function OperatorsPage() {
         </div>
 
         {tenantsError ? (
-          <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+          <p
+            role="alert"
+            className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+          >
             {tenantsError}
           </p>
         ) : null}
@@ -377,7 +437,12 @@ export default function OperatorsPage() {
               <Button
                 variant="primary"
                 loading={createBusy}
-                disabled={createBusy || !code.trim() || !name.trim() || (!isDemo && (!adminEmail.trim() || !adminPassword))}
+                disabled={
+                  createBusy ||
+                  !code.trim() ||
+                  !name.trim() ||
+                  (!isDemo && (!adminEmail.trim() || !adminPassword))
+                }
                 onClick={() => void create()}
               >
                 Créer l&apos;opérateur
@@ -396,33 +461,83 @@ export default function OperatorsPage() {
         </div>
 
         {createError ? (
-          <p role="alert" className="mb-4 rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+          <p
+            role="alert"
+            className="border-danger/20 bg-danger-bg text-danger mb-4 rounded-xl border px-3 py-2 text-sm font-medium"
+          >
             {createError}
           </p>
         ) : null}
 
         {step === 0 ? (
           <div className="grid gap-4 md:grid-cols-2">
-            <Input label="Code" placeholder="EX: SOLARA" value={code} onChange={e => setCode(e.target.value)} hint="Identifiant unique de l'opérateur (immuable)." />
-            <Input label="Nom légal" placeholder="IMF Solara" value={name} onChange={e => setName(e.target.value)} />
-            <Select label="Pays" value={country} onChange={e => setCountry(e.target.value)} options={COUNTRY_OPTIONS} />
-            <Select label="Devise fonctionnelle" value={currency} onChange={e => setCurrency(e.target.value)} options={CURRENCY_OPTIONS} />
+            <Input
+              label="Code"
+              placeholder="EX: SOLARA"
+              value={code}
+              onChange={e => setCode(e.target.value)}
+              hint="Identifiant unique de l'opérateur (immuable)."
+            />
+            <Input
+              label="Nom légal"
+              placeholder="IMF Solara"
+              value={name}
+              onChange={e => setName(e.target.value)}
+            />
+            <Select
+              label="Pays"
+              value={country}
+              onChange={e => setCountry(e.target.value)}
+              options={COUNTRY_OPTIONS}
+            />
+            <Select
+              label="Devise fonctionnelle"
+              value={currency}
+              onChange={e => setCurrency(e.target.value)}
+              options={CURRENCY_OPTIONS}
+            />
           </div>
         ) : null}
 
         {step === 1 ? (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <Input label="Nom (famille)" placeholder="ex. Ndiaye" value={adminLastName} onChange={e => setAdminLastName(e.target.value)} autoComplete="family-name" />
-            <Input label="Prénom(s)" placeholder="ex. Mamadou" value={adminFirstName} onChange={e => setAdminFirstName(e.target.value)} autoComplete="given-name" />
-            <Input label="Email administrateur" placeholder="admin@operateur.imf" value={adminEmail} onChange={e => setAdminEmail(e.target.value)} hint="Super admin de l'opérateur (connexion sur le portail)." />
-            <Input label="Mot de passe" type="password" placeholder="8 caractères minimum" value={adminPassword} onChange={e => setAdminPassword(e.target.value)} />
+            <Input
+              label="Nom (famille)"
+              placeholder="ex. Ndiaye"
+              value={adminLastName}
+              onChange={e => setAdminLastName(e.target.value)}
+              autoComplete="family-name"
+            />
+            <Input
+              label="Prénom(s)"
+              placeholder="ex. Mamadou"
+              value={adminFirstName}
+              onChange={e => setAdminFirstName(e.target.value)}
+              autoComplete="given-name"
+            />
+            <Input
+              label="Email administrateur"
+              placeholder="admin@operateur.imf"
+              value={adminEmail}
+              onChange={e => setAdminEmail(e.target.value)}
+              hint="Super admin de l'opérateur (connexion sur le portail)."
+            />
+            <Input
+              label="Mot de passe"
+              type="password"
+              placeholder="8 caractères minimum"
+              value={adminPassword}
+              onChange={e => setAdminPassword(e.target.value)}
+            />
           </div>
         ) : null}
 
         {step === 2 ? (
           <div className="space-y-4">
             <div>
-              <p className="mb-2 text-sm font-medium text-slate-700">Catalogue standard provisionné à la création</p>
+              <p className="mb-2 text-sm font-medium text-slate-700">
+                Catalogue standard provisionné à la création
+              </p>
               <div className="flex flex-wrap gap-2">
                 {(['MCI', 'EPN', 'TON'] as const).map(p => (
                   <label
@@ -439,18 +554,44 @@ export default function OperatorsPage() {
                       onChange={() => setStdProducts(prev => ({ ...prev, [p]: !prev[p] }))}
                       className="accent-primary-600"
                     />
-                    {p === 'MCI' ? 'Micro-crédit individuel' : p === 'EPN' ? 'Épargne' : 'Tontine'} ({p})
+                    {p === 'MCI' ? 'Micro-crédit individuel' : p === 'EPN' ? 'Épargne' : 'Tontine'}{' '}
+                    ({p})
                   </label>
                 ))}
               </div>
             </div>
             <div className="rounded-2xl border border-slate-200 p-4">
-              <p className="mb-3 text-sm font-medium text-slate-700">Produit personnalisé (optionnel)</p>
+              <p className="mb-3 text-sm font-medium text-slate-700">
+                Produit personnalisé (optionnel)
+              </p>
               <div className="grid gap-4 md:grid-cols-2">
-                <Input label="Code" placeholder="CRED-EXPR" value={customProduct.code} onChange={e => setCustomProduct({ ...customProduct, code: e.target.value })} />
-                <Input label="Nom" placeholder="Crédit express" value={customProduct.name} onChange={e => setCustomProduct({ ...customProduct, name: e.target.value })} />
-                <Select label="Type" value={customProduct.type} onChange={e => setCustomProduct({ ...customProduct, type: e.target.value })} options={PRODUCT_TYPE_OPTIONS.map(t => ({ value: t, label: PRODUCT_TYPE_LABEL[t] ?? t }))} />
-                <Input label="Taux mensuel (%)" placeholder="3" value={customProduct.rate} onChange={e => setCustomProduct({ ...customProduct, rate: e.target.value })} />
+                <Input
+                  label="Code"
+                  placeholder="CRED-EXPR"
+                  value={customProduct.code}
+                  onChange={e => setCustomProduct({ ...customProduct, code: e.target.value })}
+                />
+                <Input
+                  label="Nom"
+                  placeholder="Crédit express"
+                  value={customProduct.name}
+                  onChange={e => setCustomProduct({ ...customProduct, name: e.target.value })}
+                />
+                <Select
+                  label="Type"
+                  value={customProduct.type}
+                  onChange={e => setCustomProduct({ ...customProduct, type: e.target.value })}
+                  options={PRODUCT_TYPE_OPTIONS.map(t => ({
+                    value: t,
+                    label: PRODUCT_TYPE_LABEL[t] ?? t,
+                  }))}
+                />
+                <Input
+                  label="Taux mensuel (%)"
+                  placeholder="3"
+                  value={customProduct.rate}
+                  onChange={e => setCustomProduct({ ...customProduct, rate: e.target.value })}
+                />
               </div>
             </div>
           </div>
@@ -463,8 +604,19 @@ export default function OperatorsPage() {
               ['Nom légal', name.trim()],
               ['Pays / devise', `${country} · ${currency}`],
               ['Admin', adminEmail.trim()],
-              ['Catalogue standard', Object.entries(stdProducts).filter(([, v]) => v).map(([k]) => k).join(', ') || 'aucun'],
-              ['Produit personnalisé', customProduct.code.trim() ? `${customProduct.code.trim().toUpperCase()} — ${customProduct.name.trim()}` : 'aucun'],
+              [
+                'Catalogue standard',
+                Object.entries(stdProducts)
+                  .filter(([, v]) => v)
+                  .map(([k]) => k)
+                  .join(', ') || 'aucun',
+              ],
+              [
+                'Produit personnalisé',
+                customProduct.code.trim()
+                  ? `${customProduct.code.trim().toUpperCase()} — ${customProduct.name.trim()}`
+                  : 'aucun',
+              ],
             ]}
           />
         ) : null}
@@ -474,7 +626,13 @@ export default function OperatorsPage() {
       <Modal
         open={statusTarget !== null}
         onClose={() => setStatusTarget(null)}
-        title={statusTarget ? (statusTarget.status === 'suspendu' ? `Réactiver ${statusTarget.name}` : `Suspendre ${statusTarget.name}`) : 'Statut'}
+        title={
+          statusTarget
+            ? statusTarget.status === 'suspendu'
+              ? `Réactiver ${statusTarget.name}`
+              : `Suspendre ${statusTarget.name}`
+            : 'Statut'
+        }
         description={
           statusTarget
             ? statusTarget.status === 'suspendu'
@@ -502,12 +660,18 @@ export default function OperatorsPage() {
         {statusTarget ? (
           <div className="space-y-4">
             {statusError ? (
-              <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+              <p
+                role="alert"
+                className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+              >
                 {statusError}
               </p>
             ) : null}
             {statusSent ? (
-              <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+              <p
+                role="status"
+                className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
+              >
                 Statut mis à jour — audit tracé.
               </p>
             ) : null}

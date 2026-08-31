@@ -8,9 +8,19 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, type Column } from '../../../components/ui';
-import { DetailGrid, RowAction } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  type Column,
+} from '../../../components/ui';
+import { DetailGrid, RowAction } from '../../../components/ui/DetailGrid';
 import { ApiError } from '../../../lib/api';
 import {
   createProductApi,
@@ -19,7 +29,6 @@ import {
   updateProductApi,
   type ApiProduct,
 } from '../../../lib/products';
-import { fetchTenantSettings, updateTenantSettings } from '../../../lib/tenant-settings';
 import {
   createStructureApi,
   fetchStructures,
@@ -27,6 +36,13 @@ import {
   updateStructureApi,
   type ApiStructure,
 } from '../../../lib/structures';
+import {
+  fetchTenant,
+  fetchTenantSettings,
+  updateTenant,
+  updateTenantSettings,
+  type TenantDetails,
+} from '../../../lib/tenant-settings';
 
 interface ProduitRow {
   id: string;
@@ -58,10 +74,50 @@ const TYPE_OPTIONS = [
 ];
 
 const PRODUITS_DEMO: ProduitRow[] = [
-  { id: 'PRD-1', code: 'MCI-01', nom: 'Crédit commerce', type: 'credit_individuel', tauxValeur: 24, dureeMin: 1, dureeMax: 12, statut: 'actif', version: 1 },
-  { id: 'PRD-2', code: 'MCI-02', nom: 'Micro-entreprise', type: 'credit_micro_entreprise', tauxValeur: 22, dureeMin: 1, dureeMax: 18, statut: 'actif', version: 1 },
-  { id: 'PRD-3', code: 'GRP-01', nom: 'Crédit groupe', type: 'credit_groupe', tauxValeur: 20, dureeMin: 1, dureeMax: 12, statut: 'actif', version: 1 },
-  { id: 'PRD-4', code: 'EPG-01', nom: 'Épargne garantie', type: 'epargne', tauxValeur: null, dureeMin: 6, dureeMax: 24, statut: 'inactif', version: 1 },
+  {
+    id: 'PRD-1',
+    code: 'MCI-01',
+    nom: 'Crédit commerce',
+    type: 'credit_individuel',
+    tauxValeur: 24,
+    dureeMin: 1,
+    dureeMax: 12,
+    statut: 'actif',
+    version: 1,
+  },
+  {
+    id: 'PRD-2',
+    code: 'MCI-02',
+    nom: 'Micro-entreprise',
+    type: 'credit_micro_entreprise',
+    tauxValeur: 22,
+    dureeMin: 1,
+    dureeMax: 18,
+    statut: 'actif',
+    version: 1,
+  },
+  {
+    id: 'PRD-3',
+    code: 'GRP-01',
+    nom: 'Crédit groupe',
+    type: 'credit_groupe',
+    tauxValeur: 20,
+    dureeMin: 1,
+    dureeMax: 12,
+    statut: 'actif',
+    version: 1,
+  },
+  {
+    id: 'PRD-4',
+    code: 'EPG-01',
+    nom: 'Épargne garantie',
+    type: 'epargne',
+    tauxValeur: null,
+    dureeMin: 6,
+    dureeMax: 24,
+    statut: 'inactif',
+    version: 1,
+  },
 ];
 
 const STRUCTURES_INITIALES: StructureRow[] = [
@@ -112,7 +168,11 @@ function fromApi(p: ApiProduct): ProduitRow {
   };
 }
 
-function buildParameters(tauxVal: number | null, dMin: number, dMax: number): Record<string, unknown> {
+function buildParameters(
+  tauxVal: number | null,
+  dMin: number,
+  dMax: number
+): Record<string, unknown> {
   const parameters: Record<string, unknown> = {
     duree_min: { v: dMin },
     duree_max: { v: dMax },
@@ -122,10 +182,7 @@ function buildParameters(tauxVal: number | null, dMin: number, dMax: number): Re
   return parameters;
 }
 
-type ProductModal =
-  | { mode: 'create' }
-  | { mode: 'edit' | 'version'; row: ProduitRow }
-  | null;
+type ProductModal = { mode: 'create' } | { mode: 'edit' | 'version'; row: ProduitRow } | null;
 
 export default function ParametragePage() {
   const { isDemo } = useSession();
@@ -167,20 +224,47 @@ export default function ParametragePage() {
   const [prefSent, setPrefSent] = useState(false);
   const [regleSent, setRegleSent] = useState(false);
 
-  // Branchement API (Phase E1/E2 + S2.3) — hors mode démo : produits, structures
-  // et paramètres du tenant viennent du serveur.
+  const [tenant, setTenant] = useState<TenantDetails | null>(null);
+  const [tenantModal, setTenantModal] = useState(false);
+  const [tenantBusy, setTenantBusy] = useState(false);
+  const [tenantError, setTenantError] = useState<string | null>(null);
+  const [tenantSent, setTenantSent] = useState(false);
+  const [tLegalName, setTLegalName] = useState('');
+  const [tSigle, setTSigle] = useState('');
+  const [tCity, setTCity] = useState('');
+  const [tRegion, setTRegion] = useState('');
+  const [tAddress, setTAddress] = useState('');
+  const [tContactPhone, setTContactPhone] = useState('');
+  const [tContactEmail, setTContactEmail] = useState('');
+  const [tWebsite, setTWebsite] = useState('');
+  const [tDirectorName, setTDirectorName] = useState('');
+  const [tLogoUrl, setTLogoUrl] = useState('');
+  const [tPrimaryColor, setTPrimaryColor] = useState('');
+
+  // Branchement API (Phase E1/E2 + S2.3 + 0046) — hors mode démo : produits, structures
+  // , paramètres et fiche opérateur viennent du serveur.
   useEffect(() => {
     if (isDemo) return;
     let cancelled = false;
-    Promise.all([fetchProducts(), fetchTenantSettings(), fetchStructures()])
-      .then(([list, settings, structs]) => {
+    Promise.all([
+      fetchProducts(),
+      fetchTenantSettings(),
+      fetchStructures(),
+      fetchTenant().catch(() => null),
+    ])
+      .then(([list, settings, structs, t]) => {
         if (cancelled) return;
         setProduits(list.map(fromApi));
         setStructures(
           structs.map((s: ApiStructure) => ({
             id: s.id,
             nom: s.name,
-            type: s.type === 'siege' ? 'Siège' : s.type === 'point_de_service' ? 'Point de service' : 'Agence',
+            type:
+              s.type === 'siege'
+                ? 'Siège'
+                : s.type === 'point_de_service'
+                  ? 'Point de service'
+                  : 'Agence',
             zone: s.zone ?? '—',
             equipe: 0,
           }))
@@ -202,6 +286,21 @@ export default function ParametragePage() {
           ['Format de date', 'JJ/MM/AAAA'],
           ['Seuil double validation', `${seuil} FCFA`],
         ]);
+        if (t) {
+          const td = t;
+          setTenant(td);
+          setTLegalName(td.legalName ?? td.name ?? '');
+          setTSigle(td.sigle ?? '');
+          setTCity(td.city ?? '');
+          setTRegion(td.region ?? '');
+          setTAddress(td.headquartersAddress ?? '');
+          setTContactPhone(td.contactPhone ?? '');
+          setTContactEmail(td.contactEmail ?? '');
+          setTWebsite(td.website ?? '');
+          setTDirectorName(td.directorName ?? '');
+          setTLogoUrl(td.logoUrl ?? '');
+          setTPrimaryColor(td.primaryColor ?? '#8B5CF6');
+        }
       })
       .catch(err => {
         setLoadError(
@@ -234,9 +333,45 @@ export default function ParametragePage() {
       setPrefSent(true);
       setTimeout(() => setPrefModal(false), 1400);
     } catch (err) {
-      setPrefError(err instanceof ApiError ? err.message : 'Enregistrement impossible — réessayez.');
+      setPrefError(
+        err instanceof ApiError ? err.message : 'Enregistrement impossible — réessayez.'
+      );
     } finally {
       setPrefBusy(false);
+    }
+  };
+
+  const saveTenant = async () => {
+    setTenantBusy(true);
+    setTenantError(null);
+    try {
+      if (!isDemo) {
+        const updated = await updateTenant({
+          legalName: tLegalName || undefined,
+          sigle: tSigle || undefined,
+          city: tCity || undefined,
+          region: tRegion || undefined,
+          headquartersAddress: tAddress || undefined,
+          contactPhone: tContactPhone || undefined,
+          contactEmail: tContactEmail || undefined,
+          website: tWebsite || undefined,
+          directorName: tDirectorName || undefined,
+          logoUrl: tLogoUrl || undefined,
+          primaryColor: tPrimaryColor || undefined,
+        });
+        setTenant(updated);
+        setTenantSent(true);
+        setTimeout(() => setTenantModal(false), 1400);
+      } else {
+        setTenantSent(true);
+        setTimeout(() => setTenantModal(false), 1400);
+      }
+    } catch (err) {
+      setTenantError(
+        err instanceof ApiError ? err.message : 'Enregistrement impossible — réessayez.'
+      );
+    } finally {
+      setTenantBusy(false);
     }
   };
 
@@ -301,7 +436,15 @@ export default function ParametragePage() {
           setProduits(prev =>
             prev.map(p =>
               p.id === productModal.row.id
-                ? { ...p, code: code || p.code, nom: nom || p.nom, type, tauxValeur: tauxVal, dureeMin: dMin, dureeMax: dMax }
+                ? {
+                    ...p,
+                    code: code || p.code,
+                    nom: nom || p.nom,
+                    type,
+                    tauxValeur: tauxVal,
+                    dureeMin: dMin,
+                    dureeMax: dMax,
+                  }
                 : p
             )
           );
@@ -317,10 +460,16 @@ export default function ParametragePage() {
         if (!isDemo) {
           const versioned = await updateProductApi(productModal.row.id, {
             name: productModal.row.nom,
-            parameters: buildParameters(productModal.row.tauxValeur, productModal.row.dureeMin, productModal.row.dureeMax),
+            parameters: buildParameters(
+              productModal.row.tauxValeur,
+              productModal.row.dureeMin,
+              productModal.row.dureeMax
+            ),
           });
           setLastVersion(`V${versioned.version}`);
-          setProduits(prev => prev.map(p => (p.id === productModal.row.id ? fromApi(versioned) : p)));
+          setProduits(prev =>
+            prev.map(p => (p.id === productModal.row.id ? fromApi(versioned) : p))
+          );
         } else {
           setLastVersion('V2');
         }
@@ -328,7 +477,9 @@ export default function ParametragePage() {
       setProductSent(true);
       setTimeout(() => setProductModal(null), 1400);
     } catch (err) {
-      setProductError(err instanceof ApiError ? err.message : 'Enregistrement impossible — réessayez.');
+      setProductError(
+        err instanceof ApiError ? err.message : 'Enregistrement impossible — réessayez.'
+      );
     } finally {
       setProductBusy(false);
     }
@@ -337,7 +488,11 @@ export default function ParametragePage() {
   const toggleProduit = async (row: ProduitRow) => {
     const next = row.statut === 'actif' ? 'suspendu' : 'actif';
     if (isDemo) {
-      setProduits(prev => prev.map(p => (p.id === row.id ? { ...p, statut: p.statut === 'actif' ? 'inactif' : 'actif' } : p)));
+      setProduits(prev =>
+        prev.map(p =>
+          p.id === row.id ? { ...p, statut: p.statut === 'actif' ? 'inactif' : 'actif' } : p
+        )
+      );
       return;
     }
     try {
@@ -361,7 +516,12 @@ export default function ParametragePage() {
     setStructureError(null);
     try {
       if (!isDemo && structuresLive) {
-        const type = structureType === 'siege' ? 'siege' : structureType === 'point' ? 'point_de_service' : 'agence';
+        const type =
+          structureType === 'siege'
+            ? 'siege'
+            : structureType === 'point_de_service'
+              ? 'point_de_service'
+              : 'agence';
         if (structureModal === 'create') {
           const created = await createStructureApi({
             name: structureNom || 'Nouvelle structure',
@@ -373,7 +533,12 @@ export default function ParametragePage() {
             {
               id: created.id,
               nom: created.name,
-              type: created.type === 'siege' ? 'Siège' : created.type === 'point_de_service' ? 'Point de service' : 'Agence',
+              type:
+                created.type === 'siege'
+                  ? 'Siège'
+                  : created.type === 'point_de_service'
+                    ? 'Point de service'
+                    : 'Agence',
               zone: created.zone ?? '—',
               equipe: 0,
             },
@@ -390,7 +555,12 @@ export default function ParametragePage() {
                 ? {
                     ...s,
                     nom: updated.name,
-                    type: updated.type === 'siege' ? 'Siège' : updated.type === 'point_de_service' ? 'Point de service' : 'Agence',
+                    type:
+                      updated.type === 'siege'
+                        ? 'Siège'
+                        : updated.type === 'point_de_service'
+                          ? 'Point de service'
+                          : 'Agence',
                     zone: updated.zone ?? '—',
                   }
                 : s
@@ -403,7 +573,12 @@ export default function ParametragePage() {
           {
             id: `ST-${prev.length + 1}`,
             nom: structureNom || 'Nouvelle structure',
-            type: structureType === 'siege' ? 'Siège' : structureType === 'point' ? 'Point de service' : 'Agence',
+            type:
+              structureType === 'siege'
+                ? 'Siège'
+                : structureType === 'point_de_service'
+                  ? 'Point de service'
+                  : 'Agence',
             zone: structureZone || '—',
             equipe: 0,
           },
@@ -415,7 +590,12 @@ export default function ParametragePage() {
               ? {
                   ...s,
                   nom: structureNom || s.nom,
-                  type: structureType === 'siege' ? 'Siège' : structureType === 'point' ? 'Point de service' : 'Agence',
+                  type:
+                    structureType === 'siege'
+                      ? 'Siège'
+                      : structureType === 'point_de_service'
+                        ? 'Point de service'
+                        : 'Agence',
                   zone: structureZone || s.zone,
                 }
               : s
@@ -425,7 +605,9 @@ export default function ParametragePage() {
       setStructureSent(true);
       setTimeout(() => setStructureModal(null), 1400);
     } catch (err) {
-      setStructureError(err instanceof ApiError ? err.message : 'Enregistrement impossible — réessayez.');
+      setStructureError(
+        err instanceof ApiError ? err.message : 'Enregistrement impossible — réessayez.'
+      );
     } finally {
       setStructureBusy(false);
     }
@@ -445,8 +627,17 @@ export default function ParametragePage() {
   };
 
   const produitColumns: Column<ProduitRow>[] = [
-    { key: 'code', header: 'Code', render: row => <span className="tabular text-xs">{row.code}</span> },
-    { key: 'nom', header: 'Produit', sortable: true, render: row => <span className="font-medium">{row.nom}</span> },
+    {
+      key: 'code',
+      header: 'Code',
+      render: row => <span className="tabular text-xs">{row.code}</span>,
+    },
+    {
+      key: 'nom',
+      header: 'Produit',
+      sortable: true,
+      render: row => <span className="font-medium">{row.nom}</span>,
+    },
     { key: 'taux', header: 'Taux', render: row => tauxDisplay(row) },
     { key: 'duree', header: 'Durée', render: row => dureeDisplay(row) },
     {
@@ -498,10 +689,20 @@ export default function ParametragePage() {
   ];
 
   const structureColumns: Column<StructureRow>[] = [
-    { key: 'nom', header: 'Structure', sortable: true, render: row => <span className="font-medium">{row.nom}</span> },
+    {
+      key: 'nom',
+      header: 'Structure',
+      sortable: true,
+      render: row => <span className="font-medium">{row.nom}</span>,
+    },
     { key: 'type', header: 'Type', render: row => row.type },
     { key: 'zone', header: 'Zone', render: row => row.zone },
-    { key: 'equipe', header: 'Équipe', align: 'center', render: row => (row.equipe > 0 ? row.equipe + ' pers.' : '—') },
+    {
+      key: 'equipe',
+      header: 'Équipe',
+      align: 'center',
+      render: row => (row.equipe > 0 ? row.equipe + ' pers.' : '—'),
+    },
     {
       key: 'actions',
       header: '',
@@ -542,10 +743,45 @@ export default function ParametragePage() {
       />
 
       {loadError ? (
-        <p className="rounded-xl border border-danger-bg bg-danger-bg/40 px-4 py-3 text-sm text-danger">
+        <p className="border-danger-bg bg-danger-bg/40 text-danger rounded-xl border px-4 py-3 text-sm">
           {loadError}
         </p>
       ) : null}
+
+      <Card
+        title="Mon Opérateur"
+        subtitle={
+          tenant
+            ? `${tenant.code} · ${tenant.name}${tenant.city ? ` · ${tenant.city}` : ''}`
+            : 'Identité, contact et branding de votre institution'
+        }
+        actions={
+          <Button size="sm" variant="secondary" onClick={() => setTenantModal(true)}>
+            Modifier
+          </Button>
+        }
+      >
+        {tenant ? (
+          <DetailGrid
+            items={[
+              ['Nom légal', tenant.legalName ?? tenant.name ?? '—'],
+              ['Sigle', tenant.sigle ?? '—'],
+              ['Ville / Région', [tenant.city, tenant.region].filter(Boolean).join(' · ') || '—'],
+              ['Adresse', tenant.headquartersAddress ?? '—'],
+              ['Téléphone', tenant.contactPhone ?? '—'],
+              ['Email', tenant.contactEmail ?? '—'],
+              ['Site web', tenant.website ?? '—'],
+              ['Directeur', tenant.directorName ?? '—'],
+              ['Logo', tenant.logoUrl ? tenant.logoUrl : '—'],
+              ['Couleur principale', tenant.primaryColor ?? '—'],
+            ]}
+          />
+        ) : (
+          <p className="text-sm text-slate-500">
+            {isDemo ? 'Données fictives — IMF Dakar (démo).' : 'Chargement…'}
+          </p>
+        )}
+      </Card>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card
@@ -606,8 +842,8 @@ export default function ParametragePage() {
           ) : (
             <p className="text-sm text-slate-500">
               Les règles métier (plafond de caisse, relances, escalade, double validation) sont
-              fixées par la configuration du déploiement et n&apos;apparaissent pas dans les
-              données de l&apos;opérateur.
+              fixées par la configuration du déploiement et n&apos;apparaissent pas dans les données
+              de l&apos;opérateur.
             </p>
           )}
         </Card>
@@ -649,12 +885,18 @@ export default function ParametragePage() {
         {productModal ? (
           <div className="space-y-4">
             {productError ? (
-              <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+              <p
+                role="alert"
+                className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+              >
                 {productError}
               </p>
             ) : null}
             {productSent ? (
-              <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+              <p
+                role="status"
+                className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
+              >
                 {productModal.mode === 'version'
                   ? `Version ${lastVersion ?? 'suivante'} créée pour ${productModal.row.nom} — contrats existants conservés.`
                   : productModal.mode === 'create'
@@ -682,8 +924,18 @@ export default function ParametragePage() {
             ) : (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Input label="Code" placeholder="ex. MCI-03" value={code} onChange={e => setCode(e.target.value)} />
-                  <Input label="Nom du produit" placeholder="ex. Crédit équipement" value={nom} onChange={e => setNom(e.target.value)} />
+                  <Input
+                    label="Code"
+                    placeholder="ex. MCI-03"
+                    value={code}
+                    onChange={e => setCode(e.target.value)}
+                  />
+                  <Input
+                    label="Nom du produit"
+                    placeholder="ex. Crédit équipement"
+                    value={nom}
+                    onChange={e => setNom(e.target.value)}
+                  />
                 </div>
                 <Select
                   label="Type"
@@ -701,8 +953,20 @@ export default function ParametragePage() {
                     placeholder={type === 'epargne' ? '—' : '24'}
                     hint={type === 'epargne' ? 'Sans taux' : 'Dégressif'}
                   />
-                  <Input label="Durée min (mois)" type="number" min={1} value={dureeMin} onChange={e => setDureeMin(e.target.value)} />
-                  <Input label="Durée max (mois)" type="number" min={1} value={dureeMax} onChange={e => setDureeMax(e.target.value)} />
+                  <Input
+                    label="Durée min (mois)"
+                    type="number"
+                    min={1}
+                    value={dureeMin}
+                    onChange={e => setDureeMin(e.target.value)}
+                  />
+                  <Input
+                    label="Durée max (mois)"
+                    type="number"
+                    min={1}
+                    value={dureeMax}
+                    onChange={e => setDureeMax(e.target.value)}
+                  />
                 </div>
               </div>
             )}
@@ -714,14 +978,24 @@ export default function ParametragePage() {
       <Modal
         open={structureModal !== null}
         onClose={() => setStructureModal(null)}
-        title={structureModal === 'create' ? 'Ajouter une structure' : structureModal ? `Modifier — ${structureModal.nom}` : ''}
+        title={
+          structureModal === 'create'
+            ? 'Ajouter une structure'
+            : structureModal
+              ? `Modifier — ${structureModal.nom}`
+              : ''
+        }
         description="Le rattachement des équipes se fait depuis Utilisateurs."
         footer={
           <>
             <Button variant="secondary" onClick={() => setStructureModal(null)}>
               Annuler
             </Button>
-            <Button disabled={!structureNom.trim() || structureBusy} loading={structureBusy} onClick={() => void saveStructure()}>
+            <Button
+              disabled={!structureNom.trim() || structureBusy}
+              loading={structureBusy}
+              onClick={() => void saveStructure()}
+            >
               Enregistrer
             </Button>
           </>
@@ -729,12 +1003,18 @@ export default function ParametragePage() {
       >
         <div className="space-y-4">
           {structureError ? (
-            <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+            <p
+              role="alert"
+              className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+            >
               {structureError}
             </p>
           ) : null}
           {structureSent ? (
-            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+            <p
+              role="status"
+              className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
+            >
               Structure enregistrée — changement tracé dans l&apos;audit.
             </p>
           ) : null}
@@ -752,7 +1032,7 @@ export default function ParametragePage() {
               options={[
                 { value: 'siege', label: 'Siège' },
                 { value: 'agence', label: 'Agence' },
-                { value: 'point', label: 'Point de service' },
+                { value: 'point_de_service', label: 'Point de service' },
               ]}
             />
             <Input
@@ -784,13 +1064,20 @@ export default function ParametragePage() {
       >
         <div className="space-y-4">
           {prefError ? (
-            <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+            <p
+              role="alert"
+              className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+            >
               {prefError}
             </p>
           ) : null}
           {prefSent ? (
-            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
-              Préférences enregistrées — {isDemo ? 'audit tracé.' : 'synchronisées avec le serveur.'}
+            <p
+              role="status"
+              className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
+            >
+              Préférences enregistrées —{' '}
+              {isDemo ? 'audit tracé.' : 'synchronisées avec le serveur.'}
             </p>
           ) : null}
           <Select
@@ -845,7 +1132,10 @@ export default function ParametragePage() {
       >
         <div className="space-y-4">
           {regleSent ? (
-            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+            <p
+              role="status"
+              className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
+            >
               Règles métier enregistrées — audit tracé.
             </p>
           ) : null}
@@ -868,6 +1158,117 @@ export default function ParametragePage() {
               { value: 'au_dessus_du_seuil', label: 'Au-dessus du seuil uniquement' },
             ]}
           />
+        </div>
+      </Modal>
+
+      {/* Modale Mon Opérateur (0046) */}
+      <Modal
+        open={tenantModal}
+        onClose={() => setTenantModal(false)}
+        title="Modifier Mon Opérateur"
+        description="Identité, contact et branding — visible par vos équipes et la console plateforme."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setTenantModal(false)}>
+              Annuler
+            </Button>
+            <Button loading={tenantBusy} onClick={() => void saveTenant()}>
+              Enregistrer
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {tenantError ? (
+            <p
+              role="alert"
+              className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+            >
+              {tenantError}
+            </p>
+          ) : null}
+          {tenantSent ? (
+            <p
+              role="status"
+              className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
+            >
+              Opérateur mis à jour — audit tracé.
+            </p>
+          ) : null}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label="Nom légal"
+              placeholder="IMF Rubycorp SA"
+              value={tLegalName}
+              onChange={e => setTLegalName(e.target.value)}
+            />
+            <Input
+              label="Sigle"
+              placeholder="RC"
+              value={tSigle}
+              onChange={e => setTSigle(e.target.value)}
+            />
+            <Input
+              label="Ville"
+              placeholder="Dakar"
+              value={tCity}
+              onChange={e => setTCity(e.target.value)}
+            />
+            <Input
+              label="Région"
+              placeholder="Dakar"
+              value={tRegion}
+              onChange={e => setTRegion(e.target.value)}
+            />
+          </div>
+          <Input
+            label="Adresse du siège"
+            placeholder="123 Avenue Cheikh Anta Diop"
+            value={tAddress}
+            onChange={e => setTAddress(e.target.value)}
+          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label="Téléphone"
+              placeholder="+221 77 123 45 67"
+              value={tContactPhone}
+              onChange={e => setTContactPhone(e.target.value)}
+            />
+            <Input
+              label="Email de contact"
+              placeholder="contact@rubycorp.sn"
+              value={tContactEmail}
+              onChange={e => setTContactEmail(e.target.value)}
+            />
+            <Input
+              label="Site web"
+              placeholder="https://rubycorp.sn"
+              value={tWebsite}
+              onChange={e => setTWebsite(e.target.value)}
+            />
+            <Input
+              label="Directeur"
+              placeholder="Mamadou Ndiaye"
+              value={tDirectorName}
+              onChange={e => setTDirectorName(e.target.value)}
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label="Logo URL"
+              placeholder="https://cdn.rubycorp.sn/logo.png"
+              value={tLogoUrl}
+              onChange={e => setTLogoUrl(e.target.value)}
+              hint="URL S3/CDN du logo (upload à venir)"
+            />
+            <Input
+              label="Couleur principale"
+              placeholder="#8B5CF6"
+              value={tPrimaryColor}
+              onChange={e => setTPrimaryColor(e.target.value)}
+              hint="Hex #RRGGBB"
+            />
+          </div>
         </div>
       </Modal>
     </div>

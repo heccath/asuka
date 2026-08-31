@@ -15,6 +15,17 @@ export interface TenantRow {
   status: 'essai' | 'actif' | 'suspendu';
   products: number;
   users: number;
+  legalName?: string | null;
+  sigle?: string | null;
+  city?: string | null;
+  region?: string | null;
+  headquartersAddress?: string | null;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
+  website?: string | null;
+  directorName?: string | null;
+  logoUrl?: string | null;
+  primaryColor?: string | null;
 }
 
 export const DEMO_TENANTS: TenantRow[] = [
@@ -169,7 +180,13 @@ export const DEMO_INTEGRATIONS: IntegrationRow[] = [
 ];
 
 export function integrationTone(s: IntegrationRow['status']): BadgeTone {
-  return s === 'active' ? 'success' : s === 'tested' ? 'success' : s === 'suspended' ? 'danger' : 'neutral';
+  return s === 'active'
+    ? 'success'
+    : s === 'tested'
+      ? 'success'
+      : s === 'suspended'
+        ? 'danger'
+        : 'neutral';
 }
 
 export const INTEGRATION_COLUMNS: Column<IntegrationRow>[] = [
@@ -178,9 +195,15 @@ export const INTEGRATION_COLUMNS: Column<IntegrationRow>[] = [
   {
     key: 'environment',
     header: 'Environnement',
-    render: r => <Badge tone={r.environment === 'production' ? 'success' : 'warning'}>{r.environment}</Badge>,
+    render: r => (
+      <Badge tone={r.environment === 'production' ? 'success' : 'warning'}>{r.environment}</Badge>
+    ),
   },
-  { key: 'status', header: 'Statut', render: r => <Badge tone={integrationTone(r.status)}>{r.status}</Badge> },
+  {
+    key: 'status',
+    header: 'Statut',
+    render: r => <Badge tone={integrationTone(r.status)}>{r.status}</Badge>,
+  },
   { key: 'merchant', header: 'Numéro marchand', render: r => r.merchant },
 ];
 
@@ -196,9 +219,33 @@ export interface ImportRow {
 }
 
 export const DEMO_IMPORTS: ImportRow[] = [
-  { id: 'J1', filename: 'clients-soleil-2026-08.csv', type: 'clients', total: 1240, imported: 1187, errors: 53, status: 'partiel' },
-  { id: 'J2', filename: 'clients-kafo-init.csv', type: 'clients', total: 86, imported: 86, errors: 0, status: 'termine' },
-  { id: 'J3', filename: 'clients-novaf-retry.csv', type: 'clients', total: 4, imported: 0, errors: 4, status: 'echec' },
+  {
+    id: 'J1',
+    filename: 'clients-soleil-2026-08.csv',
+    type: 'clients',
+    total: 1240,
+    imported: 1187,
+    errors: 53,
+    status: 'partiel',
+  },
+  {
+    id: 'J2',
+    filename: 'clients-kafo-init.csv',
+    type: 'clients',
+    total: 86,
+    imported: 86,
+    errors: 0,
+    status: 'termine',
+  },
+  {
+    id: 'J3',
+    filename: 'clients-novaf-retry.csv',
+    type: 'clients',
+    total: 4,
+    imported: 0,
+    errors: 4,
+    status: 'echec',
+  },
 ];
 
 export function importTone(s: ImportRow['status']): BadgeTone {
@@ -211,7 +258,11 @@ export const IMPORT_COLUMNS: Column<ImportRow>[] = [
   { key: 'total', header: 'Lignes', render: r => r.total },
   { key: 'imported', header: 'Importées', render: r => r.imported },
   { key: 'errors', header: 'Erreurs', render: r => r.errors },
-  { key: 'status', header: 'Statut', render: r => <Badge tone={importTone(r.status)}>{r.status}</Badge> },
+  {
+    key: 'status',
+    header: 'Statut',
+    render: r => <Badge tone={importTone(r.status)}>{r.status}</Badge>,
+  },
 ];
 
 // --- Supervision & support (SP20 — US-P-25/26) ------------------------------
@@ -226,14 +277,50 @@ export interface SupervisionRow {
 }
 
 export const DEMO_SUPERVISION: SupervisionRow[] = [
-  { id: 'S1', code: 'SOLEIL', status: 'actif', users: 14, contracts: 847, impaye: '0 FCFA', derniereActivite: 'il y a 12 min' },
-  { id: 'S2', code: 'KAFO', status: 'essai', users: 6, contracts: 42, impaye: '—', derniereActivite: 'il y a 2 h' },
-  { id: 'S3', code: 'BAOBAB', status: 'actif', users: 9, contracts: 512, impaye: '1 250 000 FCFA', derniereActivite: 'il y a 3 j' },
-  { id: 'S4', code: 'NILO', status: 'suspendu', users: 5, contracts: 231, impaye: '3 480 000 FCFA', derniereActivite: 'il y a 12 j' },
+  {
+    id: 'S1',
+    code: 'SOLEIL',
+    status: 'actif',
+    users: 14,
+    contracts: 847,
+    impaye: '0 FCFA',
+    derniereActivite: 'il y a 12 min',
+  },
+  {
+    id: 'S2',
+    code: 'KAFO',
+    status: 'essai',
+    users: 6,
+    contracts: 42,
+    impaye: '—',
+    derniereActivite: 'il y a 2 h',
+  },
+  {
+    id: 'S3',
+    code: 'BAOBAB',
+    status: 'actif',
+    users: 9,
+    contracts: 512,
+    impaye: '1 250 000 FCFA',
+    derniereActivite: 'il y a 3 j',
+  },
+  {
+    id: 'S4',
+    code: 'NILO',
+    status: 'suspendu',
+    users: 5,
+    contracts: 231,
+    impaye: '3 480 000 FCFA',
+    derniereActivite: 'il y a 12 j',
+  },
 ];
 
 export const SUPERVISION_COLUMNS: Column<SupervisionRow>[] = [
-  { key: 'code', header: 'Opérateur', render: r => <span className="font-medium text-slate-800">{r.code}</span> },
+  {
+    key: 'code',
+    header: 'Opérateur',
+    render: r => <span className="font-medium text-slate-800">{r.code}</span>,
+  },
   {
     key: 'status',
     header: 'État',
@@ -246,7 +333,11 @@ export const SUPERVISION_COLUMNS: Column<SupervisionRow>[] = [
   { key: 'users', header: 'Utilisateurs', render: r => r.users },
   { key: 'contracts', header: 'Contrats actifs', render: r => r.contracts },
   { key: 'impaye', header: 'Impayé facturation', render: r => r.impaye },
-  { key: 'derniereActivite', header: 'Dernière activité', render: r => <span className="text-slate-500">{r.derniereActivite}</span> },
+  {
+    key: 'derniereActivite',
+    header: 'Dernière activité',
+    render: r => <span className="text-slate-500">{r.derniereActivite}</span>,
+  },
 ];
 
 export interface SupportSessionRow {
@@ -259,14 +350,40 @@ export interface SupportSessionRow {
 }
 
 export const DEMO_SUPPORT_SESSIONS: SupportSessionRow[] = [
-  { id: 'P1', tenant: 'KAFO', agent: 'support@asuka.app', motif: 'Assistance configuration caisse (ticket #42)', fin: 'dans 22 min', status: 'active' },
-  { id: 'P2', tenant: 'SOLEIL', agent: 'support@asuka.app', motif: 'Diagnostic imports (ticket #37)', fin: 'clôturée hier', status: 'cloturee' },
+  {
+    id: 'P1',
+    tenant: 'KAFO',
+    agent: 'support@asuka.app',
+    motif: 'Assistance configuration caisse (ticket #42)',
+    fin: 'dans 22 min',
+    status: 'active',
+  },
+  {
+    id: 'P2',
+    tenant: 'SOLEIL',
+    agent: 'support@asuka.app',
+    motif: 'Diagnostic imports (ticket #37)',
+    fin: 'clôturée hier',
+    status: 'cloturee',
+  },
 ];
 
 export const SUPPORT_COLUMNS: Column<SupportSessionRow>[] = [
-  { key: 'tenant', header: 'Opérateur', render: r => <span className="font-medium text-slate-800">{r.tenant}</span> },
+  {
+    key: 'tenant',
+    header: 'Opérateur',
+    render: r => <span className="font-medium text-slate-800">{r.tenant}</span>,
+  },
   { key: 'agent', header: 'Agent', render: r => <span className="text-slate-500">{r.agent}</span> },
   { key: 'motif', header: 'Motif', render: r => r.motif },
-  { key: 'fin', header: 'Fin / clôture', render: r => <span className="text-slate-500">{r.fin}</span> },
-  { key: 'status', header: 'Statut', render: r => <Badge tone={r.status === 'active' ? 'brand' : 'neutral'}>{r.status}</Badge> },
+  {
+    key: 'fin',
+    header: 'Fin / clôture',
+    render: r => <span className="text-slate-500">{r.fin}</span>,
+  },
+  {
+    key: 'status',
+    header: 'Statut',
+    render: r => <Badge tone={r.status === 'active' ? 'brand' : 'neutral'}>{r.status}</Badge>,
+  },
 ];

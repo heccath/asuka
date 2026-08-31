@@ -64,6 +64,31 @@ export const tenants = pgTable('tenants', {
   country: char('country', { length: 2 }).notNull(),
   baseCurrency: char('base_currency', { length: 3 }).notNull(),
   status: tenantStatus('status').notNull().default('essai'),
+  // Identité & légal (0046)
+  legalName: varchar('legal_name', { length: 160 }),
+  sigle: varchar('sigle', { length: 40 }),
+  registrationNumber: varchar('registration_number', { length: 60 }),
+  taxId: varchar('tax_id', { length: 40 }),
+  licenseNumber: varchar('license_number', { length: 60 }),
+  licenseDate: date('license_date', { mode: 'date' }),
+  incorporationDate: date('incorporation_date', { mode: 'date' }),
+  // Contact & adresse (0046)
+  headquartersAddress: text('headquarters_address'),
+  city: varchar('city', { length: 80 }),
+  region: varchar('region', { length: 80 }),
+  postalCode: varchar('postal_code', { length: 20 }),
+  contactPhone: varchar('contact_phone', { length: 40 }),
+  contactEmail: varchar('contact_email', { length: 160 }),
+  website: varchar('website', { length: 160 }),
+  directorName: varchar('director_name', { length: 120 }),
+  directorEmail: varchar('director_email', { length: 160 }),
+  // Branding (0046)
+  displayName: varchar('display_name', { length: 120 }),
+  logoUrl: varchar('logo_url', { length: 255 }),
+  logoDarkUrl: varchar('logo_dark_url', { length: 255 }),
+  faviconUrl: varchar('favicon_url', { length: 255 }),
+  primaryColor: varchar('primary_color', { length: 7 }),
+  secondaryColor: varchar('secondary_color', { length: 7 }),
   config: jsonb('config').notNull().default({}),
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
@@ -398,7 +423,9 @@ export const loanApplications = pgTable(
     clientId: uuid('client_id')
       .notNull()
       .references(() => clients.id),
-    productId: uuid('product_id').notNull().references(() => products.id),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.id),
     amountRequested: numeric('amount_requested', { precision: 19, scale: 2 }).notNull(),
     duration: smallint('duration').notNull(),
     status: applicationStatus('status').notNull().default('brouillon'),
@@ -521,7 +548,9 @@ export const loanSchedules = pgTable(
       .notNull()
       .references(() => contracts.id, { onDelete: 'cascade' }),
     type: scheduleType('type').notNull().default('initial'),
-    generatedAt: timestamp('generated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    generatedAt: timestamp('generated_at', { withTimezone: true, mode: 'date' })
+      .notNull()
+      .defaultNow(),
     generatedBy: uuid('generated_by').references(() => users.id),
   },
   table => [index('idx_loan_schedules_contract').on(table.contractId)]
@@ -562,7 +591,9 @@ export const repayments = pgTable(
     amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
     currency: char('currency', { length: 3 }).notNull().default('XOF'),
     channel: repaymentChannel('channel').notNull(),
-    excessAllocation: excessAllocation('excess_allocation').notNull().default('echeances_suivantes'),
+    excessAllocation: excessAllocation('excess_allocation')
+      .notNull()
+      .default('echeances_suivantes'),
     lateInterest: numeric('late_interest', { precision: 19, scale: 2 }).notNull().default('0'),
     receiptRef: varchar('receipt_ref', { length: 40 }),
     clientUuid: uuid('client_uuid'),
@@ -602,7 +633,9 @@ export const loanEvaluations = pgTable(
     version: integer('version').notNull().default(1),
     evaluatorId: uuid('evaluator_id').references(() => users.id),
     monthlyIncome: numeric('monthly_income', { precision: 19, scale: 2 }).notNull().default('0'),
-    monthlyExpenses: numeric('monthly_expenses', { precision: 19, scale: 2 }).notNull().default('0'),
+    monthlyExpenses: numeric('monthly_expenses', { precision: 19, scale: 2 })
+      .notNull()
+      .default('0'),
     rnd: numeric('rnd', { precision: 19, scale: 2 }).notNull().default('0'),
     debtRatio: numeric('debt_ratio', { precision: 7, scale: 4 }).notNull().default('0'),
     capacity: numeric('capacity', { precision: 19, scale: 2 }).notNull().default('0'),
@@ -630,7 +663,9 @@ export const disbursements = pgTable(
     channel: repaymentChannel('channel').notNull().default('guichet'),
     grossAmount: numeric('gross_amount', { precision: 19, scale: 2 }).notNull(),
     feesTotal: numeric('fees_total', { precision: 19, scale: 2 }).notNull().default('0'),
-    insurancePremium: numeric('insurance_premium', { precision: 19, scale: 2 }).notNull().default('0'),
+    insurancePremium: numeric('insurance_premium', { precision: 19, scale: 2 })
+      .notNull()
+      .default('0'),
     savingsBlocked: numeric('savings_blocked', { precision: 19, scale: 2 }).notNull().default('0'),
     netAmount: numeric('net_amount', { precision: 19, scale: 2 }).notNull().default('0'),
     status: disbursementStatus('status').notNull().default('planifie'),
@@ -800,7 +835,9 @@ export const cashClosures = pgTable(
       .references(() => cashRegisters.id),
     closureDate: date('closure_date', { mode: 'date' }).notNull().defaultNow(),
     journalNo: integer('journal_no').notNull(),
-    theoreticalBalance: numeric('theoretical_balance', { precision: 19, scale: 2 }).notNull().default('0'),
+    theoreticalBalance: numeric('theoretical_balance', { precision: 19, scale: 2 })
+      .notNull()
+      .default('0'),
     countedBalance: numeric('counted_balance', { precision: 19, scale: 2 }).notNull().default('0'),
     discrepancy: numeric('discrepancy', { precision: 19, scale: 2 }).notNull().default('0'),
     status: closureStatus('status').notNull().default('brouillon'),
@@ -866,7 +903,12 @@ export const collectionActionType = pgEnum('collection_action_type', [
   'mobilisation_caution',
   'mise_en_demeure',
 ]);
-export const litigationStatus = pgEnum('litigation_status', ['ouvert', 'avec_huissier', 'audience', 'clos']);
+export const litigationStatus = pgEnum('litigation_status', [
+  'ouvert',
+  'avec_huissier',
+  'audience',
+  'clos',
+]);
 export const writeOffStatus = pgEnum('write_off_status', ['proposee', 'validee', 'rejetee']);
 export const reportPeriodicity = pgEnum('report_periodicity', [
   'quotidien',
@@ -924,7 +966,9 @@ export const collectionActions = pgTable(
       .notNull()
       .references(() => users.id),
     result: text('result'),
-    executedAt: timestamp('executed_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    executedAt: timestamp('executed_at', { withTimezone: true, mode: 'date' })
+      .notNull()
+      .defaultNow(),
     channelRef: varchar('channel_ref', { length: 80 }),
   },
   table => [index('idx_collection_actions_arrear').on(table.arrearId)]
@@ -1043,30 +1087,27 @@ export const writeOffs = pgTable(
       .default('0'),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   },
-  table => [index('idx_write_offs_contract').on(table.contractId), index('idx_write_offs_status').on(table.status)]
+  table => [
+    index('idx_write_offs_contract').on(table.contractId),
+    index('idx_write_offs_status').on(table.status),
+  ]
 );
 
-export const reportDefinitions = pgTable(
-  'report_definitions',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
-    name: varchar('name', { length: 120 }).notNull(),
-    type: varchar('type', { length: 20 }).notNull(),
-    config: jsonb('config').notNull().default({}),
-    recipients: text('recipients')
-      .array()
-      .notNull()
-      .default([]),
-    periodicity: reportPeriodicity('periodicity').notNull().default('mensuel'),
-    nextRunAt: timestamp('next_run_at', { withTimezone: true, mode: 'date' }),
-    enabled: boolean('enabled').notNull().default(true),
-    format: varchar('format', { length: 10 }).notNull().default('csv'),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-  }
-);
+export const reportDefinitions = pgTable('report_definitions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => tenants.id),
+  name: varchar('name', { length: 120 }).notNull(),
+  type: varchar('type', { length: 20 }).notNull(),
+  config: jsonb('config').notNull().default({}),
+  recipients: text('recipients').array().notNull().default([]),
+  periodicity: reportPeriodicity('periodicity').notNull().default('mensuel'),
+  nextRunAt: timestamp('next_run_at', { withTimezone: true, mode: 'date' }),
+  enabled: boolean('enabled').notNull().default(true),
+  format: varchar('format', { length: 10 }).notNull().default('csv'),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
 
 export const reportRuns = pgTable(
   'report_runs',
@@ -1146,7 +1187,12 @@ export const accountClassType = pgEnum('account_class_type', [
   'hors_bilan',
 ]);
 export const journalStatus = pgEnum('journal_status', ['brouillon', 'validee', 'contre_passee']);
-export const periodStatus = pgEnum('period_status', ['ouverte', 'cloturee', 'rouverte', 'verrouillee']);
+export const periodStatus = pgEnum('period_status', [
+  'ouverte',
+  'cloturee',
+  'rouverte',
+  'verrouillee',
+]);
 export const depreciationMode = pgEnum('depreciation_mode', ['lineaire', 'degressif']);
 export const assetStatus = pgEnum('asset_status', ['en_service', 'cede', 'sorti']);
 export const provisionCategory = pgEnum('provision_category', [
@@ -1286,7 +1332,9 @@ export const bankStatements = pgTable(
     status: bankStatementStatus('status').notNull().default('importe'),
     fileName: varchar('file_name', { length: 255 }),
     importedBy: uuid('imported_by').references(() => users.id),
-    importedAt: timestamp('imported_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    importedAt: timestamp('imported_at', { withTimezone: true, mode: 'date' })
+      .notNull()
+      .defaultNow(),
     validatedBy: uuid('validated_by').references(() => users.id),
     validatedAt: timestamp('validated_at', { withTimezone: true, mode: 'date' }),
   },
@@ -1385,13 +1433,16 @@ export const provisions = pgTable(
     category: provisionCategory('category').notNull(),
     rate: numeric('rate', { precision: 7, scale: 4 }).notNull(),
     baseAmount: numeric('base_amount', { precision: 19, scale: 2 }).notNull().default('0'),
-    provisionAmount: numeric('provision_amount', { precision: 19, scale: 2 }).notNull().default('0'),
+    provisionAmount: numeric('provision_amount', { precision: 19, scale: 2 })
+      .notNull()
+      .default('0'),
     status: provisionStatus('status').notNull().default('calculee'),
     justification: text('justification'),
     validatedBy: uuid('validated_by').references(() => users.id),
     adjustedBy: uuid('adjusted_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-  },    table => [
+  },
+  table => [
     unique('uq_provisions_period_cat').on(table.tenantId, table.period, table.category),
     index('idx_provisions_period').on(table.tenantId, table.period),
   ]

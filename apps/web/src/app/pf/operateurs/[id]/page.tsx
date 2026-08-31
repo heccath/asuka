@@ -2,12 +2,12 @@
 
 // Fiche opérateur (P1) : header + barre de sections horizontale, chaque
 // section étant une vraie URL (?section=...) — zéro onglet imbriqué.
-import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
 
-import { Badge, Card } from '../../../../components/ui';
 import { useSession } from '../../../../components/auth/AuthGate';
+import { Badge, Card } from '../../../../components/ui';
 import { ApiError } from '../../../../lib/api';
 import { fetchTenants } from '../../../../lib/platform-operators';
 import { DEMO_TENANTS, type TenantRow } from '../shared';
@@ -40,7 +40,9 @@ type SectionId = (typeof SECTIONS)[number]['id'];
 
 export default function TenantDetailPage() {
   return (
-    <Suspense fallback={<p className="px-6 py-8 text-sm text-slate-500">Chargement de l&apos;opérateur…</p>}>
+    <Suspense
+      fallback={<p className="px-6 py-8 text-sm text-slate-500">Chargement de l&apos;opérateur…</p>}
+    >
       <TenantDetailInner />
     </Suspense>
   );
@@ -96,6 +98,17 @@ function TenantDetailInner() {
           status: (found.status as TenantRow['status']) ?? 'essai',
           products: found.products,
           users: found.users,
+          legalName: found.legal_name,
+          sigle: found.sigle,
+          city: found.city,
+          region: found.region,
+          headquartersAddress: found.headquarters_address,
+          contactPhone: found.contact_phone,
+          contactEmail: found.contact_email,
+          website: found.website,
+          directorName: found.director_name,
+          logoUrl: found.logo_url,
+          primaryColor: found.primary_color,
         });
       } catch (err) {
         if (cancelled) return;
@@ -142,13 +155,20 @@ function TenantDetailInner() {
           <p className="px-2.5 py-3 text-sm text-slate-500">
             Opérateur introuvable — il a peut-être été supprimé.
           </p>
-          <button type="button" onClick={() => router.push('/pf/operateurs')} className="px-2.5 pb-3 text-sm font-medium text-primary-600 hover:underline">
+          <button
+            type="button"
+            onClick={() => router.push('/pf/operateurs')}
+            className="text-primary-600 px-2.5 pb-3 text-sm font-medium hover:underline"
+          >
             Retour à la liste
           </button>
         </Card>
       ) : error ? (
         <Card>
-          <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+          <p
+            role="alert"
+            className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+          >
             {error}
           </p>
         </Card>
@@ -156,12 +176,18 @@ function TenantDetailInner() {
         <>
           <div className="mb-5 flex flex-wrap items-center gap-3">
             <div className="min-w-0">
-              <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">Opérateur</p>
+              <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
+                Opérateur
+              </p>
               <h1 className="font-display truncate text-2xl font-semibold tracking-tight text-slate-900">
                 {row.code} — {row.name}
               </h1>
             </div>
-            <Badge tone={row.status === 'actif' ? 'success' : row.status === 'essai' ? 'warning' : 'danger'}>
+            <Badge
+              tone={
+                row.status === 'actif' ? 'success' : row.status === 'essai' ? 'warning' : 'danger'
+              }
+            >
               {row.status}
             </Badge>
             <span className="text-xs text-slate-400">
@@ -171,7 +197,7 @@ function TenantDetailInner() {
 
           <nav
             aria-label="Sections de l'opérateur"
-            className="scrollbar-none -mx-1 mb-6 flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white px-1 py-1"
+            className="-mx-1 mb-6 flex scrollbar-none gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white px-1 py-1"
           >
             {SECTIONS.map(s => {
               const isActive = s.id === active;

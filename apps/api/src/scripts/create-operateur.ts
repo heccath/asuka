@@ -9,7 +9,7 @@ import { Client, Pool } from 'pg';
 
 import { hashPassword } from '../auth/password.js';
 import { requestContext } from '../db/context.js';
-import { createTenant } from '../platform/onboarding.js';
+import { createTenant, createTenantUser } from '../platform/onboarding.js';
 
 const ADMIN_URL =
   process.env.ADMIN_DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/asuka';
@@ -121,7 +121,7 @@ async function main(): Promise<void> {
     console.log(`   profils clonés: ${created.roles} (tous les profils disponibles)`);
     console.log(`   produits: ${created.products} (MCI/EPN/TON)`);
 
-    // Liste des profils du tenant
+    // Crée un utilisateur pour chaque profil (sauf super_admin déjà créé)
     const roles = await admin.query<{ code: string; name: string }>(
       `SELECT code, name FROM roles WHERE tenant_id=$1 ORDER BY code`,
       [created.tenant_id]
@@ -129,9 +129,59 @@ async function main(): Promise<void> {
     console.log(`\nProfils disponibles (${roles.rows.length}):`);
     for (const r of roles.rows) console.log(`  - ${r.code.padEnd(15)} ${r.name}`);
 
-    console.log(`\nConnexion admin: ${email} / ${password}`);
+    const usersToCreate = roles.rows.filter(r => r.code !== 'super_admin');
+    if (usersToCreate.length > 0) {
+      console.log(`\nCréation des utilisateurs pour chaque profil...`);
+      for (const role of usersToCreate) {
+        const userEmail = `${role.code}-${code.toLowerCase()}@test.imf`;
+        const userFirstName = role.name.split(' ')[0] ?? role.code;
+        const userLastName = role.name.split(' ').slice(1).join(' ') || 'Test';
+        try {
+          await asPlatform(appPool, superAdminId, async () => {
+            await createTenantUser(superAdminId, created.tenant_id, {
+              structureId: created.structure_id,
+              email: userEmail,
+              password,
+              firstName: userFirstName,
+              lastName: userLastName,
+              roleCodes: [role.code],
+            });
+          });
+          console.log(
+            `  ✓ ${role.code.padEnd(15)} → ${userEmail} (${userFirstName} ${userLastName})`
+          );
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (msg.includes('déjà utilisé') || msg.includes('already')) {
+            console.log(`  - ${role.code.padEnd(15)} déjà existe → ${userEmail}`);
+          } else {
+            console.log(`  ✗ ${role.code.padEnd(15)} échec: ${msg}`);
+          }
+        }
+      }
+    }
+
+    // Liste finale des utilisateurs créés
+    const users = await admin.query<{
+      email: string;
+      first_name: string;
+      last_name: string;
+      code: string;
+    }>(
+      `SELECT u.email, u.first_name, u.last_name, r.code FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id WHERE u.tenant_id=$1 ORDER BY r.code`,
+      [created.tenant_id]
+    );
+    console.log(`\nUtilisateurs créés (${users.rows.length}):`);
+    for (const u of users.rows)
+      console.log(`  - ${u.code.padEnd(15)} ${u.email} (${u.first_name} ${u.last_name})`);
+
+    console.log(`\nConnexion admin: ${email} / ${password} (super_admin)`);
+    for (const u of users.rows.filter(u => u.code !== 'super_admin').slice(0, 3))
+      console.log(`  ${u.code}: ${u.email} / ${password}`);
     console.log(`Console: http://localhost:3004/pf/operateurs/${created.tenant_id}`);
-    console.log(`Back-office: http://localhost:3004/bo (login ${email})`);
+    console.log(
+      `Back-office: http://localhost:3004/bo (login ${email} ou caissier-${code.toLowerCase()}@test.imf etc.)`
+    );
   } finally {
     await admin.end();
     await appPool.end();

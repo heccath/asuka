@@ -16,6 +16,17 @@ export interface ApiTenant {
   wizard_done: number;
   wizard_total: number;
   created_at: string;
+  legal_name?: string | null;
+  sigle?: string | null;
+  city?: string | null;
+  region?: string | null;
+  headquarters_address?: string | null;
+  contact_phone?: string | null;
+  contact_email?: string | null;
+  website?: string | null;
+  director_name?: string | null;
+  logo_url?: string | null;
+  primary_color?: string | null;
 }
 
 export interface ApiTenantDetail {

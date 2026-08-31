@@ -373,6 +373,28 @@ model Tenant {
   baseCurrency String        @map("base_currency") @db.Char(3)
   status       tenant_status @default(essai)
   config       Json          @default("{}")
+  legalName          String?   @map("legal_name") @db.VarChar(160)
+  sigle              String?   @db.VarChar(40)
+  registrationNumber String?   @map("registration_number") @db.VarChar(60)
+  taxId              String?   @map("tax_id") @db.VarChar(40)
+  licenseNumber      String?   @map("license_number") @db.VarChar(60)
+  licenseDate        DateTime? @map("license_date") @db.Date
+  incorporationDate  DateTime? @map("incorporation_date") @db.Date
+  headquartersAddress String?  @map("headquarters_address")
+  city               String?   @db.VarChar(80)
+  region             String?   @db.VarChar(80)
+  postalCode         String?   @map("postal_code") @db.VarChar(20)
+  contactPhone       String?   @map("contact_phone") @db.VarChar(40)
+  contactEmail       String?   @map("contact_email") @db.VarChar(160)
+  website            String?   @db.VarChar(160)
+  directorName       String?   @map("director_name") @db.VarChar(120)
+  directorEmail      String?   @map("director_email") @db.VarChar(160)
+  displayName        String?   @map("display_name") @db.VarChar(120)
+  logoUrl            String?   @map("logo_url") @db.VarChar(255)
+  logoDarkUrl        String?   @map("logo_dark_url") @db.VarChar(255)
+  faviconUrl         String?   @map("favicon_url") @db.VarChar(255)
+  primaryColor       String?   @map("primary_color") @db.VarChar(7)
+  secondaryColor     String?   @map("secondary_color") @db.VarChar(7)
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime      @default(now()) @map("updated_at") @db.Timestamptz
   deletedAt    DateTime?     @map("deleted_at") @db.Timestamptz
