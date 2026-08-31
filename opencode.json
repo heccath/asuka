@@ -4,6 +4,13 @@
   "skills": {
     "paths": [".opencode/skills", ".agents/skills"]
   },
+  "permission": {
+    "bash": {
+      "git commit*": "ask",
+      "git push*": "ask",
+      "gh pr create*": "ask"
+    }
+  },
   "references": {
     "docs": {
       "path": "./docs",
