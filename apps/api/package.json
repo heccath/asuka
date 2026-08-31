@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "sla:measure": "tsx src/scripts/mesure-sla.ts",
     "recette:multi": "tsx src/scripts/recette-multi-operateurs.ts",
+    "create:operator": "tsx src/scripts/create-operateur.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio"
