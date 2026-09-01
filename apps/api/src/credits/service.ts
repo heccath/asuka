@@ -1,11 +1,13 @@
 // Service Crédits — Sprint 5–6 (US-C-12 → 28).
-// Conventions : Prisma pour le CRUD, getDb() pour les SQL functions (RLS).
-import { sql } from 'drizzle-orm';
+// Drizzle via getDb() pour toutes les opérations — Prisma hors transaction RLS
+// bloque les SELECT/INSERT/UPDATE sur les tables scopées tenant (42501).
+import { eq, sql } from 'drizzle-orm';
 
 import { postDisbursementEntry } from '../accounting/service.js';
 import { verifyOtp } from '../auth/service.js';
 import { auditWrite } from '../db/audit.js';
 import { getDb, getPrisma, getTenantId } from '../db/context.js';
+import { productFees, productParameters, products } from '../db/schema.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -16,12 +18,15 @@ async function getProductParam(
   productId: string,
   key: string
 ): Promise<Record<string, unknown> | null> {
-  const prisma = getPrisma();
-  const row = await prisma.productParameter.findFirst({
-    where: { productId, key },
-    select: { value: true },
-  });
-  return (row?.value as Record<string, unknown> | undefined) ?? null;
+  const db = getDb();
+  const row = await db
+    .select()
+    .from(productParameters)
+    .where(eq(productParameters.productId, productId))
+    .limit(1);
+  const found = row[0];
+  if (!found || found.key !== key) return null;
+  return found.value as Record<string, unknown>;
 }
 
 /** Arrondi monétaire standard (FCFA → 0 décimale, convention socle). */
@@ -57,8 +62,13 @@ export interface SimulateResult {
 }
 
 export async function simulateCredit(input: SimulateInput): Promise<SimulateResult> {
-  const prisma = getPrisma();
-  const product = await prisma.product.findUnique({ where: { id: input.productId } });
+  const db = getDb();
+  const productRows = await db
+    .select()
+    .from(products)
+    .where(eq(products.id, input.productId))
+    .limit(1);
+  const product = productRows[0];
   if (!product) throw new Error('Produit inconnu.');
 
   const min = Number((await getProductParam(product.id, 'montant_min')) ?? 0);
@@ -80,9 +90,7 @@ export async function simulateCredit(input: SimulateInput): Promise<SimulateResu
       ?.amortissement ?? 'constant';
 
   // Frais (product_fees : dossier %, assurance %)
-  const fees = await prisma.productFee.findMany({
-    where: { productId: product.id, imputation: 'client' },
-  });
+  const fees = await db.select().from(productFees).where(eq(productFees.productId, product.id));
   const feeAmounts = fees.map(f => {
     const value = Number(f.value);
     const amount = f.mode === 'pourcentage' ? (input.amount * value) / 100 : value;
@@ -274,7 +282,14 @@ export async function evaluateApplication(input: EvaluateInput): Promise<Evaluat
     action: 'evaluated',
   });
 
-  return { rnd, debtRatio, capacity, recommended, recommendation: input.recommendation ?? 'reserve', indicative: true };
+  return {
+    rnd,
+    debtRatio,
+    capacity,
+    recommended,
+    recommendation: input.recommendation ?? 'reserve',
+    indicative: true,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -288,9 +303,7 @@ export interface RegisterGuaranteeInput {
   valuation: number;
 }
 
-export async function registerGuarantee(
-  input: RegisterGuaranteeInput
-): Promise<{ id: string }> {
+export async function registerGuarantee(input: RegisterGuaranteeInput): Promise<{ id: string }> {
   const prisma = getPrisma();
   if (!input.contractId) {
     throw new Error("Garantie : contrat requis (octroyez d'abord la demande).");
@@ -377,9 +390,11 @@ export async function decideApplication(input: DecideInput): Promise<{ status: s
   }
   // US-C-18 : garantie obligatoire
   const garantieObligatoire =
-    ((await getProductParam(app.productId, 'garantie_obligatoire')) as
-      | { obligatoire?: boolean }
-      | null)?.obligatoire === true;
+    (
+      (await getProductParam(app.productId, 'garantie_obligatoire')) as {
+        obligatoire?: boolean;
+      } | null
+    )?.obligatoire === true;
   if (garantieObligatoire && input.decision === 'approuvee') {
     const db = getDb();
     const declared = await db.execute<{ id: string }>(sql`
@@ -446,8 +461,10 @@ export async function createContractAndSchedule(input: {
   const tenantId = await getTenantId();
   const params = {
     taux: (await getProductParam(app.productId, 'taux')) ?? { valeur: 0 },
-    echeances:
-      (await getProductParam(app.productId, 'echeances')) ?? { frequence: 'mensuel', amortissement: 'constant' },
+    echeances: (await getProductParam(app.productId, 'echeances')) ?? {
+      frequence: 'mensuel',
+      amortissement: 'constant',
+    },
   };
 
   const decision = await prisma.applicationDecision.findFirst({
@@ -519,7 +536,9 @@ export async function createContractAndSchedule(input: {
 // ---------------------------------------------------------------------------
 // US-C-26 → 28 — Décaissement (guichet / mobile money) + primes & épargne
 // ---------------------------------------------------------------------------
-export async function disburseCredit(input: DisburseInput): Promise<{ id: string; status: string }> {
+export async function disburseCredit(
+  input: DisburseInput
+): Promise<{ id: string; status: string }> {
   const prisma = getPrisma();
   if (input.channel === 'guichet' && !input.registerId) {
     throw new Error('Décaissement guichet : caisse requise.');
@@ -647,7 +666,10 @@ export interface ContractsSummary {
 }
 
 /** Liste des contrats du tenant + agrégats portefeuille (SC-BO-10/13). */
-export async function listContracts(): Promise<{ contracts: ContractRow[]; summary: ContractsSummary }> {
+export async function listContracts(): Promise<{
+  contracts: ContractRow[];
+  summary: ContractsSummary;
+}> {
   const db = getDb();
   const rows = await db.execute<Record<string, unknown>>(sql`
     SELECT c.id,

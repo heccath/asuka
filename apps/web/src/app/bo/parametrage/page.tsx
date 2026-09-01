@@ -73,6 +73,12 @@ const TYPE_OPTIONS = [
   { value: 'compose', label: 'Composé' },
 ];
 
+const STRUCTURE_TYPE_LABEL: Record<string, string> = {
+  siege: 'Siège',
+  agence: 'Agence',
+  point_de_service: 'Point de service',
+};
+
 const PRODUITS_DEMO: ProduitRow[] = [
   {
     id: 'PRD-1',
@@ -695,7 +701,7 @@ export default function ParametragePage() {
       sortable: true,
       render: row => <span className="font-medium">{row.nom}</span>,
     },
-    { key: 'type', header: 'Type', render: row => row.type },
+    { key: 'type', header: 'Type', render: row => STRUCTURE_TYPE_LABEL[row.type] ?? row.type },
     { key: 'zone', header: 'Zone', render: row => row.zone },
     {
       key: 'equipe',

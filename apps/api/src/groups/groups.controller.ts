@@ -1,12 +1,15 @@
 // Controller groupes solidaires (E2 — point-systeme-complet.md) : constitution
 // du groupe (3-20 membres, rôles), suivi (membres, cycles) et clôture.
-// Gates : groupes.lire / groupes.creer / groupes.modifier.
+// Drizzle via getDb() pour toutes les opérations — Prisma hors transaction RLS
+// bloque les INSERT/UPDATE sur les tables scopées tenant (42501).
 import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
+import { count, eq, sql } from 'drizzle-orm';
 import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
 import { gatePermission } from '../common/auth/permissions.js';
-import { getPrisma, getTenantId } from '../db/context.js';
+import { getDb, getTenantId } from '../db/context.js';
+import { groupCycles, groupMembers, products, solidaryGroups } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
 
 const MIN_MEMBERS = 3;
@@ -20,68 +23,44 @@ async function gate(req: Request, action: string): Promise<string> {
 
 @Controller('api/v1/groups')
 export class GroupsController {
-  // Liste des groupes de l'opérateur (RLS tenant) + compteur de membres.
   @Get()
   async list(@Req() req: Request): Promise<Record<string, unknown>> {
     await gate(req, 'lire');
-    const prisma = getPrisma();
+    const db = getDb();
     const tenantId = await getTenantId();
-    const rows = await prisma.solidaryGroup.findMany({
-      where: { tenantId },
-      orderBy: { createdAt: 'asc' },
-    });
+    const rows = await db
+      .select()
+      .from(solidaryGroups)
+      .where(eq(solidaryGroups.tenantId, tenantId));
     const result = [];
     for (const g of rows) {
-      const memberCount = await prisma.groupMember.count({ where: { groupId: g.id } });
-      result.push({ ...g, members: memberCount });
+      const mem = await db
+        .select({ c: count() })
+        .from(groupMembers)
+        .where(eq(groupMembers.groupId, g.id));
+      result.push({ ...g, members: mem[0]?.c ?? 0 });
     }
     return { groups: result };
   }
 
-  // Détail : groupe + membres (nom du client) + cycles.
   @Get(':id')
   async detail(@Req() req: Request, @Param('id') id: string): Promise<Record<string, unknown>> {
     await gate(req, 'lire');
-    const prisma = getPrisma();
-    const group = await prisma.solidaryGroup.findUnique({ where: { id } });
-    if (!group) throw new HttpError('Groupe introuvable.', 404, 'not_found');
-    const members = await prisma.groupMember.findMany({
-      where: { groupId: id },
-      include: {
-        client: {
-          select: { lastName: true, firstName: true, phone: true },
-        },
-      },
-      orderBy: { joinedAt: 'asc' },
-    });
-    const cycles = await prisma.groupCycle.findMany({
-      where: { groupId: id },
-      orderBy: { cycleNo: 'asc' },
-    });
-    return {
-      group: {
-        ...group,
-        members: members.length,
-        memberRows: members.map(m => ({
-          id: m.id,
-          clientId: m.clientId,
-          role: m.role,
-          joinedAt: m.joinedAt,
-          status: m.status,
-          lastName: m.client?.lastName ?? null,
-          firstName: m.client?.firstName ?? null,
-          phone: m.client?.phone ?? null,
-        })),
-        cycles,
-      },
-    };
+    const db = getDb();
+    const group = await db.select().from(solidaryGroups).where(eq(solidaryGroups.id, id)).limit(1);
+    if (!group[0]) throw new HttpError('Groupe introuvable.', 404, 'not_found');
+    const members = await db.select().from(groupMembers).where(eq(groupMembers.groupId, id));
+    const cycles = await db.select().from(groupCycles).where(eq(groupCycles.groupId, id));
+    return { group: { ...group[0], members: members.length, memberRows: members, cycles } };
   }
 
-  // Constitution : nom + produit credit_groupe + 3 à 20 membres distincts.
   @Post()
-  async create(@Req() req: Request, @Body() body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  async create(
+    @Req() req: Request,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
     await gate(req, 'creer');
-    const prisma = getPrisma();
+    const db = getDb();
     const tenantId = await getTenantId();
     const name = typeof body.name === 'string' ? body.name.trim() : '';
     const productId = typeof body.productId === 'string' ? body.productId : '';
@@ -89,49 +68,50 @@ export class GroupsController {
     if (!name) throw new HttpError('name est requis.', 400, 'bad_request');
     if (!productId) throw new HttpError('productId est requis.', 400, 'bad_request');
     if (rawMembers.length < MIN_MEMBERS || rawMembers.length > MAX_MEMBERS) {
-      throw new HttpError(`Un groupe solidaire compte ${MIN_MEMBERS} à ${MAX_MEMBERS} membres.`, 400, 'bad_request');
+      throw new HttpError(
+        `Un groupe solidaire compte ${MIN_MEMBERS} à ${MAX_MEMBERS} membres.`,
+        400,
+        'bad_request'
+      );
     }
     const memberIds = rawMembers.map(m =>
-      typeof (m as { clientId?: unknown }).clientId === 'string' ? (m as { clientId: string }).clientId : ''
+      typeof (m as { clientId?: unknown }).clientId === 'string'
+        ? (m as { clientId: string }).clientId
+        : ''
     );
     if (memberIds.some(m => !m) || new Set(memberIds).size !== memberIds.length) {
       throw new HttpError('Membres invalides ou en double.', 400, 'bad_request');
     }
-
-    // Le produit doit être de type credit_groupe.
-    const product = await prisma.product.findUnique({ where: { id: productId } });
-    if (!product) throw new HttpError('Produit introuvable.', 404, 'not_found');
-    if (product.type !== 'credit_groupe') {
+    const product = await db.select().from(products).where(eq(products.id, productId)).limit(1);
+    if (!product[0]) throw new HttpError('Produit introuvable.', 404, 'not_found');
+    if (product[0].type !== 'credit_groupe') {
       throw new HttpError('Le produit doit être de type credit_groupe.', 400, 'bad_request');
     }
-    // Tous les membres doivent être des clients visibles.
-    const visible = await prisma.client.findMany({
-      where: { id: { in: memberIds } },
-      select: { id: true },
-    });
-    if (visible.length !== memberIds.length) {
+    const visible = await db.execute<{ id: string }>(
+      sql`SELECT id FROM clients WHERE id = ANY(${memberIds}::uuid[])`
+    );
+    if (visible.rows.length !== memberIds.length) {
       throw new HttpError('Un membre est introuvable ou hors périmètre.', 400, 'bad_request');
     }
-
-    const rules = {
+    const rules = JSON.stringify({
       taille_min: MIN_MEMBERS,
       taille_max: MAX_MEMBERS,
       caution_solidaire: true,
-    };
-    const created = await prisma.solidaryGroup.create({
-      data: { tenantId, name, productId, rules },
     });
-    await prisma.groupMember.createMany({
-      data: rawMembers.map(m => ({
-        groupId: created.id,
-        clientId: (m as { clientId: string }).clientId,
-        role: typeof (m as { role?: unknown }).role === 'string' ? (m as { role: string }).role : null,
-      })),
-    });
-    return { group: { ...created, members: rawMembers.length } };
+    console.log('[GROUPS] creating group', { tenantId, name, productId });
+    const created = await db.execute<{ id: string }>(
+      sql`INSERT INTO solidary_groups (tenant_id, name, product_id, rules) VALUES (${tenantId}::uuid, ${name}, ${productId}::uuid, ${rules}::jsonb) RETURNING id`
+    );
+    console.log('[GROUPS] created', created.rows[0]);
+    const groupId = created.rows[0].id;
+    for (const m of rawMembers) {
+      await db.execute(
+        sql`INSERT INTO group_members (group_id, client_id, role) VALUES (${groupId}::uuid, ${(m as { clientId: string }).clientId}::uuid, ${typeof (m as { role?: unknown }).role === 'string' ? (m as { role: string }).role : null}::varchar)`
+      );
+    }
+    return { group: { id: groupId, members: rawMembers.length } };
   }
 
-  // Ajout d'un membre (max 20, pas de doublon).
   @Post(':id/members')
   async addMember(
     @Req() req: Request,
@@ -139,24 +119,23 @@ export class GroupsController {
     @Body() body: Record<string, unknown>
   ): Promise<Record<string, unknown>> {
     await gate(req, 'modifier');
-    const prisma = getPrisma();
-    const group = await prisma.solidaryGroup.findUnique({ where: { id } });
-    if (!group) throw new HttpError('Groupe introuvable.', 404, 'not_found');
+    const db = getDb();
+    const group = await db.select().from(solidaryGroups).where(eq(solidaryGroups.id, id)).limit(1);
+    if (!group[0]) throw new HttpError('Groupe introuvable.', 404, 'not_found');
     const clientId = typeof body.clientId === 'string' ? body.clientId : '';
     if (!clientId) throw new HttpError('clientId est requis.', 400, 'bad_request');
-    const memberCount = await prisma.groupMember.count({ where: { groupId: id } });
-    if (memberCount >= MAX_MEMBERS) {
+    const mem = await db
+      .select({ c: count() })
+      .from(groupMembers)
+      .where(eq(groupMembers.groupId, id));
+    if ((mem[0]?.c ?? 0) >= MAX_MEMBERS)
       throw new HttpError(`Maximum de ${MAX_MEMBERS} membres atteint.`, 400, 'bad_request');
-    }
     try {
-      const member = await prisma.groupMember.create({
-        data: {
-          groupId: id,
-          clientId,
-          role: typeof body.role === 'string' ? body.role : null,
-        },
-      });
-      return { member };
+      const member = await db
+        .insert(groupMembers)
+        .values({ groupId: id, clientId, role: typeof body.role === 'string' ? body.role : null })
+        .returning();
+      return { member: member[0] };
     } catch (err: unknown) {
       if (err instanceof Error && 'code' in err && (err as { code: string }).code === 'P2002') {
         throw new HttpError('Ce client est déjà membre du groupe.', 409, 'conflict');
@@ -165,17 +144,13 @@ export class GroupsController {
     }
   }
 
-  // Clôture du groupe (départ de tous les membres actifs).
   @Post(':id/close')
   async close(@Req() req: Request, @Param('id') id: string): Promise<Record<string, unknown>> {
     await gate(req, 'modifier');
-    const prisma = getPrisma();
-    const group = await prisma.solidaryGroup.findUnique({ where: { id } });
-    if (!group) throw new HttpError('Groupe introuvable.', 404, 'not_found');
-    await prisma.solidaryGroup.update({
-      where: { id },
-      data: { status: 'cloture' },
-    });
+    const db = getDb();
+    const group = await db.select().from(solidaryGroups).where(eq(solidaryGroups.id, id)).limit(1);
+    if (!group[0]) throw new HttpError('Groupe introuvable.', 404, 'not_found');
+    await db.update(solidaryGroups).set({ status: 'cloture' }).where(eq(solidaryGroups.id, id));
     return { group: { id, status: 'cloture' } };
   }
 }

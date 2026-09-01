@@ -1,14 +1,17 @@
-// Paramètres du tenant (Phase E2) — configuration accessible au DG (son
+// Paramètres du tenant (Phase E2 + 0046) — configuration accessible au DG (son
 // tenant) ET au super admin (via la console). Lecture/écriture du JSONB
-// tenants.config (devise, fuseau, plafonds, seuils) — requêtes scopées RLS,
-// gates parametrage.lire / parametrage.configurer.
+// tenants.config + colonnes étendues (devise, fuseau, plafonds, seuils, logo, etc.)
+// Drizzle via getDb() pour toutes les opérations — Prisma hors transaction RLS
+// bloque les SELECT/UPDATE sur les tables scopées tenant (42501).
 import { Body, Controller, Get, Patch, Put, Req } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
 import { gatePermission } from '../common/auth/permissions.js';
 import { auditWrite } from '../db/audit.js';
-import { getPrisma, getTenantId } from '../db/context.js';
+import { getDb, getTenantId } from '../db/context.js';
+import { tenants } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
 
 async function gate(req: Request, action: string): Promise<string> {
@@ -22,57 +25,25 @@ export class TenantSettingsController {
   @Get()
   async getTenant(@Req() req: Request): Promise<Record<string, unknown>> {
     await gate(req, 'lire');
-    const prisma = getPrisma();
+    const db = getDb();
     const tenantId = await getTenantId();
-    const row = await prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: {
-        id: true,
-        code: true,
-        name: true,
-        legalName: true,
-        sigle: true,
-        registrationNumber: true,
-        taxId: true,
-        licenseNumber: true,
-        licenseDate: true,
-        incorporationDate: true,
-        country: true,
-        baseCurrency: true,
-        status: true,
-        headquartersAddress: true,
-        city: true,
-        region: true,
-        postalCode: true,
-        contactPhone: true,
-        contactEmail: true,
-        website: true,
-        directorName: true,
-        directorEmail: true,
-        displayName: true,
-        logoUrl: true,
-        logoDarkUrl: true,
-        faviconUrl: true,
-        primaryColor: true,
-        secondaryColor: true,
-        config: true,
-      },
-    });
-    if (!row) throw new HttpError('Tenant non résolu.', 400, 'bad_request');
-    return { tenant: row };
+    const rows = await db.select().from(tenants).where(eq(tenants.id, tenantId)).limit(1);
+    if (!rows[0]) throw new HttpError('Tenant non résolu.', 400, 'bad_request');
+    return { tenant: rows[0] };
   }
 
   @Get('settings')
   async get(@Req() req: Request): Promise<Record<string, unknown>> {
     await gate(req, 'lire');
-    const prisma = getPrisma();
+    const db = getDb();
     const tenantId = await getTenantId();
-    const row = await prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: { config: true },
-    });
-    if (!row) throw new HttpError('Tenant non résolu.', 400, 'bad_request');
-    return { settings: row.config ?? {} };
+    const rows = await db
+      .select({ config: tenants.config })
+      .from(tenants)
+      .where(eq(tenants.id, tenantId))
+      .limit(1);
+    if (!rows[0]) throw new HttpError('Tenant non résolu.', 400, 'bad_request');
+    return { settings: rows[0].config ?? {} };
   }
 
   @Patch('settings')
@@ -81,24 +52,22 @@ export class TenantSettingsController {
     @Body() body: Record<string, unknown>
   ): Promise<Record<string, unknown>> {
     await gate(req, 'configurer');
-    const prisma = getPrisma();
+    const db = getDb();
     const tenantId = await getTenantId();
     const input = typeof body.settings === 'object' && body.settings !== null ? body.settings : {};
-    const current = await prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: { config: true },
-    });
-    if (!current) throw new HttpError('Tenant non résolu.', 400, 'bad_request');
+    const current = await db
+      .select({ config: tenants.config })
+      .from(tenants)
+      .where(eq(tenants.id, tenantId))
+      .limit(1);
+    if (!current[0]) throw new HttpError('Tenant non résolu.', 400, 'bad_request');
     const merged = {
-      ...(typeof current.config === 'object' && current.config !== null
-        ? (current.config as Record<string, unknown>)
+      ...(typeof current[0].config === 'object' && current[0].config !== null
+        ? (current[0].config as Record<string, unknown>)
         : {}),
       ...(input as Record<string, unknown>),
     };
-    await prisma.tenant.update({
-      where: { id: tenantId },
-      data: { config: merged as never },
-    });
+    await db.update(tenants).set({ config: merged }).where(eq(tenants.id, tenantId));
     return { settings: merged };
   }
 
@@ -108,14 +77,14 @@ export class TenantSettingsController {
     @Body() body: Record<string, unknown>
   ): Promise<Record<string, unknown>> {
     await gate(req, 'configurer');
-    const prisma = getPrisma();
+    const db = getDb();
     const tenantId = await getTenantId();
-    const current = await prisma.tenant.findUnique({ where: { id: tenantId } });
-    if (!current) throw new HttpError('Tenant non résolu.', 400, 'bad_request');
+    const current = await db.select().from(tenants).where(eq(tenants.id, tenantId)).limit(1);
+    if (!current[0]) throw new HttpError('Tenant non résolu.', 400, 'bad_request');
 
     const str = (v: unknown): string | null => (typeof v === 'string' ? v.trim() || null : null);
     const data: Record<string, unknown> = {};
-    const fields: (keyof typeof current)[] = [
+    const fields = [
       'name',
       'legalName',
       'sigle',
@@ -137,7 +106,7 @@ export class TenantSettingsController {
       'faviconUrl',
       'primaryColor',
       'secondaryColor',
-    ] as never[];
+    ];
     for (const f of fields) {
       if (f in body) data[f] = str(body[f]);
     }
@@ -163,14 +132,14 @@ export class TenantSettingsController {
     if (Object.keys(data).length === 0)
       throw new HttpError('Aucun champ à mettre à jour.', 400, 'bad_request');
 
-    const updated = await prisma.tenant.update({ where: { id: tenantId }, data: data as never });
+    const updated = await db.update(tenants).set(data).where(eq(tenants.id, tenantId)).returning();
     await auditWrite({
       action: 'tenant.updated',
       entityType: 'tenants',
       entityId: tenantId,
-      before: current,
-      after: updated,
+      before: current[0],
+      after: updated[0],
     });
-    return { tenant: updated };
+    return { tenant: updated[0] };
   }
 }

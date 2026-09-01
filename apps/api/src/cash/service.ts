@@ -1,6 +1,7 @@
 // Service Caisse — Sprint 5–6 (US-O-01 → 07, cash-management.md §3–4).
-// Prisma pour le CRUD, getDb() pour les SQL functions (RLS).
-import { eq, sql } from 'drizzle-orm';
+// Drizzle via getDb() pour toutes les opérations — Prisma hors transaction RLS
+// bloque les INSERT/UPDATE sur les tables scopées tenant (42501).
+import { eq, inArray, sql } from 'drizzle-orm';
 
 import {
   postBankMovementEntry,
@@ -8,11 +9,13 @@ import {
   postGenericCashOpEntry,
 } from '../accounting/service.js';
 import { auditWrite } from '../db/audit.js';
-import { getDb, getPrisma, getTenantId } from '../db/context.js';
+import { getDb, getTenantId } from '../db/context.js';
 import {
   cashClosures,
   cashCounts,
+  cashOperations,
   cashRegisters,
+  cashTransfers,
   discrepancyProcedures,
 } from '../db/schema.js';
 
@@ -28,41 +31,45 @@ export async function openRegister(
   openedBy: string,
   fund: number
 ): Promise<{ id: string; status: string }> {
-  const prisma = getPrisma();
-  const reg = await prisma.cashRegister.findUnique({ where: { id: registerId } });
-  if (!reg) throw new Error('Caisse inconnue.');
-  if (reg.status === 'ouverte') throw new Error('La caisse est déjà ouverte.');
+  const db = getDb();
+  const reg = await db
+    .select()
+    .from(cashRegisters)
+    .where(eq(cashRegisters.id, registerId))
+    .limit(1);
+  if (!reg[0]) throw new Error('Caisse inconnue.');
+  if (reg[0].status === 'ouverte') throw new Error('La caisse est déjà ouverte.');
 
   if (fund > 0) {
-    const fundOp = await prisma.cashOperation.create({
-      data: {
-        tenantId: reg.tenantId,
+    const fundOp = await db
+      .insert(cashOperations)
+      .values({
+        tenantId: reg[0].tenantId,
         registerId,
         type: 'retrait_banque',
         category: 'autre',
         amount: String(fund),
         status: 'validee',
         createdBy: openedBy,
-      },
-      select: { id: true },
-    });
+      })
+      .returning({ id: cashOperations.id });
     await postBankMovementEntry({
-      opId: fundOp.id,
+      opId: fundOp[0].id,
       type: 'retrait_banque',
       amount: fund,
-      registerType: reg.type,
-      structureId: reg.structureId,
+      registerType: reg[0].type,
+      structureId: reg[0].structureId,
       createdBy: openedBy,
       entryDate: new Date(),
     });
   }
-  const updated = await prisma.cashRegister.update({
-    where: { id: registerId },
-    data: { status: 'ouverte' },
-    select: { id: true, status: true },
-  });
+  const updated = await db
+    .update(cashRegisters)
+    .set({ status: 'ouverte' })
+    .where(eq(cashRegisters.id, registerId))
+    .returning({ id: cashRegisters.id, status: cashRegisters.status });
   await auditWrite({ entityType: 'cash_registers', entityId: registerId, action: 'opened' });
-  return { id: updated.id, status: updated.status };
+  return { id: updated[0].id, status: updated[0].status };
 }
 
 // ---------------------------------------------------------------------------
@@ -90,17 +97,22 @@ export interface CashOpResult {
 }
 
 export async function recordCashOperation(input: CashOpInput): Promise<CashOpResult> {
-  const prisma = getPrisma();
-  const reg = await prisma.cashRegister.findUnique({ where: { id: input.registerId } });
-  if (!reg) throw new Error('Caisse inconnue.');
-  if (reg.status !== 'ouverte') throw new Error('Caisse fermée : ouvrez la journée (US-O-01).');
+  const db = getDb();
+  const reg = await db
+    .select()
+    .from(cashRegisters)
+    .where(eq(cashRegisters.id, input.registerId))
+    .limit(1);
+  if (!reg[0]) throw new Error('Caisse inconnue.');
+  if (reg[0].status !== 'ouverte') throw new Error('Caisse fermée : ouvrez la journée (US-O-01).');
 
-  const opCap = Number(reg.opCap);
+  const opCap = Number(reg[0].opCap);
   const overCap = opCap > 0 && input.amount > opCap;
   if (overCap && !input.otpCode) {
-    const pending = await prisma.cashOperation.create({
-      data: {
-        tenantId: reg.tenantId,
+    const pending = await db
+      .insert(cashOperations)
+      .values({
+        tenantId: reg[0].tenantId,
         registerId: input.registerId,
         type: input.type,
         category: input.category,
@@ -111,15 +123,18 @@ export async function recordCashOperation(input: CashOpInput): Promise<CashOpRes
         counterpartUser: input.requestedBy,
         status: 'en_attente_double_validation',
         createdBy: input.requestedBy,
-      },
-      select: { id: true, status: true, receiptNo: true },
-    });
+      })
+      .returning({
+        id: cashOperations.id,
+        status: cashOperations.status,
+        receiptNo: cashOperations.receiptNo,
+      });
     await auditWrite({
       entityType: 'cash_operations',
-      entityId: pending.id,
+      entityId: pending[0].id,
       action: `cash.${input.type}.pending`,
     });
-    return { id: pending.id, status: pending.status, requiresSecondValidation: true };
+    return { id: pending[0].id, status: pending[0].status, requiresSecondValidation: true };
   }
   if (overCap) {
     if (!input.counterpartUser || input.counterpartUser === input.requestedBy) {
@@ -130,10 +145,10 @@ export async function recordCashOperation(input: CashOpInput): Promise<CashOpRes
   }
 
   const receiptNo = await nextReceiptNo(input.registerId);
-
-  const rows = await prisma.cashOperation.create({
-    data: {
-      tenantId: reg.tenantId,
+  const rows = await db
+    .insert(cashOperations)
+    .values({
+      tenantId: reg[0].tenantId,
       registerId: input.registerId,
       type: input.type,
       category: input.category,
@@ -145,12 +160,16 @@ export async function recordCashOperation(input: CashOpInput): Promise<CashOpRes
       status: 'validee',
       receiptNo,
       createdBy: input.requestedBy,
-    },
-    select: { id: true, status: true, receiptNo: true },
-  });
+    })
+    .returning({
+      id: cashOperations.id,
+      status: cashOperations.status,
+      receiptNo: cashOperations.receiptNo,
+    });
+
   await auditWrite({
     entityType: 'cash_operations',
-    entityId: rows.id,
+    entityId: rows[0].id,
     action: `cash.${input.type}`,
   });
   if (input.postAccounting !== false) {
@@ -158,14 +177,19 @@ export async function recordCashOperation(input: CashOpInput): Promise<CashOpRes
       type: input.type,
       category: input.category,
       amount: input.amount,
-      registerType: reg.type,
-      structureId: reg.structureId,
-      opId: rows.id,
+      registerType: reg[0].type,
+      structureId: reg[0].structureId,
+      opId: rows[0].id,
       createdBy: input.requestedBy,
       entryDate: new Date(),
     });
   }
-  return { id: rows.id, status: rows.status, receiptNo: rows.receiptNo, requiresSecondValidation: false };
+  return {
+    id: rows[0].id,
+    status: rows[0].status,
+    receiptNo: rows[0].receiptNo,
+    requiresSecondValidation: false,
+  };
 }
 
 async function postValidatedOperation(input: {
@@ -225,41 +249,51 @@ export interface ValidateOpInput {
 export async function validatePendingOperation(
   input: ValidateOpInput
 ): Promise<{ id: string; status: string; receiptNo?: string | null }> {
-  const prisma = getPrisma();
-  const op = await prisma.cashOperation.findUnique({ where: { id: input.operationId } });
-  if (!op) throw new Error('Opération inconnue.');
-  if (op.status !== 'en_attente_double_validation') {
-    throw new Error(`Validation impossible au statut « ${op.status} ».`);
+  const db = getDb();
+  const op = await db
+    .select()
+    .from(cashOperations)
+    .where(eq(cashOperations.id, input.operationId))
+    .limit(1);
+  if (!op[0]) throw new Error('Opération inconnue.');
+  if (op[0].status !== 'en_attente_double_validation') {
+    throw new Error(`Validation impossible au statut « ${op[0].status} ».`);
   }
-  if (op.counterpartUser === input.counterpartUser) {
-    throw new Error('La 2ᵉ personne doit être distincte de l\'auteur (US-O-03).');
+  if (op[0].counterpartUser === input.counterpartUser) {
+    throw new Error("La 2ᵉ personne doit être distincte de l'auteur (US-O-03).");
   }
   const { verifyOtp } = await import('../auth/service.js');
   await verifyOtp(input.counterpartUser, 'operation_caisse', input.otpCode);
 
-  const receiptNo = await nextReceiptNo(op.registerId);
-  const rows = await prisma.cashOperation.update({
-    where: { id: input.operationId },
-    data: {
+  const receiptNo = await nextReceiptNo(op[0].registerId);
+  const rows = await db
+    .update(cashOperations)
+    .set({
       status: 'validee',
       counterpartUser: input.counterpartUser,
       otpVerifiedAt: new Date(),
       receiptNo,
-    },
-    select: { id: true, status: true, receiptNo: true },
-  });
-  const register = await prisma.cashRegister.findUnique({
-    where: { id: op.registerId },
-    select: { type: true, structureId: true },
-  });
-  if (op.category !== 'echeance' && op.category !== 'epargne') {
+    })
+    .where(eq(cashOperations.id, input.operationId))
+    .returning({
+      id: cashOperations.id,
+      status: cashOperations.status,
+      receiptNo: cashOperations.receiptNo,
+    });
+
+  const register = await db
+    .select({ type: cashRegisters.type, structureId: cashRegisters.structureId })
+    .from(cashRegisters)
+    .where(eq(cashRegisters.id, op[0].registerId))
+    .limit(1);
+  if (op[0].category !== 'echeance' && op[0].category !== 'epargne') {
     await postValidatedOperation({
-      type: op.type as 'encaissement' | 'decaissement' | 'depot_banque' | 'retrait_banque',
-      category: op.category,
-      amount: Number(op.amount),
-      registerType: register?.type ?? 'principale',
-      structureId: register?.structureId ?? null,
-      opId: rows.id,
+      type: op[0].type as 'encaissement' | 'decaissement' | 'depot_banque' | 'retrait_banque',
+      category: op[0].category,
+      amount: Number(op[0].amount),
+      registerType: register[0]?.type ?? 'principale',
+      structureId: register[0]?.structureId ?? null,
+      opId: rows[0].id,
       createdBy: input.counterpartUser,
       entryDate: new Date(),
     });
@@ -269,7 +303,7 @@ export async function validatePendingOperation(
     entityId: input.operationId,
     action: 'cash.operation.validated',
   });
-  return { id: rows.id, status: rows.status, receiptNo: rows.receiptNo };
+  return { id: rows[0].id, status: rows[0].status, receiptNo: rows[0].receiptNo };
 }
 
 // ---------------------------------------------------------------------------
@@ -325,27 +359,28 @@ export interface TransferInput {
 export async function transferBetweenRegisters(
   input: TransferInput
 ): Promise<{ id: string; status: string }> {
-  const prisma = getPrisma();
+  const db = getDb();
   if (input.fromRegister === input.toRegister) {
     throw new Error('Transfert impossible vers la même caisse.');
   }
-  const rows = await prisma.cashTransfer.create({
-    data: {
+  const rows = await db
+    .insert(cashTransfers)
+    .values({
       fromRegister: input.fromRegister,
       toRegister: input.toRegister,
       amount: String(input.amount),
       transportRef: input.transportRef,
       createdBy: input.requestedBy,
-    },
-    select: { id: true, status: true },
-  });
-  const regs = await prisma.cashRegister.findMany({
-    where: { id: { in: [input.fromRegister, input.toRegister] } },
-    select: { id: true, type: true, structureId: true },
-  });
+    })
+    .returning({ id: cashTransfers.id, status: cashTransfers.status });
+
+  const regs = await db
+    .select()
+    .from(cashRegisters)
+    .where(inArray(cashRegisters.id, [input.fromRegister, input.toRegister]));
   const byId = new Map(regs.map(r => [r.id, r]));
   await postCashTransferEntry({
-    transferId: rows.id,
+    transferId: rows[0].id,
     amount: input.amount,
     fromRegisterType: byId.get(input.fromRegister)?.type,
     toRegisterType: byId.get(input.toRegister)?.type,
@@ -355,10 +390,10 @@ export async function transferBetweenRegisters(
   });
   await auditWrite({
     entityType: 'cash_transfers',
-    entityId: rows.id,
+    entityId: rows[0].id,
     action: 'cash.transfer.created',
   });
-  return { id: rows.id, status: rows.status };
+  return { id: rows[0].id, status: rows[0].status };
 }
 
 // ---------------------------------------------------------------------------
@@ -390,10 +425,9 @@ export async function submitClosure(input: SubmitClosureInput): Promise<ClosureR
     .select()
     .from(cashRegisters)
     .where(eq(cashRegisters.id, input.registerId))
-    .limit(1)
-    .then(r => r[0]);
-  if (!reg) throw new Error('Caisse inconnue.');
-  if (reg.status !== 'ouverte') throw new Error('Caisse fermée : aucune clôture à soumettre.');
+    .limit(1);
+  if (!reg[0]) throw new Error('Caisse inconnue.');
+  if (reg[0].status !== 'ouverte') throw new Error('Caisse fermée : aucune clôture à soumettre.');
 
   const countedBalance = roundMoney(
     input.counts.reduce((s, c) => s + c.denomination * c.quantity, 0)
@@ -437,10 +471,10 @@ export async function submitClosure(input: SubmitClosureInput): Promise<ClosureR
       })
       .returning({ id: cashClosures.id, status: cashClosures.status });
   } catch {
-    throw new Error('Une clôture existe déjà pour cette caisse aujourd\'hui (US-O-08).');
+    throw new Error("Une clôture existe déjà pour cette caisse aujourd'hui (US-O-08).");
   }
   if (!rows[0]) {
-    throw new Error('Une clôture existe déjà pour cette caisse aujourd\'hui (US-O-08).');
+    throw new Error("Une clôture existe déjà pour cette caisse aujourd'hui (US-O-08).");
   }
 
   if (input.counts.length > 0) {
@@ -483,14 +517,15 @@ export async function validateClosure(
     .select()
     .from(cashClosures)
     .where(eq(cashClosures.id, closureId))
-    .limit(1)
-    .then(r => r[0]);
-  if (!closure) throw new Error('Clôture inconnue.');
-  if (closure.status === 'validee') throw new Error('Clôture déjà validée.');
-  if (closure.createdBy === validatedBy) {
-    throw new Error('Séparation des tâches : le caissier ne peut pas valider sa clôture (US-O-10).');
+    .limit(1);
+  if (!closure[0]) throw new Error('Clôture inconnue.');
+  if (closure[0].status === 'validee') throw new Error('Clôture déjà validée.');
+  if (closure[0].createdBy === validatedBy) {
+    throw new Error(
+      'Séparation des tâches : le caissier ne peut pas valider sa clôture (US-O-10).'
+    );
   }
-  const hasDiscrepancy = Math.abs(Number(closure.discrepancy)) > 0.001;
+  const hasDiscrepancy = Math.abs(Number(closure[0].discrepancy)) > 0.001;
   if (hasDiscrepancy) {
     const { verifyOtp } = await import('../auth/service.js');
     await verifyOtp(validatedBy, 'cloture_caisse', otpCode);
@@ -499,7 +534,7 @@ export async function validateClosure(
       .set({ procedureStatus: 'regularisee', otpVerifiedAt: new Date() })
       .where(eq(discrepancyProcedures.closureId, closureId));
   }
-  const pvNo = `PV-${String(closure.journalNo).padStart(6, '0')}`;
+  const pvNo = `PV-${String(closure[0].journalNo).padStart(6, '0')}`;
   const rows = await db
     .update(cashClosures)
     .set({
@@ -513,17 +548,17 @@ export async function validateClosure(
   await db
     .update(cashRegisters)
     .set({ status: 'fermee', updatedAt: new Date() })
-    .where(eq(cashRegisters.id, closure.registerId));
+    .where(eq(cashRegisters.id, closure[0].registerId));
   await auditWrite({ entityType: 'cash_closures', entityId: closureId, action: 'validated' });
   return { id: rows[0].id, status: rows[0].status, pvNo: rows[0].pvNo ?? pvNo };
 }
 
 // ---------------------------------------------------------------------------
-// Requêtes lecture (SC-BO-17 → 20)
+// Requêtes lecture + création (SC-BO-17 → 20)
 // ---------------------------------------------------------------------------
 export async function listRegisters(): Promise<unknown[]> {
-  const prisma = getPrisma();
-  return prisma.cashRegister.findMany();
+  const db = getDb();
+  return db.select().from(cashRegisters);
 }
 
 export interface CreateRegisterInput {
@@ -537,11 +572,12 @@ export interface CreateRegisterInput {
 }
 
 export async function createRegister(input: CreateRegisterInput): Promise<unknown> {
-  const prisma = getPrisma();
+  const db = getDb();
   const tenantId = await getTenantId();
 
-  const created = await prisma.cashRegister.create({
-    data: {
+  const created = await db
+    .insert(cashRegisters)
+    .values({
       tenantId,
       structureId: input.structureId,
       type: (input.type ?? 'agence') as never,
@@ -552,21 +588,19 @@ export async function createRegister(input: CreateRegisterInput): Promise<unknow
       opCap: String(input.opCap ?? 0),
       responsibleId: input.responsibleId ?? null,
       status: 'fermee',
-    },
-  });
+    })
+    .returning();
+
   await auditWrite({
     action: 'cash.register_created',
     entityType: 'cash_registers',
-    entityId: created.id,
-    after: { name: created.name, structureId: created.structureId },
+    entityId: created[0].id,
+    after: { name: created[0].name, structureId: created[0].structureId },
   });
-  return created;
+  return created[0];
 }
 
 export async function listOperations(registerId: string): Promise<unknown[]> {
-  const prisma = getPrisma();
-  return prisma.cashOperation.findMany({
-    where: { registerId },
-    orderBy: { createdAt: 'desc' },
-  });
+  const db = getDb();
+  return db.select().from(cashOperations).where(eq(cashOperations.registerId, registerId));
 }
