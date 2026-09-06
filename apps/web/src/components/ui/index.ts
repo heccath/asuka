@@ -10,6 +10,8 @@ export { DataTable } from './DataTable';
 export type { Column, DataTableProps } from './DataTable';
 export { Input } from './Input';
 export type { InputProps } from './Input';
+export { Loader, LoadingPanel, SplashLoader } from './Loader';
+export type { LoaderProps, LoadingPanelProps } from './Loader';
 export { Modal } from './Modal';
 export type { ModalProps } from './Modal';
 export { PageHeader } from './PageHeader';

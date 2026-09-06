@@ -96,6 +96,47 @@
   animation: panel-in 200ms var(--ease-out) both;
 }
 
+/* ============================================================================
+ * Loaders — keyframes partagés (components/ui/Loader.tsx).
+ * Trois niveaux, un seul langage visuel : pulse orbitale inline (Loader),
+ * panneau de bloc (LoadingPanel), splash de session (SplashLoader).
+ * Le garde-fou prefers-reduced-motion global de globals.css neutralise
+ * toutes ces animations si l'utilisateur les désactive.
+ * ========================================================================== */
+
+/* Orbite — rotation continue de l'anneau conique */
+@keyframes loader-orbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+/* Respiration — le cœur (marque ou point) pulse doucement */
+@keyframes loader-breathe {
+  0%, 100% { opacity: 0.55; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1); }
+}
+/* Balayage — lumière qui traverse la surface (panneaux + barre) */
+@keyframes loader-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+/* Pulsation du libellé — suit la respiration du cœur */
+@keyframes loader-fade-up {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+.animate-loader-orbit {
+  animation: loader-orbit 1.6s linear infinite;
+}
+.animate-loader-breathe {
+  animation: loader-breathe 2.2s var(--ease-out) infinite;
+}
+.animate-loader-sweep {
+  animation: loader-sweep 1.5s var(--ease-out) infinite;
+}
+.animate-loader-fade-up {
+  animation: loader-fade-up 2.2s var(--ease-out) infinite;
+}
+
 /* Scrollbar invisible (sidebar, panneaux) — conserve le scroll sans barre visuelle */
 .scrollbar-none {
   scrollbar-width: none;            /* Firefox */

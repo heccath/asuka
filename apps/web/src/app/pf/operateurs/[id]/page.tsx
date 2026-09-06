@@ -8,6 +8,7 @@ import { Suspense, useEffect, useState, type ReactNode } from 'react';
 
 import { useSession } from '../../../../components/auth/AuthGate';
 import { Badge, Card } from '../../../../components/ui';
+import { LoadingPanel } from '../../../../components/ui/Loader';
 import { ApiError } from '../../../../lib/api';
 import { fetchTenants } from '../../../../lib/platform-operators';
 import { DEMO_TENANTS, type TenantRow } from '../shared';
@@ -221,7 +222,11 @@ function TenantDetailInner() {
           {sectionContent[active]}
         </>
       ) : (
-        <p className="py-8 text-sm text-slate-500">Chargement de l&apos;opérateur…</p>
+        <LoadingPanel
+          tall={false}
+          label="Chargement de l'opérateur…"
+          hint="Aperçu, structure, profils, utilisateurs"
+        />
       )}
     </div>
   );

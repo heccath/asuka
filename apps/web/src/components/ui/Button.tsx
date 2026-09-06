@@ -1,7 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { forwardRef, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import {
+  forwardRef,
+  type AnchorHTMLAttributes,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+} from 'react';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success';
 type Size = 'sm' | 'md' | 'lg';
@@ -63,9 +68,18 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       {...rest}
     >
       {loading ? (
+        // Même langage visuel que le Loader (ui/Loader.tsx) : anneau conique,
+        // coloré par le texte du bouton via currentColor.
         <span
           aria-hidden
-          className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent"
+          className="animate-loader-orbit size-4 rounded-full"
+          style={{
+            background:
+              'conic-gradient(from 0deg, transparent 0%, transparent 55%, currentColor 100%)',
+            WebkitMask:
+              'radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px))',
+            mask: 'radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px))',
+          }}
         />
       ) : (
         icon

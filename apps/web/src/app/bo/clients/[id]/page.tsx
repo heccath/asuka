@@ -6,17 +6,18 @@
 import Link from 'next/link';
 import { use, useEffect, useState } from 'react';
 
+import { useSession } from '../../../../components/auth/AuthGate';
 import { Badge, Button, Card, Input, Modal, Tabs } from '../../../../components/ui';
 import { DetailGrid } from '../../../../components/ui/DetailGrid';
-import { useSession } from '../../../../components/auth/AuthGate';
+import { LoadingPanel } from '../../../../components/ui/Loader';
 import { ApiError, apiFetch } from '../../../../lib/api';
-import { fetchClients, type ApiKycRow } from '../../../../lib/kyc';
 import {
   CLIENT_STATUS_LABEL,
   findDossier,
   isClient,
   PROSPECT_STATUS_LABEL,
 } from '../../../../lib/demo-data';
+import { fetchClients, type ApiKycRow } from '../../../../lib/kyc';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -39,8 +40,7 @@ const KYC_LABELS: Record<string, string> = {
   refuse: 'Refusé',
 };
 
-const fmtDate = (d: string | null): string =>
-  d ? new Date(d).toLocaleDateString('fr-FR') : '—';
+const fmtDate = (d: string | null): string => (d ? new Date(d).toLocaleDateString('fr-FR') : '—');
 
 export default function ClientDetailPage({ params }: PageProps) {
   const { id } = use(params);
@@ -126,7 +126,7 @@ export default function ClientDetailPage({ params }: PageProps) {
 
     const statutLabel = isClient(dossier)
       ? CLIENT_STATUS_LABEL[dossier.statut]
-      : PROSPECT_STATUS_LABEL[dossier.statut] ?? dossier.statut;
+      : (PROSPECT_STATUS_LABEL[dossier.statut] ?? dossier.statut);
     const identite: [string, string][] = isClient(dossier)
       ? [
           ['Nom', dossier.nom],
@@ -201,7 +201,8 @@ export default function ClientDetailPage({ params }: PageProps) {
                   label: 'Historique',
                   content: (
                     <p className="text-sm text-slate-500">
-                      Inscription en ligne le 05/08/2026 · contrôle AML passé · aucun refus antérieur.
+                      Inscription en ligne le 05/08/2026 · contrôle AML passé · aucun refus
+                      antérieur.
                     </p>
                   ),
                 },
@@ -281,8 +282,11 @@ export default function ClientDetailPage({ params }: PageProps) {
           <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
             Back-office · IMF Dakar
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Chargement…</h1>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+            Dossier client
+          </h1>
         </section>
+        <LoadingPanel label="Chargement du dossier…" hint="Résolution via l'API clients" />
       </div>
     );
   }
@@ -302,7 +306,9 @@ export default function ClientDetailPage({ params }: PageProps) {
           </p>
         </section>
         <Card>
-          <p className="text-sm text-slate-600">Vérifiez l&apos;identifiant, ou revenez à la liste.</p>
+          <p className="text-sm text-slate-600">
+            Vérifiez l&apos;identifiant, ou revenez à la liste.
+          </p>
           <div className="mt-4">
             <Link href="/bo/clients">
               <Button>← Retour à la liste des clients</Button>
@@ -360,8 +366,8 @@ export default function ClientDetailPage({ params }: PageProps) {
                 label: 'Historique',
                 content: (
                   <p className="text-sm text-slate-500">
-                    Inscription le {fmtDate(liveDossier.createdAt)} · statut actuel : {statutLabel} ·
-                    contrôle AML passé.
+                    Inscription le {fmtDate(liveDossier.createdAt)} · statut actuel : {statutLabel}{' '}
+                    · contrôle AML passé.
                   </p>
                 ),
               },
@@ -406,9 +412,7 @@ export default function ClientDetailPage({ params }: PageProps) {
                     placeholder="Identité incohérente avec la pièce fournie…"
                   />
                 )}
-                {decisionError && (
-                  <p className="text-sm text-danger">{decisionError}</p>
-                )}
+                {decisionError && <p className="text-danger text-sm">{decisionError}</p>}
                 <div className="flex gap-2">
                   <Button
                     variant="primary"

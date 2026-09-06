@@ -21,6 +21,7 @@ import { ApiError, apiFetch } from '../../lib/api';
 import { logout as apiLogout, stopImpersonation as apiStopImpersonation } from '../../lib/auth';
 import { filterMenu, type MenuGroup } from '../../lib/menu';
 import { clearSession, getToken, isDemoSession } from '../../lib/session';
+import { SplashLoader } from '../ui/Loader';
 
 export interface SessionUser {
   name: string;
@@ -56,8 +57,8 @@ const EMPTY_SESSION: Session = {
   isDemo: false,
   demoNotice: null,
   impersonatedBy: null,
-  stopImpersonation: async () => undefined,
-  logout: async () => undefined,
+  stopImpersonation: () => Promise.resolve(),
+  logout: () => Promise.resolve(),
 };
 
 const SessionContext = createContext<Session>(EMPTY_SESSION);
@@ -113,9 +114,7 @@ interface MePayload {
   menu: { module: string; label: string; route: string; group: string }[];
 }
 
-function groupServerMenu(
-  entries: MePayload['menu']
-): MenuGroup[] {
+function groupServerMenu(entries: MePayload['menu']): MenuGroup[] {
   const map = new Map<string, MenuGroup>();
   for (const entry of entries) {
     const group = map.get(entry.group) ?? { name: entry.group, entries: [] };
@@ -146,18 +145,9 @@ function roleLabel(level: string): string {
   }
 }
 
-/** Écran de chargement pendant la résolution de session. */
+/** Écran de chargement pendant la résolution de session — design system. */
 function Splash() {
-  return (
-    <div className="grid min-h-screen place-items-center bg-slate-50">
-      <div className="flex flex-col items-center gap-4">
-        <span className="from-primary-500 to-primary-700 grid size-12 place-items-center rounded-xl bg-gradient-to-br text-lg font-bold text-white shadow-glow">
-          A
-        </span>
-        <p className="text-sm text-slate-500">Chargement…</p>
-      </div>
-    </div>
-  );
+  return <SplashLoader />;
 }
 
 export function AuthGate({ children }: { children: ReactNode }) {
@@ -188,7 +178,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
         return;
       }
 
-      const token = getToken();      if (!token) {
+      const token = getToken();
+      if (!token) {
         setStatus('anonymous');
         return;
       }
@@ -205,10 +196,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
           email: me.user.email ?? me.user.phone ?? '—',
           roles: me.user.roles ?? [],
         });
-        setGroups(
-          me.menu.length > 0 ? groupServerMenu(me.menu) : filterMenu(me.permissions)
+        setGroups(me.menu.length > 0 ? groupServerMenu(me.menu) : filterMenu(me.permissions));
+        setTenant(
+          me.tenant ? { id: me.tenant.id, name: me.tenant.name, code: me.tenant.code } : null
         );
-        setTenant(me.tenant ? { id: me.tenant.id, name: me.tenant.name, code: me.tenant.code } : null);
         setStructure(
           me.structure
             ? { id: me.structure.id, name: me.structure.name, type: me.structure.type }
@@ -281,7 +272,19 @@ export function AuthGate({ children }: { children: ReactNode }) {
       stopImpersonation: handleStopImpersonation,
       logout: handleLogout,
     }),
-    [status, user, groups, tenant, structure, permissions, isDemo, demoNotice, impersonatedBy, handleLogout, handleStopImpersonation]
+    [
+      status,
+      user,
+      groups,
+      tenant,
+      structure,
+      permissions,
+      isDemo,
+      demoNotice,
+      impersonatedBy,
+      handleLogout,
+      handleStopImpersonation,
+    ]
   );
 
   if (status === 'loading') return <Splash />;
@@ -290,7 +293,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   return (
     <SessionContext.Provider value={value}>
       {impersonatedBy ? (
-        <div className="sticky top-0 z-50 flex items-center justify-between gap-3 border-b border-primary-300 bg-primary-50 px-4 py-2 text-sm text-primary-800">
+        <div className="border-primary-300 bg-primary-50 text-primary-800 sticky top-0 z-50 flex items-center justify-between gap-3 border-b px-4 py-2 text-sm">
           <p className="flex items-center gap-2 font-medium">
             <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
               <path d="M7 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-4.5 7a4.5 4.5 0 0 1 9 0 .75.75 0 0 1-.75.75h-7.5A.75.75 0 0 1 2.5 15Zm10.5-1.25a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 0 1.5h-3a.75.75 0 0 1-.75-.75Zm.75-2.5h2.25a.75.75 0 0 0 0-1.5h-2.25a.75.75 0 0 0 0 1.5Z" />
@@ -302,7 +305,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={() => void handleStopImpersonation()}
-            className="rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-primary-700"
+            className="bg-primary-600 hover:bg-primary-700 rounded-lg px-3 py-1 text-xs font-semibold text-white transition-colors"
           >
             Revenir à mon compte
           </button>
