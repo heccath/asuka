@@ -15,11 +15,11 @@ Le projet est structuré en **monorepo** : un socle technique partagé (packages
 
 ## 🖥️ Plateformes cibles
 
-| Plateforme  | Technologie | Rôle prévu                                                       | Statut     |
-| ----------- | ----------- | ---------------------------------------------------------------- | ---------- |
+| Plateforme  | Technologie | Rôle prévu                                                                                                                       | Statut       |
+| ----------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------ |
 | **Web**     | Next.js     | Back-office opérateur + console plateforme (refonte « CloudBoard » : page de connexion, menu par permissions serveur, mode démo) | ✅ port 3004 |
-| **Desktop** | Flutter     | Application opérateur (gestion quotidienne)                      | 🚧 à créer |
-| **Mobile**  | Flutter     | Agents (prospection, encaissements) + clients (suivi, paiements) | 🚧 à créer |
+| **Desktop** | Flutter     | Application opérateur (gestion quotidienne)                                                                                      | 🚧 à créer   |
+| **Mobile**  | Flutter     | Agents (prospection, encaissements) + clients (suivi, paiements)                                                                 | 🚧 à créer   |
 
 ## 🧱 Stack technique
 
@@ -134,11 +134,12 @@ yarn dev
 | [Maquettes des écrans clés](docs/wireframes.md)             | 11 wireframes : DG, KYC, caisse (clôture, opérations, desktop), contentieux, onboarding, mobile agent (tournées, hors-ligne), espace client |
 | [Schéma de base de données](docs/database-schema.md)        | Modèle PostgreSQL : ~70 tables (tenancy, clients, contrats, caisse, comptabilité, recouvrement) reliées aux 112 stories                     |
 | [Stratégie de tests](docs/test-strategy.md)                 | Niveaux, outillage, couverture cible, CI multi-niveaux (livrable SP0-T5)                                                                    |
+| [Recette par profil](docs/test-profiles.md)                 | Guide de test manuel des 10 profils : identifiants, menus attendus, permissions accordées/refusées (403)                                    |
 | [Spike hors-ligne](docs/spike-offline.md)                   | Plan du prototype Flutter hors-ligne : critères, étapes, livrables (SP0-T8)                                                                 |
 | [Fiche de décisions sprint 0](docs/sprint0-decisions.md)    | Points à signer PO : périmètre MVP, cibles DRP, pénalités SLA, choix techniques                                                             |
 | [Socle DRP & monitoring](docs/drp-monitoring-foundation.md) | Livrables SP0-T6/T7 : scripts backup/restore, Prometheus/Grafana, alertes N1                                                                |
 | [ADR (décisions techniques)](docs/adr/)                     | 6 ADR : ORM & migrations, protocole sync, multi-tenant RLS, numérotation reçus, comptabilité partie double, migration API NestJS            |
-| [Plan migration API NestJS](docs/migration-nestjs.md)        | Migration Express → NestJS (strangler) : mapping modules, DTOs, étapes SP21–25, tests, risques                                            |
+| [Plan migration API NestJS](docs/migration-nestjs.md)       | Migration Express → NestJS (strangler) : mapping modules, DTOs, étapes SP21–25, tests, risques                                              |
 | [Produits microfinance](docs/products.md)                   | Crédit, groupes solidaires, épargne, tontines                                                                                               |
 | [Trésorerie & caisses](docs/cash-management.md)             | Caisses, opérations, clôture de journée, rapprochement                                                                                      |
 | [Comptabilité](docs/accounting.md)                          | SYSCOHADA, écritures auto, bilan, compte de résultat                                                                                        |
