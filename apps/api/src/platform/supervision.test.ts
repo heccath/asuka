@@ -69,6 +69,9 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   await admin.query(`DELETE FROM products WHERE tenant_id = $1::uuid`, [tenantId]);
   await admin.query(`DELETE FROM tenant_wizard_steps WHERE tenant_id = $1::uuid`, [tenantId]);
   await admin.query(`DELETE FROM tenant_feature_flags WHERE tenant_id = $1::uuid`, [tenantId]);
+  // Plan comptable + compte bancaire (migration 0048 : provisionnés à l'onboarding).
+  await admin.query(`DELETE FROM bank_accounts WHERE tenant_id = $1::uuid`, [tenantId]);
+  await admin.query(`DELETE FROM chart_accounts WHERE tenant_id = $1::uuid`, [tenantId]);
   await admin.query(`DELETE FROM structures WHERE tenant_id = $1::uuid`, [tenantId]);
   await admin.query(`DELETE FROM tenants WHERE id = $1::uuid`, [tenantId]);
 }
@@ -194,7 +197,7 @@ describe('supervision plateforme (US-P-25)', () => {
     ).rejects.toThrow(/requis|forbidden|42501/i);
   });
 
-  it('santé détaillée d\'un tenant (SP20-T3)', async () => {
+  it("santé détaillée d'un tenant (SP20-T3)", async () => {
     if (!reachable) return;
     let health!: Awaited<ReturnType<typeof tenantHealth>>;
     await asPlatform(superAdminId, async () => {
@@ -221,7 +224,9 @@ describe('sessions support tracées (US-P-26)', () => {
     expect(session.status).toBe('active');
     expect(session.tenant_code).toBe('TESTSUP');
     expect(session.opened_by_email).toBe('sup-ok@test.test');
-    expect(new Date(session.expires_at).getTime()).toBeGreaterThan(new Date(session.opened_at).getTime());
+    expect(new Date(session.expires_at).getTime()).toBeGreaterThan(
+      new Date(session.opened_at).getTime()
+    );
 
     // Tracée dans l'audit (action support.session_opened).
     const audit = await admin.query<{ n: number }>(
@@ -258,7 +263,7 @@ describe('sessions support tracées (US-P-26)', () => {
     ).rejects.toThrow(/Motif/i);
   });
 
-  it('l\'opérateur ne peut pas ouvrir de session (403)', async () => {
+  it("l'opérateur ne peut pas ouvrir de session (403)", async () => {
     if (!reachable) return;
     await expect(
       asPlatform(normalUserId, async () => {
@@ -349,10 +354,12 @@ describe('audit de sécurité des privilèges (SP20-T3)', () => {
     const app = new Client({ connectionString: APP_URL });
     await app.connect();
     await expect(
-      app.query('DELETE FROM audit_log WHERE id = \'00000000-0000-0000-0000-000000000000\'')
+      app.query("DELETE FROM audit_log WHERE id = '00000000-0000-0000-0000-000000000000'")
     ).rejects.toThrow();
     await expect(
-      app.query('UPDATE audit_log SET action = \'tampered\' WHERE id = \'00000000-0000-0000-0000-000000000000\'')
+      app.query(
+        "UPDATE audit_log SET action = 'tampered' WHERE id = '00000000-0000-0000-0000-000000000000'"
+      )
     ).rejects.toThrow();
     await app.end();
   });

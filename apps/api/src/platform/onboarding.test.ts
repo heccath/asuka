@@ -60,10 +60,7 @@ let platformAdminId: string;
 let normalUserId: string;
 
 /** Exécute fn dans une transaction type middleware (tenant non posé = compte plateforme). */
-async function asRequest(
-  ctx: { userId: string },
-  fn: () => Promise<void>
-): Promise<void> {
+async function asRequest(ctx: { userId: string }, fn: () => Promise<void>): Promise<void> {
   const client = await appPool.connect();
   await client.query('BEGIN');
   await client.query('SELECT app_set_current_user($1)', [ctx.userId]);
@@ -97,6 +94,9 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   await admin.query('DELETE FROM products WHERE tenant_id = $1', [tenantId]);
   await admin.query('DELETE FROM tenant_wizard_steps WHERE tenant_id = $1', [tenantId]);
   await admin.query('DELETE FROM tenant_feature_flags WHERE tenant_id = $1', [tenantId]);
+  // Plan comptable + compte bancaire (migration 0048 : provisionnés à l'onboarding).
+  await admin.query('DELETE FROM bank_accounts WHERE tenant_id = $1', [tenantId]);
+  await admin.query('DELETE FROM chart_accounts WHERE tenant_id = $1', [tenantId]);
   await admin.query('DELETE FROM structures WHERE tenant_id = $1', [tenantId]);
   await admin.query('DELETE FROM tenants WHERE id = $1', [tenantId]);
 }
@@ -151,7 +151,7 @@ afterAll(async () => {
     if (t.rows[0]) {
       await cleanupTenant(t.rows[0].id);
     }
-    await admin.query("DELETE FROM users WHERE id IN ($1, $2)", [platformAdminId, normalUserId]);
+    await admin.query('DELETE FROM users WHERE id IN ($1, $2)', [platformAdminId, normalUserId]);
   } finally {
     await admin.end();
     await appPool.end();
@@ -188,10 +188,9 @@ describe('onboarding opérateur (SP16)', () => {
     expect(tenant.rows[0].config.langs).toEqual(['fr']);
 
     // Structure siège créée (US-P-04).
-    const structs = await admin.query(
-      `SELECT type, name FROM structures WHERE tenant_id = $1`,
-      [result.tenant_id]
-    );
+    const structs = await admin.query(`SELECT type, name FROM structures WHERE tenant_id = $1`, [
+      result.tenant_id,
+    ]);
     expect(structs.rows).toEqual([{ type: 'siege', name: 'Siège social' }]);
 
     // Admin opérateur provisionné + rattaché au rôle super_admin du tenant.
@@ -206,7 +205,7 @@ describe('onboarding opérateur (SP16)', () => {
        WHERE ur.user_id = $1`,
       [result.admin_user_id]
     );
-    expect(ur.rows.map((x) => x.code)).toContain('super_admin');
+    expect(ur.rows.map(x => x.code)).toContain('super_admin');
 
     // Feature flags par défaut (config du tenant).
     const flags = await admin.query(
@@ -251,15 +250,13 @@ describe('onboarding opérateur (SP16)', () => {
     await asRequest({ userId: platformAdminId }, async () => {
       tenants = await listTenants(platformAdminId);
     });
-    const pf = tenants.find((t) => (t as { code: string }).code === 'TESTPF');
+    const pf = tenants.find(t => (t as { code: string }).code === 'TESTPF');
     expect(pf).toBeTruthy();
     expect((pf as { wizard_total: number }).wizard_total).toBe(10);
   });
 
   it.skipIf(!reachable)('liste les 10 étapes du wizard (US-P-02)', async () => {
-    const t = await admin.query<{ id: string }>(
-      "SELECT id FROM tenants WHERE code = 'TESTPF'"
-    );
+    const t = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTPF'");
     let steps: unknown[] = [];
     await asRequest({ userId: platformAdminId }, async () => {
       steps = await wizardList(platformAdminId, t.rows[0].id);
@@ -272,9 +269,7 @@ describe('onboarding opérateur (SP16)', () => {
   it.skipIf(!reachable)('refuse le wizard cross-tenant (sécurité — appartenance)', async () => {
     // Un opérateur d'un AUTRE tenant, même avec parametrage.configurer, ne doit
     // ni lire ni écrire le wizard de TESTPF (app_platform_wizard_* — 0014).
-    const t = await admin.query<{ id: string }>(
-      "SELECT id FROM tenants WHERE code = 'TESTPF'"
-    );
+    const t = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTPF'");
     const otherTenant = await admin.query<{ id: string }>(
       `INSERT INTO tenants (code, name, country, base_currency, status)
        VALUES ('TESTPX', 'Autre Tenant', 'SN', 'XOF', 'essai') RETURNING id`
@@ -296,17 +291,17 @@ describe('onboarding opérateur (SP16)', () => {
        VALUES ($1, 'parametrage', 'configurer')`,
       [dgRole.rows[0].id]
     );
-    await admin.query(
-      'INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)',
-      [otherUser.rows[0].id, dgRole.rows[0].id]
-    );
+    await admin.query('INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)', [
+      otherUser.rows[0].id,
+      dgRole.rows[0].id,
+    ]);
 
     try {
       // Transactions séparées : une erreur 42501 aborte la transaction courante.
       await asRequest({ userId: otherUser.rows[0].id }, async () => {
-        await expect(
-          wizardList(otherUser.rows[0].id, t.rows[0].id)
-        ).rejects.toThrow(/permission parametrage.configurer requise/);
+        await expect(wizardList(otherUser.rows[0].id, t.rows[0].id)).rejects.toThrow(
+          /permission parametrage.configurer requise/
+        );
       });
       await asRequest({ userId: otherUser.rows[0].id }, async () => {
         await expect(
@@ -314,10 +309,7 @@ describe('onboarding opérateur (SP16)', () => {
         ).rejects.toThrow(/permission parametrage.configurer requise/);
       });
     } finally {
-      await admin.query(
-        'DELETE FROM user_roles WHERE user_id = $1',
-        [otherUser.rows[0].id]
-      );
+      await admin.query('DELETE FROM user_roles WHERE user_id = $1', [otherUser.rows[0].id]);
       await admin.query('DELETE FROM role_permissions WHERE role_id = $1', [dgRole.rows[0].id]);
       await admin.query('DELETE FROM roles WHERE id = $1', [dgRole.rows[0].id]);
       await admin.query('DELETE FROM users WHERE id = $1', [otherUser.rows[0].id]);
@@ -326,9 +318,7 @@ describe('onboarding opérateur (SP16)', () => {
   });
 
   it.skipIf(!reachable)('sauvegarde et reprend une étape (US-P-02/03)', async () => {
-    const t = await admin.query<{ id: string }>(
-      "SELECT id FROM tenants WHERE code = 'TESTPF'"
-    );
+    const t = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTPF'");
     let step!: { status: string; data: { devises: string[] } };
     await asRequest({ userId: platformAdminId }, async () => {
       step = (await wizardUpsert(platformAdminId, t.rows[0].id, 'devises_langues', 'fait', {
@@ -343,36 +333,28 @@ describe('onboarding opérateur (SP16)', () => {
     await asRequest({ userId: platformAdminId }, async () => {
       steps = await wizardList(platformAdminId, t.rows[0].id);
     });
-    const devises = steps.find(
-      (s) => (s as { step_key: string }).step_key === 'devises_langues'
-    ) as { status: string };
+    const devises = steps.find(s => (s as { step_key: string }).step_key === 'devises_langues') as {
+      status: string;
+    };
     expect(devises.status).toBe('fait');
   });
 
-  it.skipIf(!reachable)(
-    "refuse l'activation si le wizard est incomplet (US-P-11)",
-    async () => {
-      const t = await admin.query<{ id: string }>(
-        "SELECT id FROM tenants WHERE code = 'TESTPF'"
-      );
-      await expect(
-        asRequest({ userId: platformAdminId }, async () => {
-          await updateTenantStatus(platformAdminId, t.rows[0].id, 'actif');
-        })
-      ).rejects.toThrow(/wizard incomplet/);
+  it.skipIf(!reachable)("refuse l'activation si le wizard est incomplet (US-P-11)", async () => {
+    const t = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTPF'");
+    await expect(
+      asRequest({ userId: platformAdminId }, async () => {
+        await updateTenantStatus(platformAdminId, t.rows[0].id, 'actif');
+      })
+    ).rejects.toThrow(/wizard incomplet/);
 
-      const db = await admin.query<{ status: string }>(
-        'SELECT status FROM tenants WHERE id = $1',
-        [t.rows[0].id]
-      );
-      expect(db.rows[0].status).toBe('essai');
-    }
-  );
+    const db = await admin.query<{ status: string }>('SELECT status FROM tenants WHERE id = $1', [
+      t.rows[0].id,
+    ]);
+    expect(db.rows[0].status).toBe('essai');
+  });
 
   it.skipIf(!reachable)('active le tenant (US-P-09/11)', async () => {
-    const t = await admin.query<{ id: string }>(
-      "SELECT id FROM tenants WHERE code = 'TESTPF'"
-    );
+    const t = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTPF'");
     // Garde US-P-11 : wizard complet (10 étapes 'fait') avant mise en production.
     await asRequest({ userId: platformAdminId }, async () => {
       for (const step of WIZARD_STEPS) {
@@ -381,25 +363,20 @@ describe('onboarding opérateur (SP16)', () => {
     });
     let updated!: { status: string };
     await asRequest({ userId: platformAdminId }, async () => {
-      updated = (await updateTenantStatus(
-        platformAdminId,
-        t.rows[0].id,
-        'actif'
-      )) as { status: string };
+      updated = (await updateTenantStatus(platformAdminId, t.rows[0].id, 'actif')) as {
+        status: string;
+      };
     });
     expect(updated.status).toBe('actif');
 
-    const db = await admin.query<{ status: string }>(
-      'SELECT status FROM tenants WHERE id = $1',
-      [t.rows[0].id]
-    );
+    const db = await admin.query<{ status: string }>('SELECT status FROM tenants WHERE id = $1', [
+      t.rows[0].id,
+    ]);
     expect(db.rows[0].status).toBe('actif');
   });
 
   it.skipIf(!reachable)('expose le détail du tenant (structures, wizard, produits)', async () => {
-    const t = await admin.query<{ id: string }>(
-      "SELECT id FROM tenants WHERE code = 'TESTPF'"
-    );
+    const t = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTPF'");
     let detail!: {
       structures: { type: string }[];
       wizard: { step_key: string }[];
@@ -410,13 +387,11 @@ describe('onboarding opérateur (SP16)', () => {
     });
     expect(detail.structures[0].type).toBe('siege');
     expect(detail.wizard).toHaveLength(10);
-    expect(detail.products.map((p) => p.code)).toEqual(['EPN', 'MCI', 'TON']);
+    expect(detail.products.map(p => p.code)).toEqual(['EPN', 'MCI', 'TON']);
   });
 
   it.skipIf(!reachable)('met à jour la configuration de l’opérateur (0032)', async () => {
-    const t = await admin.query<{ id: string }>(
-      "SELECT id FROM tenants WHERE code = 'TESTPF'"
-    );
+    const t = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTPF'");
     let updated!: { name: string; country: string; base_currency: string };
     await asRequest({ userId: platformAdminId }, async () => {
       updated = (await updateTenant(platformAdminId, t.rows[0].id, {
@@ -438,9 +413,7 @@ describe('onboarding opérateur (SP16)', () => {
   });
 
   it.skipIf(!reachable)('crée et liste les comptes de l’opérateur (0032)', async () => {
-    const t = await admin.query<{ id: string }>(
-      "SELECT id FROM tenants WHERE code = 'TESTPF'"
-    );
+    const t = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTPF'");
     const struct = await admin.query<{ id: string }>(
       'SELECT id FROM structures WHERE tenant_id = $1 LIMIT 1',
       [t.rows[0].id]
@@ -463,9 +436,7 @@ describe('onboarding opérateur (SP16)', () => {
     await asRequest({ userId: platformAdminId }, async () => {
       users = await listTenantUsers(platformAdminId, t.rows[0].id);
     });
-    expect(users.map((u) => (u as { email: string }).email)).toContain(
-      'comptable@testpf.imf'
-    );
+    expect(users.map(u => (u as { email: string }).email)).toContain('comptable@testpf.imf');
 
     // Email dupliqué dans le même opérateur → 23505.
     await expect(
@@ -483,9 +454,7 @@ describe('onboarding opérateur (SP16)', () => {
   });
 
   it.skipIf(!reachable)('crée et liste les produits de l’opérateur (0032)', async () => {
-    const t = await admin.query<{ id: string }>(
-      "SELECT id FROM tenants WHERE code = 'TESTPF'"
-    );
+    const t = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTPF'");
     let created!: {
       id: string;
       code: string;
@@ -507,13 +476,13 @@ describe('onboarding opérateur (SP16)', () => {
     });
     expect(created.code).toBe('CRED-EXPR');
     expect(created.params.montant_min).toBe('50000');
-    expect(created.fees.map((f) => f.fee_type)).toEqual(['assurance', 'dossier']);
+    expect(created.fees.map(f => f.fee_type)).toEqual(['assurance', 'dossier']);
 
     let products: unknown[] = [];
     await asRequest({ userId: platformAdminId }, async () => {
       products = await listTenantProducts(platformAdminId, t.rows[0].id);
     });
-    const codes = products.map((p) => (p as { code: string }).code);
+    const codes = products.map(p => (p as { code: string }).code);
     expect(codes).toContain('CRED-EXPR');
     expect(codes).toContain('MCI');
 
@@ -531,9 +500,7 @@ describe('onboarding opérateur (SP16)', () => {
   });
 
   it.skipIf(!reachable)('refuse config/comptes/produits hors super admin (0032)', async () => {
-    const t = await admin.query<{ id: string }>(
-      "SELECT id FROM tenants WHERE code = 'TESTPF'"
-    );
+    const t = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTPF'");
     await expect(
       asRequest({ userId: normalUserId }, async () => {
         await updateTenant(normalUserId, t.rows[0].id, {
@@ -546,9 +513,7 @@ describe('onboarding opérateur (SP16)', () => {
   });
 
   it.skipIf(!reachable)('liste les profils et crée un rôle personnalisé (0034)', async () => {
-    const t = await admin.query<{ id: string }>(
-      "SELECT id FROM tenants WHERE code = 'TESTPF'"
-    );
+    const t = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTPF'");
     const tenantId = t.rows[0].id;
 
     // Liste : les 9 profils provisionnés (clonés des templates 0014).
@@ -556,13 +521,17 @@ describe('onboarding opérateur (SP16)', () => {
     await asRequest({ userId: platformAdminId }, async () => {
       roles = await listTenantRoles(platformAdminId, tenantId);
     });
-    const codes = roles.map((r) => (r as { code: string }).code);
+    const codes = roles.map(r => (r as { code: string }).code);
     expect(codes).toContain('dg');
     expect(codes).toContain('caissier');
     expect(codes).toContain('super_admin');
 
     // Création d'un profil personnalisé avec permissions.
-    let created!: { code: string; name: string; permissions: Array<{ module: string; action: string }> };
+    let created!: {
+      code: string;
+      name: string;
+      permissions: Array<{ module: string; action: string }>;
+    };
     await asRequest({ userId: platformAdminId }, async () => {
       created = (await createTenantRole(platformAdminId, tenantId, {
         code: 'audit_interne',
@@ -574,7 +543,7 @@ describe('onboarding opérateur (SP16)', () => {
       })) as typeof created;
     });
     expect(created.code).toBe('audit_interne');
-    expect(created.permissions.map((p) => p.module)).toEqual(['clients', 'reporting']);
+    expect(created.permissions.map(p => p.module)).toEqual(['clients', 'reporting']);
 
     // Permission hors référentiel → refus.
     await expect(
@@ -602,16 +571,14 @@ describe('onboarding opérateur (SP16)', () => {
     await asRequest({ userId: platformAdminId }, async () => {
       roles = await listTenantRoles(platformAdminId, tenantId);
     });
-    const audit = roles.find(
-      (r) => (r as { code: string }).code === 'audit_interne'
-    ) as { permissions: Array<{ module: string; action: string }> };
+    const audit = roles.find(r => (r as { code: string }).code === 'audit_interne') as {
+      permissions: Array<{ module: string; action: string }>;
+    };
     expect(audit.permissions).toHaveLength(2);
   });
 
   it.skipIf(!reachable)('crée une agence et rattache un utilisateur (0033)', async () => {
-    const t = await admin.query<{ id: string }>(
-      "SELECT id FROM tenants WHERE code = 'TESTPF'"
-    );
+    const t = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTPF'");
     const tenantId = t.rows[0].id;
 
     // Création d'une agence rattachée au siège (parent par défaut).
@@ -656,7 +623,7 @@ describe('onboarding opérateur (SP16)', () => {
       users = await listTenantUsers(platformAdminId, tenantId);
     });
     const plateau = users.find(
-      (u) => (u as { email: string }).email === 'caissier-plateau@testpf.imf'
+      u => (u as { email: string }).email === 'caissier-plateau@testpf.imf'
     ) as { structure_name: string; roles: string[] };
     expect(plateau.structure_name).toBe('Agence Plateau');
     expect(plateau.roles).toEqual(['caissier']);
