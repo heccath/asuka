@@ -200,6 +200,14 @@ test('crédit : simulation → demande → évaluation → vote → décision OT
   const { contract } = (await grant.json()) as { contract: { contractId: string } };
   contractId = contract.contractId;
 
+  // Ouverture + approvisionnement de la caisse AVANT le décaissement
+  // (BUG-2-002 : le guichet ne peut payer que le cash réellement en caisse).
+  const openPre = await request.post(`/api/v1/cash/registers/${fx.registerId}/open`, {
+    headers: auth(tokens.caissier1),
+    data: { fund: 1_200_000 },
+  });
+  expect(openPre.status()).toBe(200);
+
   // Décaissement guichet (US-C-26) — OTP du demandeur (agent, decaissement).
   await seedOtp(fx.admin, fx.userIds.agent, 'decaissement');
   const disb = await request.post(`/api/v1/credits/${contractId}/disburse`, {
@@ -233,14 +241,8 @@ test('crédit : simulation → demande → évaluation → vote → décision OT
 test('caisse : ouverture → encaissement → décaissement plafond → double validation + OTP (US-O-01→03)', async ({
   request,
 }) => {
-  // Ouverture de journée (US-O-01) — caisse.ouvrir (caissier1).
-  const open = await request.post(`/api/v1/cash/registers/${fx.registerId}/open`, {
-    headers: auth(tokens.caissier1),
-    data: { fund: 100_000 },
-  });
-  expect(open.status()).toBe(200);
-  const { register } = (await open.json()) as { register: { status: string } };
-  expect(register.status).toBe('ouverte');
+  // Ouverture de journée (US-O-01) — déjà effective depuis l'étape crédit
+  // (BUG-2-002 : la caisse est approvisionnée avant tout décaissement).
 
   // Encaissement sous le plafond (US-O-02) — caisse.encaisser.
   const op1 = await request.post('/api/v1/cash/operations', {

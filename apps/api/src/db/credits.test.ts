@@ -393,6 +393,29 @@ describe('Crédits & Caisse (SP5–6)', () => {
          VALUES ($1::uuid, 'decaissement', $2, now() + interval '5 minutes')`,
         [caissierId, hashOtpCode('000000')]
       );
+      // BUG-2-002 (campagne 2) — caisse sans fond : le guichet ne peut pas
+      // décaisser plus que le cash disponible (solde 0 → 409 insufficient_funds).
+      await expect(
+        disburseCredit({
+          contractId,
+          channel: 'guichet',
+          registerId,
+          otpCode: '000000',
+          requestedBy: caissierId,
+        })
+      ).rejects.toThrow(/insuffisant/);
+      // Approvisionnement de la caisse (retrait banque validé) puis retry.
+      await admin.query(
+        `INSERT INTO cash_operations
+           (tenant_id, register_id, type, category, amount, status, created_by)
+         VALUES ($1::uuid, $2::uuid, 'retrait_banque', 'autre', 600000, 'validee', $3::uuid)`,
+        [tenantId, registerId, caissierId]
+      );
+      await admin.query(
+        `INSERT INTO otp_codes (user_id, purpose, code_hash, expires_at)
+         VALUES ($1::uuid, 'decaissement', $2, now() + interval '5 minutes')`,
+        [caissierId, hashOtpCode('000000')]
+      );
       const disb = await disburseCredit({
         contractId,
         channel: 'guichet',

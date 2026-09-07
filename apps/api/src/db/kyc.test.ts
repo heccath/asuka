@@ -193,6 +193,14 @@ describe('Parcours KYC (SP3–4 — US-C-01 → 07)', () => {
       [prospectId]
     );
     expect(checks.rows[0].n).toBe(1);
+    // BUG-2-001 (campagne 2) : la décision 'valide' valide aussi les pièces
+    // jointes — sinon l'éligibilité crédit (pièce 'valide' exigée) reste bloquée.
+    const docs = await admin.query<{ status: string }>(
+      `SELECT status FROM client_documents WHERE client_id = $1::uuid`,
+      [prospectId]
+    );
+    expect(docs.rows.length).toBeGreaterThan(0);
+    expect(docs.rows.every(d => d.status === 'valide')).toBe(true);
   });
 
   it("pièce d'identité expirée → validation bloquée (US-C-06)", async () => {

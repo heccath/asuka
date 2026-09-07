@@ -6,6 +6,7 @@ import { eq, inArray, sql } from 'drizzle-orm';
 import { auditWrite } from '../db/audit.js';
 import { getDb, getTenantId } from '../db/context.js';
 import { clients, kycRefusals, structures } from '../db/schema.js';
+import { HttpError } from '../http-errors.js';
 
 export interface AmlCheckResult {
   status: 'ok' | 'gel';
@@ -93,7 +94,7 @@ export async function updateClient(
 ): Promise<{ id: string }> {
   const db = getDb();
   const existing = await db.select().from(clients).where(eq(clients.id, clientId)).limit(1);
-  if (!existing[0]) throw new Error('Dossier client introuvable.');
+  if (!existing[0]) throw new HttpError('Dossier client introuvable.', 404, 'not_found');
 
   if (input.structureId !== undefined && input.structureId !== existing[0].structureId) {
     if (input.structureId !== null) {
@@ -102,7 +103,8 @@ export async function updateClient(
         .from(structures)
         .where(eq(structures.id, input.structureId))
         .limit(1);
-      if (!structure[0]) throw new Error("Agence introuvable pour l'affectation.");
+      if (!structure[0])
+        throw new HttpError("Agence introuvable pour l'affectation.", 404, 'not_found');
     }
   }
 
@@ -225,20 +227,33 @@ export async function decideKyc(input: DecideKycInput): Promise<{ id: string }> 
     .from(clients)
     .where(eq(clients.id, input.clientId))
     .limit(1);
-  if (!clientRow[0]) throw new Error('Dossier client introuvable.');
-  if (clientRow[0].kycStatus === 'valide') throw new Error('KYC déjà validé.');
+  if (!clientRow[0]) throw new HttpError('Dossier client introuvable.', 404, 'not_found');
+  if (clientRow[0].kycStatus === 'valide') throw new HttpError('KYC déjà validé.', 409, 'conflict');
 
   if (input.decision === 'valide') {
     const expired = await db.execute<{ n: number }>(sql`
       SELECT count(*)::int AS n FROM client_documents
       WHERE client_id = ${input.clientId}::uuid
-        AND document_type IN ('cni', 'passeport')
+        AND document_type IN ('piece_identite', 'cni', 'passeport')
         AND valid_until IS NOT NULL
         AND valid_until < CURRENT_DATE
     `);
     if (expired.rows[0].n > 0) {
-      throw new Error("Pièce d'identité expirée : renouvellement requis avant validation.");
+      throw new HttpError(
+        "Pièce d'identité expirée : renouvellement requis avant validation.",
+        422,
+        'document_expired'
+      );
     }
+    // BUG-2-001 (campagne 2) : la validation du dossier vaut vérification des
+    // pièces jointes — sans cela l'éligibilité crédit (pièce 'valide' exigée
+    // par US-C-06/13) reste bloquée pour tout dossier qualifié via l'API.
+    await db.execute(sql`
+      UPDATE client_documents
+      SET status = 'valide'
+      WHERE client_id = ${input.clientId}::uuid
+        AND status = 'a_verifier'
+    `);
   }
 
   const actorRows = await db.execute<{ id: string }>(sql`SELECT app_current_user()::text AS id`);
@@ -249,7 +264,8 @@ export async function decideKyc(input: DecideKycInput): Promise<{ id: string }> 
   const motif = input.motif?.trim();
 
   if (input.decision === 'refuse') {
-    if (!motif) throw new Error('Le motif du refus est obligatoire (opposable).');
+    if (!motif)
+      throw new HttpError('Le motif du refus est obligatoire (opposable).', 400, 'bad_request');
     const tenantId = await getTenantId();
     await db
       .insert(kycRefusals)
@@ -297,10 +313,15 @@ export async function convertToClient(clientId: string): Promise<{ id: string }>
     .from(clients)
     .where(eq(clients.id, clientId))
     .limit(1);
-  if (!row[0]) throw new Error('Dossier client introuvable.');
-  if (row[0].status === 'client') throw new Error('Dossier déjà converti en client.');
+  if (!row[0]) throw new HttpError('Dossier client introuvable.', 404, 'not_found');
+  if (row[0].status === 'client')
+    throw new HttpError('Dossier déjà converti en client.', 409, 'conflict');
   if (row[0].status !== 'prospect_qualifie' || row[0].kycStatus !== 'valide') {
-    throw new Error('Seul un prospect qualifié avec KYC validé peut être converti en client.');
+    throw new HttpError(
+      'Seul un prospect qualifié avec KYC validé peut être converti en client.',
+      409,
+      'conflict'
+    );
   }
 
   await db.update(clients).set({ status: 'client' }).where(eq(clients.id, clientId));

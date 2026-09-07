@@ -582,6 +582,34 @@ export async function disburseCredit(
   if (existing) {
     throw new Error('Décaissement déjà planifié pour ce contrat.');
   }
+
+  // BUG-2-002 (campagne 2) — le guichet ne peut pas payer plus que le cash
+  // réellement en caisse : solde = somme signée des opérations validées
+  // (même grille que la clôture : encaissement/retrait_banque +,
+  // decaissement/depot_banque −). Les opérations en attente de double
+  // validation ne comptent pas (pas encore payées).
+  if (input.channel === 'guichet' && input.registerId) {
+    const bal = await getDb().execute<{ total: string }>(sql`
+      SELECT COALESCE(SUM(
+        CASE WHEN type = 'encaissement' THEN amount
+             WHEN type = 'decaissement' THEN -amount
+             WHEN type = 'retrait_banque' THEN amount
+             WHEN type = 'depot_banque' THEN -amount
+             ELSE 0 END), 0)::text AS total
+      FROM cash_operations
+      WHERE register_id = ${input.registerId}::uuid
+        AND status = 'validee'
+    `);
+    const available = roundMoney(Number(bal.rows[0]?.total ?? '0'));
+    if (netAmount > available) {
+      throw new HttpError(
+        `Fond de caisse insuffisant : disponible ${available} XOF, décaissement demandé ${netAmount} XOF. Approvisionnez la caisse (US-C-26).`,
+        409,
+        'insufficient_funds'
+      );
+    }
+  }
+
   const disb = await prisma.disbursement.create({
     data: {
       tenantId,
