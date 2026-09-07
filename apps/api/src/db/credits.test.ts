@@ -339,6 +339,10 @@ describe('Crédits & Caisse (SP5–6)', () => {
       // 3. Vote comité (US-C-21)
       const vote = await voteInCommittee(applicationId, agentId, 'pour', 'Dossier solide');
       expect(vote.id).toBeTruthy();
+      // BUG-2-004 (campagne 2) — vote en double : 409 explicite (plus de 201 {id:""}).
+      await expect(voteInCommittee(applicationId, agentId, 'pour', 'Second vote')).rejects.toThrow(
+        /déjà voté/
+      );
 
       // 4. Décision : double validation + OTP de la 2ᵉ personne (US-C-20)
       //    On simule l'OTP émis pour `caissierId` (purpose decision_credit).

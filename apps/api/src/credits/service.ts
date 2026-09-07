@@ -360,7 +360,9 @@ export async function voteInCommittee(
     return { id: row.id };
   } catch (err: unknown) {
     if (err instanceof Error && 'code' in err && (err as { code: string }).code === 'P2002') {
-      return { id: '' };
+      // BUG-2-004 (campagne 2) — plus de 201 {id:""} silencieux : le doublon
+      // de vote est un conflit explicite.
+      throw new HttpError('Vous avez déjà voté sur cette demande (US-C-21).', 409, 'already_voted');
     }
     throw err;
   }

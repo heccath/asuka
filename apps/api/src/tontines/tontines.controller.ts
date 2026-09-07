@@ -3,7 +3,7 @@
 // Drizzle via getDb() pour toutes les opérations — Prisma hors transaction RLS
 // bloque les INSERT/UPDATE sur les tables scopées tenant (42501).
 import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
-import { and, count, desc, eq, sum } from 'drizzle-orm';
+import { and, asc, count, eq, ne, sum } from 'drizzle-orm';
 import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
@@ -17,6 +17,13 @@ async function gate(req: Request, action: string): Promise<string> {
   if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
   await gatePermission(req.auth.sub, 'tontines', action);
   return req.auth.sub;
+}
+
+/** Décale une date ISO `YYYY-MM-DD` de n jours (arithmétique UTC). */
+function shiftDate(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
 }
 
 @Controller('api/v1/tontines')
@@ -80,6 +87,93 @@ export class TontinesController {
     return { tontine: { id: created[0].id, name, contribution, cycleLength } };
   }
 
+  // Ajout d'un membre (BUG-2-003 — campagne 2 : pas d'API membres) — tontines.creer.
+  @Post(':id/members')
+  async addMember(
+    @Req() req: Request,
+    @Param('id') tontineId: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    await gate(req, 'creer');
+    const db = getDb();
+    const tontine = await db.select().from(tontines).where(eq(tontines.id, tontineId)).limit(1);
+    if (!tontine[0]) throw new HttpError('Tontine introuvable.', 404, 'not_found');
+    const clientId = typeof body.clientId === 'string' ? body.clientId : '';
+    if (!clientId) throw new HttpError('clientId est requis.', 400, 'bad_request');
+    const existing = await db
+      .select({ id: tontineMembers.id })
+      .from(tontineMembers)
+      .where(and(eq(tontineMembers.tontineId, tontineId), eq(tontineMembers.clientId, clientId)))
+      .limit(1);
+    if (existing[0])
+      throw new HttpError('Ce client est déjà membre de la tontine.', 409, 'conflict');
+    const orderAgg = await db
+      .select({ c: count() })
+      .from(tontineMembers)
+      .where(eq(tontineMembers.tontineId, tontineId));
+    const rotationOrder = Number(body.rotationOrder) || Number(orderAgg[0]?.c ?? 0) + 1;
+    const created = await db
+      .insert(tontineMembers)
+      .values({ tontineId, clientId, rotationOrder, status: 'actif' })
+      .returning({ id: tontineMembers.id, rotationOrder: tontineMembers.rotationOrder });
+    await auditWrite({
+      entityType: 'tontine_members',
+      entityId: created[0].id,
+      action: 'added',
+      after: { tontineId, clientId, rotationOrder },
+    });
+    return { member: { id: created[0].id, rotationOrder: created[0].rotationOrder } };
+  }
+
+  // Génération du plan de sessions du cycle (BUG-2-003 — campagne 2 : les
+  // sessions n'étaient créables qu'en SQL) — tontines.creer.
+  @Post(':id/sessions')
+  async generateSessions(
+    @Req() req: Request,
+    @Param('id') tontineId: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    await gate(req, 'creer');
+    const db = getDb();
+    const tontine = await db.select().from(tontines).where(eq(tontines.id, tontineId)).limit(1);
+    if (!tontine[0]) throw new HttpError('Tontine introuvable.', 404, 'not_found');
+    const existing = await db
+      .select({ c: count() })
+      .from(tontineSessions)
+      .where(eq(tontineSessions.tontineId, tontineId));
+    if (Number(existing[0]?.c ?? 0) > 0) {
+      throw new HttpError('Les sessions de cette tontine sont déjà planifiées.', 409, 'conflict');
+    }
+    const total = Number(tontine[0].cycleLength) || 12;
+    const start =
+      typeof body.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.startDate)
+        ? body.startDate
+        : new Date().toISOString().slice(0, 10);
+    // Espacement selon la périodicité (v1 : pas calendaire simple).
+    const stepDays: Record<string, number> = {
+      hebdomadaire: 7,
+      quinzienne: 15,
+      mensuelle: 30,
+      trimestrielle: 90,
+      annuelle: 365,
+    };
+    const days = stepDays[tontine[0].periodicity ?? 'mensuelle'] ?? 30;
+    const rows: (typeof tontineSessions.$inferInsert)[] = Array.from({ length: total }, (_, i) => ({
+      tontineId,
+      sessionNo: i + 1,
+      date: new Date(`${shiftDate(start, days * i)}T00:00:00Z`),
+      status: 'planifiee',
+    }));
+    await db.insert(tontineSessions).values(rows);
+    await auditWrite({
+      entityType: 'tontines',
+      entityId: tontineId,
+      action: 'sessions_planned',
+      after: { sessions: total, startDate: start, periodicity: tontine[0].periodicity },
+    });
+    return { sessions: total, startDate: start };
+  }
+
   @Post(':id/contributions')
   async contribute(
     @Req() req: Request,
@@ -94,14 +188,21 @@ export class TontinesController {
     const memberId = typeof body.memberId === 'string' ? body.memberId : '';
     if (!memberId) throw new HttpError('memberId est requis.', 400, 'bad_request');
 
+    // BUG-2-003 (campagne 2) — la cotisation se book sur la session COURANTE
+    // (la première non clôturée), pas sur la dernière planifiée : avec un plan
+    // complet, l'ancien ciblage (desc) envoyait les cotisations sur la session N.
     const session = await db
       .select()
       .from(tontineSessions)
-      .where(eq(tontineSessions.tontineId, tontineId))
-      .orderBy(desc(tontineSessions.sessionNo))
+      .where(and(eq(tontineSessions.tontineId, tontineId), ne(tontineSessions.status, 'cloturee')))
+      .orderBy(asc(tontineSessions.sessionNo))
       .limit(1);
     if (!session[0])
-      throw new HttpError('Aucune session planifiée pour ce cycle.', 400, 'bad_request');
+      throw new HttpError(
+        'Toutes les sessions de cette tontine sont clôturées.',
+        400,
+        'bad_request'
+      );
 
     const penalty = Number(body.penalty) || 0;
     const created = await db
