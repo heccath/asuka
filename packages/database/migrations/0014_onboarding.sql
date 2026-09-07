@@ -88,7 +88,11 @@ CROSS JOIN (VALUES
   ('prospects','lire'),
   ('clients','lire'), ('clients','exporter'),
   ('demandes','lire'), ('demandes','approuver'),
-  ('credits','lire'), ('credits','approuver'), ('credits','exporter'),
+  -- BUG-3-001 (recette 3) : la décision de crédit et le vote comité passent
+  -- par le gate `credits.decider` (US-C-20/21) — `credits.approuver` n'est
+  -- exploité par aucune route. Le DG décide, donc il lui faut `decider`.
+  ('credits','lire'), ('credits','approuver'), ('credits','decider'),
+  ('credits','exporter'),
   ('groupes','lire'), ('tontines','lire'), ('epargne','lire'),
   ('caisse','lire'), ('caisse','cloturer'),
   ('recouvrement','lire'), ('recouvrement','exporter'),
