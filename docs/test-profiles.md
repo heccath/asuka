@@ -81,7 +81,9 @@ Sanity check : `curl http://localhost:4004/health` → `{"status":"ok",...}`.
 
 Pour chaque profil, dérouler le même canevas :
 
-1. **Connexion** — `/login`, saisir identifiant + mot de passe.
+1. **Connexion** — `/login`, saisir identifiant + mot de passe. Contrat réel :
+   `POST /api/v1/auth/login` → **201** `{ token, user }` (BUG-1-005 — et non
+   200 + `accessToken`).
    - Si OTP requis (compte avec MFA activé) : relever le code dans la
      console de l'API (`[OTP dev] purpose=login → ... : 123456`) et le saisir.
 2. **Menu** — vérifier que la sidebar affiche **exactement** les entrées
@@ -101,7 +103,7 @@ Pour chaque profil, dérouler le même canevas :
 > TOKEN=$(curl -s -X POST http://localhost:4004/api/v1/auth/login \
 >   -H 'Content-Type: application/json' \
 >   -d '{"identifier":"dg-test1@test.imf","password":"Test1234!"}' \
->   | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>console.log(JSON.parse(d).accessToken))")
+>   | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>console.log(JSON.parse(d).token))")
 > curl -s -o /dev/null -w '%{http_code}\n' -X POST http://localhost:4004/api/v1/caisse/operations \
 >   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{}'
 > # → 403 attendu pour un profil sans permission caisse:executer
@@ -371,23 +373,23 @@ modules métier (`lire` uniquement) + module support (lire/ouvrir/cloturer).
 
 ## 14. Cas d'erreur transverses (tous profils)
 
-| Cas                       | Attendu                                                 |
-| ------------------------- | ------------------------------------------------------- |
-| Mot de passe faux         | 401 `invalid_credentials` — « Identifiants invalides. » |
-| 5 échecs consécutifs      | Compte **verrouillé** 15 min → 423 `account_locked`     |
-| Compte désactivé          | 403 `account_inactive`                                  |
-| Rate limit (login)        | > 10 req/min sur login/OTP → 429                        |
-| Jeton expiré              | 401 `unauthorized` → redirection `/login`               |
-| OTP expiré (5 min)        | Refus, possibilité de redemander un code                |
-| OTP erroné ×5             | Code invalidé, en demander un nouveau                   |
-| Endpoint interdit au rôle | 403 `forbidden` (jamais 500)                            |
-| Endpoint inconnu          | 404 `{"error":"not_found"}`                             |
+| Cas                       | Attendu                                                            |
+| ------------------------- | ------------------------------------------------------------------ |
+| Mot de passe faux         | 401 `invalid_credentials` — « Identifiants invalides. »            |
+| 5 échecs consécutifs      | Compte **verrouillé** 15 min → 423 `account_locked`                |
+| Compte désactivé          | 401 `account_inactive` (contrat réel — voir campagne 1, BUG-1-004) |
+| Rate limit (login)        | > 10 req/min sur login/OTP → 429                                   |
+| Jeton expiré              | 401 `unauthorized` → redirection `/login`                          |
+| OTP expiré (5 min)        | Refus, possibilité de redemander un code                           |
+| OTP erroné ×5             | Code invalidé, en demander un nouveau                              |
+| Endpoint interdit au rôle | 403 `forbidden` (jamais 500)                                       |
+| Endpoint inconnu          | 404 `{"error":"not_found"}`                                        |
 
 ### Vérification OTP sur un profil back-office (MFA)
 
 - [ ] Activer le MFA sur le compte de test (`mfaEnabled`) → au login
       suivant, l'API renvoie `{requiresOtp: true, expiresIn: 300,
-    delivery: 'sms'}` → l'écran passe à l'étape OTP → le code console
+  delivery: 'sms'}` → l'écran passe à l'étape OTP → le code console
       valide la connexion.
 
 ---

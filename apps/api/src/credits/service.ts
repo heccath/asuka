@@ -8,6 +8,7 @@ import { verifyOtp } from '../auth/service.js';
 import { auditWrite } from '../db/audit.js';
 import { getDb, getPrisma, getTenantId } from '../db/context.js';
 import { productFees, productParameters, products } from '../db/schema.js';
+import { HttpError } from '../http-errors.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -176,10 +177,12 @@ export async function assertClientEligible(clientId: string): Promise<void> {
   `);
   const row = rows.rows[0];
   if (!row || row.kyc_status !== 'valide' || !row.id_valid) {
-    throw new Error(
+    throw new HttpError(
       row && row.kyc_status !== 'valide'
         ? "KYC non validé : la demande est bloquée tant que le dossier n'est pas approuvé."
-        : "Pièce d'identité manquante ou expirée : renouvelez votre pièce avant de soumettre (US-C-06/13)."
+        : "Pièce d'identité manquante ou expirée : renouvelez votre pièce avant de soumettre (US-C-06/13).",
+      422,
+      'eligibility_failed'
     );
   }
 }

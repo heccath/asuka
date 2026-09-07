@@ -54,7 +54,7 @@
 | ------- | ---------------------------- | -------------------------------------------------------------- | ------ | ---- | ------- | -------- |
 | AUTH-01 | Login mot de passe faux      | 401 `invalid_credentials`, message « Identifiants invalides. » | ⏭️     |      |         |          |
 | AUTH-02 | 5 échecs consécutifs         | 423 `account_locked`, compte verrouillé 15 min                 | ⏭️     |      |         |          |
-| AUTH-03 | Login compte désactivé       | 403 `account_inactive`                                         | ⏭️     |      |         |          |
+| AUTH-03 | Login compte désactivé       | 401 `account_inactive` (contrat réel, BUG-1-004)               | ⏭️     |      |         |          |
 | AUTH-04 | 11 req/min sur `/auth/login` | 429 (limiteur 10/min)                                          | ⏭️     |      |         |          |
 | AUTH-05 | Appel API avec jeton expiré  | 401 `unauthorized` → redirection `/login`                      | ⏭️     |      |         |          |
 | AUTH-06 | OTP expiré (> 5 min)         | Refus net, possibilité de redemander                           | ⏭️     |      |         |          |

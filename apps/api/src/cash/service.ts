@@ -18,6 +18,7 @@ import {
   cashTransfers,
   discrepancyProcedures,
 } from '../db/schema.js';
+import { HttpError } from '../http-errors.js';
 
 function roundMoney(v: number): number {
   return Math.round((v + Number.EPSILON) * 100) / 100;
@@ -37,8 +38,9 @@ export async function openRegister(
     .from(cashRegisters)
     .where(eq(cashRegisters.id, registerId))
     .limit(1);
-  if (!reg[0]) throw new Error('Caisse inconnue.');
-  if (reg[0].status === 'ouverte') throw new Error('La caisse est déjà ouverte.');
+  if (!reg[0]) throw new HttpError('Caisse inconnue.', 404, 'not_found');
+  if (reg[0].status === 'ouverte')
+    throw new HttpError('La caisse est déjà ouverte.', 409, 'conflict');
 
   if (fund > 0) {
     const fundOp = await db
@@ -103,8 +105,9 @@ export async function recordCashOperation(input: CashOpInput): Promise<CashOpRes
     .from(cashRegisters)
     .where(eq(cashRegisters.id, input.registerId))
     .limit(1);
-  if (!reg[0]) throw new Error('Caisse inconnue.');
-  if (reg[0].status !== 'ouverte') throw new Error('Caisse fermée : ouvrez la journée (US-O-01).');
+  if (!reg[0]) throw new HttpError('Caisse inconnue.', 404, 'not_found');
+  if (reg[0].status !== 'ouverte')
+    throw new HttpError('Caisse fermée : ouvrez la journée (US-O-01).', 409, 'conflict');
 
   const opCap = Number(reg[0].opCap);
   const overCap = opCap > 0 && input.amount > opCap;
@@ -138,7 +141,11 @@ export async function recordCashOperation(input: CashOpInput): Promise<CashOpRes
   }
   if (overCap) {
     if (!input.counterpartUser || input.counterpartUser === input.requestedBy) {
-      throw new Error('Double validation : une 2ᵉ personne distincte est requise (US-O-03).');
+      throw new HttpError(
+        'Double validation : une 2ᵉ personne distincte est requise (US-O-03).',
+        403,
+        'forbidden'
+      );
     }
     const { verifyOtp } = await import('../auth/service.js');
     await verifyOtp(input.counterpartUser, 'operation_caisse', input.otpCode as string);
@@ -256,12 +263,16 @@ export async function validatePendingOperation(
     .from(cashOperations)
     .where(eq(cashOperations.id, input.operationId))
     .limit(1);
-  if (!op[0]) throw new Error('Opération inconnue.');
+  if (!op[0]) throw new HttpError('Opération inconnue.', 404, 'not_found');
   if (op[0].status !== 'en_attente_double_validation') {
-    throw new Error(`Validation impossible au statut « ${op[0].status} ».`);
+    throw new HttpError(`Validation impossible au statut « ${op[0].status} ».`, 409, 'conflict');
   }
   if (op[0].counterpartUser === input.counterpartUser) {
-    throw new Error("La 2ᵉ personne doit être distincte de l'auteur (US-O-03).");
+    throw new HttpError(
+      "La 2ᵉ personne doit être distincte de l'auteur (US-O-03).",
+      403,
+      'forbidden'
+    );
   }
   const { verifyOtp } = await import('../auth/service.js');
   await verifyOtp(input.counterpartUser, 'operation_caisse', input.otpCode);
@@ -362,7 +373,7 @@ export async function transferBetweenRegisters(
 ): Promise<{ id: string; status: string }> {
   const db = getDb();
   if (input.fromRegister === input.toRegister) {
-    throw new Error('Transfert impossible vers la même caisse.');
+    throw new HttpError('Transfert impossible vers la même caisse.', 400, 'bad_request');
   }
   const rows = await db
     .insert(cashTransfers)
@@ -427,8 +438,9 @@ export async function submitClosure(input: SubmitClosureInput): Promise<ClosureR
     .from(cashRegisters)
     .where(eq(cashRegisters.id, input.registerId))
     .limit(1);
-  if (!reg[0]) throw new Error('Caisse inconnue.');
-  if (reg[0].status !== 'ouverte') throw new Error('Caisse fermée : aucune clôture à soumettre.');
+  if (!reg[0]) throw new HttpError('Caisse inconnue.', 404, 'not_found');
+  if (reg[0].status !== 'ouverte')
+    throw new HttpError('Caisse fermée : aucune clôture à soumettre.', 409, 'conflict');
 
   const countedBalance = roundMoney(
     input.counts.reduce((s, c) => s + c.denomination * c.quantity, 0)
@@ -472,10 +484,18 @@ export async function submitClosure(input: SubmitClosureInput): Promise<ClosureR
       })
       .returning({ id: cashClosures.id, status: cashClosures.status });
   } catch {
-    throw new Error("Une clôture existe déjà pour cette caisse aujourd'hui (US-O-08).");
+    throw new HttpError(
+      "Une clôture existe déjà pour cette caisse aujourd'hui (US-O-08).",
+      409,
+      'conflict'
+    );
   }
   if (!rows[0]) {
-    throw new Error("Une clôture existe déjà pour cette caisse aujourd'hui (US-O-08).");
+    throw new HttpError(
+      "Une clôture existe déjà pour cette caisse aujourd'hui (US-O-08).",
+      409,
+      'conflict'
+    );
   }
 
   if (input.counts.length > 0) {
@@ -519,11 +539,14 @@ export async function validateClosure(
     .from(cashClosures)
     .where(eq(cashClosures.id, closureId))
     .limit(1);
-  if (!closure[0]) throw new Error('Clôture inconnue.');
-  if (closure[0].status === 'validee') throw new Error('Clôture déjà validée.');
+  if (!closure[0]) throw new HttpError('Clôture inconnue.', 404, 'not_found');
+  if (closure[0].status === 'validee')
+    throw new HttpError('Clôture déjà validée.', 409, 'conflict');
   if (closure[0].createdBy === validatedBy) {
-    throw new Error(
-      'Séparation des tâches : le caissier ne peut pas valider sa clôture (US-O-10).'
+    throw new HttpError(
+      'Séparation des tâches : le caissier ne peut pas valider sa clôture (US-O-10).',
+      403,
+      'forbidden'
     );
   }
   const hasDiscrepancy = Math.abs(Number(closure[0].discrepancy)) > 0.001;
