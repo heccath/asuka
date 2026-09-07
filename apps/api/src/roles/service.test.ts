@@ -9,12 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../auth/password.js';
 import { requestContext } from '../db/context.js';
 
-import {
-  createRole,
-  listRoles,
-  removeRole,
-  setPermissions,
-} from './service.js';
+import { createRole, listRoles, removeRole, setPermissions } from './service.js';
 
 const ADMIN_URL = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/asuka';
 const APP_URL =
@@ -57,7 +52,7 @@ beforeAll(async () => {
     reachable = false;
     return;
   }
-  appPool = new Pool({ connectionString: APP_URL, max: 2 });
+  appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' }); // UTC : même référence de dates que le pool applicatif (BUG-1-002)
 
   const stale = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTRL'");
   for (const s of stale.rows) {
@@ -93,7 +88,10 @@ beforeAll(async () => {
     `INSERT INTO role_permissions (role_id, module, action) VALUES ($1, 'roles', 'lire'), ($1, 'roles', 'modifier')`,
     [role.rows[0].id]
   );
-  await admin.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [dgId, role.rows[0].id]);
+  await admin.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [
+    dgId,
+    role.rows[0].id,
+  ]);
 });
 
 afterAll(async () => {

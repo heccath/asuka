@@ -92,7 +92,7 @@ beforeAll(async () => {
     reachable = false;
     return;
   }
-  appPool = new Pool({ connectionString: APP_URL, max: 2 });
+  appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' }); // UTC : même référence de dates que le pool applicatif (BUG-1-002)
 
   const stale = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTACC'");
   if (stale.rows[0]) {
@@ -158,14 +158,16 @@ beforeAll(async () => {
     new Date(Date.now() - 10 * 86400000),
     new Date(Date.now() + 20 * 86400000),
     new Date(Date.now() + 50 * 86400000),
-  ];  await admin.query(
+  ];
+  await admin.query(
     `INSERT INTO installments (tenant_id, schedule_id, due_date, principal, interest, fees, total, status) VALUES
      ($1, $2, $3, 100000, 6000, 0, 106000, 'impayee'),
      ($1, $2, $4, 100000, 4000, 0, 104000, 'a_venir'),
      ($1, $2, $5, 100000, 2000, 0, 102000, 'a_venir')`,
     [tenantId, scheduleId, dates[0], dates[1], dates[2]]
   );
-  const r = await admin.query<{ id: string }>(`INSERT INTO cash_registers (tenant_id, structure_id, type, name, op_cap, status)
+  const r = await admin.query<{ id: string }>(
+    `INSERT INTO cash_registers (tenant_id, structure_id, type, name, op_cap, status)
      VALUES ($1, $2, 'agence', 'Caisse A', 1000000, 'ouverte') RETURNING id`,
     [tenantId, agenceId]
   );
@@ -204,8 +206,11 @@ async function cleanupTenant(id: string): Promise<void> {
   await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
   await admin.query(`DELETE FROM audit_log WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM reconciliation_items WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM bank_statement_lines WHERE statement_id IN
-    (SELECT id FROM bank_statements WHERE tenant_id = $1::uuid)`, [id]);
+  await admin.query(
+    `DELETE FROM bank_statement_lines WHERE statement_id IN
+    (SELECT id FROM bank_statements WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
   await admin.query(`DELETE FROM bank_statements WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM bank_accounts WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM journal_lines WHERE tenant_id = $1::uuid`, [id]);
@@ -213,21 +218,36 @@ async function cleanupTenant(id: string): Promise<void> {
   await admin.query(`DELETE FROM chart_accounts WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM cash_operations WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM internal_transfers WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM savings_transactions WHERE account_id IN
-    (SELECT id FROM savings_accounts WHERE tenant_id = $1::uuid)`, [id]);
+  await admin.query(
+    `DELETE FROM savings_transactions WHERE account_id IN
+    (SELECT id FROM savings_accounts WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
   await admin.query(`DELETE FROM savings_accounts WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM cash_registers WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM repayments WHERE contract_id IN
-    (SELECT id FROM contracts WHERE tenant_id = $1::uuid)`, [id]);
+  await admin.query(
+    `DELETE FROM repayments WHERE contract_id IN
+    (SELECT id FROM contracts WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
   await admin.query(`DELETE FROM installments WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM loan_schedules WHERE contract_id IN
-    (SELECT id FROM contracts WHERE tenant_id = $1::uuid)`, [id]);
+  await admin.query(
+    `DELETE FROM loan_schedules WHERE contract_id IN
+    (SELECT id FROM contracts WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
   await admin.query(`DELETE FROM contracts WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM clients WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM product_fees WHERE product_id IN
-    (SELECT id FROM products WHERE tenant_id = $1::uuid)`, [id]);
-  await admin.query(`DELETE FROM product_parameters WHERE product_id IN
-    (SELECT id FROM products WHERE tenant_id = $1::uuid)`, [id]);
+  await admin.query(
+    `DELETE FROM product_fees WHERE product_id IN
+    (SELECT id FROM products WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
+  await admin.query(
+    `DELETE FROM product_parameters WHERE product_id IN
+    (SELECT id FROM products WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
   await admin.query(`DELETE FROM products WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM users WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM structures WHERE tenant_id = $1::uuid`, [id]);
@@ -422,10 +442,7 @@ describe('Comptabilité (SP10–11)', () => {
         periodEnd: '2026-01-31',
         openingBalance: 0,
         closingBalance: 1000,
-        csv: [
-          'date;label;montant;ref',
-          '2026-01-15;Depot especes;1000.00;',
-        ].join('\n'),
+        csv: ['date;label;montant;ref', '2026-01-15;Depot especes;1000.00;'].join('\n'),
         importedBy: caissierId,
       });
       statementId = stmt.id;

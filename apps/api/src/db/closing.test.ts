@@ -95,7 +95,7 @@ beforeAll(async () => {
     reachable = false;
     return;
   }
-  appPool = new Pool({ connectionString: APP_URL, max: 2 });
+  appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' }); // UTC : même référence de dates que le pool applicatif (BUG-1-002)
 
   const stale = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTCL'");
   if (stale.rows[0]) {
@@ -186,12 +186,18 @@ async function cleanupTenant(id: string): Promise<void> {
   await admin.query(`DELETE FROM journal_entries WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM chart_accounts WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM installments WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM loan_schedules WHERE contract_id IN
-    (SELECT id FROM contracts WHERE tenant_id = $1::uuid)`, [id]);
+  await admin.query(
+    `DELETE FROM loan_schedules WHERE contract_id IN
+    (SELECT id FROM contracts WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
   await admin.query(`DELETE FROM contracts WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM clients WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM product_parameters WHERE product_id IN
-    (SELECT id FROM products WHERE tenant_id = $1::uuid)`, [id]);
+  await admin.query(
+    `DELETE FROM product_parameters WHERE product_id IN
+    (SELECT id FROM products WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
   await admin.query(`DELETE FROM products WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM users WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM structures WHERE tenant_id = $1::uuid`, [id]);
@@ -249,17 +255,25 @@ describe('Clôtures & Provisions (SP12–13)', () => {
       const res = await computeProvisions('2026-01-01', comptableId);
       provisionId = res.provisions.find(p => p.category === 'sous_surveillance')?.id ?? '';
       expect(provisionId).not.toBe('');
-      await expect(
-        adjustProvision(provisionId, 0.15, '', comptableId)
-      ).rejects.toThrow('Justification obligatoire');
-      const adjusted = await adjustProvision(provisionId, 0.15, 'Client dégradé, garanties insuffisantes', comptableId);
+      await expect(adjustProvision(provisionId, 0.15, '', comptableId)).rejects.toThrow(
+        'Justification obligatoire'
+      );
+      const adjusted = await adjustProvision(
+        provisionId,
+        0.15,
+        'Client dégradé, garanties insuffisantes',
+        comptableId
+      );
       expect(adjusted.status).toBe('ajustee');
     });
     // Vérification hors transaction (données commitées).
-    const line = await admin.query<{ rate: string; provision_amount: string; justification: string }>(
-      `SELECT rate, provision_amount, justification FROM provisions WHERE id = $1::uuid`,
-      [provisionId]
-    );
+    const line = await admin.query<{
+      rate: string;
+      provision_amount: string;
+      justification: string;
+    }>(`SELECT rate, provision_amount, justification FROM provisions WHERE id = $1::uuid`, [
+      provisionId,
+    ]);
     expect(Number(line.rows[0].rate)).toBe(0.15);
     expect(Number(line.rows[0].provision_amount)).toBe(15900);
     expect(line.rows[0].justification).toContain('garanties');
@@ -275,13 +289,19 @@ describe('Clôtures & Provisions (SP12–13)', () => {
       expect(january.status).toBe('cloturee');
       // Février : refus tant que ses provisions ne sont pas validées.
       await computeProvisions('2026-02-01', comptableId);
-      await expect(closePeriod(2026, 2, comptableId)).rejects.toThrow('Provisions du mois non validées');
+      await expect(closePeriod(2026, 2, comptableId)).rejects.toThrow(
+        'Provisions du mois non validées'
+      );
       await validateProvisions('2026-02-01', comptableId);
       const closed = await closePeriod(2026, 2, comptableId);
       expect(closed.status).toBe('cloturee');
       // Réouverture contrôlée (motif obligatoire) puis re-clôture.
       await expect(reopenPeriod(closed.id, '', comptableId)).rejects.toThrow('Motif');
-      const reopened = await reopenPeriod(closed.id, 'Oubli d\'une écriture de régularisation', comptableId);
+      const reopened = await reopenPeriod(
+        closed.id,
+        "Oubli d'une écriture de régularisation",
+        comptableId
+      );
       expect(reopened.status).toBe('rouverte');
       const reclosed = await closePeriod(2026, 2, comptableId);
       expect(reclosed.status).toBe('cloturee');

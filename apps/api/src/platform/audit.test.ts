@@ -20,10 +20,7 @@ let reachable = true;
 let superAdminId: string;
 let normalUserId: string;
 
-async function asRequest(
-  ctx: { userId: string },
-  fn: () => Promise<void>
-): Promise<void> {
+async function asRequest(ctx: { userId: string }, fn: () => Promise<void>): Promise<void> {
   const client = await appPool.connect();
   await client.query('BEGIN');
   await client.query('SELECT app_set_current_user($1)', [ctx.userId]);
@@ -46,7 +43,7 @@ beforeAll(async () => {
     reachable = false;
     return;
   }
-  appPool = new Pool({ connectionString: APP_URL, max: 2 });
+  appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' }); // UTC : même référence de dates que le pool applicatif (BUG-1-002)
 
   await admin.query(
     "DELETE FROM users WHERE email IN ('audit-pf@test.test', 'audit-user@test.test')"
@@ -76,7 +73,10 @@ afterAll(async () => {
   if (!reachable) return;
   try {
     await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
-    await admin.query('DELETE FROM audit_log WHERE user_id IN ($1, $2)', [superAdminId, normalUserId]);
+    await admin.query('DELETE FROM audit_log WHERE user_id IN ($1, $2)', [
+      superAdminId,
+      normalUserId,
+    ]);
     await admin.query('DELETE FROM users WHERE id IN ($1, $2)', [superAdminId, normalUserId]);
   } finally {
     await admin.end();

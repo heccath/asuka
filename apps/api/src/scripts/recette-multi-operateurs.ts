@@ -95,8 +95,14 @@ async function cleanupTenant(id: string): Promise<void> {
   await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
   await admin.query(`DELETE FROM audit_log WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM support_sessions WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM billing_payments WHERE invoice_id IN (SELECT id FROM billing_invoices WHERE tenant_id = $1::uuid)`, [id]);
-  await admin.query(`DELETE FROM billing_line_items WHERE invoice_id IN (SELECT id FROM billing_invoices WHERE tenant_id = $1::uuid)`, [id]);
+  await admin.query(
+    `DELETE FROM billing_payments WHERE invoice_id IN (SELECT id FROM billing_invoices WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
+  await admin.query(
+    `DELETE FROM billing_line_items WHERE invoice_id IN (SELECT id FROM billing_invoices WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
   await admin.query(`DELETE FROM billing_invoices WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(
     `DELETE FROM notification_deliveries WHERE notification_id IN (SELECT id FROM notifications WHERE tenant_id = $1::uuid)`,
@@ -135,7 +141,8 @@ async function main(): Promise<void> {
 
   admin = new Client({ connectionString: ADMIN_URL });
   await admin.connect();
-  appPool = new Pool({ connectionString: APP_URL, max: 2 });
+  // UTC épinglé : même référence de dates que le pool applicatif (BUG-1-002).
+  appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' });
 
   try {
     // ---- 1. Super admin plateforme de recette (idempotent) ----------------
@@ -165,9 +172,7 @@ async function main(): Promise<void> {
     }
 
     // ---- 2. Purge + création du 2ᵉ opérateur ------------------------------
-    const stale = await admin.query<{ id: string }>(
-      `SELECT id FROM tenants WHERE code = 'RECIT2'`
-    );
+    const stale = await admin.query<{ id: string }>(`SELECT id FROM tenants WHERE code = 'RECIT2'`);
     if (stale.rows[0]) {
       await cleanupTenant(stale.rows[0].id);
       console.log('🧹 Tenant RECIT2 précédent purgé (rejouable).');
@@ -256,47 +261,46 @@ async function main(): Promise<void> {
         [notif.rows[0].id]
       );
     }
-    console.log(`✅ 1 client · 1 caisse ouverte · 120 transactions · 60 SMS livrés (mois courant).`);
+    console.log(
+      `✅ 1 client · 1 caisse ouverte · 120 transactions · 60 SMS livrés (mois courant).`
+    );
 
     // ---- 5. Facturation réelle (US-P-19 → 21) ------------------------------
     line(`FACTURATION — période ${CURRENT_PERIOD}`);
 
     // Facture du 2ᵉ opérateur : abonnement + SMS + transactions.
     let invoice2!: Awaited<ReturnType<typeof generateInvoice>>;
-    await asTenant(
-      { tenantId: created.tenant_id, structureId, userId: operatorId },
-      async () => {
-        const consumption = await getConsumption(CURRENT_PERIOD);
-        console.log(`📊 Consommation RECIT2 : ${consumption.sms.qty} SMS · ${consumption.transactions.reduce((s, t) => s + t.qty, 0)} transactions`);
-        invoice2 = await generateInvoice(operatorId, CURRENT_PERIOD);
-      }
+    await asTenant({ tenantId: created.tenant_id, structureId, userId: operatorId }, async () => {
+      const consumption = await getConsumption(CURRENT_PERIOD);
+      console.log(
+        `📊 Consommation RECIT2 : ${consumption.sms.qty} SMS · ${consumption.transactions.reduce((s, t) => s + t.qty, 0)} transactions`
+      );
+      invoice2 = await generateInvoice(operatorId, CURRENT_PERIOD);
+    });
+    console.log(
+      `📄 Facture RECIT2 : ${invoice2.amount} F · ${invoice2.lines.length} lignes · statut ${invoice2.status}`
     );
-    console.log(`📄 Facture RECIT2 : ${invoice2.amount} F · ${invoice2.lines.length} lignes · statut ${invoice2.status}`);
 
     // Paiement partiel puis solde (US-P-21).
     let afterPartial!: Awaited<ReturnType<typeof payInvoice>>;
-    await asTenant(
-      { tenantId: created.tenant_id, structureId, userId: operatorId },
-      async () => {
-        afterPartial = await payInvoice(operatorId, invoice2.id, {
-          amount: 150000,
-          method: 'mobile_money',
-          reference: `RECIT2-${Date.now()}`,
-        });
-      }
+    await asTenant({ tenantId: created.tenant_id, structureId, userId: operatorId }, async () => {
+      afterPartial = await payInvoice(operatorId, invoice2.id, {
+        amount: 150000,
+        method: 'mobile_money',
+        reference: `RECIT2-${Date.now()}`,
+      });
+    });
+    console.log(
+      `💳 Paiement partiel 150 000 F → ${afterPartial.status} (solde ${afterPartial.balance})`
     );
-    console.log(`💳 Paiement partiel 150 000 F → ${afterPartial.status} (solde ${afterPartial.balance})`);
     let afterFull!: Awaited<ReturnType<typeof payInvoice>>;
     const balance = afterPartial.balance;
-    await asTenant(
-      { tenantId: created.tenant_id, structureId, userId: operatorId },
-      async () => {
-        afterFull = await payInvoice(operatorId, invoice2.id, {
-          amount: balance,
-          method: 'virement',
-        });
-      }
-    );
+    await asTenant({ tenantId: created.tenant_id, structureId, userId: operatorId }, async () => {
+      afterFull = await payInvoice(operatorId, invoice2.id, {
+        amount: balance,
+        method: 'virement',
+      });
+    });
     console.log(`💳 Solde ${balance} F → ${afterFull.status}`);
 
     // ---- 6. Rapport de recette --------------------------------------------
@@ -318,7 +322,9 @@ async function main(): Promise<void> {
     );
 
     const health = await tenantHealth(superAdminId, created.tenant_id);
-    console.log(`🩺 Santé RECIT2 : ${health.nb_utilisateurs_actifs} utilisateurs actifs · ${health.sync_en_attente} sync en attente · ${health.evenements_audit_7j} événements audit 7j`);
+    console.log(
+      `🩺 Santé RECIT2 : ${health.nb_utilisateurs_actifs} utilisateurs actifs · ${health.sync_en_attente} sync en attente · ${health.evenements_audit_7j} événements audit 7j`
+    );
 
     const allInvoices = await listInvoicesFrom(created.tenant_id, structureId, operatorId);
     console.log(`\n📋 Factures RECIT2 (mois courant) :`);
@@ -331,7 +337,9 @@ async function main(): Promise<void> {
       await cleanupTenant(created.tenant_id);
       console.log('\n🧹 --cleanup : tenant RECIT2 supprimé.');
     } else {
-      console.log('\nℹ️  Tenant RECIT2 conservé (data inspectable). Rejouable : relancer le script.');
+      console.log(
+        '\nℹ️  Tenant RECIT2 conservé (data inspectable). Rejouable : relancer le script.'
+      );
     }
   } finally {
     await admin.end();

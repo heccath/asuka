@@ -49,8 +49,14 @@ async function asRequest(
 async function cleanupTenant(id: string): Promise<void> {
   await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
   await admin.query(`DELETE FROM audit_log WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM product_fees WHERE product_id IN (SELECT id FROM products WHERE tenant_id = $1::uuid)`, [id]);
-  await admin.query(`DELETE FROM product_parameters WHERE product_id IN (SELECT id FROM products WHERE tenant_id = $1::uuid)`, [id]);
+  await admin.query(
+    `DELETE FROM product_fees WHERE product_id IN (SELECT id FROM products WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
+  await admin.query(
+    `DELETE FROM product_parameters WHERE product_id IN (SELECT id FROM products WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
   await admin.query(`DELETE FROM products WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM users WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM structures WHERE tenant_id = $1::uuid`, [id]);
@@ -65,7 +71,7 @@ beforeAll(async () => {
     reachable = false;
     return;
   }
-  appPool = new Pool({ connectionString: APP_URL, max: 2 });
+  appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' }); // UTC : même référence de dates que le pool applicatif (BUG-1-002)
 
   const stale = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTPR'");
   if (stale.rows[0]) {

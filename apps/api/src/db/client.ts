@@ -11,7 +11,17 @@ const { Pool } = pg;
 export const connectionString =
   process.env.DATABASE_URL ?? 'postgres://asuka_app:asuka_dev_app@localhost:5432/asuka';
 
-export const pool = new Pool({ connectionString, max: 10 });
+export const pool = new Pool({
+  connectionString,
+  max: 10,
+  // BUG-1-002 : toutes les sessions applicatives sont épinglées en UTC.
+  // Sans cela, `operation_date` (default now()) est écrite à la date UTC
+  // mais `CURRENT_DATE` est évaluée dans le fuseau du serveur (Europe/Paris
+  // en dev) → solde théorique de clôture faux autour de minuit local.
+  // Les bornes de dates SQL (aging, contentieux, KYC) suivent la même
+  // référence — l'affichage local reste du ressort du front.
+  options: '-c timezone=UTC',
+});
 
 export type Db = NodePgDatabase<typeof schema>;
 

@@ -65,7 +65,7 @@ beforeAll(async () => {
     reachable = false;
     return;
   }
-  appPool = new Pool({ connectionString: APP_URL, max: 2 });
+  appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' }); // UTC : même référence de dates que le pool applicatif (BUG-1-002)
 
   const stale = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTGR'");
   for (const s of stale.rows) {
@@ -112,7 +112,10 @@ beforeAll(async () => {
     `INSERT INTO role_permissions (role_id, module, action) VALUES ($1, 'groupes', 'lire')`,
     [roleDg.rows[0].id]
   );
-  await admin.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [dgId, roleDg.rows[0].id]);
+  await admin.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [
+    dgId,
+    roleDg.rows[0].id,
+  ]);
 
   const roleAgent = await admin.query<{ id: string }>(
     `INSERT INTO roles (tenant_id, code, name) VALUES ($1, 'agent', 'Agent') RETURNING id`,
@@ -123,7 +126,10 @@ beforeAll(async () => {
      ($1, 'groupes', 'lire'), ($1, 'groupes', 'creer'), ($1, 'groupes', 'modifier')`,
     [roleAgent.rows[0].id]
   );
-  await admin.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [agentId, roleAgent.rows[0].id]);
+  await admin.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [
+    agentId,
+    roleAgent.rows[0].id,
+  ]);
 
   const pg = await admin.query<{ id: string }>(
     `INSERT INTO products (tenant_id, code, name, type, status)
@@ -175,7 +181,11 @@ describe('groupes solidaires (E2)', () => {
 
     await expect(
       asRequest({ tenantId, structureId, userId: dgId }, () =>
-        controller.create(req(dgId), { name: 'Groupe interdit', productId: productGroupeId, members: [] })
+        controller.create(req(dgId), {
+          name: 'Groupe interdit',
+          productId: productGroupeId,
+          members: [],
+        })
       )
     ).rejects.toThrow(/Permission groupes.creer requise/);
   });
@@ -226,7 +236,9 @@ describe('groupes solidaires (E2)', () => {
 
     const detail = (await asRequest({ tenantId, structureId, userId: agentId }, () =>
       controller.detail(req(agentId), groupId)
-    )) as { group: { members: number; memberRows: Array<{ lastName: string; role: string | null }> } };
+    )) as {
+      group: { members: number; memberRows: Array<{ lastName: string; role: string | null }> };
+    };
     expect(detail.group.memberRows).toHaveLength(3);
     expect(detail.group.memberRows.find(m => m.role === 'president')?.lastName).toBe('Membre');
 

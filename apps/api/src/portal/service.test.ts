@@ -61,7 +61,10 @@ async function cleanupTenant(id: string): Promise<void> {
   await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
   await admin.query(`DELETE FROM audit_log WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM tenant_feature_flags WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM user_roles WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1::uuid)`, [id]);
+  await admin.query(
+    `DELETE FROM user_roles WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
   await admin.query(`DELETE FROM users WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM roles WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM structures WHERE tenant_id = $1::uuid`, [id]);
@@ -76,7 +79,7 @@ beforeAll(async () => {
     reachable = false;
     return;
   }
-  appPool = new Pool({ connectionString: APP_URL, max: 2 });
+  appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' }); // UTC : même référence de dates que le pool applicatif (BUG-1-002)
 
   const stale = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTPT'");
   if (stale.rows[0]) {
@@ -143,7 +146,10 @@ describe('portail self-service (SP18)', () => {
       `SELECT config->>'branding' AS branding FROM tenants WHERE id = $1`,
       [tenantId]
     );
-    const branding = JSON.parse(db.rows[0].branding as unknown as string) as Record<string, unknown>;
+    const branding = JSON.parse(db.rows[0].branding as unknown as string) as Record<
+      string,
+      unknown
+    >;
     expect(branding.primaryColor).toBe('#0f766e');
   });
 
@@ -227,35 +233,39 @@ describe('portail self-service (SP18)', () => {
     ).rejects.toThrow(/Rôle/);
   });
 
-  it.skipIf(!reachable)('désactive un utilisateur mais refuse l’auto-désactivation (US-P-12)', async () => {
-    // Auto-suffisant : crée sa propre cible (la suite tourne en parallèle,
-    // dépendre de l'utilisateur du test précédent rendait ce test flaky).
-    let targetId!: string;
-    await asRequest({ tenantId, structureId, userId }, async () => {        targetId = (
-        await createUser(userId, {
-          email: 'caisse3@test.test',
-          phone: '+221770000113',
-          password: 'MotDePasse123!',
-          firstName: 'Caisse',
-          lastName: 'Trois',
-          structureId,
-          roleCodes: ['caissier'],
+  it.skipIf(!reachable)(
+    'désactive un utilisateur mais refuse l’auto-désactivation (US-P-12)',
+    async () => {
+      // Auto-suffisant : crée sa propre cible (la suite tourne en parallèle,
+      // dépendre de l'utilisateur du test précédent rendait ce test flaky).
+      let targetId!: string;
+      await asRequest({ tenantId, structureId, userId }, async () => {
+        targetId = (
+          await createUser(userId, {
+            email: 'caisse3@test.test',
+            phone: '+221770000113',
+            password: 'MotDePasse123!',
+            firstName: 'Caisse',
+            lastName: 'Trois',
+            structureId,
+            roleCodes: ['caissier'],
+          })
+        ).id;
+      });
+
+      let status!: string;
+      await asRequest({ tenantId, structureId, userId }, async () => {
+        status = (await setUserStatus(userId, targetId, 'desactive')).status;
+      });
+      expect(status).toBe('desactive');
+
+      await expect(
+        asRequest({ tenantId, structureId, userId }, async () => {
+          await setUserStatus(userId, userId, 'desactive');
         })
-      ).id;
-    });
-
-    let status!: string;
-    await asRequest({ tenantId, structureId, userId }, async () => {
-      status = (await setUserStatus(userId, targetId, 'desactive')).status;
-    });
-    expect(status).toBe('desactive');
-
-    await expect(
-      asRequest({ tenantId, structureId, userId }, async () => {
-        await setUserStatus(userId, userId, 'desactive');
-      })
-    ).rejects.toThrow(/propre compte/);
-  });
+      ).rejects.toThrow(/propre compte/);
+    }
+  );
 
   it.skipIf(!reachable)('change les rôles d’un utilisateur (US-P-12, test direction)', async () => {
     // Rôle agent + utilisateur cible créés pour ce test (la suite tourne en

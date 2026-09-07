@@ -32,7 +32,7 @@ const silentSender: OtpSender = {
 
 beforeAll(async () => {
   try {
-    admin = new Client({ connectionString: ADMIN_URL });
+    admin = new Client({ connectionString: ADMIN_URL, options: '-c timezone=UTC' });
     await admin.connect();
   } catch {
     reachable = false;
@@ -86,7 +86,9 @@ describe('réinitialisation de mot de passe (E7)', () => {
   });
 
   it.skipIf(!reachable)('refuse un mauvais code OTP', async () => {
-    await expect(resetPassword(email, '999999', NEW_PASSWORD)).rejects.toThrow(/Code incorrect|expiré|tentatives/);
+    await expect(resetPassword(email, '999999', NEW_PASSWORD)).rejects.toThrow(
+      /Code incorrect|expiré|tentatives/
+    );
   });
 
   it.skipIf(!reachable)('refuse un mot de passe trop faible', async () => {
@@ -95,7 +97,9 @@ describe('réinitialisation de mot de passe (E7)', () => {
        VALUES ($1::uuid, 'reset_password', $2, now() + interval '5 minutes')`,
       [userId, hashOtpCode('000000')]
     );
-    await expect(resetPassword(email, '000000', 'faible')).rejects.toThrow(/majuscule|8 caractères/);
+    await expect(resetPassword(email, '000000', 'faible')).rejects.toThrow(
+      /majuscule|8 caractères/
+    );
   });
 
   it.skipIf(!reachable)('réinitialise : hash changé, sessions révoquées, login OK', async () => {
@@ -119,7 +123,9 @@ describe('réinitialisation de mot de passe (E7)', () => {
     expect(await verifyPassword(NEW_PASSWORD, row.rows[0].password_hash)).toBe(true);
     expect(await verifyPassword(OLD_PASSWORD, row.rows[0].password_hash)).toBe(false);
 
-    const sessions = await admin.query(`SELECT id FROM user_sessions WHERE user_id = $1::uuid`, [userId]);
+    const sessions = await admin.query(`SELECT id FROM user_sessions WHERE user_id = $1::uuid`, [
+      userId,
+    ]);
     expect(sessions.rowCount).toBe(0);
 
     const loginResult = await login(email, NEW_PASSWORD, '127.0.0.1', 'vitest');

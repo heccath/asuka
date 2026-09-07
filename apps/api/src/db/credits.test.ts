@@ -14,11 +14,7 @@ import { Client, Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { hashOtpCode } from '../auth/otp.js';
-import {
-  openRegister,
-  recordCashOperation,
-  validatePendingOperation,
-} from '../cash/service.js';
+import { openRegister, recordCashOperation, validatePendingOperation } from '../cash/service.js';
 import {
   createContractAndSchedule,
   decideApplication,
@@ -79,7 +75,7 @@ beforeAll(async () => {
     reachable = false;
     return;
   }
-  appPool = new Pool({ connectionString: APP_URL, max: 2 });
+  appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' }); // UTC : même référence de dates que le pool applicatif (BUG-1-002)
 
   // Idempotence : un run précédent interrompu peut laisser TESTL (audit off).
   const stale = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTL'");
@@ -187,10 +183,16 @@ async function cleanupTenant(id: string): Promise<void> {
   await admin.query(`DELETE FROM journal_entries WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM chart_accounts WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM cash_operations WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM cash_transfers WHERE from_register IN
-    (SELECT id FROM cash_registers WHERE tenant_id = $1::uuid)`, [id]);
-  await admin.query(`DELETE FROM cash_closures WHERE register_id IN
-    (SELECT id FROM cash_registers WHERE tenant_id = $1::uuid)`, [id]);
+  await admin.query(
+    `DELETE FROM cash_transfers WHERE from_register IN
+    (SELECT id FROM cash_registers WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
+  await admin.query(
+    `DELETE FROM cash_closures WHERE register_id IN
+    (SELECT id FROM cash_registers WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
   // disbursements référence cash_registers (register_id) → AVANT les caisses.
   await admin.query(`DELETE FROM disbursements WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM cash_registers WHERE tenant_id = $1::uuid`, [id]);
@@ -223,10 +225,16 @@ async function cleanupTenant(id: string): Promise<void> {
       (SELECT id FROM clients WHERE tenant_id = $1::uuid))`,
     [id]
   );
-  await admin.query(`DELETE FROM loan_applications WHERE client_id IN
-     (SELECT id FROM clients WHERE tenant_id = $1::uuid)`, [id]);
-  await admin.query(`DELETE FROM client_documents WHERE client_id IN
-     (SELECT id FROM clients WHERE tenant_id = $1::uuid)`, [id]);
+  await admin.query(
+    `DELETE FROM loan_applications WHERE client_id IN
+     (SELECT id FROM clients WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
+  await admin.query(
+    `DELETE FROM client_documents WHERE client_id IN
+     (SELECT id FROM clients WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
   // contracts référence clients (FK) → supprimer AVANT clients.
   await admin.query(`DELETE FROM contracts WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM clients WHERE tenant_id = $1::uuid`, [id]);

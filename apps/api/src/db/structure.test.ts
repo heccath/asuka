@@ -47,13 +47,13 @@ async function asCtx(
 
 beforeAll(async () => {
   try {
-    admin = new Client({ connectionString: ADMIN_URL });
+    admin = new Client({ connectionString: ADMIN_URL, options: '-c timezone=UTC' });
     await admin.connect();
   } catch {
     reachable = false;
     return;
   }
-  app = new Client({ connectionString: APP_URL });
+  app = new Client({ connectionString: APP_URL, options: '-c timezone=UTC' });
   await app.connect();
 
   const t = await admin.query<{ id: string }>(

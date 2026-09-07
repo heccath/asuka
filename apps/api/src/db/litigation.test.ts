@@ -99,7 +99,7 @@ beforeAll(async () => {
     reachable = false;
     return;
   }
-  appPool = new Pool({ connectionString: APP_URL, max: 2 });
+  appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' }); // UTC : même référence de dates que le pool applicatif (BUG-1-002)
 
   const stale = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTLIT'");
   if (stale.rows[0]) {
@@ -208,40 +208,73 @@ afterAll(async () => {
 async function cleanupTenant(id: string): Promise<void> {
   await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
   await admin.query(`DELETE FROM audit_log WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM report_runs WHERE definition_id IN
-    (SELECT id FROM report_definitions WHERE tenant_id = $1::uuid)`, [id]);
+  await admin.query(
+    `DELETE FROM report_runs WHERE definition_id IN
+    (SELECT id FROM report_definitions WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
   await admin.query(`DELETE FROM report_definitions WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM journal_lines WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM journal_entries WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM chart_accounts WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM collection_actions WHERE arrear_id IN
-    (SELECT id FROM arrears WHERE tenant_id = $1::uuid)`, [id]);
-  await admin.query(`DELETE FROM aml_declarations WHERE alert_id IN
-    (SELECT id FROM aml_alerts WHERE tenant_id = $1::uuid)`, [id]);
+  await admin.query(
+    `DELETE FROM collection_actions WHERE arrear_id IN
+    (SELECT id FROM arrears WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
+  await admin.query(
+    `DELETE FROM aml_declarations WHERE alert_id IN
+    (SELECT id FROM aml_alerts WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
   await admin.query(`DELETE FROM aml_alerts WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM write_offs WHERE contract_id IN
-    (SELECT id FROM contracts WHERE tenant_id = $1::uuid)`, [id]);
-  await admin.query(`DELETE FROM litigation_events WHERE case_id IN
+  await admin.query(
+    `DELETE FROM write_offs WHERE contract_id IN
+    (SELECT id FROM contracts WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
+  await admin.query(
+    `DELETE FROM litigation_events WHERE case_id IN
     (SELECT id FROM litigation_cases WHERE contract_id IN
-      (SELECT id FROM contracts WHERE tenant_id = $1::uuid))`, [id]);
-  await admin.query(`DELETE FROM litigation_costs WHERE case_id IN
+      (SELECT id FROM contracts WHERE tenant_id = $1::uuid))`,
+    [id]
+  );
+  await admin.query(
+    `DELETE FROM litigation_costs WHERE case_id IN
     (SELECT id FROM litigation_cases WHERE contract_id IN
-      (SELECT id FROM contracts WHERE tenant_id = $1::uuid))`, [id]);
-  await admin.query(`DELETE FROM litigation_cases WHERE contract_id IN
-    (SELECT id FROM contracts WHERE tenant_id = $1::uuid)`, [id]);
-  await admin.query(`DELETE FROM reschedulings WHERE contract_id IN
-    (SELECT id FROM contracts WHERE tenant_id = $1::uuid)`, [id]);
-  await admin.query(`DELETE FROM guarantees WHERE contract_id IN
-    (SELECT id FROM contracts WHERE tenant_id = $1::uuid)`, [id]);
+      (SELECT id FROM contracts WHERE tenant_id = $1::uuid))`,
+    [id]
+  );
+  await admin.query(
+    `DELETE FROM litigation_cases WHERE contract_id IN
+    (SELECT id FROM contracts WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
+  await admin.query(
+    `DELETE FROM reschedulings WHERE contract_id IN
+    (SELECT id FROM contracts WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
+  await admin.query(
+    `DELETE FROM guarantees WHERE contract_id IN
+    (SELECT id FROM contracts WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
   await admin.query(`DELETE FROM arrears WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM savings_accounts WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM installments WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM loan_schedules WHERE contract_id IN
-    (SELECT id FROM contracts WHERE tenant_id = $1::uuid)`, [id]);
+  await admin.query(
+    `DELETE FROM loan_schedules WHERE contract_id IN
+    (SELECT id FROM contracts WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
   await admin.query(`DELETE FROM contracts WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM clients WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM product_parameters WHERE product_id IN
-    (SELECT id FROM products WHERE tenant_id = $1::uuid)`, [id]);
+  await admin.query(
+    `DELETE FROM product_parameters WHERE product_id IN
+    (SELECT id FROM products WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
   await admin.query(`DELETE FROM products WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM users WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM structures WHERE tenant_id = $1::uuid`, [id]);
@@ -259,9 +292,13 @@ describe('Contentieux, Radiation & Reporting (SP14–15)', () => {
       const opened = await openLitigationCase(contractId, approver1, 15000);
       expect(opened.status).toBe('ouvert');
       // Contrat déjà en contentieux → refus.
-      await expect(openLitigationCase(contractId, approver1)).rejects.toThrow('déjà en contentieux');
+      await expect(openLitigationCase(contractId, approver1)).rejects.toThrow(
+        'déjà en contentieux'
+      );
       // Frais d'ouverture imputés au client (règle produit).
-      const detail = await import('../collections/litigation.js').then(m => m.getLitigationCase(opened.id));
+      const detail = await import('../collections/litigation.js').then(m =>
+        m.getLitigationCase(opened.id)
+      );
       expect(Number(detail.costs?.[0]?.amount ?? 0)).toBe(15000);
     });
   });
@@ -520,11 +557,10 @@ describe('Contentieux, Radiation & Reporting (SP14–15)', () => {
     );
     expect(runs.rows.length).toBe(1);
     // Historique client : les contrats sont visibles.
-    const history = await admin
-      .query<{ count: string }>(
-        `SELECT COUNT(*)::text AS count FROM clients WHERE id = $1::uuid`,
-        [clientId]
-      );
+    const history = await admin.query<{ count: string }>(
+      `SELECT COUNT(*)::text AS count FROM clients WHERE id = $1::uuid`,
+      [clientId]
+    );
     expect(Number(history.rows[0].count)).toBe(1);
   });
 

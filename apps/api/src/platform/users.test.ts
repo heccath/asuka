@@ -15,11 +15,7 @@ import { hashPassword } from '../auth/password.js';
 import { requestContext } from '../db/context.js';
 
 import { PlatformError } from './onboarding.js';
-import {
-  createPlatformUser,
-  disablePlatformUser,
-  listPlatformUsers,
-} from './users.js';
+import { createPlatformUser, disablePlatformUser, listPlatformUsers } from './users.js';
 
 const ADMIN_URL = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/asuka';
 const APP_URL =
@@ -36,10 +32,7 @@ let dgUserId: string;
 let supportId: string | null = null;
 let tenantId: string | null = null;
 
-async function asRequest(
-  ctx: { userId: string },
-  fn: () => Promise<void>
-): Promise<void> {
+async function asRequest(ctx: { userId: string }, fn: () => Promise<void>): Promise<void> {
   const client = await appPool.connect();
   await client.query('BEGIN');
   await client.query('SELECT app_set_current_user($1)', [ctx.userId]);
@@ -62,7 +55,7 @@ beforeAll(async () => {
     reachable = false;
     return;
   }
-  appPool = new Pool({ connectionString: APP_URL, max: 2 });
+  appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' }); // UTC : même référence de dates que le pool applicatif (BUG-1-002)
 
   // Purge idempotente des restes d'un run interrompu.
   await admin.query(
@@ -214,12 +207,13 @@ describe('utilisateurs plateforme (Phase E3)', () => {
     await asRequest({ userId: superAdminId }, async () => {
       await disablePlatformUser(superAdminId, dgUserId, 'Départ du directeur — remplacé.');
     });
-    const row = await admin.query<{ status: string }>(
-      `SELECT status FROM users WHERE id = $1`,
-      [dgUserId]
-    );
+    const row = await admin.query<{ status: string }>(`SELECT status FROM users WHERE id = $1`, [
+      dgUserId,
+    ]);
     expect(row.rows[0].status).toBe('desactive');
-    const sessions = await admin.query(`SELECT id FROM user_sessions WHERE user_id = $1`, [dgUserId]);
+    const sessions = await admin.query(`SELECT id FROM user_sessions WHERE user_id = $1`, [
+      dgUserId,
+    ]);
     expect(sessions.rowCount).toBe(0);
   });
 
@@ -264,10 +258,9 @@ describe('utilisateurs plateforme (Phase E3)', () => {
         await disablePlatformUser(superAdminId, systemId, 'Tentative sur le compte racine.');
       })
     ).rejects.toThrow(/compte system/);
-    const row = await admin.query<{ status: string }>(
-      `SELECT status FROM users WHERE id = $1`,
-      [systemId]
-    );
+    const row = await admin.query<{ status: string }>(`SELECT status FROM users WHERE id = $1`, [
+      systemId,
+    ]);
     expect(row.rows[0].status).toBe('actif');
   });
 });

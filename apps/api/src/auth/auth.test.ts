@@ -8,7 +8,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { setOtpSender, type OtpSender } from './otp.js';
 import { hashPassword, validatePassword } from './password.js';
-import { completeLoginWithOtp, login, logout, MAX_FAILED_ATTEMPTS, startImpersonation, stopImpersonation } from './service.js';
+import {
+  completeLoginWithOtp,
+  login,
+  logout,
+  MAX_FAILED_ATTEMPTS,
+  startImpersonation,
+  stopImpersonation,
+} from './service.js';
 import { sessionIsValid, verifyAccessToken } from './tokens.js';
 
 const ADMIN_URL = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/asuka';
@@ -55,7 +62,7 @@ async function createUser(
 
 beforeAll(async () => {
   try {
-    admin = new Client({ connectionString: ADMIN_URL });
+    admin = new Client({ connectionString: ADMIN_URL, options: '-c timezone=UTC' });
     await admin.connect();
   } catch {
     reachable = false;
@@ -68,16 +75,30 @@ beforeAll(async () => {
   const stale = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTA'");
   for (const row of stale.rows) {
     await admin.query('DELETE FROM audit_log WHERE tenant_id = $1', [row.id]);
-    await admin.query('DELETE FROM user_sessions WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1)', [row.id]);
-    await admin.query('DELETE FROM user_sessions WHERE impersonator_id IN (SELECT id FROM users WHERE tenant_id = $1)', [row.id]);
-    await admin.query('DELETE FROM otp_codes WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1)', [row.id]);
-    await admin.query('DELETE FROM user_roles WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1)', [row.id]);
+    await admin.query(
+      'DELETE FROM user_sessions WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1)',
+      [row.id]
+    );
+    await admin.query(
+      'DELETE FROM user_sessions WHERE impersonator_id IN (SELECT id FROM users WHERE tenant_id = $1)',
+      [row.id]
+    );
+    await admin.query(
+      'DELETE FROM otp_codes WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1)',
+      [row.id]
+    );
+    await admin.query(
+      'DELETE FROM user_roles WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1)',
+      [row.id]
+    );
     await admin.query('DELETE FROM users WHERE tenant_id = $1', [row.id]);
     await admin.query('DELETE FROM roles WHERE tenant_id = $1', [row.id]);
     await admin.query('DELETE FROM structures WHERE tenant_id = $1', [row.id]);
     await admin.query('DELETE FROM tenants WHERE id = $1', [row.id]);
   }
-  await admin.query("DELETE FROM users WHERE email IN ('sys@asuka.test', 'tenantadmin@asuka.test')");
+  await admin.query(
+    "DELETE FROM users WHERE email IN ('sys@asuka.test', 'tenantadmin@asuka.test')"
+  );
 
   const t = await admin.query<{ id: string }>(
     `INSERT INTO tenants (code, name, country, base_currency, status)
@@ -136,7 +157,10 @@ afterAll(async () => {
     await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
     await admin.query(`DELETE FROM audit_log WHERE user_id = ANY($1::uuid[])`, [ids]);
     await admin.query(`DELETE FROM otp_codes WHERE user_id = ANY($1::uuid[])`, [ids]);
-    await admin.query(`DELETE FROM user_sessions WHERE user_id = ANY($1::uuid[]) OR impersonator_id = ANY($1::uuid[])`, [ids]);
+    await admin.query(
+      `DELETE FROM user_sessions WHERE user_id = ANY($1::uuid[]) OR impersonator_id = ANY($1::uuid[])`,
+      [ids]
+    );
     await admin.query(`DELETE FROM users WHERE id = ANY($1::uuid[])`, [ids]);
     await admin.query(`DELETE FROM roles WHERE tenant_id = $1`, [tenantId]);
     await admin.query(`DELETE FROM structures WHERE id = $1`, [structureId]);
@@ -266,7 +290,7 @@ describe('Sessions (révocation — security.md §2)', () => {
   });
 });
 
-describe('Impersonation (0036) — agir en tant qu\'un autre compte', () => {
+describe("Impersonation (0036) — agir en tant qu'un autre compte", () => {
   it('le compte system peut impersonner un opérateur (jeton cible + imp)', async () => {
     if (!reachable) return;
     const result = await startImpersonation(systemAdmin.id, plainUser.id, 'Test support', 'test');
@@ -282,11 +306,11 @@ describe('Impersonation (0036) — agir en tant qu\'un autre compte', () => {
     await expect(sessionIsValid(payload?.jti ?? '')).resolves.toBe(false);
   });
 
-  it('refuse l\'impersonation sans motif', async () => {
+  it("refuse l'impersonation sans motif", async () => {
     if (!reachable) return;
-    await expect(
-      startImpersonation(systemAdmin.id, plainUser.id, '', 'test')
-    ).rejects.toThrow(/motif/i);
+    await expect(startImpersonation(systemAdmin.id, plainUser.id, '', 'test')).rejects.toThrow(
+      /motif/i
+    );
   });
 
   it('refuse un utilisateur non autorisé (pas super admin)', async () => {

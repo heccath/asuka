@@ -84,7 +84,7 @@ beforeAll(async () => {
     reachable = false;
     return;
   }
-  appPool = new Pool({ connectionString: APP_URL, max: 2 });
+  appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' }); // UTC : même référence de dates que le pool applicatif (BUG-1-002)
 
   // Purge des restes éventuels.
   const stale = await admin.query<{ id: string }>(`SELECT id FROM tenants WHERE code = 'TESTSUP'`);

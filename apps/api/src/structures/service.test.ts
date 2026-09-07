@@ -63,7 +63,7 @@ beforeAll(async () => {
     reachable = false;
     return;
   }
-  appPool = new Pool({ connectionString: APP_URL, max: 2 });
+  appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' }); // UTC : même référence de dates que le pool applicatif (BUG-1-002)
 
   const stale = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTST'");
   for (const s of stale.rows) {
@@ -108,7 +108,10 @@ beforeAll(async () => {
      VALUES ($1, 'parametrage', 'lire'), ($1, 'parametrage', 'configurer')`,
     [role.rows[0].id]
   );
-  await admin.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [dgId, role.rows[0].id]);
+  await admin.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [
+    dgId,
+    role.rows[0].id,
+  ]);
 });
 
 afterAll(async () => {
@@ -153,13 +156,20 @@ describe('structures & agences (S1/S2)', () => {
     expect(created.active).toBe(true);
   });
 
-  it.skipIf(!reachable)('rattache une agence sans parent explicite à la structure courante', async () => {
-    let created!: Awaited<ReturnType<typeof createStructure>>;
-    await asRequest({ tenantId: tenantId!, structureId: siegeId, userId: dgId }, async () => {
-      created = await createStructure({ name: 'Agence auto TESTST', type: 'agence', zone: 'Rufisque' });
-    });
-    expect(created.parentId).toBe(siegeId);
-  });
+  it.skipIf(!reachable)(
+    'rattache une agence sans parent explicite à la structure courante',
+    async () => {
+      let created!: Awaited<ReturnType<typeof createStructure>>;
+      await asRequest({ tenantId: tenantId!, structureId: siegeId, userId: dgId }, async () => {
+        created = await createStructure({
+          name: 'Agence auto TESTST',
+          type: 'agence',
+          zone: 'Rufisque',
+        });
+      });
+      expect(created.parentId).toBe(siegeId);
+    }
+  );
 
   it.skipIf(!reachable)('refuse le transfert vers une structure hors périmètre', async () => {
     // Agence orpheline (parent null) : hors de l'arbre visible du siège.
@@ -185,9 +195,12 @@ describe('structures & agences (S1/S2)', () => {
       [tenantId, agenceId, await hashPassword('Asuka2026!StChef')]
     );
     let rows!: Awaited<ReturnType<typeof listStructures>>;
-    await asRequest({ tenantId: tenantId!, structureId: agenceId, userId: chef.rows[0].id }, async () => {
-      rows = await listStructures();
-    });
+    await asRequest(
+      { tenantId: tenantId!, structureId: agenceId, userId: chef.rows[0].id },
+      async () => {
+        rows = await listStructures();
+      }
+    );
     // Le sous-arbre de l'agence — le siège (parent) reste invisible.
     expect(rows.map(r => r.id)).toEqual([agenceId]);
   });
@@ -217,15 +230,18 @@ describe('structures & agences (S1/S2)', () => {
     });
   });
 
-  it.skipIf(!reachable)('le DG (siège) peut consulter une agence ; un membre ne sort pas de sa branche', async () => {
-    await asRequest({ tenantId: tenantId!, structureId: siegeId, userId: dgId }, async () => {
-      expect(await structureInScope(agenceId)).toBe(true);
-    });
-    // L'agent rattaché à l'agence ne peut pas se placer sur le siège (hors sous-arbre).
-    await asRequest({ tenantId: tenantId!, structureId: agenceId, userId: agentId }, async () => {
-      expect(await structureInScope(siegeId)).toBe(false);
-    });
-  });
+  it.skipIf(!reachable)(
+    'le DG (siège) peut consulter une agence ; un membre ne sort pas de sa branche',
+    async () => {
+      await asRequest({ tenantId: tenantId!, structureId: siegeId, userId: dgId }, async () => {
+        expect(await structureInScope(agenceId)).toBe(true);
+      });
+      // L'agent rattaché à l'agence ne peut pas se placer sur le siège (hors sous-arbre).
+      await asRequest({ tenantId: tenantId!, structureId: agenceId, userId: agentId }, async () => {
+        expect(await structureInScope(siegeId)).toBe(false);
+      });
+    }
+  );
 
   it.skipIf(!reachable)('rattache un utilisateur à une agence (transfert)', async () => {
     await asRequest({ tenantId: tenantId!, structureId: siegeId, userId: dgId }, async () => {

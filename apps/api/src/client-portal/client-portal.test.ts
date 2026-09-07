@@ -24,7 +24,7 @@ const service = new ClientPortalService();
 
 beforeAll(async () => {
   try {
-    admin = new Client({ connectionString: ADMIN_URL });
+    admin = new Client({ connectionString: ADMIN_URL, options: '-c timezone=UTC' });
     await admin.connect();
   } catch {
     reachable = false;
@@ -62,31 +62,37 @@ afterAll(async () => {
 });
 
 describe('espace client (E6)', () => {
-  it.skipIf(!reachable)('requestOtp émet un OTP client_login et reste muet pour un inconnu', async () => {
-    await service.requestOtp(PHONE);
-    const otp = await admin.query<{ n: number }>(
-      `SELECT count(*)::int AS n FROM client_otps WHERE client_id = $1::uuid AND purpose = 'client_login'`,
-      [clientId]
-    );
-    expect(otp.rows[0].n).toBeGreaterThan(0);
+  it.skipIf(!reachable)(
+    'requestOtp émet un OTP client_login et reste muet pour un inconnu',
+    async () => {
+      await service.requestOtp(PHONE);
+      const otp = await admin.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM client_otps WHERE client_id = $1::uuid AND purpose = 'client_login'`,
+        [clientId]
+      );
+      expect(otp.rows[0].n).toBeGreaterThan(0);
 
-    // Anti-énumération : même réponse pour un téléphone inconnu, aucune erreur.
-    await expect(service.requestOtp('+22199999999')).resolves.toEqual({ expiresIn: 300 });
-  });
+      // Anti-énumération : même réponse pour un téléphone inconnu, aucune erreur.
+      await expect(service.requestOtp('+22199999999')).resolves.toEqual({ expiresIn: 300 });
+    }
+  );
 
-  it.skipIf(!reachable)('verifyOtp refuse un mauvais code puis délivre un jeton client', async () => {
-    await admin.query(
-      `INSERT INTO client_otps (client_id, purpose, code_hash, expires_at)
+  it.skipIf(!reachable)(
+    'verifyOtp refuse un mauvais code puis délivre un jeton client',
+    async () => {
+      await admin.query(
+        `INSERT INTO client_otps (client_id, purpose, code_hash, expires_at)
        VALUES ($1::uuid, 'client_login', $2, now() + interval '5 minutes')`,
-      [clientId, hashOtpCode('000000')]
-    );
-    await expect(service.verifyOtp(PHONE, '999999')).rejects.toThrow(/Code incorrect/);
+        [clientId, hashOtpCode('000000')]
+      );
+      await expect(service.verifyOtp(PHONE, '999999')).rejects.toThrow(/Code incorrect/);
 
-    const result = await service.verifyOtp(PHONE, '000000');
-    expect(typeof result.token).toBe('string');
-    const payload = await verifyClientToken(result.token);
-    expect(payload?.cid).toBe(clientId);
-  });
+      const result = await service.verifyOtp(PHONE, '000000');
+      expect(typeof result.token).toBe('string');
+      const payload = await verifyClientToken(result.token);
+      expect(payload?.cid).toBe(clientId);
+    }
+  );
 
   it.skipIf(!reachable)('portfolio renvoie contrats/échéances/épargne du client', async () => {
     const portfolio = (await service.portfolio(clientId)) as {

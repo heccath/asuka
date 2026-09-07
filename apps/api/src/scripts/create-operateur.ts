@@ -58,7 +58,8 @@ async function main(): Promise<void> {
 
   const admin = new Client({ connectionString: ADMIN_URL });
   await admin.connect();
-  const appPool = new Pool({ connectionString: APP_URL, max: 2 });
+  // UTC épinglé : même référence de dates que le pool applicatif (BUG-1-002).
+  const appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' });
 
   try {
     // Super admin plateforme (seed recit-pf@test.test si absent)

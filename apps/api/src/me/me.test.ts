@@ -19,7 +19,7 @@ describe('me — super admin plateforme (0018)', () => {
   beforeAll(async () => {
     admin = new Client({ connectionString: ADMIN_URL });
     await admin.connect();
-    appPool = new Pool({ connectionString: APP_URL, max: 2 });
+    appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' }); // UTC : même référence de dates que le pool applicatif (BUG-1-002)
 
     const created = await admin.query<{ id: string }>(
       `INSERT INTO users (tenant_id, structure_id, level, email, phone, password_hash, status)
@@ -30,10 +30,10 @@ describe('me — super admin plateforme (0018)', () => {
     const role = await admin.query<{ id: string }>(
       `SELECT id FROM roles WHERE tenant_id IS NULL AND code = 'super_admin' LIMIT 1`
     );
-    await admin.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [
-      platformUserId,
-      role.rows[0].id,
-    ]);
+    await admin.query(
+      `INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+      [platformUserId, role.rows[0].id]
+    );
   });
 
   afterAll(async () => {
@@ -55,10 +55,9 @@ describe('me — super admin plateforme (0018)', () => {
       status: string;
       tenant_id: string | null;
       structure_id: string | null;
-    }>(
-      `SELECT id, level, status, tenant_id, structure_id FROM app_me_get($1::uuid)`,
-      [platformUserId]
-    );
+    }>(`SELECT id, level, status, tenant_id, structure_id FROM app_me_get($1::uuid)`, [
+      platformUserId,
+    ]);
     expect(res.rows[0]).toMatchObject({ level: 'plateforme', status: 'actif' });
     expect(res.rows[0].tenant_id).toBeNull();
     expect(res.rows[0].structure_id).toBeNull();

@@ -6,6 +6,7 @@
 //     (même pattern que les tests Vitest — les codes sont hachés en base) ;
 //   - cleanupTenant : suppression complète (ordre FK descendant), idempotente.
 import { createHash } from 'node:crypto';
+
 import bcrypt from 'bcryptjs';
 import { Client } from 'pg';
 
@@ -76,7 +77,7 @@ export async function loginHttp(apiUrl: string, identifier: string): Promise<str
  * d'un run interrompu). Retourne le fixture prêt à l'emploi.
  */
 export async function setupTenant(): Promise<TenantFixture> {
-  const admin = new Client({ connectionString: ADMIN_URL });
+  const admin = new Client({ connectionString: ADMIN_URL, options: '-c timezone=UTC' });
   await admin.connect();
 
   const stale = await admin.query<{ id: string }>(

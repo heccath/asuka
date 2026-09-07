@@ -62,7 +62,7 @@ beforeAll(async () => {
     reachable = false;
     return;
   }
-  appPool = new Pool({ connectionString: APP_URL, max: 2 });
+  appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' }); // UTC : même référence de dates que le pool applicatif (BUG-1-002)
 
   const stale = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTCA'");
   for (const s of stale.rows) {
@@ -118,7 +118,10 @@ beforeAll(async () => {
      ($1, 'caisse', 'lire'), ($1, 'caisse', 'creer')`,
     [role.rows[0].id]
   );
-  await admin.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [dgId, role.rows[0].id]);
+  await admin.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [
+    dgId,
+    role.rows[0].id,
+  ]);
 });
 
 afterAll(async () => {

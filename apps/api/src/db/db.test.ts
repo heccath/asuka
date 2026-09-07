@@ -39,13 +39,13 @@ async function asTenant(client: Client, tenantId: string, fn: () => Promise<void
 
 beforeAll(async () => {
   try {
-    admin = new Client({ connectionString: ADMIN_URL });
+    admin = new Client({ connectionString: ADMIN_URL, options: '-c timezone=UTC' });
     await admin.connect();
   } catch {
     reachable = false;
     return;
   }
-  appClient = new Client({ connectionString: APP_URL });
+  appClient = new Client({ connectionString: APP_URL, options: '-c timezone=UTC' });
   await appClient.connect();
 
   // Tenant A (isolé, supprimé en afterAll) — les données de seed/test ont
@@ -53,7 +53,9 @@ beforeAll(async () => {
   // Purge idempotente des restes d'un run interrompu (audit en écriture seule).
   await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
   for (const code of ['TESTDB', 'TESTDB2']) {
-    const stale = await admin.query<{ id: string }>('SELECT id FROM tenants WHERE code = $1', [code]);
+    const stale = await admin.query<{ id: string }>('SELECT id FROM tenants WHERE code = $1', [
+      code,
+    ]);
     for (const row of stale.rows) {
       await admin.query('DELETE FROM clients WHERE tenant_id = $1', [row.id]);
       await admin.query('DELETE FROM structures WHERE tenant_id = $1', [row.id]);

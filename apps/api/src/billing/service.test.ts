@@ -60,8 +60,11 @@ async function cleanupTenant(id: string): Promise<void> {
     [id]
   );
   await admin.query(`DELETE FROM billing_invoices WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM notification_deliveries WHERE notification_id IN
-    (SELECT id FROM notifications WHERE tenant_id = $1::uuid)`, [id]);
+  await admin.query(
+    `DELETE FROM notification_deliveries WHERE notification_id IN
+    (SELECT id FROM notifications WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
   await admin.query(`DELETE FROM notifications WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM users WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM structures WHERE tenant_id = $1::uuid`, [id]);
@@ -76,7 +79,7 @@ beforeAll(async () => {
     reachable = false;
     return;
   }
-  appPool = new Pool({ connectionString: APP_URL, max: 2 });
+  appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' }); // UTC : même référence de dates que le pool applicatif (BUG-1-002)
 
   const stale = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTBI'");
   if (stale.rows[0]) {
@@ -113,17 +116,20 @@ afterAll(async () => {
 });
 
 describe('facturation (SP19)', () => {
-  it.skipIf(!reachable)('génère une facture sans activité → abonnement seul (US-P-19)', async () => {
-    let invoice!: Awaited<ReturnType<typeof generateInvoice>>;
-    await asRequest({ tenantId, structureId, userId }, async () => {
-      invoice = await generateInvoice(userId, EMPTY_PERIOD);
-    });
-    expect(invoice.period).toBe(EMPTY_PERIOD);
-    expect(invoice.status).toBe('emise');
-    expect(invoice.amount).toBe(250000); // abonnement mensuel par défaut
-    expect(invoice.lines).toHaveLength(1);
-    expect(invoice.lines[0].type).toBe('abonnement');
-  });
+  it.skipIf(!reachable)(
+    'génère une facture sans activité → abonnement seul (US-P-19)',
+    async () => {
+      let invoice!: Awaited<ReturnType<typeof generateInvoice>>;
+      await asRequest({ tenantId, structureId, userId }, async () => {
+        invoice = await generateInvoice(userId, EMPTY_PERIOD);
+      });
+      expect(invoice.period).toBe(EMPTY_PERIOD);
+      expect(invoice.status).toBe('emise');
+      expect(invoice.amount).toBe(250000); // abonnement mensuel par défaut
+      expect(invoice.lines).toHaveLength(1);
+      expect(invoice.lines[0].type).toBe('abonnement');
+    }
+  );
 
   it.skipIf(!reachable)('est idempotente pour une même période (US-P-19)', async () => {
     let firstId!: string;

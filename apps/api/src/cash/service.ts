@@ -231,7 +231,8 @@ async function nextReceiptNo(registerId: string): Promise<string> {
   const rows = await db.execute<{ n: string }>(sql`
     SELECT COALESCE(MAX(CAST(receipt_no AS BIGINT)), 0) + 1 AS n
     FROM cash_operations
-    WHERE register_id = ${registerId} AND operation_date = CURRENT_DATE
+    WHERE register_id = ${registerId}
+      AND operation_date = (now() AT TIME ZONE 'UTC')::date
   `);
   const n = rows.rows[0]?.n ?? '1';
   return String(n).padStart(6, '0');
@@ -441,7 +442,7 @@ export async function submitClosure(input: SubmitClosureInput): Promise<ClosureR
            ELSE 0 END), 0)::text AS total
     FROM cash_operations
     WHERE register_id = ${input.registerId}
-      AND operation_date = CURRENT_DATE
+      AND operation_date = (now() AT TIME ZONE 'UTC')::date
       AND status = 'validee'
   `);
   const theoreticalBalance = roundMoney(Number(theoretical.rows[0]?.total ?? '0'));
