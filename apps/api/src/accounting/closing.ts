@@ -25,6 +25,7 @@ import {
   journalLines,
   provisions,
 } from '../db/schema.js';
+import { HttpError } from '../http-errors.js';
 
 import { currentTenantId, postEntry, resolveAccountId, type PostingLine } from './service.js';
 
@@ -33,17 +34,17 @@ import { currentTenantId, postEntry, resolveAccountId, type PostingLine } from '
 // ---------------------------------------------------------------------------
 const CLOSING_ACCOUNTS = {
   amortissementsIncorp: '281000', // Amortissements des immobilisations incorporelles
-  amortissementsCorp: '283000',   // Amortissements des immobilisations corporelles
-  depreciationClients: '491000',  // Dépréciation des comptes clients
-  attente: '471000',              // Comptes d'attente / transitoires
+  amortissementsCorp: '283000', // Amortissements des immobilisations corporelles
+  depreciationClients: '491000', // Dépréciation des comptes clients
+  attente: '471000', // Comptes d'attente / transitoires
   dotationsAmortissements: '681000', // Dotations aux amortissements
-  dotationsProvisions: '691000',  // Dotations aux provisions (créances)
+  dotationsProvisions: '691000', // Dotations aux provisions (créances)
   reprisesAmortissements: '781000', // Reprises sur amortissements
-  reprisesProvisions: '791000',   // Reprises sur provisions
-  resultatNet: '108000',          // Résultat net
-  reportANouveau: '107000',       // Report à nouveau
+  reprisesProvisions: '791000', // Reprises sur provisions
+  resultatNet: '108000', // Résultat net
+  reportANouveau: '107000', // Report à nouveau
   chargesExceptionnelles: '671000', // Charges exceptionnelles (perte de cession)
-  produitsExceptionnels: '771000',  // Produits exceptionnels (gain de cession)
+  produitsExceptionnels: '771000', // Produits exceptionnels (gain de cession)
 } as const;
 
 // Taux de provision par catégorie de risque (collections.md §5, ajustables).
@@ -59,8 +60,8 @@ const PROVISION_RATES: Record<ProvisionCategoryKey, number> = {
 // Coefficient d'amortissement dégressif (pratique UEMOA, durée en mois).
 function degressiveCoefficient(usefulLifeMonths: number): number {
   if (usefulLifeMonths <= 48) return 1.5; // ≤ 4 ans
-  if (usefulLifeMonths <= 72) return 2;   // 5-6 ans
-  return 2.5;                             // > 6 ans
+  if (usefulLifeMonths <= 72) return 2; // 5-6 ans
+  return 2.5; // > 6 ans
 }
 
 function roundMoney(v: number): number {
@@ -131,8 +132,16 @@ export async function closePeriod(
     .from(provisions)
     .where(eq(provisions.period, periodDate))
     .limit(1);
-  if (pending[0] && (pending[0].status !== 'validee' && !(pending[0].status === 'ajustee' && pending[0].validatedBy))) {
-    throw new Error('Provisions du mois non validées : validez-les avant la clôture (US-O-19/23).');
+  if (
+    pending[0] &&
+    pending[0].status !== 'validee' &&
+    !(pending[0].status === 'ajustee' && pending[0].validatedBy)
+  ) {
+    throw new HttpError(
+      'Provisions du mois non validées : validez-les avant la clôture (US-O-19/23).',
+      409,
+      'conflict'
+    );
   }
   // Clôture séquentielle : le mois précédent doit être clôturé (accounting.md §6).
   if (month > 1) {
@@ -148,8 +157,10 @@ export async function closePeriod(
       )
       .limit(1);
     if (!prev[0] || !['cloturee', 'rouverte', 'verrouillee'].includes(prev[0].status)) {
-      throw new Error(
-        `Clôture du mois ${month}/${year} impossible : le mois ${month - 1} n'est pas clôturé (US-O-19).`
+      throw new HttpError(
+        `Clôture du mois ${month}/${year} impossible : le mois ${month - 1} n'est pas clôturé (US-O-19).`,
+        409,
+        'conflict'
       );
     }
   }
@@ -182,7 +193,11 @@ export async function reopenPeriod(
 ): Promise<{ id: string; status: string }> {
   const db = getDb();
   if (!reason || reason.trim().length < 3) {
-    throw new Error('Motif de réouverture obligatoire (min. 3 caractères) — US-O-19.');
+    throw new HttpError(
+      'Motif de réouverture obligatoire (min. 3 caractères) — US-O-19.',
+      400,
+      'bad_request'
+    );
   }
   const rows = await db
     .update(accountingPeriods)
@@ -190,7 +205,11 @@ export async function reopenPeriod(
     .where(and(eq(accountingPeriods.id, periodId), eq(accountingPeriods.status, 'cloturee')))
     .returning({ id: accountingPeriods.id, status: accountingPeriods.status });
   if (!rows[0]) {
-    throw new Error('Réouverture impossible : période inconnue, non clôturée ou verrouillée (US-O-19).');
+    throw new HttpError(
+      'Réouverture impossible : période inconnue, non clôturée ou verrouillée (US-O-19).',
+      409,
+      'conflict'
+    );
   }
   await auditWrite({
     entityType: 'accounting_periods',
@@ -221,7 +240,9 @@ async function balanceSheetBalances(asOf: string) {
     .from(journalLines)
     .innerJoin(chartAccounts, eq(chartAccounts.id, journalLines.accountId))
     .innerJoin(journalEntries, eq(journalEntries.id, journalLines.entryId))
-    .where(and(lte(journalEntries.entryDate, new Date(asOf)), sql`chart_accounts.class BETWEEN 1 AND 5`))
+    .where(
+      and(lte(journalEntries.entryDate, new Date(asOf)), sql`chart_accounts.class BETWEEN 1 AND 5`)
+    )
     .groupBy(chartAccounts.code, chartAccounts.class);
   return rows
     .map(r => {
@@ -254,7 +275,11 @@ export async function closeYear(year: number, closedBy: string): Promise<{ statu
       )
       .limit(1);
     if (period[0]?.status !== 'cloturee' && period[0]?.status !== 'rouverte') {
-      throw new Error(`Clôture annuelle impossible : mois ${m}/${year} non clôturé (US-O-20).`);
+      throw new HttpError(
+        `Clôture annuelle impossible : mois ${m}/${year} non clôturé (US-O-20).`,
+        409,
+        'conflict'
+      );
     }
   }
 
@@ -300,7 +325,13 @@ export async function closeYear(year: number, closedBy: string): Promise<{ statu
   const existingAnnual = await db
     .select({ id: accountingPeriods.id })
     .from(accountingPeriods)
-    .where(and(eq(accountingPeriods.tenantId, tenantId), eq(accountingPeriods.year, year), sql`month IS NULL`))
+    .where(
+      and(
+        eq(accountingPeriods.tenantId, tenantId),
+        eq(accountingPeriods.year, year),
+        sql`month IS NULL`
+      )
+    )
     .limit(1);
   const rows = existingAnnual[0]
     ? await db
@@ -310,14 +341,23 @@ export async function closeYear(year: number, closedBy: string): Promise<{ statu
         .returning({ id: accountingPeriods.id, status: accountingPeriods.status })
     : await db
         .insert(accountingPeriods)
-        .values({ tenantId, year, month: null, status: 'verrouillee', closedBy, closedAt: new Date() })
+        .values({
+          tenantId,
+          year,
+          month: null,
+          status: 'verrouillee',
+          closedBy,
+          closedAt: new Date(),
+        })
         .returning({ id: accountingPeriods.id, status: accountingPeriods.status });
 
   // L'exercice suivant s'ouvre.
   await db
     .insert(accountingPeriods)
     .values({ tenantId, year: year + 1, month: 1, status: 'ouverte' })
-    .onConflictDoNothing({ target: [accountingPeriods.tenantId, accountingPeriods.year, accountingPeriods.month] });
+    .onConflictDoNothing({
+      target: [accountingPeriods.tenantId, accountingPeriods.year, accountingPeriods.month],
+    });
 
   await auditWrite({
     entityType: 'accounting_periods',
@@ -428,7 +468,10 @@ function monthlyDepreciation(
  *  - poste l'écriture D 681 | C 281/283 (idempotente par source) ;
  *  - met à jour la valeur nette de l'actif.
  */
-export async function computeDepreciation(period: string, createdBy: string): Promise<{ count: number }> {
+export async function computeDepreciation(
+  period: string,
+  createdBy: string
+): Promise<{ count: number }> {
   const db = getDb();
   const tenantId = await currentTenantId();
   const structureId = await currentStructureId();
@@ -448,12 +491,7 @@ export async function computeDepreciation(period: string, createdBy: string): Pr
 
     const acquisition = Number(asset.acquisitionValue);
     const vnc = Number(asset.netBookValue);
-    const amount = monthlyDepreciation(
-      acquisition,
-      vnc,
-      asset.depreciationMode,
-      asset.usefulLife
-    );
+    const amount = monthlyDepreciation(acquisition, vnc, asset.depreciationMode, asset.usefulLife);
     if (amount <= 0) continue;
 
     const { cumulative } = await assetDepreciationTotals(asset.id);
@@ -516,9 +554,15 @@ export async function disposeFixedAsset(
 ): Promise<{ id: string; status: string }> {
   const db = getDb();
   const structureId = await currentStructureId();
-  const asset = await db.select().from(fixedAssets).where(eq(fixedAssets.id, assetId)).limit(1).then(r => r[0]);
-  if (!asset) throw new Error('Immobilisation inconnue.');
-  if (asset.status !== 'en_service') throw new Error('Immobilisation déjà cédée ou sortie.');
+  const asset = await db
+    .select()
+    .from(fixedAssets)
+    .where(eq(fixedAssets.id, assetId))
+    .limit(1)
+    .then(r => r[0]);
+  if (!asset) throw new HttpError('Immobilisation inconnue.', 404, 'not_found');
+  if (asset.status !== 'en_service')
+    throw new HttpError('Immobilisation déjà cédée ou sortie.', 409, 'conflict');
 
   const acquisition = Number(asset.acquisitionValue);
   const vnc = Number(asset.netBookValue);
@@ -549,8 +593,10 @@ export async function disposeFixedAsset(
     { accountCode: CLOSING_ACCOUNTS.attente, debit: produit, structureId },
     { accountCode: assetCode, credit: acquisition, structureId },
   ];
-  if (perte > 0) lines.push({ accountCode: CLOSING_ACCOUNTS.chargesExceptionnelles, debit: perte, structureId });
-  if (gain > 0) lines.push({ accountCode: CLOSING_ACCOUNTS.produitsExceptionnels, credit: gain, structureId });
+  if (perte > 0)
+    lines.push({ accountCode: CLOSING_ACCOUNTS.chargesExceptionnelles, debit: perte, structureId });
+  if (gain > 0)
+    lines.push({ accountCode: CLOSING_ACCOUNTS.produitsExceptionnels, credit: gain, structureId });
 
   await postEntry({
     journal: 'operations_diverses',
@@ -623,7 +669,8 @@ export async function computeProvisions(period: string, calculatedBy: string) {
     bases[cat] = roundMoney(bases[cat] + Number(r.remaining));
   }
 
-  const result: { category: string; base: number; rate: number; provision: number; id: string }[] = [];
+  const result: { category: string; base: number; rate: number; provision: number; id: string }[] =
+    [];
   for (const [category, base] of Object.entries(bases)) {
     if (category === 'saine') continue; // le forfait 1 % s'applique sur l'encours sain total ci-dessous
     const rate = PROVISION_RATES[category as keyof typeof PROVISION_RATES];
@@ -641,7 +688,12 @@ export async function computeProvisions(period: string, calculatedBy: string) {
       })
       .onConflictDoUpdate({
         target: [provisions.tenantId, provisions.period, provisions.category],
-        set: { rate: String(rate), baseAmount: String(base), provisionAmount: String(provision), status: 'calculee' },
+        set: {
+          rate: String(rate),
+          baseAmount: String(base),
+          provisionAmount: String(provision),
+          status: 'calculee',
+        },
       })
       .returning({ id: provisions.id });
     result.push({ category, base, rate, provision, id: rows2[0].id });
@@ -682,7 +734,13 @@ export async function computeProvisions(period: string, calculatedBy: string) {
       },
     })
     .returning({ id: provisions.id });
-  result.push({ category: 'saine', base: baseSaine, rate: PROVISION_RATES.saine, provision: provisionSaine, id: sainUpsert[0].id });
+  result.push({
+    category: 'saine',
+    base: baseSaine,
+    rate: PROVISION_RATES.saine,
+    provision: provisionSaine,
+    id: sainUpsert[0].id,
+  });
 
   await auditWrite({
     entityType: 'provisions',
@@ -707,17 +765,15 @@ export async function validateProvisions(period: string, validatedBy: string) {
     .where(eq(provisions.period, period))
     .orderBy(sql`category`);
 
-  if (monthLines.length === 0) throw new Error('Aucune provision calculée pour ce mois.');
+  if (monthLines.length === 0)
+    throw new HttpError('Aucune provision calculée pour ce mois.', 404, 'not_found');
 
   const prevPeriod = prevMonthDate(period);
   const previous = await db
     .select({ category: provisions.category, provisionAmount: provisions.provisionAmount })
     .from(provisions)
     .where(
-      and(
-        eq(provisions.period, prevPeriod),
-        sql`${provisions.status} IN ('validee', 'ajustee')`
-      )
+      and(eq(provisions.period, prevPeriod), sql`${provisions.status} IN ('validee', 'ajustee')`)
     );
   const prevByCategory = new Map(previous.map(p => [p.category, Number(p.provisionAmount)]));
 
@@ -745,8 +801,16 @@ export async function validateProvisions(period: string, validatedBy: string) {
           sourceType: 'reprise_provision',
           sourceId: line.id,
           lines: [
-            { accountCode: CLOSING_ACCOUNTS.depreciationClients, debit: Math.abs(delta), structureId },
-            { accountCode: CLOSING_ACCOUNTS.reprisesProvisions, credit: Math.abs(delta), structureId },
+            {
+              accountCode: CLOSING_ACCOUNTS.depreciationClients,
+              debit: Math.abs(delta),
+              structureId,
+            },
+            {
+              accountCode: CLOSING_ACCOUNTS.reprisesProvisions,
+              credit: Math.abs(delta),
+              structureId,
+            },
           ],
           createdBy: validatedBy,
         });
@@ -763,7 +827,12 @@ export async function validateProvisions(period: string, validatedBy: string) {
       })
       .where(eq(provisions.id, line.id));
   }
-  await auditWrite({ entityType: 'provisions', entityId: monthLines[0].id, action: 'validated', after: { period } });
+  await auditWrite({
+    entityType: 'provisions',
+    entityId: monthLines[0].id,
+    action: 'validated',
+    after: { period },
+  });
   return { period, validated: monthLines.length };
 }
 
@@ -783,13 +852,22 @@ export async function adjustProvision(
   const db = getDb();
   const structureId = await currentStructureId();
   if (!justification || justification.trim().length < 3) {
-    throw new Error('Justification obligatoire pour ajuster une provision (US-O-23).');
+    throw new HttpError(
+      'Justification obligatoire pour ajuster une provision (US-O-23).',
+      400,
+      'bad_request'
+    );
   }
   if (!Number.isFinite(rate) || rate < 0 || rate > 1) {
-    throw new Error('Taux de provision invalide (0-1).');
+    throw new HttpError('Taux de provision invalide (0-1).', 400, 'bad_request');
   }
-  const line = await db.select().from(provisions).where(eq(provisions.id, provisionId)).limit(1).then(r => r[0]);
-  if (!line) throw new Error('Provision inconnue.');
+  const line = await db
+    .select()
+    .from(provisions)
+    .where(eq(provisions.id, provisionId))
+    .limit(1)
+    .then(r => r[0]);
+  if (!line) throw new HttpError('Provision inconnue.', 404, 'not_found');
   const previousAmount = Number(line.provisionAmount);
   const provisionAmount = roundMoney(Number(line.baseAmount) * rate);
   // Si la provision était déjà comptabilisée, l'écart d'ajustement est
@@ -816,8 +894,16 @@ export async function adjustProvision(
           sourceType: 'reprise_provision',
           sourceId: stableUuid(`ajust_${provisionId}`),
           lines: [
-            { accountCode: CLOSING_ACCOUNTS.depreciationClients, debit: Math.abs(delta), structureId },
-            { accountCode: CLOSING_ACCOUNTS.reprisesProvisions, credit: Math.abs(delta), structureId },
+            {
+              accountCode: CLOSING_ACCOUNTS.depreciationClients,
+              debit: Math.abs(delta),
+              structureId,
+            },
+            {
+              accountCode: CLOSING_ACCOUNTS.reprisesProvisions,
+              credit: Math.abs(delta),
+              structureId,
+            },
           ],
           createdBy: adjustedBy,
         });

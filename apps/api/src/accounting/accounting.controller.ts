@@ -1,16 +1,6 @@
 // Controller Comptabilité (SP21, ADR-006) — reproduit routes/accounting.ts
 // (US-O-14 → 18, 21, 19/20/22/23 ; SC-BO-24 → 31).
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Param,
-  Post,
-  Query,
-  Req,
-  Res,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 
 import { AuthError } from '../auth/errors.js';
@@ -101,7 +91,7 @@ export class AccountingController {
     const lines = body.lines.map(l => {
       const line = l as { accountCode?: unknown; debit?: unknown; credit?: unknown };
       if (typeof line.accountCode !== 'string' || line.accountCode.length === 0) {
-        throw new Error('Chaque ligne exige accountCode.');
+        throw new HttpError('Chaque ligne exige accountCode.', 400, 'bad_request');
       }
       return {
         accountCode: line.accountCode,
@@ -143,7 +133,10 @@ export class AccountingController {
 
   // Balance générale — comptabilite.lire (US-O-17, SC-BO-25).
   @Get('balance')
-  async balance(@Req() req: Request, @Query() q: Record<string, string | undefined>): Promise<unknown> {
+  async balance(
+    @Req() req: Request,
+    @Query() q: Record<string, string | undefined>
+  ): Promise<unknown> {
     const userId = mustAuth(req);
     await gatePermission(userId, 'comptabilite', 'lire');
     return generalBalance({ from: str(q.from), to: str(q.to), structureId: str(q.structureId) });
@@ -151,7 +144,10 @@ export class AccountingController {
 
   // Grand livre — comptabilite.lire (SC-BO-25).
   @Get('ledger')
-  async ledger(@Req() req: Request, @Query() q: Record<string, string | undefined>): Promise<unknown> {
+  async ledger(
+    @Req() req: Request,
+    @Query() q: Record<string, string | undefined>
+  ): Promise<unknown> {
     const userId = mustAuth(req);
     await gatePermission(userId, 'comptabilite', 'lire');
     if (!str(q.code)) {
@@ -172,7 +168,11 @@ export class AccountingController {
   ): Promise<unknown> {
     const userId = mustAuth(req);
     await gatePermission(userId, 'comptabilite', 'lire');
-    return financialStatements({ from: str(q.from), to: str(q.to), structureId: str(q.structureId) });
+    return financialStatements({
+      from: str(q.from),
+      to: str(q.to),
+      structureId: str(q.structureId),
+    });
   }
 
   // Export FEC — comptabilite.exporter (US-O-21, accounting.md §8.4). Réponse
@@ -185,7 +185,11 @@ export class AccountingController {
   ): Promise<void> {
     const userId = mustAuth(req);
     await gatePermission(userId, 'comptabilite', 'exporter');
-    const csv = await exportFec({ from: str(q.from), to: str(q.to), structureId: str(q.structureId) });
+    const csv = await exportFec({
+      from: str(q.from),
+      to: str(q.to),
+      structureId: str(q.structureId),
+    });
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="fec.csv"');
     res.send(csv);
@@ -199,7 +203,12 @@ export class AccountingController {
   ): Promise<Record<string, unknown>> {
     const userId = mustAuth(req);
     await gatePermission(userId, 'comptabilite', 'creer');
-    if (!str(body.accountNo) || !str(body.bankName) || !str(body.label) || !str(body.chartAccountCode)) {
+    if (
+      !str(body.accountNo) ||
+      !str(body.bankName) ||
+      !str(body.label) ||
+      !str(body.chartAccountCode)
+    ) {
       throw new HttpError(
         'accountNo, bankName, label et chartAccountCode sont requis.',
         400,
@@ -271,10 +280,7 @@ export class AccountingController {
   // Auto-lettrage — comptabilite.modifier (US-O-18).
   @HttpCode(200)
   @Post('bank-statements/:id/reconcile')
-  async reconcile(
-    @Req() req: Request,
-    @Param('id') statementId: string
-  ): Promise<unknown> {
+  async reconcile(@Req() req: Request, @Param('id') statementId: string): Promise<unknown> {
     const userId = mustAuth(req);
     await gatePermission(userId, 'comptabilite', 'modifier');
     return reconcileStatement(statementId, userId);
@@ -421,12 +427,16 @@ export class AccountingController {
       asset: await createFixedAsset({
         name: body.name,
         acquisitionValue: body.acquisitionValue,
-        acquisitionDate: typeof body.acquisitionDate === 'string' ? body.acquisitionDate : undefined,
+        acquisitionDate:
+          typeof body.acquisitionDate === 'string' ? body.acquisitionDate : undefined,
         depreciationMode: body.depreciationMode === 'degressif' ? 'degressif' : 'lineaire',
         usefulLifeMonths: body.usefulLifeMonths,
-        chartAccountCode: typeof body.chartAccountCode === 'string' ? body.chartAccountCode : undefined,
+        chartAccountCode:
+          typeof body.chartAccountCode === 'string' ? body.chartAccountCode : undefined,
         depreciationAccountCode:
-          typeof body.depreciationAccountCode === 'string' ? body.depreciationAccountCode : undefined,
+          typeof body.depreciationAccountCode === 'string'
+            ? body.depreciationAccountCode
+            : undefined,
       }),
     };
   }

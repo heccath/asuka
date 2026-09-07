@@ -11,6 +11,7 @@ import {
   journalLines,
   reconciliationItems,
 } from '../db/schema.js';
+import { HttpError } from '../http-errors.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -73,8 +74,10 @@ export async function resolveAccountId(code: string): Promise<string> {
     .where(eq(chartAccounts.code, code))
     .limit(1);
   if (!rows[0]) {
-    throw new Error(
-      `Compte SYSCOHADA « ${code} » absent du plan comptable : provisionnez-le (seed 0001/0006).`
+    throw new HttpError(
+      `Compte SYSCOHADA « ${code} » absent du plan comptable : provisionnez-le (seed 0001/0006).`,
+      404,
+      'not_found'
     );
   }
   accountIdCache.set(key, rows[0].id);
@@ -90,13 +93,15 @@ async function nextEntryNo(journal: string, date: Date): Promise<string> {
   const db = getDb();
   const day = date.toISOString().slice(0, 10);
   const rows = await db
-    .execute<{ n: string }>(sql`
+    .execute<{ n: string }>(
+      sql`
       SELECT (COALESCE(MAX(seq), 0) + 1)::text AS n FROM (
         SELECT CAST(substring(entry_no FROM '[0-9]+$') AS INT) AS seq
         FROM journal_entries
         WHERE journal = ${journal} AND entry_date = ${day}::date
       ) s
-    `)
+    `
+    )
     .then(r => r.rows[0]?.n ?? '1');
   return `EC-${journal}-${day.replaceAll('-', '')}-${String(rows).padStart(4, '0')}`;
 }
@@ -104,27 +109,50 @@ async function nextEntryNo(journal: string, date: Date): Promise<string> {
 /**
  * Moteur de postage : crée la pièce + ses lignes dans la transaction courante.
  */
-export async function postEntry(input: PostEntryInput): Promise<{ id: string; entryNo: string; status: string }> {
+export async function postEntry(
+  input: PostEntryInput
+): Promise<{ id: string; entryNo: string; status: string }> {
   const db = getDb();
   const tenantId = await currentTenantId();
 
   // Idempotence — utiliser Drizzle pour rester sur la même connexion que l'insert
   const existingRows = await db
-    .select({ id: journalEntries.id, entryNo: journalEntries.entryNo, status: journalEntries.status })
+    .select({
+      id: journalEntries.id,
+      entryNo: journalEntries.entryNo,
+      status: journalEntries.status,
+    })
     .from(journalEntries)
-    .where(and(eq(journalEntries.sourceType, input.sourceType), eq(journalEntries.sourceId, input.sourceId)))
+    .where(
+      and(
+        eq(journalEntries.sourceType, input.sourceType),
+        eq(journalEntries.sourceId, input.sourceId)
+      )
+    )
     .limit(1);
   if (existingRows[0]) {
-    return { id: existingRows[0].id, entryNo: existingRows[0].entryNo, status: existingRows[0].status };
+    return {
+      id: existingRows[0].id,
+      entryNo: existingRows[0].entryNo,
+      status: existingRows[0].status,
+    };
   }
 
   if (input.lines.length < 2) {
-    throw new Error('Pièce comptable : au moins deux lignes requises (partie double).');
+    throw new HttpError(
+      'Pièce comptable : au moins deux lignes requises (partie double).',
+      400,
+      'bad_request'
+    );
   }
   const debitTotal = roundMoney(input.lines.reduce((s, l) => s + (l.debit ?? 0), 0));
   const creditTotal = roundMoney(input.lines.reduce((s, l) => s + (l.credit ?? 0), 0));
   if (Math.abs(debitTotal - creditTotal) > 0.001) {
-    throw new Error(`Pièce déséquilibrée : débit ${debitTotal} ≠ crédit ${creditTotal} (US-O-16).`);
+    throw new HttpError(
+      `Pièce déséquilibrée : débit ${debitTotal} ≠ crédit ${creditTotal} (US-O-16).`,
+      400,
+      'bad_request'
+    );
   }
 
   const entryNo = await nextEntryNo(input.journal, input.entryDate);
@@ -152,7 +180,11 @@ export async function postEntry(input: PostEntryInput): Promise<{ id: string; en
       validatedBy: input.status === 'brouillon' ? null : (input.createdBy ?? null),
       validatedAt: input.status === 'brouillon' ? null : new Date(),
     })
-    .returning({ id: journalEntries.id, entryNo: journalEntries.entryNo, status: journalEntries.status });
+    .returning({
+      id: journalEntries.id,
+      entryNo: journalEntries.entryNo,
+      status: journalEntries.status,
+    });
 
   for (const line of input.lines) {
     const debit = roundMoney(line.debit ?? 0);
@@ -215,27 +247,46 @@ export async function postRepaymentEntry(input: RepaymentPostingInput): Promise<
     lateTotal = roundMoney(lateTotal + a.lateInterest);
   }
 
-  const creditSum = roundMoney(principalTotal + interestTotal + feesTotal + lateTotal + input.excess);
+  const creditSum = roundMoney(
+    principalTotal + interestTotal + feesTotal + lateTotal + input.excess
+  );
   const diff = roundMoney(input.amount - creditSum);
   if (Math.abs(diff) > 0.001) {
     interestTotal = roundMoney(interestTotal + diff);
   }
 
-  const debitAccount = input.channel === 'guichet' ? cashAccount(input.registerType) : ACCOUNTS.attente;
+  const debitAccount =
+    input.channel === 'guichet' ? cashAccount(input.registerType) : ACCOUNTS.attente;
   lines.push({ accountCode: debitAccount, debit: input.amount, structureId: input.structureId });
   if (principalTotal > 0) {
-    lines.push({ accountCode: ACCOUNTS.clientsCredits, credit: principalTotal, structureId: input.structureId });
+    lines.push({
+      accountCode: ACCOUNTS.clientsCredits,
+      credit: principalTotal,
+      structureId: input.structureId,
+    });
   }
   if (interestTotal > 0) {
-    lines.push({ accountCode: ACCOUNTS.interetsCredits, credit: interestTotal, structureId: input.structureId });
+    lines.push({
+      accountCode: ACCOUNTS.interetsCredits,
+      credit: interestTotal,
+      structureId: input.structureId,
+    });
   }
   if (feesTotal > 0 || lateTotal > 0) {
-    lines.push({ accountCode: ACCOUNTS.fraisPenalites, credit: roundMoney(feesTotal + lateTotal), structureId: input.structureId });
+    lines.push({
+      accountCode: ACCOUNTS.fraisPenalites,
+      credit: roundMoney(feesTotal + lateTotal),
+      structureId: input.structureId,
+    });
   }
   if (input.excess > 0) {
     const excessAccount =
       input.excessAllocation === 'compte_attente' ? ACCOUNTS.attente : ACCOUNTS.clientsCredits;
-    lines.push({ accountCode: excessAccount, credit: input.excess, structureId: input.structureId });
+    lines.push({
+      accountCode: excessAccount,
+      credit: input.excess,
+      structureId: input.structureId,
+    });
   }
 
   const entry = await postEntry({
@@ -246,7 +297,11 @@ export async function postRepaymentEntry(input: RepaymentPostingInput): Promise<
     lines,
     createdBy: input.createdBy,
   });
-  await auditWrite({ entityType: 'journal_entries', entityId: entry.id, action: 'posted.repayment' });
+  await auditWrite({
+    entityType: 'journal_entries',
+    entityId: entry.id,
+    action: 'posted.repayment',
+  });
   return { id: entry.id };
 }
 
@@ -262,7 +317,8 @@ export async function postSavingsDepositEntry(input: {
   createdBy?: string | null;
   entryDate: Date;
 }): Promise<{ id: string }> {
-  const debitAccount = input.channel === 'guichet' ? cashAccount(input.registerType) : ACCOUNTS.attente;
+  const debitAccount =
+    input.channel === 'guichet' ? cashAccount(input.registerType) : ACCOUNTS.attente;
   const entry = await postEntry({
     journal: 'caisse',
     entryDate: input.entryDate,
@@ -274,7 +330,11 @@ export async function postSavingsDepositEntry(input: {
     ],
     createdBy: input.createdBy,
   });
-  await auditWrite({ entityType: 'journal_entries', entityId: entry.id, action: 'posted.savings_deposit' });
+  await auditWrite({
+    entityType: 'journal_entries',
+    entityId: entry.id,
+    action: 'posted.savings_deposit',
+  });
   return { id: entry.id };
 }
 
@@ -296,17 +356,33 @@ export async function postDisbursementEntry(input: {
 }): Promise<{ id: string }> {
   const cash = input.channel === 'guichet' ? cashAccount(input.registerType) : ACCOUNTS.attente;
   const lines: PostingLine[] = [
-    { accountCode: ACCOUNTS.clientsCredits, debit: input.grossAmount, structureId: input.structureId },
+    {
+      accountCode: ACCOUNTS.clientsCredits,
+      debit: input.grossAmount,
+      structureId: input.structureId,
+    },
     { accountCode: cash, credit: input.netAmount, structureId: input.structureId },
   ];
   if (input.feesTotal > 0) {
-    lines.push({ accountCode: ACCOUNTS.fraisPenalites, credit: input.feesTotal, structureId: input.structureId });
+    lines.push({
+      accountCode: ACCOUNTS.fraisPenalites,
+      credit: input.feesTotal,
+      structureId: input.structureId,
+    });
   }
   if (input.savingsBlocked > 0) {
-    lines.push({ accountCode: ACCOUNTS.epargne, credit: input.savingsBlocked, structureId: input.structureId });
+    lines.push({
+      accountCode: ACCOUNTS.epargne,
+      credit: input.savingsBlocked,
+      structureId: input.structureId,
+    });
   }
   if (input.insurancePremium > 0) {
-    lines.push({ accountCode: ACCOUNTS.attente, credit: input.insurancePremium, structureId: input.structureId });
+    lines.push({
+      accountCode: ACCOUNTS.attente,
+      credit: input.insurancePremium,
+      structureId: input.structureId,
+    });
   }
   const entry = await postEntry({
     journal: 'caisse',
@@ -316,7 +392,11 @@ export async function postDisbursementEntry(input: {
     lines,
     createdBy: input.createdBy,
   });
-  await auditWrite({ entityType: 'journal_entries', entityId: entry.id, action: 'posted.disbursement' });
+  await auditWrite({
+    entityType: 'journal_entries',
+    entityId: entry.id,
+    action: 'posted.disbursement',
+  });
   return { id: entry.id };
 }
 
@@ -338,12 +418,24 @@ export async function postCashTransferEntry(input: {
     sourceType: 'cash_transfer',
     sourceId: input.transferId,
     lines: [
-      { accountCode: cashAccount(input.toRegisterType), debit: input.amount, structureId: input.structureId },
-      { accountCode: cashAccount(input.fromRegisterType), credit: input.amount, structureId: input.structureId },
+      {
+        accountCode: cashAccount(input.toRegisterType),
+        debit: input.amount,
+        structureId: input.structureId,
+      },
+      {
+        accountCode: cashAccount(input.fromRegisterType),
+        credit: input.amount,
+        structureId: input.structureId,
+      },
     ],
     createdBy: input.createdBy,
   });
-  await auditWrite({ entityType: 'journal_entries', entityId: entry.id, action: 'posted.transfer' });
+  await auditWrite({
+    entityType: 'journal_entries',
+    entityId: entry.id,
+    action: 'posted.transfer',
+  });
   return { id: entry.id };
 }
 
@@ -373,7 +465,11 @@ export async function postInternalTransferEntry(input: {
     lines,
     createdBy: input.createdBy,
   });
-  await auditWrite({ entityType: 'journal_entries', entityId: entry.id, action: 'posted.internal_transfer' });
+  await auditWrite({
+    entityType: 'journal_entries',
+    entityId: entry.id,
+    action: 'posted.internal_transfer',
+  });
   return { id: entry.id };
 }
 
@@ -408,7 +504,11 @@ export async function postBankMovementEntry(input: {
     lines,
     createdBy: input.createdBy,
   });
-  await auditWrite({ entityType: 'journal_entries', entityId: entry.id, action: 'posted.bank_movement' });
+  await auditWrite({
+    entityType: 'journal_entries',
+    entityId: entry.id,
+    action: 'posted.bank_movement',
+  });
   return { id: entry.id };
 }
 
@@ -455,7 +555,11 @@ export async function postGenericCashOpEntry(input: {
     lines,
     createdBy: input.createdBy,
   });
-  await auditWrite({ entityType: 'journal_entries', entityId: entry.id, action: 'posted.cash_operation' });
+  await auditWrite({
+    entityType: 'journal_entries',
+    entityId: entry.id,
+    action: 'posted.cash_operation',
+  });
   return { id: entry.id };
 }
 
@@ -474,7 +578,8 @@ export async function listJournal(filter: JournalFilter = {}) {
   const clauses: SQL[] = [];
   if (filter.journal) clauses.push(eq(journalEntries.journal, filter.journal));
   if (filter.from) clauses.push(gte(journalEntries.entryDate, new Date(filter.from)));
-  if (filter.to) clauses.push(lt(journalEntries.entryDate, new Date(new Date(filter.to).getTime() + 86400000)));
+  if (filter.to)
+    clauses.push(lt(journalEntries.entryDate, new Date(new Date(filter.to).getTime() + 86400000)));
   const entries = await getDb()
     .select({
       id: journalEntries.id,
@@ -507,10 +612,8 @@ export async function listJournal(filter: JournalFilter = {}) {
     .innerJoin(journalEntries, eq(journalEntries.id, journalLines.entryId))
     .where(
       and(
-        ...(filter.structureId
-          ? [eq(journalLines.structureId, filter.structureId)]
-          : []),
-        ...clauses,
+        ...(filter.structureId ? [eq(journalLines.structureId, filter.structureId)] : []),
+        ...clauses
       )
     )
     .orderBy(sql`journal_lines.entry_id, journal_lines.id`);
@@ -527,7 +630,7 @@ export async function listJournal(filter: JournalFilter = {}) {
 export async function getEntry(id: string) {
   const prisma = getPrisma();
   const entry = await prisma.journalEntry.findUnique({ where: { id } });
-  if (!entry) throw new Error('Pièce inconnue.');
+  if (!entry) throw new HttpError('Pièce inconnue.', 404, 'not_found');
   const db = getDb();
   const lines = await db
     .select({
@@ -546,7 +649,10 @@ export async function getEntry(id: string) {
 }
 
 /** Contre-passation (US-O-15). */
-export async function reverseEntry(id: string, reversedBy: string): Promise<{ id: string; entryNo: string }> {
+export async function reverseEntry(
+  id: string,
+  reversedBy: string
+): Promise<{ id: string; entryNo: string }> {
   const db = getDb();
   const originals = await db
     .select()
@@ -554,9 +660,9 @@ export async function reverseEntry(id: string, reversedBy: string): Promise<{ id
     .where(eq(journalEntries.id, id))
     .limit(1);
   const original = originals[0];
-  if (!original) throw new Error('Pièce inconnue.');
+  if (!original) throw new HttpError('Pièce inconnue.', 404, 'not_found');
   if (original.status === 'contre_passee') {
-    throw new Error('Pièce déjà contre-passée (US-O-15).');
+    throw new HttpError('Pièce déjà contre-passée (US-O-15).', 409, 'conflict');
   }
   const lines = await db
     .select({
@@ -567,12 +673,18 @@ export async function reverseEntry(id: string, reversedBy: string): Promise<{ id
     })
     .from(journalLines)
     .where(eq(journalLines.entryId, id));
-  if (lines.length === 0) throw new Error('Pièce sans lignes : contre-passation impossible.');
+  if (lines.length === 0)
+    throw new HttpError('Pièce sans lignes : contre-passation impossible.', 409, 'conflict');
 
   const accountCodes = await db
     .select({ id: chartAccounts.id, code: chartAccounts.code })
     .from(chartAccounts)
-    .where(inArray(chartAccounts.id, lines.map(l => l.accountId)));
+    .where(
+      inArray(
+        chartAccounts.id,
+        lines.map(l => l.accountId)
+      )
+    );
   const codeById = new Map(accountCodes.map(a => [a.id, a.code]));
 
   const reversedLines: PostingLine[] = lines.map(l => ({
@@ -590,10 +702,7 @@ export async function reverseEntry(id: string, reversedBy: string): Promise<{ id
     lines: reversedLines,
     createdBy: reversedBy,
   });
-  await db
-    .update(journalEntries)
-    .set({ status: 'contre_passee' })
-    .where(eq(journalEntries.id, id));
+  await db.update(journalEntries).set({ status: 'contre_passee' }).where(eq(journalEntries.id, id));
   await auditWrite({
     entityType: 'journal_entries',
     entityId: original.id,
@@ -622,14 +731,22 @@ export async function createManualEntry(input: {
 }
 
 /** Valide une écriture manuelle. */
-export async function validateManualEntry(id: string, validatedBy: string): Promise<{ status: string }> {
+export async function validateManualEntry(
+  id: string,
+  validatedBy: string
+): Promise<{ status: string }> {
   const db = getDb();
   const rows = await db
     .update(journalEntries)
     .set({ status: 'validee', validatedBy, validatedAt: new Date() })
     .where(and(eq(journalEntries.id, id), eq(journalEntries.status, 'brouillon')))
     .returning({ status: journalEntries.status });
-  if (!rows[0]) throw new Error('Validation impossible : pièce inconnue ou non brouillon.');
+  if (!rows[0])
+    throw new HttpError(
+      'Validation impossible : pièce inconnue ou non brouillon.',
+      409,
+      'conflict'
+    );
   await auditWrite({ entityType: 'journal_entries', entityId: id, action: 'validated.manual' });
   return { status: rows[0].status };
 }
@@ -648,7 +765,8 @@ export async function generalBalance(filter: BalanceFilter = {}) {
   const db = getDb();
   const clauses: SQL[] = [];
   if (filter.from) clauses.push(gte(journalEntries.entryDate, new Date(filter.from)));
-  if (filter.to) clauses.push(lt(journalEntries.entryDate, new Date(new Date(filter.to).getTime() + 86400000)));
+  if (filter.to)
+    clauses.push(lt(journalEntries.entryDate, new Date(new Date(filter.to).getTime() + 86400000)));
   if (filter.structureId) clauses.push(eq(journalLines.structureId, filter.structureId));
 
   const rows = await db
@@ -670,10 +788,22 @@ export async function generalBalance(filter: BalanceFilter = {}) {
     const debit = Number(r.debit);
     const credit = Number(r.credit);
     const soldeDebiteur =
-      r.type === 'actif' || r.type === 'charge' ? Math.max(0, debit - credit) : Math.max(0, credit - debit);
+      r.type === 'actif' || r.type === 'charge'
+        ? Math.max(0, debit - credit)
+        : Math.max(0, credit - debit);
     const soldeCrediteur =
-      r.type === 'actif' || r.type === 'charge' ? Math.max(0, credit - debit) : Math.max(0, debit - credit);
-    return { code: r.code, label: r.label, type: r.type, debit, credit, soldeDebiteur, soldeCrediteur };
+      r.type === 'actif' || r.type === 'charge'
+        ? Math.max(0, credit - debit)
+        : Math.max(0, debit - credit);
+    return {
+      code: r.code,
+      label: r.label,
+      type: r.type,
+      debit,
+      credit,
+      soldeDebiteur,
+      soldeCrediteur,
+    };
   });
   const totalDebit = roundMoney(accounts.reduce((s, a) => s + a.debit, 0));
   const totalCredit = roundMoney(accounts.reduce((s, a) => s + a.credit, 0));
@@ -691,12 +821,13 @@ export async function generalLedger(accountCode: string, filter: BalanceFilter =
   const account = await prisma.chartAccount.findFirst({
     where: { code: accountCode },
   });
-  if (!account) throw new Error(`Compte « ${accountCode} » inconnu.`);
+  if (!account) throw new HttpError(`Compte « ${accountCode} » inconnu.`, 404, 'not_found');
 
   const db = getDb();
   const clauses: SQL[] = [eq(chartAccounts.code, accountCode)];
   if (filter.from) clauses.push(gte(journalEntries.entryDate, new Date(filter.from)));
-  if (filter.to) clauses.push(lt(journalEntries.entryDate, new Date(new Date(filter.to).getTime() + 86400000)));
+  if (filter.to)
+    clauses.push(lt(journalEntries.entryDate, new Date(new Date(filter.to).getTime() + 86400000)));
   if (filter.structureId) clauses.push(eq(journalLines.structureId, filter.structureId));
 
   const rows = await db
@@ -734,7 +865,10 @@ export interface StatementFilter {
   structureId?: string;
 }
 
-async function classSums(filters: { from?: string; to?: string; structureId?: string }, cumulative: boolean) {
+async function classSums(
+  filters: { from?: string; to?: string; structureId?: string },
+  cumulative: boolean
+) {
   const db = getDb();
   const clauses: SQL[] = [];
   if (filters.structureId) clauses.push(eq(journalLines.structureId, filters.structureId));
@@ -742,7 +876,10 @@ async function classSums(filters: { from?: string; to?: string; structureId?: st
     if (filters.to) clauses.push(lte(journalEntries.entryDate, new Date(filters.to)));
   } else {
     if (filters.from) clauses.push(gte(journalEntries.entryDate, new Date(filters.from)));
-    if (filters.to) clauses.push(lt(journalEntries.entryDate, new Date(new Date(filters.to).getTime() + 86400000)));
+    if (filters.to)
+      clauses.push(
+        lt(journalEntries.entryDate, new Date(new Date(filters.to).getTime() + 86400000))
+      );
   }
   const rows = await db
     .select({
@@ -763,7 +900,9 @@ export async function financialStatements(filters: StatementFilter = {}) {
   const bilan = await classSums(filters, true);
   const resultat = await classSums(filters, false);
   const sumBy = (rows: typeof bilan, predicate: (r: (typeof bilan)[number]) => boolean) =>
-    roundMoney(rows.filter(predicate).reduce((s, r) => s + (Number(r.credit) - Number(r.debit)), 0));
+    roundMoney(
+      rows.filter(predicate).reduce((s, r) => s + (Number(r.credit) - Number(r.debit)), 0)
+    );
   const actif = sumBy(bilan, r => r.type === 'actif');
   const passif = sumBy(bilan, r => r.type === 'passif');
   const produits = sumBy(resultat, r => r.type === 'produit' || r.class === 7);
@@ -775,11 +914,14 @@ export async function financialStatements(filters: StatementFilter = {}) {
 }
 
 /** Export FEC (US-O-21). */
-export async function exportFec(filters: { from?: string; to?: string; structureId?: string } = {}) {
+export async function exportFec(
+  filters: { from?: string; to?: string; structureId?: string } = {}
+) {
   const db = getDb();
   const clauses: SQL[] = [];
   if (filters.from) clauses.push(gte(journalEntries.entryDate, new Date(filters.from)));
-  if (filters.to) clauses.push(lt(journalEntries.entryDate, new Date(new Date(filters.to).getTime() + 86400000)));
+  if (filters.to)
+    clauses.push(lt(journalEntries.entryDate, new Date(new Date(filters.to).getTime() + 86400000)));
   if (filters.structureId) {
     clauses.push(
       sql`journal_entries.id IN (SELECT DISTINCT entry_id FROM journal_lines WHERE structure_id = ${filters.structureId})`
@@ -807,11 +949,18 @@ export async function exportFec(filters: { from?: string; to?: string; structure
     const s = v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? '');
     return `"${s.replaceAll('"', '""')}"`;
   };
-  const header = 'JournalCode;JournalLib;CompteNum;CompteLib;DatePiece;PieceNum;Debit;Credit;Devise';
+  const header =
+    'JournalCode;JournalLib;CompteNum;CompteLib;DatePiece;PieceNum;Debit;Credit;Devise';
   const body = rows.map(r =>
     [
       esc(r.journal),
-      esc(r.journal === 'caisse' ? 'Journal de caisse' : r.journal === 'banque' ? 'Journal de banque' : r.journal),
+      esc(
+        r.journal === 'caisse'
+          ? 'Journal de caisse'
+          : r.journal === 'banque'
+            ? 'Journal de banque'
+            : r.journal
+      ),
       esc(r.accountCode),
       esc(r.accountLabel),
       esc(r.entryDate),
@@ -871,7 +1020,9 @@ export interface ImportStatementInput {
   csv: string;
 }
 
-export async function importBankStatement(input: ImportStatementInput): Promise<{ id: string; lines: number }> {
+export async function importBankStatement(
+  input: ImportStatementInput
+): Promise<{ id: string; lines: number }> {
   const prisma = getPrisma();
   const tenantId = await currentTenantId();
   const stmt = await prisma.bankStatement.create({
@@ -915,7 +1066,12 @@ export async function importBankStatement(input: ImportStatementInput): Promise<
     }
     count++;
   }
-  if (count === 0) throw new Error('Relevé vide : aucune ligne valide (date;label;montant;ref).');
+  if (count === 0)
+    throw new HttpError(
+      'Relevé vide : aucune ligne valide (date;label;montant;ref).',
+      400,
+      'bad_request'
+    );
   await prisma.bankStatement.update({
     where: { id: stmt.id },
     data: { status: 'en_rapprochement' },
@@ -933,10 +1089,13 @@ export async function listBankStatements(bankAccountId?: string) {
 }
 
 /** Auto-lettrage (US-O-18). */
-export async function reconcileStatement(statementId: string, matchedBy: string): Promise<{ matched: number; pending: number }> {
+export async function reconcileStatement(
+  statementId: string,
+  matchedBy: string
+): Promise<{ matched: number; pending: number }> {
   const prisma = getPrisma();
   const stmt = await prisma.bankStatement.findUnique({ where: { id: statementId } });
-  if (!stmt) throw new Error('Relevé inconnu.');
+  if (!stmt) throw new HttpError('Relevé inconnu.', 404, 'not_found');
 
   const lines = await prisma.bankStatementLine.findMany({
     where: { statementId },
@@ -964,7 +1123,7 @@ export async function reconcileStatement(statementId: string, matchedBy: string)
           sql`ABS(journal_lines.debit - journal_lines.credit) = ${String(Math.abs(Number(line.amount)))}`,
           gte(journalEntries.entryDate, from),
           lt(journalEntries.entryDate, to),
-          eq(journalEntries.status, 'validee'),
+          eq(journalEntries.status, 'validee')
         )
       )
       .limit(3);
@@ -1035,23 +1194,35 @@ export async function justifyReconciliationItem(
 ): Promise<{ status: string }> {
   const prisma = getPrisma();
   if (!justification || justification.trim().length < 3) {
-    throw new Error('Justification obligatoire (min. 3 caractères) pour un écart (US-O-18).');
+    throw new HttpError(
+      'Justification obligatoire (min. 3 caractères) pour un écart (US-O-18).',
+      400,
+      'bad_request'
+    );
   }
   try {
     const row = await prisma.reconciliationItem.update({
       where: { id: itemId, status: 'ecart' },
-      data: { status: 'justifie', justification: justification.trim(), matchedBy: userId, matchedAt: new Date() },
+      data: {
+        status: 'justifie',
+        justification: justification.trim(),
+        matchedBy: userId,
+        matchedAt: new Date(),
+      },
       select: { status: true },
     });
     await auditWrite({ entityType: 'reconciliation_items', entityId: itemId, action: 'justified' });
     return { status: row.status };
   } catch {
-    throw new Error('Écart inconnu ou déjà traité.');
+    throw new HttpError('Écart inconnu ou déjà traité.', 404, 'not_found');
   }
 }
 
 /** Valide un relevé rapproché. */
-export async function validateBankStatement(statementId: string, validatedBy: string): Promise<{ status: string }> {
+export async function validateBankStatement(
+  statementId: string,
+  validatedBy: string
+): Promise<{ status: string }> {
   const prisma = getPrisma();
   const openCount = await prisma.reconciliationItem.count({
     where: {
@@ -1059,7 +1230,12 @@ export async function validateBankStatement(statementId: string, validatedBy: st
       status: 'ecart',
     },
   });
-  if (openCount > 0) throw new Error('Des écarts restent non justifiés : le relevé ne peut pas être validé (US-O-18).');
+  if (openCount > 0)
+    throw new HttpError(
+      'Des écarts restent non justifiés : le relevé ne peut pas être validé (US-O-18).',
+      409,
+      'conflict'
+    );
   const row = await prisma.bankStatement.update({
     where: { id: statementId },
     data: { status: 'valide', validatedBy, validatedAt: new Date() },
