@@ -483,12 +483,14 @@ export async function submitClosure(input: SubmitClosureInput): Promise<ClosureR
         target: [cashClosures.registerId, cashClosures.closureDate],
       })
       .returning({ id: cashClosures.id, status: cashClosures.status });
-  } catch {
-    throw new HttpError(
-      "Une clôture existe déjà pour cette caisse aujourd'hui (US-O-08).",
-      409,
-      'conflict'
-    );
+  } catch (err) {
+    // BUG-3-004 : le conflit d'unicité (register_id, closure_date) est déjà
+    // absorbé par onConflictDoNothing → géré par le test `!rows[0]` ci-dessous.
+    // Ici, on ne masque plus les autres erreurs (connexion, contrainte
+    // inattendue…) derrière un faux 409 « clôture existe déjà » : on les
+    // journalise et on les laisse remonter (500 explicite).
+    console.error('[cash.submitClosure] échec INSERT cash_closures :', err);
+    throw err;
   }
   if (!rows[0]) {
     throw new HttpError(

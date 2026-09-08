@@ -2,7 +2,7 @@
 //  POST /api/v1/credits/simulate (public) · POST .../applications · GET .../applications ·
 //  POST .../applications/:id/evaluate|vote|decide|grant · POST /api/v1/credits/guarantees ·
 //  POST /api/v1/credits/:id/disburse.
-import { Body, Controller, Get, HttpCode, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
 import { desc, eq, sql } from 'drizzle-orm';
 import type { Request } from 'express';
 
@@ -56,7 +56,11 @@ export class CreditsController {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     await gatePermission(req.auth.sub, 'credits', 'creer');
     if (!str(body.clientId) || !str(body.productId) || !num(body.amount) || !num(body.duration)) {
-      throw new HttpError('clientId, productId, amount et duration sont requis.', 400, 'bad_request');
+      throw new HttpError(
+        'clientId, productId, amount et duration sont requis.',
+        400,
+        'bad_request'
+      );
     }
     const result = await submitApplication({
       clientId: str(body.clientId) ?? '',
@@ -69,10 +73,26 @@ export class CreditsController {
   }
 
   // File des demandes (SC-BO-09) — credits.lire.
+  // Filtre `?status=` appliqué (BUG-3-003) — validé contre l'enum application_status.
   @Get('applications')
-  async listApplications(@Req() req: Request): Promise<Record<string, unknown>> {
+  async listApplications(
+    @Req() req: Request,
+    @Query('status') status?: string
+  ): Promise<Record<string, unknown>> {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     await gatePermission(req.auth.sub, 'credits', 'lire');
+    type AppStatus = (typeof loanApplications.status.enumValues)[number];
+    let statusFilter: AppStatus | undefined;
+    if (status !== undefined && status !== '') {
+      if (!(loanApplications.status.enumValues as readonly string[]).includes(status)) {
+        throw new HttpError(
+          `Statut inconnu : ${status}. Valeurs acceptées : ${loanApplications.status.enumValues.join(', ')}.`,
+          400,
+          'bad_request'
+        );
+      }
+      statusFilter = status as AppStatus;
+    }
     const db = getDb();
     const rows = await db
       .select({
@@ -87,6 +107,7 @@ export class CreditsController {
       .from(loanApplications)
       .leftJoin(clients, eq(clients.id, loanApplications.clientId))
       .leftJoin(products, eq(products.id, loanApplications.productId))
+      .where(statusFilter ? eq(loanApplications.status, statusFilter) : undefined)
       .orderBy(desc(loanApplications.submittedAt));
     return { applications: rows };
   }
@@ -117,9 +138,12 @@ export class CreditsController {
       applicationId,
       monthlyIncome: num(body.monthlyIncome) ?? 0,
       monthlyExpenses: num(body.monthlyExpenses) ?? 0,
-      fiveC: body.fiveC && typeof body.fiveC === 'object' ? (body.fiveC as Record<string, unknown>) : {},
+      fiveC:
+        body.fiveC && typeof body.fiveC === 'object' ? (body.fiveC as Record<string, unknown>) : {},
       recommendation:
-        recommendation === 'favorable' || recommendation === 'defavorable' ? recommendation : 'reserve',
+        recommendation === 'favorable' || recommendation === 'defavorable'
+          ? recommendation
+          : 'reserve',
       justification: str(body.justification),
     });
     return { evaluation: result };
@@ -155,7 +179,9 @@ export class CreditsController {
     if (
       !str(body.approvedBy) ||
       !str(body.otpCode) ||
-      (body.decision !== 'approuvee' && body.decision !== 'refusee' && body.decision !== 'complements')
+      (body.decision !== 'approuvee' &&
+        body.decision !== 'refusee' &&
+        body.decision !== 'complements')
     ) {
       throw new HttpError(
         'approvedBy, otpCode et decision (approuvee|refusee|complements) sont requis.',
@@ -237,7 +263,11 @@ export class CreditsController {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     await gatePermission(req.auth.sub, 'credits', 'octroyer');
     if ((body.channel !== 'guichet' && body.channel !== 'mobile_money') || !str(body.otpCode)) {
-      throw new HttpError('channel (guichet|mobile_money) et otpCode sont requis.', 400, 'bad_request');
+      throw new HttpError(
+        'channel (guichet|mobile_money) et otpCode sont requis.',
+        400,
+        'bad_request'
+      );
     }
     const result = await disburseCredit({
       contractId,
