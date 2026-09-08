@@ -11,8 +11,10 @@ import { HttpError } from '../http-errors.js';
 
 import {
   createUser,
+  decideUser,
   getPortal,
   listFeatureFlags,
+  listPendingUsers,
   listUsers,
   setFeatureFlag,
   setUserRoles,
@@ -95,6 +97,37 @@ export class PortalController {
     return { users: await listUsers() };
   }
 
+  // File d'attente d'approbation (BUG-3-002) — comptes en_attente.
+  @Get('users/pending')
+  async pendingUsers(@Req() req: Request): Promise<Record<string, unknown>> {
+    await gate(req, 'utilisateurs', 'approuver');
+    return { users: await listPendingUsers() };
+  }
+
+  // Approbation d'un compte en attente (utilisateurs.approuver) — le décideur
+  // doit être distinct du créateur (double validation, DG-06).
+  @Post('users/:id/approve')
+  async approveUserHandler(
+    @Req() req: Request,
+    @Param('id') userId: string
+  ): Promise<Record<string, unknown>> {
+    const sub = await gate(req, 'utilisateurs', 'approuver');
+    return { user: await decideUser(sub, userId, 'actif') };
+  }
+
+  // Refus d'un compte en attente (utilisateurs.approuver) — motif obligatoire.
+  @Post('users/:id/reject')
+  async rejectUserHandler(
+    @Req() req: Request,
+    @Param('id') userId: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const sub = await gate(req, 'utilisateurs', 'approuver');
+    const motif = str(body.motif);
+    if (!motif) throw new HttpError('Motif obligatoire en cas de refus.', 400, 'bad_request');
+    return { user: await decideUser(sub, userId, 'refusee', motif) };
+  }
+
   // Création d'utilisateur (utilisateurs.configurer).
   @Post('users')
   async createUserHandler(
@@ -106,7 +139,8 @@ export class PortalController {
     const email = str(body.email);
     const firstName = str(body.firstName) ?? '';
     const lastName = str(body.lastName) ?? '';
-    const password = typeof body.password === 'string' && body.password.length > 0 ? body.password : undefined;
+    const password =
+      typeof body.password === 'string' && body.password.length > 0 ? body.password : undefined;
     const structureId = str(body.structureId);
     const roleCodes = Array.isArray(body.roleCodes) ? (body.roleCodes as string[]) : [];
     if (!structureId) {
@@ -131,6 +165,8 @@ export class PortalController {
   }
 
   // Désactivation / réactivation (utilisateurs.configurer).
+  // NB : un compte `en_attente` est refusé par le service (409) — la décision
+  // passe par approve/reject ci-dessus (double validation, BUG-3-002).
   @Patch('users/:id/status')
   async setUserStatusHandler(
     @Req() req: Request,

@@ -16,8 +16,10 @@ import { requestContext } from '../db/context.js';
 
 import {
   createUser,
+  decideUser,
   getPortal,
   listFeatureFlags,
+  listPendingUsers,
   setFeatureFlag,
   setUserRoles,
   setUserStatus,
@@ -36,6 +38,8 @@ let reachable = true;
 let tenantId: string;
 let structureId: string;
 let userId: string;
+// Décideur distinct du créateur (double validation BUG-3-002).
+let deciderId: string;
 
 async function asRequest(
   ctx: { tenantId: string; structureId: string; userId: string },
@@ -60,6 +64,12 @@ async function asRequest(
 async function cleanupTenant(id: string): Promise<void> {
   await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
   await admin.query(`DELETE FROM audit_log WHERE tenant_id = $1::uuid`, [id]);
+  // BUG-3-002 : decideUser écrit une notification — purgée avant le tenant.
+  await admin.query(
+    `DELETE FROM notification_deliveries WHERE notification_id IN (SELECT id FROM notifications WHERE tenant_id = $1::uuid)`,
+    [id]
+  );
+  await admin.query(`DELETE FROM notifications WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(`DELETE FROM tenant_feature_flags WHERE tenant_id = $1::uuid`, [id]);
   await admin.query(
     `DELETE FROM user_roles WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1::uuid)`,
@@ -103,6 +113,12 @@ beforeAll(async () => {
     [tenantId, structureId]
   );
   userId = u.rows[0].id;
+  const d = await admin.query<{ id: string }>(
+    `INSERT INTO users (tenant_id, structure_id, level, email, password_hash, status)
+     VALUES ($1, $2, 'operateur', 'decideur@test.test', 'hash', 'actif') RETURNING id`,
+    [tenantId, structureId]
+  );
+  deciderId = d.rows[0].id;
   await admin.query(
     `INSERT INTO roles (tenant_id, code, name) VALUES ($1, 'caissier', 'Caissier')`,
     [tenantId]
@@ -127,7 +143,7 @@ describe('portail self-service (SP18)', () => {
     });
     expect(view.tenant.code).toBe('TESTPT');
     expect(view.tenant.status).toBe('essai');
-    expect(view.kpis.users).toBe(1);
+    expect(view.kpis.users).toBe(2); // admin + décideur (BUG-3-002)
     expect(view.kpis.structures).toBe(1);
     expect(Array.isArray(view.features)).toBe(true);
   });
@@ -207,7 +223,8 @@ describe('portail self-service (SP18)', () => {
         roleCodes: ['caissier'],
       });
     });
-    expect(created.status).toBe('actif');
+    // BUG-3-002 : la création démarre en attente d'approbation.
+    expect(created.status).toBe('en_attente');
     expect(created.roles).toEqual(['caissier']);
 
     const link = await admin.query<{ count: string }>(
@@ -233,6 +250,114 @@ describe('portail self-service (SP18)', () => {
     ).rejects.toThrow(/Rôle/);
   });
 
+  it.skipIf(!reachable)("liste les comptes en attente d'approbation (BUG-3-002)", async () => {
+    let pending!: Awaited<ReturnType<typeof listPendingUsers>>;
+    await asRequest({ tenantId, structureId, userId }, async () => {
+      pending = await listPendingUsers();
+    });
+    // caisse2 (test précédent) est en attente — au moins ce compte.
+    expect(pending.some(u => u.email === 'caisse2@test.test')).toBe(true);
+    expect(pending.every(u => u.status === 'en_attente')).toBe(true);
+  });
+
+  it.skipIf(!reachable)("refuse l'auto-approbation (double validation, BUG-3-002)", async () => {
+    await expect(
+      asRequest({ tenantId, structureId, userId }, async () => {
+        await decideUser(userId, userId, 'actif');
+      })
+    ).rejects.toThrow(/propre compte/);
+  });
+
+  it.skipIf(!reachable)('refuse la décision par le créateur du compte (BUG-3-002)', async () => {
+    let targetId!: string;
+    await asRequest({ tenantId, structureId, userId }, async () => {
+      targetId = (
+        await createUser(userId, {
+          email: 'createur@test.test',
+          phone: '+221770000117',
+          password: 'MotDePasse123!',
+          firstName: 'Createur',
+          lastName: 'Test',
+          structureId,
+          roleCodes: ['caissier'],
+        })
+      ).id;
+    });
+    // Le créateur (userId) tente d'approuver son propre recrutement → 403.
+    await expect(
+      asRequest({ tenantId, structureId, userId }, async () => {
+        await decideUser(userId, targetId, 'actif');
+      })
+    ).rejects.toThrow(/créateur/);
+  });
+
+  it.skipIf(!reachable)('approuve un compte en attente (BUG-3-002)', async () => {
+    let targetId!: string;
+    await asRequest({ tenantId, structureId, userId }, async () => {
+      targetId = (
+        await createUser(userId, {
+          email: 'approuve@test.test',
+          phone: '+221770000115',
+          password: 'MotDePasse123!',
+          firstName: 'Approuve',
+          lastName: 'Test',
+          structureId,
+          roleCodes: ['caissier'],
+        })
+      ).id;
+    });
+
+    // Décision par le décideur distinct du créateur.
+    let decided!: Awaited<ReturnType<typeof decideUser>>;
+    await asRequest({ tenantId, structureId, userId: deciderId }, async () => {
+      decided = await decideUser(deciderId, targetId, 'actif');
+    });
+    expect(decided.status).toBe('actif');
+
+    // Double décision refusée (409).
+    await expect(
+      asRequest({ tenantId, structureId, userId: deciderId }, async () => {
+        await decideUser(deciderId, targetId, 'actif');
+      })
+    ).rejects.toThrow(/pas en attente/);
+  });
+
+  it.skipIf(!reachable)('refuse un compte avec motif obligatoire (BUG-3-002)', async () => {
+    let targetId!: string;
+    await asRequest({ tenantId, structureId, userId }, async () => {
+      targetId = (
+        await createUser(userId, {
+          email: 'refuse@test.test',
+          phone: '+221770000116',
+          password: 'MotDePasse123!',
+          firstName: 'Refuse',
+          lastName: 'Test',
+          structureId,
+          roleCodes: ['caissier'],
+        })
+      ).id;
+    });
+
+    // Sans motif → 400 (décision par le décideur, pas le créateur).
+    await expect(
+      asRequest({ tenantId, structureId, userId: deciderId }, async () => {
+        await decideUser(deciderId, targetId, 'refusee');
+      })
+    ).rejects.toThrow(/Motif/);
+
+    // Avec motif → refusee + motif persisté (décision par le décideur).
+    let decided!: Awaited<ReturnType<typeof decideUser>>;
+    await asRequest({ tenantId, structureId, userId: deciderId }, async () => {
+      decided = await decideUser(deciderId, targetId, 'refusee', 'Doublon suspecté');
+    });
+    expect(decided.status).toBe('refusee');
+    const stored = await admin.query<{ status_motif: string | null }>(
+      `SELECT status_motif FROM users WHERE id = $1::uuid`,
+      [targetId]
+    );
+    expect(stored.rows[0].status_motif).toBe('Doublon suspecté');
+  });
+
   it.skipIf(!reachable)(
     'désactive un utilisateur mais refuse l’auto-désactivation (US-P-12)',
     async () => {
@@ -253,7 +378,18 @@ describe('portail self-service (SP18)', () => {
         ).id;
       });
 
+      // BUG-3-002 : le toggle direct est refusé sur un compte en attente (409) —
+      // il faut d'abord approuver (par le décideur, pas le créateur).
+      await expect(
+        asRequest({ tenantId, structureId, userId }, async () => {
+          await setUserStatus(userId, targetId, 'desactive');
+        })
+      ).rejects.toThrow(/attente d'approbation/);
+
       let status!: string;
+      await asRequest({ tenantId, structureId, userId: deciderId }, async () => {
+        await decideUser(deciderId, targetId, 'actif');
+      });
       await asRequest({ tenantId, structureId, userId }, async () => {
         status = (await setUserStatus(userId, targetId, 'desactive')).status;
       });

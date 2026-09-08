@@ -38,8 +38,10 @@ enum user_level {
 
 enum user_status {
   actif
+  en_attente
   desactive
   suspendu
+  refusee
 }
 
 enum entity_status {
@@ -479,12 +481,15 @@ model User {
   inviteToken     String?     @map("invite_token") @db.VarChar(64)
   inviteExpiresAt DateTime?   @map("invite_expires_at") @db.Timestamptz
   status          user_status @default(actif)
+  statusMotif     String?     @map("status_motif")
   mfaEnabled      Boolean     @default(false) @map("mfa_enabled")
   failedAttempts  Int         @default(0) @map("failed_attempts") @db.SmallInt
   lockedUntil     DateTime?   @map("locked_until") @db.Timestamptz
   lastLoginAt     DateTime?   @map("last_login_at") @db.Timestamptz
   createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime    @default(now()) @map("updated_at") @db.Timestamptz
+  createdBy       String?     @map("created_by") @db.Uuid
+  updatedBy       String?     @map("updated_by") @db.Uuid
   deletedAt       DateTime?   @map("deleted_at") @db.Timestamptz
 
   tenant                    Tenant?              @relation(fields: [tenantId], references: [id])

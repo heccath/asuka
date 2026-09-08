@@ -9,7 +9,7 @@ import type { Request } from 'express';
 import { AuthError } from '../auth/errors.js';
 import { gatePermission } from '../common/auth/permissions.js';
 import { getDb, getTenantId } from '../db/context.js';
-import { groupCycles, groupMembers, products, solidaryGroups } from '../db/schema.js';
+import { groupCycles, groupMembers, solidaryGroups } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
 
 const MIN_MEMBERS = 3;
@@ -82,34 +82,32 @@ export class GroupsController {
     if (memberIds.some(m => !m) || new Set(memberIds).size !== memberIds.length) {
       throw new HttpError('Membres invalides ou en double.', 400, 'bad_request');
     }
-    const product = await db.select().from(products).where(eq(products.id, productId)).limit(1);
-    if (!product[0]) throw new HttpError('Produit introuvable.', 404, 'not_found');
-    if (product[0].type !== 'credit_groupe') {
-      throw new HttpError('Le produit doit être de type credit_groupe.', 400, 'bad_request');
-    }
-    const visible = await db.execute<{ id: string }>(
-      sql`SELECT id FROM clients WHERE id = ANY(${memberIds}::uuid[])`
-    );
-    if (visible.rows.length !== memberIds.length) {
-      throw new HttpError('Un membre est introuvable ou hors périmètre.', 400, 'bad_request');
-    }
-    const rules = JSON.stringify({
-      taille_min: MIN_MEMBERS,
-      taille_max: MAX_MEMBERS,
-      caution_solidaire: true,
-    });
-    console.log('[GROUPS] creating group', { tenantId, name, productId });
-    const created = await db.execute<{ id: string }>(
-      sql`INSERT INTO solidary_groups (tenant_id, name, product_id, rules) VALUES (${tenantId}::uuid, ${name}, ${productId}::uuid, ${rules}::jsonb) RETURNING id`
-    );
-    console.log('[GROUPS] created', created.rows[0]);
-    const groupId = created.rows[0].id;
-    for (const m of rawMembers) {
-      await db.execute(
-        sql`INSERT INTO group_members (group_id, client_id, role) VALUES (${groupId}::uuid, ${(m as { clientId: string }).clientId}::uuid, ${typeof (m as { role?: unknown }).role === 'string' ? (m as { role: string }).role : null}::varchar)`
+    try {
+      const prod = await db.execute<{ type: string }>(
+        sql`SELECT type FROM products WHERE id = ${productId}::uuid`
       );
+      if (!prod.rows[0]) throw new HttpError('Produit introuvable.', 404, 'not_found');
+      if (prod.rows[0].type !== 'credit_groupe')
+        throw new HttpError('Le produit doit être de type credit_groupe.', 400, 'bad_request');
+      const rules = JSON.stringify({
+        taille_min: MIN_MEMBERS,
+        taille_max: MAX_MEMBERS,
+        caution_solidaire: true,
+      });
+      const created = await db.execute<{ id: string }>(
+        sql`INSERT INTO solidary_groups (tenant_id, name, product_id, rules) VALUES (${tenantId}::uuid, ${name}, ${productId}::uuid, ${rules}::jsonb) RETURNING id`
+      );
+      const groupId = created.rows[0].id;
+      for (const m of rawMembers) {
+        await db.execute(
+          sql`INSERT INTO group_members (group_id, client_id, role) VALUES (${groupId}::uuid, ${(m as { clientId: string }).clientId}::uuid, ${typeof (m as { role?: unknown }).role === 'string' ? (m as { role: string }).role : null}::varchar)`
+        );
+      }
+      return { group: { id: groupId, members: rawMembers.length } };
+    } catch (err: unknown) {
+      if (err instanceof HttpError) throw err;
+      throw err;
     }
-    return { group: { id: groupId, members: rawMembers.length } };
   }
 
   @Post(':id/members')

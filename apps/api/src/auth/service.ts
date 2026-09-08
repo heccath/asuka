@@ -87,7 +87,9 @@ async function audit(
 
 async function recordFailure(userId: string): Promise<Date | null> {
   const prisma = getPrisma();
-  const rows = await prisma.$queryRaw<{ locked_until: Date | null }[]>`SELECT app_auth_record_failure(${userId}::uuid) AS locked_until`;
+  const rows = await prisma.$queryRaw<
+    { locked_until: Date | null }[]
+  >`SELECT app_auth_record_failure(${userId}::uuid) AS locked_until`;
   return rows[0]?.locked_until ?? null;
 }
 
@@ -168,11 +170,30 @@ export async function login(
     await audit(null, null, 'auth.login_failed', 'user', null, terminal);
     throw new AuthError('invalid_credentials', 'Identifiants invalides.');
   }
+  if (user.status === 'en_attente') {
+    // BUG-3-002 : compte créé mais pas encore approuvé — message dédié.
+    await audit(
+      user.tenantId,
+      user.id,
+      'auth.login_failed',
+      'user',
+      user.id,
+      terminal,
+      user.structureId
+    );
+    throw new AuthError(
+      'account_pending_approval',
+      "Compte en attente d'approbation par un administrateur.",
+      403
+    );
+  }
   if (user.status !== 'actif') {
     await audit(
       user.tenantId,
       user.id,
-      'auth.login_failed', 'user', user.id,
+      'auth.login_failed',
+      'user',
+      user.id,
       terminal,
       user.structureId
     );
@@ -182,7 +203,9 @@ export async function login(
     await audit(
       user.tenantId,
       user.id,
-      'auth.login_locked', 'user', user.id,
+      'auth.login_locked',
+      'user',
+      user.id,
       terminal,
       user.structureId
     );
@@ -195,7 +218,9 @@ export async function login(
     await audit(
       user.tenantId,
       user.id,
-      'auth.login_failed', 'user', user.id,
+      'auth.login_failed',
+      'user',
+      user.id,
       terminal,
       user.structureId
     );
@@ -224,6 +249,13 @@ export async function completeLoginWithOtp(
     await verifyPassword(code, await getDummyHash());
     throw new AuthError('invalid_credentials', 'Identifiants invalides.');
   }
+  if (user.status === 'en_attente') {
+    throw new AuthError(
+      'account_pending_approval',
+      "Compte en attente d'approbation par un administrateur.",
+      403
+    );
+  }
   if (user.status !== 'actif') {
     throw new AuthError('account_inactive', 'Compte inactif. Contactez votre administrateur.');
   }
@@ -245,7 +277,9 @@ export async function requestOtp(
 /** Vérifie un code OTP (consomme le code : verified_at). */
 export async function verifyOtp(userId: string, purpose: string, code: string): Promise<boolean> {
   const prisma = getPrisma();
-  const rows = await prisma.$queryRaw<{ id: string; code_hash: string; attempts: number }[]>`SELECT id, code_hash, attempts FROM otp_codes WHERE user_id = ${userId}::uuid AND purpose = ${purpose} AND verified_at IS NULL AND expires_at > now() ORDER BY created_at DESC LIMIT 1`;
+  const rows = await prisma.$queryRaw<
+    { id: string; code_hash: string; attempts: number }[]
+  >`SELECT id, code_hash, attempts FROM otp_codes WHERE user_id = ${userId}::uuid AND purpose = ${purpose} AND verified_at IS NULL AND expires_at > now() ORDER BY created_at DESC LIMIT 1`;
   const row = rows[0];
   if (!row) {
     throw new AuthError('otp_expired', 'Code expiré ou absent. Demandez un nouveau code.', 400);
@@ -296,10 +330,16 @@ export async function startImpersonation(
     throw new AuthError('impersonation_motif_required', 'Un motif est obligatoire.', 400);
   }
   const prisma = getPrisma();
-  const rows = await prisma.$queryRaw<ImpersonationTarget[]>`SELECT user_id, email, first_name, last_name, level, tenant_id, tenant_code, structure_id, structure_name, role_codes FROM app_platform_start_impersonation(${operatorId}::uuid, ${targetId}::uuid, ${motif.trim()})`;
+  const rows = await prisma.$queryRaw<
+    ImpersonationTarget[]
+  >`SELECT user_id, email, first_name, last_name, level, tenant_id, tenant_code, structure_id, structure_name, role_codes FROM app_platform_start_impersonation(${operatorId}::uuid, ${targetId}::uuid, ${motif.trim()})`;
   const target = rows[0];
   if (!target) {
-    throw new AuthError('impersonation_failed', 'Impossible d\'ouvrir la session d\'impersonation.', 400);
+    throw new AuthError(
+      'impersonation_failed',
+      "Impossible d'ouvrir la session d'impersonation.",
+      400
+    );
   }
 
   const session = await createSession(target.user_id, terminal, userAgent, operatorId);
@@ -391,7 +431,9 @@ export interface InviteInfo {
 
 export async function verifyInvite(token: string): Promise<InviteInfo> {
   const prisma = getPrisma();
-  const rows = await prisma.$queryRaw<{ email: string; invite_expires_at: string | null }[]>`SELECT email, invite_expires_at FROM users WHERE invite_token = ${token} AND deleted_at IS NULL LIMIT 1`;
+  const rows = await prisma.$queryRaw<
+    { email: string; invite_expires_at: string | null }[]
+  >`SELECT email, invite_expires_at FROM users WHERE invite_token = ${token} AND deleted_at IS NULL LIMIT 1`;
   if (rows.length === 0) {
     return { valid: false, email: null, expiresAt: null };
   }
@@ -406,10 +448,7 @@ export async function verifyInvite(token: string): Promise<InviteInfo> {
   };
 }
 
-export async function acceptInvite(
-  token: string,
-  newPassword: string
-): Promise<void> {
+export async function acceptInvite(token: string, newPassword: string): Promise<void> {
   if (!PASSWORD_POLICY.test(newPassword)) {
     throw new AuthError(
       'weak_password',
@@ -418,13 +457,19 @@ export async function acceptInvite(
     );
   }
   const prisma = getPrisma();
-  const rows = await prisma.$queryRaw<{ id: string; invite_expires_at: string | null }[]>`SELECT id, invite_expires_at FROM users WHERE invite_token = ${token} AND deleted_at IS NULL LIMIT 1`;
+  const rows = await prisma.$queryRaw<
+    { id: string; invite_expires_at: string | null }[]
+  >`SELECT id, invite_expires_at FROM users WHERE invite_token = ${token} AND deleted_at IS NULL LIMIT 1`;
   if (rows.length === 0) {
-    throw new AuthError('invite_invalid', 'Lien d\'invitation invalide ou déjà utilisé.', 400);
+    throw new AuthError('invite_invalid', "Lien d'invitation invalide ou déjà utilisé.", 400);
   }
   const user = rows[0];
   if (user.invite_expires_at && new Date(user.invite_expires_at) < new Date()) {
-    throw new AuthError('invite_expired', 'Lien d\'invitation expiré. Demandez une nouvelle invitation.', 400);
+    throw new AuthError(
+      'invite_expired',
+      "Lien d'invitation expiré. Demandez une nouvelle invitation.",
+      400
+    );
   }
   const hash = await hashPassword(newPassword);
   await prisma.$executeRaw`UPDATE users SET password_hash = ${hash}, invite_token = NULL, invite_expires_at = NULL, updated_at = now() WHERE id = ${user.id}`;

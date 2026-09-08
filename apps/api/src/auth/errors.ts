@@ -4,6 +4,7 @@ export type AuthErrorCode =
   | 'invalid_credentials'
   | 'account_locked'
   | 'account_inactive'
+  | 'account_pending_approval'
   | 'otp_invalid'
   | 'otp_expired'
   | 'otp_attempts_exceeded'

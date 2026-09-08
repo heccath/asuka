@@ -5,16 +5,31 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, PhoneInput, Select, StatCard, isValidPhone, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  Input,
+  Modal,
+  PageHeader,
+  PhoneInput,
+  Select,
+  StatCard,
+  isValidPhone,
+  type Column,
+} from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
 import { startImpersonation } from '../../../lib/auth';
 import { fetchRoles, type ApiRole } from '../../../lib/roles';
 import { fetchStructures, type ApiStructure } from '../../../lib/structures';
 import { fetchUserAudit, type UserAuditEntry } from '../../../lib/user-audit';
 import {
+  approveTenantUserApi,
   createTenantUserApi,
   fetchTenantUsers,
+  rejectTenantUserApi,
   setTenantUserRolesApi,
   setTenantUserStatusApi,
   updateUserProfileApi,
@@ -31,25 +46,89 @@ interface UserRow {
   roles: string;
   structure: string;
   roleCodes: string[];
-  statut: 'actif' | 'desactive';
+  statut: 'actif' | 'desactive' | 'en_attente' | 'refusee';
 }
 
 const DEMO_USERS: UserRow[] = [
-  { id: 'US-501', identifiant: 'm.ndiaye@imf-dakar.sn', phone: '+221 77 123 45 67', firstName: 'Mamadou', lastName: 'Ndiaye', fullName: 'Mamadou Ndiaye', roles: 'Directeur général', structure: 'Siège — Dakar Plateau', roleCodes: ['dg'], statut: 'actif' },
-  { id: 'US-502', identifiant: 'a.cisse@imf-dakar.sn', phone: null, firstName: 'Awa', lastName: 'Cissé', fullName: 'Awa Cissé', roles: 'Comptable', structure: 'Siège — Dakar Plateau', roleCodes: ['comptable'], statut: 'actif' },
-  { id: 'US-503', identifiant: 'o.sarr@imf-dakar.sn', phone: '+221 78 456 78 90', firstName: 'Oumar', lastName: 'Sarr', fullName: 'Oumar Sarr', roles: 'Caissier', structure: 'Agence Dakar — Médina', roleCodes: ['caissier'], statut: 'actif' },
-  { id: 'US-504', identifiant: 'f.ba@imf-dakar.sn', phone: null, firstName: 'Fatou', lastName: 'Ba', fullName: 'Fatou Ba', roles: 'Agent de crédit', structure: 'Agence Dakar — Médina', roleCodes: ['agent'], statut: 'actif' },
-  { id: 'US-505', identifiant: 'n.sy@imf-dakar.sn', phone: '+221 76 789 01 23', firstName: 'Ndeye', lastName: 'Sy', fullName: 'Ndeye Sy', roles: 'Caissier', structure: 'Agence Pikine', roleCodes: ['caissier'], statut: 'desactive' },
+  {
+    id: 'US-501',
+    identifiant: 'm.ndiaye@imf-dakar.sn',
+    phone: '+221 77 123 45 67',
+    firstName: 'Mamadou',
+    lastName: 'Ndiaye',
+    fullName: 'Mamadou Ndiaye',
+    roles: 'Directeur général',
+    structure: 'Siège — Dakar Plateau',
+    roleCodes: ['dg'],
+    statut: 'actif',
+  },
+  {
+    id: 'US-502',
+    identifiant: 'a.cisse@imf-dakar.sn',
+    phone: null,
+    firstName: 'Awa',
+    lastName: 'Cissé',
+    fullName: 'Awa Cissé',
+    roles: 'Comptable',
+    structure: 'Siège — Dakar Plateau',
+    roleCodes: ['comptable'],
+    statut: 'actif',
+  },
+  {
+    id: 'US-503',
+    identifiant: 'o.sarr@imf-dakar.sn',
+    phone: '+221 78 456 78 90',
+    firstName: 'Oumar',
+    lastName: 'Sarr',
+    fullName: 'Oumar Sarr',
+    roles: 'Caissier',
+    structure: 'Agence Dakar — Médina',
+    roleCodes: ['caissier'],
+    statut: 'actif',
+  },
+  {
+    id: 'US-504',
+    identifiant: 'f.ba@imf-dakar.sn',
+    phone: null,
+    firstName: 'Fatou',
+    lastName: 'Ba',
+    fullName: 'Fatou Ba',
+    roles: 'Agent de crédit',
+    structure: 'Agence Dakar — Médina',
+    roleCodes: ['agent'],
+    statut: 'actif',
+  },
+  {
+    id: 'US-505',
+    identifiant: 'n.sy@imf-dakar.sn',
+    phone: '+221 76 789 01 23',
+    firstName: 'Ndeye',
+    lastName: 'Sy',
+    fullName: 'Ndeye Sy',
+    roles: 'Caissier',
+    structure: 'Agence Pikine',
+    roleCodes: ['caissier'],
+    statut: 'desactive',
+  },
 ];
 
-const STATUS_META: Record<UserRow['statut'], { label: string; tone: 'success' | 'danger' }> = {
+const STATUS_META: Record<
+  UserRow['statut'],
+  { label: string; tone: 'success' | 'danger' | 'warning' | 'neutral' }
+> = {
   actif: { label: 'Actif', tone: 'success' },
   desactive: { label: 'Désactivé', tone: 'danger' },
+  en_attente: { label: 'En attente', tone: 'warning' },
+  refusee: { label: 'Refusée', tone: 'neutral' },
 };
 
 export default function UtilisateursPage() {
   const { isDemo, permissions } = useSession();
-  const canConfigure = permissions.some(p => p.module === 'utilisateurs' && p.action === 'configurer');
+  const canConfigure = permissions.some(
+    p => p.module === 'utilisateurs' && p.action === 'configurer'
+  );
+  // Double validation (BUG-3-002) — décision réservée à utilisateurs.approuver.
+  const canApprove = permissions.some(p => p.module === 'utilisateurs' && p.action === 'approuver');
   const [users, setUsers] = useState<UserRow[]>(DEMO_USERS);
   const [liveLoaded, setLiveLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,6 +157,10 @@ export default function UtilisateursPage() {
   const [detailBusy, setDetailBusy] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detailDone, setDetailDone] = useState<string | null>(null);
+
+  // Approbation (BUG-3-002) — décision sur un compte en attente.
+  const [rejectMotif, setRejectMotif] = useState('');
+  const [rejectOpen, setRejectOpen] = useState(false);
 
   // Impersonation (migration 0036) — l'admin opérateur agit en tant qu'un
   // compte de son équipe (motif obligatoire, action tracée à son nom).
@@ -108,7 +191,14 @@ export default function UtilisateursPage() {
           roles: u.roles.length > 0 ? u.roles.join(', ') : '—',
           structure: u.structure ?? '—',
           roleCodes: u.roles,
-          statut: u.status === 'actif' ? 'actif' : 'desactive',
+          statut:
+            u.status === 'actif'
+              ? 'actif'
+              : u.status === 'desactive'
+                ? 'desactive'
+                : u.status === 'en_attente'
+                  ? 'en_attente'
+                  : 'refusee',
         };
       })
     );
@@ -116,7 +206,7 @@ export default function UtilisateursPage() {
 
   useEffect(() => {
     if (isDemo) return;
-    (async () => {
+    void (async () => {
       try {
         await reload();
         setLiveLoaded(true);
@@ -142,7 +232,9 @@ export default function UtilisateursPage() {
       if (roles.length === 0) setRoles(await fetchRoles());
       if (structures.length === 0) setStructures(await fetchStructures());
     } catch (err) {
-      setCreateError(err instanceof ApiError ? err.message : 'Impossible de charger rôles/structures.');
+      setCreateError(
+        err instanceof ApiError ? err.message : 'Impossible de charger rôles/structures.'
+      );
     }
   };
 
@@ -161,7 +253,7 @@ export default function UtilisateursPage() {
           roles: createRoleCodes.join(', '),
           structure: structures.find(s => s.id === createStructureId)?.name ?? '—',
           roleCodes: createRoleCodes,
-          statut: 'actif',
+          statut: 'en_attente',
         },
         ...prev,
       ]);
@@ -181,11 +273,13 @@ export default function UtilisateursPage() {
       return;
     }
     if (createPassword.length > 0 && createPassword.length < 8) {
-      setCreateError('Mot de passe : 8 caractères minimum (ou laissez vide pour envoyer une invitation).');
+      setCreateError(
+        'Mot de passe : 8 caractères minimum (ou laissez vide pour envoyer une invitation).'
+      );
       return;
     }
     if (!createStructureId) {
-      setCreateError('Choisissez l\'agence de rattachement.');
+      setCreateError("Choisissez l'agence de rattachement.");
       return;
     }
     if (createRoleCodes.length === 0) {
@@ -222,24 +316,65 @@ export default function UtilisateursPage() {
     setSelectedPhone(row.phone ?? '');
     setDetailError(null);
     setDetailDone(null);
+    setRejectMotif('');
+    setRejectOpen(false);
+  };
+
+  const confirmApprove = async () => {
+    if (!selected) return;
+    if (detailBusy) return;
+    setDetailBusy(true);
+    setDetailError(null);
+    try {
+      await approveTenantUserApi(selected.id);
+      setDetailDone("Compte approuvé — l'utilisateur peut se connecter.");
+      await reload();
+    } catch (err) {
+      setDetailError(err instanceof ApiError ? err.message : 'Approbation impossible.');
+    } finally {
+      setDetailBusy(false);
+    }
+  };
+
+  const confirmReject = async () => {
+    if (!selected) return;
+    if (!rejectMotif.trim()) {
+      setDetailError('Le motif est obligatoire en cas de refus.');
+      return;
+    }
+    if (detailBusy) return;
+    setDetailBusy(true);
+    setDetailError(null);
+    try {
+      await rejectTenantUserApi(selected.id, rejectMotif.trim());
+      setRejectOpen(false);
+      setDetailDone('Compte refusé.');
+      await reload();
+    } catch (err) {
+      setDetailError(err instanceof ApiError ? err.message : 'Refus impossible.');
+    } finally {
+      setDetailBusy(false);
+    }
   };
 
   const saveProfile = async () => {
     if (!selected) return;
     if (isDemo) {
-      setUsers(prev => prev.map(u => {
-        if (u.id !== selected.id) return u;
-        const fName = selectedFirstName.trim();
-        const lName = selectedLastName.trim();
-        return {
-          ...u,
-          firstName: fName || null,
-          lastName: lName || null,
-          fullName: [fName, lName].filter(Boolean).join(' ') || '—',
-          identifiant: selectedEmail.trim() || u.identifiant,
-          phone: selectedPhone.trim() || null,
-        };
-      }));
+      setUsers(prev =>
+        prev.map(u => {
+          if (u.id !== selected.id) return u;
+          const fName = selectedFirstName.trim();
+          const lName = selectedLastName.trim();
+          return {
+            ...u,
+            firstName: fName || null,
+            lastName: lName || null,
+            fullName: [fName, lName].filter(Boolean).join(' ') || '—',
+            identifiant: selectedEmail.trim() || u.identifiant,
+            phone: selectedPhone.trim() || null,
+          };
+        })
+      );
       setDetailDone('Profil enregistré (démo).');
       return;
     }
@@ -264,7 +399,13 @@ export default function UtilisateursPage() {
   const saveRoles = async () => {
     if (!selected) return;
     if (isDemo) {
-      setUsers(prev => prev.map(u => (u.id === selected.id ? { ...u, roleCodes: selectedRoleCodes, roles: selectedRoleCodes.join(', ') } : u)));
+      setUsers(prev =>
+        prev.map(u =>
+          u.id === selected.id
+            ? { ...u, roleCodes: selectedRoleCodes, roles: selectedRoleCodes.join(', ') }
+            : u
+        )
+      );
       setDetailDone('Rôles enregistrés (démo).');
       return;
     }
@@ -288,14 +429,21 @@ export default function UtilisateursPage() {
   const toggleStatus = async () => {
     if (!selected) return;
     if (isDemo) {
-      setUsers(prev => prev.map(u => (u.id === selected.id ? { ...u, statut: u.statut === 'actif' ? 'desactive' : 'actif' } : u)));
+      setUsers(prev =>
+        prev.map(u =>
+          u.id === selected.id ? { ...u, statut: u.statut === 'actif' ? 'desactive' : 'actif' } : u
+        )
+      );
       setDetailDone('Statut mis à jour (démo).');
       return;
     }
     setDetailBusy(true);
     setDetailError(null);
     try {
-      await setTenantUserStatusApi(selected.id, selected.statut === 'actif' ? 'desactive' : 'actif');
+      await setTenantUserStatusApi(
+        selected.id,
+        selected.statut === 'actif' ? 'desactive' : 'actif'
+      );
       setDetailDone('Statut mis à jour.');
       await reload();
     } catch (err) {
@@ -308,7 +456,7 @@ export default function UtilisateursPage() {
   const confirmImpersonate = async () => {
     if (!selected) return;
     if (!impMotif.trim()) {
-      setImpError('Le motif est obligatoire pour ouvrir une session d\'impersonation.');
+      setImpError("Le motif est obligatoire pour ouvrir une session d'impersonation.");
       return;
     }
     if (impBusy) return;
@@ -318,7 +466,9 @@ export default function UtilisateursPage() {
       const result = await startImpersonation(selected.id, impMotif.trim());
       window.location.href = result.user.level === 'plateforme' ? '/pf' : '/bo';
     } catch (err) {
-      setImpError(err instanceof ApiError ? err.message : 'Impossible d\'ouvrir la session d\'impersonation.');
+      setImpError(
+        err instanceof ApiError ? err.message : "Impossible d'ouvrir la session d'impersonation."
+      );
     } finally {
       setImpBusy(false);
     }
@@ -341,9 +491,15 @@ export default function UtilisateursPage() {
   };
 
   const actifs = users.filter(u => u.statut === 'actif').length;
+  const enAttente = users.filter(u => u.statut === 'en_attente').length;
 
   const columns: Column<UserRow>[] = [
-    { key: 'lastName', header: 'Nom', sortable: true, render: row => <span className="font-medium">{row.lastName || '—'}</span> },
+    {
+      key: 'lastName',
+      header: 'Nom',
+      sortable: true,
+      render: row => <span className="font-medium">{row.lastName || '—'}</span>,
+    },
     { key: 'firstName', header: 'Prénom', sortable: true, render: row => row.firstName || '—' },
     { key: 'identifiant', header: 'Identifiant', sortable: true, render: row => row.identifiant },
     { key: 'roles', header: 'Rôles', render: row => row.roles },
@@ -352,24 +508,36 @@ export default function UtilisateursPage() {
       key: 'statut',
       header: 'Statut',
       align: 'center',
-      render: row => <Badge tone={STATUS_META[row.statut].tone}>{STATUS_META[row.statut].label}</Badge>,
+      render: row => (
+        <Badge tone={STATUS_META[row.statut].tone}>{STATUS_META[row.statut].label}</Badge>
+      ),
     },
   ];
 
   const assignableRoles = roles.filter(r => !r.isTemplate);
-  const roleOptions = (isDemo ? [
-    { label: 'Directeur général (dg)', value: 'dg' },
-    { label: 'Caissier (caissier)', value: 'caissier' },
-    { label: 'Agent de terrain (agent)', value: 'agent' },
-    { label: 'Chef d’agence (chef_agence)', value: 'chef_agence' },
-    { label: 'Comptable (comptable)', value: 'comptable' },
-  ] : (assignableRoles.length > 0 ? assignableRoles : roles).map(r => ({ label: `${r.name} (${r.code})`, value: r.code })));
+  const roleOptions = isDemo
+    ? [
+        { label: 'Directeur général (dg)', value: 'dg' },
+        { label: 'Caissier (caissier)', value: 'caissier' },
+        { label: 'Agent de terrain (agent)', value: 'agent' },
+        { label: 'Chef d’agence (chef_agence)', value: 'chef_agence' },
+        { label: 'Comptable (comptable)', value: 'comptable' },
+      ]
+    : (assignableRoles.length > 0 ? assignableRoles : roles).map(r => ({
+        label: `${r.name} (${r.code})`,
+        value: r.code,
+      }));
 
-  const structureOptions = (isDemo ? [
-    { label: 'Siège — Dakar Plateau', value: 'st-siege' },
-    { label: 'Agence Dakar — Médina', value: 'st-dakar' },
-    { label: 'Agence Pikine', value: 'st-pikine' },
-  ] : structures.map(s => ({ label: `${s.name} · ${s.type === 'siege' ? 'Siège' : 'Agence'}`, value: s.id })));
+  const structureOptions = isDemo
+    ? [
+        { label: 'Siège — Dakar Plateau', value: 'st-siege' },
+        { label: 'Agence Dakar — Médina', value: 'st-dakar' },
+        { label: 'Agence Pikine', value: 'st-pikine' },
+      ]
+    : structures.map(s => ({
+        label: `${s.name} · ${s.type === 'siege' ? 'Siège' : 'Agence'}`,
+        value: s.id,
+      }));
 
   const toggleRole = (code: string, list: string[], set: (v: string[]) => void) => {
     set(list.includes(code) ? list.filter(c => c !== code) : [...list, code]);
@@ -382,23 +550,41 @@ export default function UtilisateursPage() {
         title="Utilisateurs"
         description={
           <>
-            Équipe de l&apos;opérateur — création avec agence de rattachement et rôles, changement de rôles,
-            désactivation. Les permissions effectives sont calculées par le serveur (RBAC).
+            Équipe de l&apos;opérateur — création avec agence de rattachement et rôles, changement
+            de rôles, désactivation. Les permissions effectives sont calculées par le serveur
+            (RBAC).
           </>
         }
       />
 
       {error ? (
-        <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+        <p
+          role="alert"
+          className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+        >
           {error}
         </p>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Utilisateurs" value={String(users.length)} hint={liveLoaded ? 'API' : 'démo'} tone="brand" />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <StatCard
+          label="Utilisateurs"
+          value={String(users.length)}
+          hint={liveLoaded ? 'API' : 'démo'}
+          tone="brand"
+        />
         <StatCard label="Actifs" value={String(actifs)} tone="success" />
-        <StatCard label="Désactivés" value={String(users.length - actifs)} tone="neutral" />
-        <StatCard label="Rôles disponibles" value={isDemo ? '4' : String(roles.length)} tone="warning" />
+        <StatCard label="En attente" value={String(enAttente)} tone="warning" />
+        <StatCard
+          label="Désactivés / refusés"
+          value={String(users.length - actifs - enAttente)}
+          tone="neutral"
+        />
+        <StatCard
+          label="Rôles disponibles"
+          value={isDemo ? '4' : String(roles.length)}
+          tone="warning"
+        />
       </div>
 
       <Card
@@ -426,21 +612,28 @@ export default function UtilisateursPage() {
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         title="Nouvel utilisateur"
-        description={isDemo ? 'Mode démo : ajout à la liste locale.' : 'Laissez le mot de passe vide pour envoyer une invitation par email.'}
+        description={
+          isDemo
+            ? 'Mode démo : ajout à la liste locale.'
+            : "Le compte est créé en attente d'approbation par un décideur (double validation). Laissez le mot de passe vide pour envoyer une invitation par email."
+        }
         footer={
           <>
             <Button variant="secondary" onClick={() => setCreateOpen(false)}>
               Annuler
             </Button>
             <Button loading={createBusy} disabled={createBusy} onClick={() => void createUser()}>
-              {createPassword.length > 0 ? 'Créer le compte' : 'Envoyer l\'invitation'}
+              {createPassword.length > 0 ? 'Créer le compte' : "Envoyer l'invitation"}
             </Button>
           </>
         }
       >
         <div className="space-y-4">
           {createError ? (
-            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+            <p
+              role="alert"
+              className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+            >
               {createError}
             </p>
           ) : null}
@@ -477,7 +670,9 @@ export default function UtilisateursPage() {
                 : undefined
             }
           />
-          <p className="-mt-2 text-xs text-slate-400">Email ou téléphone requis (les deux possibles).</p>
+          <p className="-mt-2 text-xs text-slate-400">
+            Email ou téléphone requis (les deux possibles).
+          </p>
           <Input
             label="Mot de passe (optionnel)"
             type="password"
@@ -497,7 +692,10 @@ export default function UtilisateursPage() {
             <p className="mb-1.5 text-sm font-medium text-slate-700">Rôles</p>
             <div className="flex flex-wrap gap-2">
               {roleOptions.map(o => (
-                <label key={o.value} className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-700 has-checked:border-primary-400 has-checked:bg-primary-50">
+                <label
+                  key={o.value}
+                  className="has-checked:border-primary-400 has-checked:bg-primary-50 flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-700"
+                >
                   <input
                     type="checkbox"
                     checked={createRoleCodes.includes(o.value)}
@@ -516,19 +714,58 @@ export default function UtilisateursPage() {
       <Modal
         open={selected !== null}
         onClose={() => setSelected(null)}
-        title={selected ? [selected.lastName, selected.firstName].filter(Boolean).join(' ') || selected.identifiant : ''}
-        description={selected ? `${selected.identifiant} · ${selected.structure} · ${selected.roles || 'aucun rôle'}` : ''}
+        title={
+          selected
+            ? [selected.lastName, selected.firstName].filter(Boolean).join(' ') ||
+              selected.identifiant
+            : ''
+        }
+        description={
+          selected
+            ? `${selected.identifiant} · ${selected.structure} · ${selected.roles || 'aucun rôle'}`
+            : ''
+        }
         footer={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button variant="secondary" onClick={() => setSelected(null)}>
               Fermer
             </Button>
-            {(isDemo || canConfigure) && (
+            {selected?.statut === 'en_attente' && (isDemo || canApprove) && (
               <>
-                <Button variant="secondary" loading={detailBusy} disabled={detailBusy} onClick={() => void saveProfile()}>
+                <Button
+                  variant="danger"
+                  loading={detailBusy}
+                  disabled={detailBusy}
+                  onClick={() => setRejectOpen(true)}
+                >
+                  Refuser
+                </Button>
+                <Button
+                  variant="success"
+                  loading={detailBusy}
+                  disabled={detailBusy}
+                  onClick={() => void confirmApprove()}
+                >
+                  Approuver
+                </Button>
+              </>
+            )}
+            {(isDemo || canConfigure) && selected?.statut !== 'en_attente' && (
+              <>
+                <Button
+                  variant="secondary"
+                  loading={detailBusy}
+                  disabled={detailBusy}
+                  onClick={() => void saveProfile()}
+                >
                   Enregistrer le profil
                 </Button>
-                <Button variant="secondary" loading={detailBusy} disabled={detailBusy} onClick={() => void saveRoles()}>
+                <Button
+                  variant="secondary"
+                  loading={detailBusy}
+                  disabled={detailBusy}
+                  onClick={() => void saveRoles()}
+                >
                   Enregistrer les rôles
                 </Button>
                 <Button
@@ -546,16 +783,22 @@ export default function UtilisateursPage() {
       >
         <div className="space-y-3">
           {detailError ? (
-            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+            <p
+              role="alert"
+              className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+            >
               {detailError}
             </p>
           ) : null}
           {detailDone ? (
-            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+            <p
+              role="status"
+              className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
+            >
               {detailDone}
             </p>
           ) : null}
-          {(isDemo || canConfigure) ? (
+          {isDemo || canConfigure ? (
             <div className="flex gap-2">
               <Button
                 variant="primary"
@@ -609,13 +852,21 @@ export default function UtilisateursPage() {
             />
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
-            <p className="text-slate-600">Statut : <Badge tone={STATUS_META[selected?.statut ?? 'actif'].tone}>{STATUS_META[selected?.statut ?? 'actif'].label}</Badge></p>
+            <p className="text-slate-600">
+              Statut :{' '}
+              <Badge tone={STATUS_META[selected?.statut ?? 'actif'].tone}>
+                {STATUS_META[selected?.statut ?? 'actif'].label}
+              </Badge>
+            </p>
           </div>
           <div>
             <p className="mb-1.5 text-sm font-medium text-slate-700">Rôles</p>
             <div className="flex flex-wrap gap-2">
               {roleOptions.map(o => (
-                <label key={o.value} className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-700 has-checked:border-primary-400 has-checked:bg-primary-50">
+                <label
+                  key={o.value}
+                  className="has-checked:border-primary-400 has-checked:bg-primary-50 flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-700"
+                >
                   <input
                     type="checkbox"
                     checked={selectedRoleCodes.includes(o.value)}
@@ -634,18 +885,22 @@ export default function UtilisateursPage() {
       <Modal
         open={impOpen}
         onClose={() => setImpOpen(false)}
-        title={selected ? `Se connecter en tant que ${[selected.lastName, selected.firstName].filter(Boolean).join(' ') || selected.identifiant}` : 'Impersonation'}
-        description={selected ? `${selected.identifiant} · ${selected.structure} · Chaque action sera tracée à votre nom (audit).` : 'Chaque action effectuée sera tracée à votre nom (audit).'}
+        title={
+          selected
+            ? `Se connecter en tant que ${[selected.lastName, selected.firstName].filter(Boolean).join(' ') || selected.identifiant}`
+            : 'Impersonation'
+        }
+        description={
+          selected
+            ? `${selected.identifiant} · ${selected.structure} · Chaque action sera tracée à votre nom (audit).`
+            : 'Chaque action effectuée sera tracée à votre nom (audit).'
+        }
         footer={
           <>
             <Button variant="secondary" onClick={() => setImpOpen(false)}>
               Annuler
             </Button>
-            <Button
-              loading={impBusy}
-              disabled={impBusy}
-              onClick={() => void confirmImpersonate()}
-            >
+            <Button loading={impBusy} disabled={impBusy} onClick={() => void confirmImpersonate()}>
               Se connecter en tant que
             </Button>
           </>
@@ -653,7 +908,10 @@ export default function UtilisateursPage() {
       >
         <div className="space-y-4">
           {impError ? (
-            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+            <p
+              role="alert"
+              className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+            >
               {impError}
             </p>
           ) : null}
@@ -670,20 +928,28 @@ export default function UtilisateursPage() {
       <Modal
         open={auditOpen}
         onClose={() => setAuditOpen(false)}
-        title={selected ? `Journal d'audit — ${selected.identifiant}` : 'Journal d\'audit'}
+        title={selected ? `Journal d'audit — ${selected.identifiant}` : "Journal d'audit"}
       >
         {auditBusy ? (
           <p className="text-sm text-slate-500">Chargement du journal…</p>
         ) : auditError ? (
-          <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+          <p
+            role="alert"
+            className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+          >
             {auditError}
           </p>
         ) : auditEntries.length === 0 ? (
-          <p className="text-sm text-slate-500">Aucune activité enregistrée pour cet utilisateur.</p>
+          <p className="text-sm text-slate-500">
+            Aucune activité enregistrée pour cet utilisateur.
+          </p>
         ) : (
           <div className="max-h-96 space-y-2 overflow-y-auto">
             {auditEntries.map(entry => (
-              <div key={entry.id} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+              <div
+                key={entry.id}
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-medium text-slate-700">{entry.action}</span>
                   <span className="shrink-0 text-xs text-slate-400">
@@ -691,13 +957,48 @@ export default function UtilisateursPage() {
                   </span>
                 </div>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  {entry.entityType}{entry.entityId ? ` · ${entry.entityId.slice(0, 8)}…` : ''}
+                  {entry.entityType}
+                  {entry.entityId ? ` · ${entry.entityId.slice(0, 8)}…` : ''}
                   {entry.terminal ? ` · ${entry.terminal}` : ''}
                 </p>
               </div>
             ))}
           </div>
         )}
+      </Modal>
+
+      {/* Refus d'un compte en attente — motif obligatoire (BUG-3-002). */}
+      <Modal
+        open={rejectOpen}
+        onClose={() => setRejectOpen(false)}
+        title="Refuser le compte"
+        description={
+          selected
+            ? `${selected.fullName} (${selected.identifiant}) — le motif est notifié au demandeur.`
+            : ''
+        }
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setRejectOpen(false)}>
+              Annuler
+            </Button>
+            <Button
+              variant="danger"
+              loading={detailBusy}
+              disabled={detailBusy}
+              onClick={() => void confirmReject()}
+            >
+              Confirmer le refus
+            </Button>
+          </>
+        }
+      >
+        <Input
+          label="Motif du refus"
+          value={rejectMotif}
+          onChange={e => setRejectMotif(e.target.value)}
+          placeholder="ex. Doublon suspecté, informations à vérifier…"
+        />
       </Modal>
     </div>
   );

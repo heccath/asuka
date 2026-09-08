@@ -3,13 +3,14 @@
 // bloque les INSERT/UPDATE sur les tables scopées tenant (42501).
 import { randomBytes } from 'crypto';
 
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 import { hashPassword } from '../auth/password.js';
 import { auditWrite } from '../db/audit.js';
 import { getDb } from '../db/context.js';
 import { roles, structures, tenantFeatureFlags, tenants, userRoles, users } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
+import { sendNotification } from '../notifications/service.js';
 
 export interface TenantConfig {
   branding?: Record<string, unknown>;
@@ -251,6 +252,9 @@ export async function createUser(_actor: string, input: CreateUserInput): Promis
   } else {
     passwordHash = await hashPassword(input.password!);
   }
+  // BUG-3-002 : toute création démarre en attente d'approbation (double
+  // validation) — le compte ne devient actif qu'après décision d'un porteur
+  // de `utilisateurs.approuver` distinct du créateur.
   const inserted = await db
     .insert(users)
     .values({
@@ -264,7 +268,8 @@ export async function createUser(_actor: string, input: CreateUserInput): Promis
       passwordHash,
       inviteToken,
       inviteExpiresAt,
-      status: 'actif',
+      status: 'en_attente',
+      createdBy: _actor,
     })
     .returning({ id: users.id });
   await db
@@ -279,6 +284,7 @@ export async function createUser(_actor: string, input: CreateUserInput): Promis
       phone: input.phone,
       roles: input.roleCodes,
       invited: isInvite,
+      status: 'en_attente',
     },
   });
   return {
@@ -289,7 +295,7 @@ export async function createUser(_actor: string, input: CreateUserInput): Promis
     lastName: input.lastName,
     structure: null,
     roles: input.roleCodes,
-    status: 'actif',
+    status: 'en_attente',
   };
 }
 
@@ -383,6 +389,14 @@ export async function setUserStatus(
   if (!row[0]) throw new HttpError('Utilisateur introuvable.', 404, 'not_found');
   if (row[0].id === actor)
     throw new HttpError('Impossible de désactiver son propre compte.', 400, 'bad_request');
+  // BUG-3-002 : un compte en attente ne se bascule pas via le simple
+  // interrupteur — il passe par la décision d'approbation (approve/reject).
+  if (row[0].status === 'en_attente')
+    throw new HttpError(
+      "Compte en attente d'approbation : utilisez approve/reject (double validation).",
+      409,
+      'conflict'
+    );
   await db.update(users).set({ status, updatedAt: new Date() }).where(eq(users.id, userId));
   await auditWrite({
     action: 'portal.user_status_updated',
@@ -400,5 +414,136 @@ export async function setUserStatus(
     structure: null,
     roles: [],
     status,
+  };
+}
+
+// =============================================================================
+// Workflow d'approbation (BUG-3-002 — DG-06) : toute création démarre en
+// `en_attente` ; un porteur de `utilisateurs.approuver` distinct du créateur
+// approuve (→ actif) ou refuse (→ refusee, motif obligatoire).
+// =============================================================================
+
+/** File d'attente d'approbation — comptes `en_attente` du tenant. */
+export async function listPendingUsers(): Promise<UserView[]> {
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(users)
+    .where(and(eq(users.tenantId, await currentTenantId()), eq(users.status, 'en_attente')));
+  const result: UserView[] = [];
+  for (const r of rows) {
+    const uRoles = await db
+      .select({ code: roles.code })
+      .from(userRoles)
+      .innerJoin(roles, eq(userRoles.roleId, roles.id))
+      .where(eq(userRoles.userId, r.id));
+    const struct = r.structureId
+      ? await db
+          .select({ name: structures.name })
+          .from(structures)
+          .where(eq(structures.id, r.structureId))
+          .limit(1)
+      : [];
+    result.push({
+      id: r.id,
+      email: r.email,
+      phone: r.phone,
+      firstName: r.firstName,
+      lastName: r.lastName,
+      structure: struct[0]?.name ?? null,
+      roles: uRoles.map(x => x.code),
+      status: r.status,
+    });
+  }
+  return result;
+}
+
+export type UserDecision = 'actif' | 'refusee';
+
+/** Décision d'approbation sur un compte `en_attente` (double validation). */
+export async function decideUser(
+  actor: string,
+  userId: string,
+  decision: UserDecision,
+  motif?: string
+): Promise<UserView> {
+  const db = getDb();
+  const row = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  if (!row[0]) throw new HttpError('Utilisateur introuvable.', 404, 'not_found');
+  // Invariants de séparation des duties : on ne décide jamais de son propre
+  // compte, et le créateur d'un compte ne peut pas l'approuver lui-même
+  // (double validation DG-06 — le contrôle précède le test de statut).
+  if (row[0].id === actor)
+    throw new HttpError("Impossible d'approuver son propre compte.", 400, 'bad_request');
+  if (row[0].createdBy === actor)
+    throw new HttpError(
+      'Le créateur du compte ne peut pas lui-même approuver ou refuser (double validation).',
+      403,
+      'forbidden'
+    );
+  if (row[0].status !== 'en_attente')
+    throw new HttpError(
+      `Ce compte n'est pas en attente d'approbation (statut : ${row[0].status}).`,
+      409,
+      'conflict'
+    );
+  const cleanMotif = motif?.trim() ?? '';
+  if (decision === 'refusee' && cleanMotif.length === 0)
+    throw new HttpError('Motif obligatoire en cas de refus.', 400, 'bad_request');
+
+  await db
+    .update(users)
+    .set({
+      status: decision,
+      statusMotif: decision === 'refusee' ? cleanMotif : null,
+      updatedAt: new Date(),
+      updatedBy: actor,
+    })
+    .where(eq(users.id, userId));
+
+  await auditWrite({
+    action: decision === 'actif' ? 'portal.user_approved' : 'portal.user_rejected',
+    entityType: 'users',
+    entityId: userId,
+    before: { status: 'en_attente' },
+    after: { status: decision, motif: decision === 'refusee' ? cleanMotif : null },
+  });
+
+  // Notification au compte concerné (non bloquante — le canal de dev
+  // journalise sur la console ; un échec provider ne doit pas annuler la
+  // décision déjà tracée).
+  try {
+    const u = row[0];
+    const contact = u.email ?? u.phone ?? u.id;
+    await sendNotification({
+      recipientType: 'user',
+      recipientId: userId,
+      contact,
+      channel: u.email ? 'email' : 'sms',
+      context: {
+        message:
+          decision === 'actif'
+            ? `Bonjour ${u.firstName ?? ''}, votre compte Asuka est approuvé. Vous pouvez vous connecter.`
+            : `Bonjour ${u.firstName ?? ''}, votre demande de compte Asuka a été refusée. Motif : ${cleanMotif}`,
+      },
+    });
+  } catch (err) {
+    console.error('[portal.decideUser] notification non envoyée :', err);
+  }
+
+  const uRoles = await db
+    .select({ code: roles.code })
+    .from(userRoles)
+    .innerJoin(roles, eq(userRoles.roleId, roles.id))
+    .where(eq(userRoles.userId, userId));
+  return {
+    id: userId,
+    email: row[0].email,
+    phone: row[0].phone,
+    firstName: row[0].firstName,
+    lastName: row[0].lastName,
+    structure: null,
+    roles: uRoles.map(x => x.code),
+    status: decision,
   };
 }

@@ -30,7 +30,13 @@ export const userLevel = pgEnum('user_level', [
   'organisation',
   'client',
 ]);
-export const userStatus = pgEnum('user_status', ['actif', 'desactive', 'suspendu']);
+export const userStatus = pgEnum('user_status', [
+  'actif',
+  'en_attente',
+  'desactive',
+  'suspendu',
+  'refusee',
+]);
 export const entityStatus = pgEnum('entity_status', [
   'prospect',
   'prospect_qualifie',
@@ -129,12 +135,15 @@ export const users = pgTable(
     inviteToken: varchar('invite_token', { length: 64 }),
     inviteExpiresAt: timestamp('invite_expires_at', { withTimezone: true, mode: 'date' }),
     status: userStatus('status').notNull().default('actif'),
+    statusMotif: text('status_motif'),
     mfaEnabled: boolean('mfa_enabled').notNull().default(false),
     failedAttempts: smallint('failed_attempts').notNull().default(0),
     lockedUntil: timestamp('locked_until', { withTimezone: true, mode: 'date' }),
     lastLoginAt: timestamp('last_login_at', { withTimezone: true, mode: 'date' }),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    createdBy: uuid('created_by'),
+    updatedBy: uuid('updated_by'),
     deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
   },
   table => [index('idx_users_tenant').on(table.tenantId)]

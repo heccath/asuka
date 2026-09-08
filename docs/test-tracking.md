@@ -83,18 +83,18 @@
 
 ## 5. dg — Directeur général (§5)
 
-| ID    | Cas de test                     | Résultat attendu                                                                                           | Statut | Date       | Testeur    | Anomalie          |
-| ----- | ------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------ | ---------- | ---------- | ----------------- |
-| DG-01 | Login + menu                    | Pilotage, Clients (L), Crédits (L+appro), Caisse (L+clôture), Reporting (L+exp+conf), Équipe (L+conf+appr) | ✅     | 2026-09-07 | Buffy (IA) | —                 |
-| DG-02 | Tableau de bord                 | KPI visibles, export OK                                                                                    | ✅     | 2026-09-07 | Buffy (IA) | BUG-3-003         |
-| DG-03 | Approuver une demande de crédit | Décision enregistrée, statut passe à approuvé                                                              | ✅     | 2026-09-07 | Buffy (IA) | BUG-3-001 (fermé) |
-| DG-04 | Clôturer la journée de caisse   | Clôture DG enregistrée, caisse verrouillée                                                                 | ✅     | 2026-09-07 | Buffy (IA) | BUG-3-004         |
-| DG-05 | Export balance / FEC            | Fichier CSV/FEC téléchargé                                                                                 | ✅     | 2026-09-07 | Buffy (IA) | —                 |
-| DG-06 | Approuver un utilisateur        | Workflow double validation exécuté                                                                         | ❌     | 2026-09-07 | Buffy (IA) | BUG-3-002 (écart) |
-| DG-07 | Négatif : créer un client       | 403 (`clients:creer` absent)                                                                               | ✅     | 2026-09-07 | Buffy (IA) | —                 |
-| DG-08 | Négatif : opération de caisse   | 403 (`caisse:executer` absent)                                                                             | ✅     | 2026-09-07 | Buffy (IA) | —                 |
-| DG-09 | Négatif : écriture comptable    | 403 (`comptabilite:creer` absent)                                                                          | ✅     | 2026-09-07 | Buffy (IA) | —                 |
-| DG-10 | Négatif : évaluer une demande   | 403 (`demandes:evaluer` absent)                                                                            | ✅     | 2026-09-07 | Buffy (IA) | —                 |
+| ID    | Cas de test                     | Résultat attendu                                                                                           | Statut | Date       | Testeur    | Anomalie                   |
+| ----- | ------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------ | ---------- | ---------- | -------------------------- |
+| DG-01 | Login + menu                    | Pilotage, Clients (L), Crédits (L+appro), Caisse (L+clôture), Reporting (L+exp+conf), Équipe (L+conf+appr) | ✅     | 2026-09-07 | Buffy (IA) | —                          |
+| DG-02 | Tableau de bord                 | KPI visibles, export OK                                                                                    | ✅     | 2026-09-07 | Buffy (IA) | BUG-3-003                  |
+| DG-03 | Approuver une demande de crédit | Décision enregistrée, statut passe à approuvé                                                              | ✅     | 2026-09-07 | Buffy (IA) | BUG-3-001 (fermé)          |
+| DG-04 | Clôturer la journée de caisse   | Clôture DG enregistrée, caisse verrouillée                                                                 | ✅     | 2026-09-07 | Buffy (IA) | BUG-3-004                  |
+| DG-05 | Export balance / FEC            | Fichier CSV/FEC téléchargé                                                                                 | ✅     | 2026-09-07 | Buffy (IA) | —                          |
+| DG-06 | Approuver un utilisateur        | Workflow double validation exécuté                                                                         | ✅     | 2026-09-08 | Buffy (IA) | BUG-3-002 corrigé (rejoué) |
+| DG-07 | Négatif : créer un client       | 403 (`clients:creer` absent)                                                                               | ✅     | 2026-09-07 | Buffy (IA) | —                          |
+| DG-08 | Négatif : opération de caisse   | 403 (`caisse:executer` absent)                                                                             | ✅     | 2026-09-07 | Buffy (IA) | —                          |
+| DG-09 | Négatif : écriture comptable    | 403 (`comptabilite:creer` absent)                                                                          | ✅     | 2026-09-07 | Buffy (IA) | —                          |
+| DG-10 | Négatif : évaluer une demande   | 403 (`demandes:evaluer` absent)                                                                            | ✅     | 2026-09-07 | Buffy (IA) | —                          |
 
 ---
 
