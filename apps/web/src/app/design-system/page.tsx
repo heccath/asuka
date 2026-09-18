@@ -229,7 +229,7 @@ export default function DesignSystemPage() {
             value="96,4 %"
             delta={{ value: '0,6 pt', direction: 'up', positive: true }}
             hint="objectif 95 %"
-            tone="neutral"
+            tone="terracotta"
           />
         </section>
 
@@ -273,7 +273,9 @@ export default function DesignSystemPage() {
                   value={phone}
                   onChange={setPhone}
                   error={
-                    formSent && !phone ? 'Le numéro est requis pour la qualification.' : undefined
+                    formSent && !phone
+                      ? 'Le numéro de téléphone est requis pour qualifier ce prospect.'
+                      : undefined
                   }
                 />
               </div>
@@ -310,7 +312,7 @@ export default function DesignSystemPage() {
                 <Button variant="ghost" type="reset" onClick={() => setFormSent(false)}>
                   Annuler
                 </Button>
-                <Button type="submit" loading={false}>
+                <Button type="submit" isLoading={false}>
                   Enregistrer le prospect
                 </Button>
               </div>

@@ -3,8 +3,8 @@
 // Section Support : sessions d'assistance de cet opérateur (US-P-26).
 import { useEffect, useState } from 'react';
 
-import { Button, Card, DataTable, Input, Select } from '../../../../../components/ui';
 import { useSession } from '../../../../../components/auth/AuthGate';
+import { Button, Card, DataTable, Input, Select } from '../../../../../components/ui';
 import { ApiError } from '../../../../../lib/api';
 import { fetchSupportSessions, openSupportSessionApi } from '../../../../../lib/supervision';
 import { SUPPORT_COLUMNS, type SupportSessionRow, type TenantRow } from '../../shared';
@@ -14,7 +14,14 @@ interface SupportSectionProps {
 }
 
 const DEMO_SESSIONS: SupportSessionRow[] = [
-  { id: 'P1', tenant: 'KAFO', agent: 'support@asuka.app', motif: 'Assistance configuration caisse (ticket #42)', fin: 'dans 22 min', status: 'active' },
+  {
+    id: 'P1',
+    tenant: 'KAFO',
+    agent: 'support@asuka.app',
+    motif: 'Assistance configuration caisse (ticket #42)',
+    fin: 'dans 22 min',
+    status: 'active',
+  },
 ];
 
 export function SupportSection({ tenant }: SupportSectionProps) {
@@ -38,16 +45,17 @@ export function SupportSection({ tenant }: SupportSectionProps) {
         setSessions(
           rows
             .filter(s => s.tenant_code === t.code)
-            .map(
-              (s): SupportSessionRow => ({
-                id: s.id,
-                tenant: s.tenant_code,
-                agent: s.opened_by_email,
-                motif: s.reason,
-                fin: s.status_effectif === 'active' ? `expire ${new Date(s.expires_at).toLocaleDateString('fr-FR')}` : 'clôturée',
-                status: s.status_effectif === 'active' ? 'active' : 'cloturee',
-              })
-            )
+            .map((s): SupportSessionRow => ({
+              id: s.id,
+              tenant: s.tenant_code,
+              agent: s.opened_by_email,
+              motif: s.reason,
+              fin:
+                s.status_effectif === 'active'
+                  ? `expire ${new Date(s.expires_at).toLocaleDateString('fr-FR')}`
+                  : 'clôturée',
+              status: s.status_effectif === 'active' ? 'active' : 'cloturee',
+            }))
         );
       } catch (err) {
         if (cancelled) return;
@@ -66,23 +74,30 @@ export function SupportSection({ tenant }: SupportSectionProps) {
     setBusy(true);
     setError(null);
     try {
-      await openSupportSessionApi({ tenantId: tenant.id, reason: reason.trim(), durationMinutes: Number(duration) });
+      await openSupportSessionApi({
+        tenantId: tenant.id,
+        reason: reason.trim(),
+        durationMinutes: Number(duration),
+      });
       setReason('');
       setOpen(false);
-      setSessions(await fetchSupportSessions().then(rows =>
-        rows
-          .filter(s => s.tenant_code === tenant.code)
-          .map(
-            (s): SupportSessionRow => ({
+      setSessions(
+        await fetchSupportSessions().then(rows =>
+          rows
+            .filter(s => s.tenant_code === tenant.code)
+            .map((s): SupportSessionRow => ({
               id: s.id,
               tenant: s.tenant_code,
               agent: s.opened_by_email,
               motif: s.reason,
-              fin: s.status_effectif === 'active' ? `expire ${new Date(s.expires_at).toLocaleDateString('fr-FR')}` : 'clôturée',
+              fin:
+                s.status_effectif === 'active'
+                  ? `expire ${new Date(s.expires_at).toLocaleDateString('fr-FR')}`
+                  : 'clôturée',
               status: s.status_effectif === 'active' ? 'active' : 'cloturee',
-            })
-          )
-      ));
+            }))
+        )
+      );
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Ouverture de la session impossible.');
     } finally {
@@ -114,10 +129,18 @@ export function SupportSection({ tenant }: SupportSectionProps) {
                 { value: '240', label: '4 heures (max)' },
               ]}
             />
-            <Input label="Motif / n° de ticket" placeholder="Assistance configuration caisse (ticket #42)" value={reason} onChange={e => setReason(e.target.value)} />
+            <Input
+              label="Motif / n° de ticket"
+              placeholder="Assistance configuration caisse (ticket #42)"
+              value={reason}
+              onChange={e => setReason(e.target.value)}
+            />
           </div>
           {error ? (
-            <p role="alert" className="mt-4 rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+            <p
+              role="alert"
+              className="border-danger/20 bg-danger-bg text-danger mt-4 rounded-xl border px-3 py-2 text-sm font-medium"
+            >
               {error}
             </p>
           ) : null}
@@ -127,14 +150,19 @@ export function SupportSection({ tenant }: SupportSectionProps) {
                 Ouvrir (démo)
               </Button>
             ) : (
-              <Button size="sm" loading={busy} disabled={busy || !reason.trim()} onClick={() => void openSession()}>
+              <Button
+                size="sm"
+                isLoading={busy}
+                disabled={busy || !reason.trim()}
+                onClick={() => void openSession()}
+              >
                 Ouvrir la session
               </Button>
             )}
           </div>
           <p className="mt-3 text-xs text-slate-400">
-            L&apos;ouverture et la clôture sont tracées dans l&apos;audit (action support.session_opened /
-            session_closed).
+            L&apos;ouverture et la clôture sont tracées dans l&apos;audit (action
+            support.session_opened / session_closed).
           </p>
         </Card>
       ) : null}

@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from 'react';
 
-import { Button, Input, Modal, PhoneInput, Select, isValidPhone } from '../ui';
 import { ApiError } from '../../lib/api';
 import { updateClientApi, type ApiKycRow } from '../../lib/kyc';
 import { fetchStructures } from '../../lib/structures';
+import { Button, Input, Modal, PhoneInput, Select, isValidPhone } from '../ui';
 
 export interface ClientEditModalProps {
   dossier: ApiKycRow | null;
@@ -92,13 +92,17 @@ export function ClientEditModal({ dossier, onClose, onSaved }: ClientEditModalPr
       open={dossier !== null}
       onClose={onClose}
       title="Modifier le dossier"
-      description={dossier ? `${(dossier.firstName ?? '') + ' ' + (dossier.lastName ?? '')}`.trim() || dossier.id : undefined}
+      description={
+        dossier
+          ? `${(dossier.firstName ?? '') + ' ' + (dossier.lastName ?? '')}`.trim() || dossier.id
+          : undefined
+      }
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             Annuler
           </Button>
-          <Button loading={busy} disabled={busy} onClick={() => void save()}>
+          <Button isLoading={busy} disabled={busy} onClick={() => void save()}>
             Enregistrer
           </Button>
         </>
@@ -106,7 +110,10 @@ export function ClientEditModal({ dossier, onClose, onSaved }: ClientEditModalPr
     >
       <div className="space-y-4">
         {error ? (
-          <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+          <p
+            role="alert"
+            className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+          >
             {error}
           </p>
         ) : null}

@@ -7,11 +7,11 @@ import type { ReactNode } from 'react';
 
 export function DetailGrid({ items }: { items: [string, ReactNode][] }) {
   return (
-    <dl className="grid grid-cols-1 gap-x-6 gap-y-4 rounded-2xl bg-black/[0.025] p-4 sm:grid-cols-2">
+    <dl className="grid grid-cols-1 gap-x-6 gap-y-4 rounded-2xl bg-slate-900 p-4 sm:grid-cols-2">
       {items.map(([k, v]) => (
         <div key={k} className="min-w-0">
           <dt className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">{k}</dt>
-          <dd className="mt-1 truncate text-sm font-medium text-slate-800">{v}</dd>
+          <dd className="mt-1 truncate text-sm font-medium text-slate-200">{v}</dd>
         </div>
       ))}
     </dl>
@@ -25,7 +25,7 @@ export function ViewAction({ label, onClick }: { label: string; onClick: () => v
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="text-slate-400 grid size-8 place-items-center rounded-xl transition-colors hover:bg-primary-50 hover:text-primary-600"
+      className="hover:bg-primary-50 hover:text-primary-600 grid size-8 place-items-center rounded-xl text-slate-400 transition-colors"
     >
       <svg aria-hidden className="size-4.5" viewBox="0 0 20 20" fill="currentColor">
         <path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
@@ -55,7 +55,7 @@ export function IconAction({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="text-slate-400 grid size-8 place-items-center rounded-xl transition-colors hover:bg-primary-50 hover:text-primary-600"
+      className="hover:bg-primary-50 hover:text-primary-600 grid size-8 place-items-center rounded-xl text-slate-400 transition-colors"
     >
       {children}
     </button>

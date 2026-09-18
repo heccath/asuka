@@ -69,5 +69,17 @@
     "vite@7.3.6": {
       "unplugged": true
     }
+  },
+  "dependencies": {
+    "@heroui/react": "^3.2.5",
+    "@heroui/ripple": "^2.2.21",
+    "@heroui/theme": "^2.4.26",
+    "@react-aria/i18n": "^3.13.1",
+    "@react-aria/ssr": "^3.10.1",
+    "@react-aria/utils": "^3.34.1",
+    "@react-stately/utils": "^3.12.1",
+    "framer-motion": "^13.4.0",
+    "react-aria-components": "^1.21.1",
+    "tailwindcss": "^4.3.3"
   }
 }

@@ -63,38 +63,30 @@ export function DataTable<T>({
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-max border-collapse text-left">
+      <table className="shadow-card w-full min-w-max border-collapse bg-slate-950 text-left">
         <thead>
-          <tr className="bg-black/[0.025] text-[11px] tracking-widest text-slate-500 uppercase">
+          <tr className="border-b border-white/[0.06] text-[11px] tracking-widest text-slate-400 uppercase">
             {columns.map(col => (
               <th
                 key={col.key}
                 scope="col"
                 aria-sort={
-                  sortKey === col.key
-                    ? sortDir === 'asc'
-                      ? 'ascending'
-                      : 'descending'
-                    : undefined
+                  sortKey === col.key ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined
                 }
-                className={`first:rounded-tl-xl first:pl-4 last:rounded-tr-xl last:pr-4 px-3 py-2.5 font-semibold ${alignMap[col.align ?? 'left']}`}
+                className={`px-3 py-2.5 font-semibold first:rounded-tl-xl first:pl-4 last:rounded-tr-xl last:pr-4 ${alignMap[col.align ?? 'left']}`}
               >
                 {col.sortable ? (
                   <button
                     type="button"
                     onClick={() => toggleSort(col.key)}
-                    className={`inline-flex items-center gap-1 rounded transition-colors hover:text-slate-800 ${
-                      sortKey === col.key
-                        ? 'text-primary-700 underline decoration-primary-300 underline-offset-4'
-                        : ''
+                    className={`hover:text-primary-700 decoration-primary-300 inline-flex items-center gap-1 rounded underline underline-offset-4 transition-colors ${
+                      sortKey === col.key ? 'text-primary-700' : ''
                     }`}
                   >
                     {col.header}
                     <svg
                       aria-hidden
-                      className={`size-3 transition-transform duration-200 ease-out ${sortKey === col.key && sortDir === 'desc' ? 'rotate-180' : ''} ${
-                        sortKey === col.key ? 'opacity-100' : 'opacity-30'
-                      }`}
+                      className={`size-3 transition-transform duration-200 ease-out ${sortKey === col.key && sortDir === 'desc' ? 'rotate-180' : ''} ${sortKey === col.key ? 'opacity-100' : 'opacity-30'}`}
                       viewBox="0 0 20 20"
                       fill="currentColor"
                     >
@@ -112,13 +104,13 @@ export function DataTable<T>({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-black/[0.05]">
+        <tbody className="divide-y divide-white/[0.06]">
           {loading
             ? Array.from({ length: 4 }).map((_, i) => (
                 <tr key={`skeleton-${i}`}>
                   {columns.map(col => (
                     <td key={col.key} className="px-4 py-3">
-                      <span className="block h-3 w-24 max-w-full animate-pulse rounded-full bg-slate-200/80" />
+                      <span className="block h-3 w-24 max-w-full animate-pulse rounded-full bg-slate-800/50" />
                     </td>
                   ))}
                 </tr>
@@ -127,14 +119,14 @@ export function DataTable<T>({
                 <tr
                   key={rowKey(row)}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
-                  className={`transition-colors duration-150 ease-out hover:bg-primary-50/50 ${
+                  className={`transition-colors duration-150 ease-out hover:bg-slate-800/40 ${
                     onRowClick ? 'cursor-pointer' : ''
                   }`}
                 >
                   {columns.map(col => (
                     <td
                       key={col.key}
-                      className={`px-4 py-3 text-[13px] text-slate-700 first:pl-4 last:pr-4 ${alignMap[col.align ?? 'left']} ${col.className ?? ''}`}
+                      className={`px-4 py-3 text-[13px] text-slate-300 first:pl-4 last:pr-4 ${alignMap[col.align ?? 'left']} ${col.className ?? ''}`}
                     >
                       {col.render(row)}
                     </td>
@@ -145,13 +137,8 @@ export function DataTable<T>({
       </table>
       {!loading && sorted.length === 0 ? (
         <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
-          <span className="grid size-12 place-items-center rounded-2xl bg-slate-100 text-slate-400">
-            <svg
-              aria-hidden
-              className="size-6"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-            >
+          <span className="grid size-12 place-items-center rounded-2xl bg-slate-900 text-slate-500">
+            <svg aria-hidden className="size-6" viewBox="0 0 20 20" fill="currentColor">
               <path
                 fillRule="evenodd"
                 d="M4 4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H4Zm12 2.5V6H4v.5l6 4.5 6-4.5ZM4 8.2V14h12V8.2l-6 4.5-6-4.5Z"

@@ -6,8 +6,19 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, StatCard, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  StatCard,
+  type Column,
+} from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
 import { createCashRegisterApi, fetchCashRegisters, type ApiCashRegister } from '../../../lib/cash';
 import {
@@ -35,8 +46,26 @@ const DEMO_AGENCES: AgenceRow[] = [
 ];
 
 const DEMO_CAISSES: ApiCashRegister[] = [
-  { id: 'cr-1', name: 'Caisse principale — Siège', type: 'principale', structureId: 'st-1', status: 'ouverte', fundFloor: '50000', cashCap: '1000000', opCap: '300000' },
-  { id: 'cr-2', name: 'Caisse principale — Pikine', type: 'agence', structureId: 'st-2', status: 'fermee', fundFloor: '25000', cashCap: '500000', opCap: '200000' },
+  {
+    id: 'cr-1',
+    name: 'Caisse principale — Siège',
+    type: 'principale',
+    structureId: 'st-1',
+    status: 'ouverte',
+    fundFloor: '50000',
+    cashCap: '1000000',
+    opCap: '300000',
+  },
+  {
+    id: 'cr-2',
+    name: 'Caisse principale — Pikine',
+    type: 'agence',
+    structureId: 'st-2',
+    status: 'fermee',
+    fundFloor: '25000',
+    cashCap: '500000',
+    opCap: '200000',
+  },
 ];
 
 const TYPE_LABEL: Record<string, string> = {
@@ -52,7 +81,9 @@ const STATUS_META: Record<AgenceRow['statut'], { label: string; tone: 'success' 
 
 export default function AgencesPage() {
   const { isDemo, permissions } = useSession();
-  const canConfigure = permissions.some(p => p.module === 'parametrage' && p.action === 'configurer');
+  const canConfigure = permissions.some(
+    p => p.module === 'parametrage' && p.action === 'configurer'
+  );
   const canCreateCaisse = permissions.some(p => p.module === 'caisse' && p.action === 'creer');
   const [agences, setAgences] = useState<AgenceRow[]>(DEMO_AGENCES);
   const [liveLoaded, setLiveLoaded] = useState(false);
@@ -99,7 +130,7 @@ export default function AgencesPage() {
 
   useEffect(() => {
     if (isDemo) return;
-    (async () => {
+    void (async () => {
       try {
         await reload();
         setLiveLoaded(true);
@@ -120,7 +151,9 @@ export default function AgencesPage() {
       try {
         setUsers(await fetchTenantUsers());
       } catch (err) {
-        setActionError(err instanceof ApiError ? err.message : 'Impossible de charger les utilisateurs.');
+        setActionError(
+          err instanceof ApiError ? err.message : 'Impossible de charger les utilisateurs.'
+        );
       }
     }
   };
@@ -152,7 +185,9 @@ export default function AgencesPage() {
   const runFermeture = async () => {
     if (!selected) return;
     if (isDemo) {
-      setAgences(prev => prev.map(a => (a.id === selected.id ? { ...a, statut: 'fermee' as const } : a)));
+      setAgences(prev =>
+        prev.map(a => (a.id === selected.id ? { ...a, statut: 'fermee' as const } : a))
+      );
       setActionDone(`Agence ${selected.nom} fermée (démo).`);
       setAction(null);
       return;
@@ -178,7 +213,13 @@ export default function AgencesPage() {
   const runCreate = async () => {
     if (isDemo) {
       setAgences(prev => [
-        { id: `st-${prev.length + 1}`, nom: createNom, type: createType, zone: createZone || '—', statut: 'active' },
+        {
+          id: `st-${prev.length + 1}`,
+          nom: createNom,
+          type: createType,
+          zone: createZone || '—',
+          statut: 'active',
+        },
         ...prev,
       ]);
       setCreateOpen(false);
@@ -191,7 +232,11 @@ export default function AgencesPage() {
     setCreateBusy(true);
     setCreateError(null);
     try {
-      await createStructureApi({ name: createNom.trim(), type: createType, zone: createZone.trim() || undefined });
+      await createStructureApi({
+        name: createNom.trim(),
+        type: createType,
+        zone: createZone.trim() || undefined,
+      });
       setCreateOpen(false);
       setCreateNom('');
       setCreateZone('');
@@ -279,14 +324,21 @@ export default function AgencesPage() {
   const actives = agences.filter(a => a.statut === 'active').length;
 
   const columns: Column<AgenceRow>[] = [
-    { key: 'nom', header: 'Structure', sortable: true, render: row => <span className="font-medium">{row.nom}</span> },
+    {
+      key: 'nom',
+      header: 'Structure',
+      sortable: true,
+      render: row => <span className="font-medium">{row.nom}</span>,
+    },
     { key: 'type', header: 'Type', render: row => TYPE_LABEL[row.type] ?? row.type },
     { key: 'zone', header: 'Zone', render: row => row.zone },
     {
       key: 'statut',
       header: 'Statut',
       align: 'center',
-      render: row => <Badge tone={STATUS_META[row.statut].tone}>{STATUS_META[row.statut].label}</Badge>,
+      render: row => (
+        <Badge tone={STATUS_META[row.statut].tone}>{STATUS_META[row.statut].label}</Badge>
+      ),
     },
   ];
 
@@ -299,16 +351,28 @@ export default function AgencesPage() {
       />
 
       {error ? (
-        <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+        <p
+          role="alert"
+          className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+        >
           {error}
         </p>
       ) : null}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Structures" value={String(agences.length)} hint={liveLoaded ? 'API' : 'démo'} tone="brand" />
+        <StatCard
+          label="Structures"
+          value={String(agences.length)}
+          hint={liveLoaded ? 'API' : 'démo'}
+          tone="brand"
+        />
         <StatCard label="Actives" value={String(actives)} tone="success" />
         <StatCard label="Fermées" value={String(agences.length - actives)} tone="neutral" />
-        <StatCard label="Équipe" value={users.length > 0 ? String(users.length) : '—'} tone="warning" />
+        <StatCard
+          label="Équipe"
+          value={users.length > 0 ? String(users.length) : '—'}
+          tone="warning"
+        />
       </div>
 
       <Card
@@ -338,14 +402,23 @@ export default function AgencesPage() {
         open={selected !== null}
         onClose={() => setSelected(null)}
         title={selected ? selected.nom : ''}
-        description={selected ? `${TYPE_LABEL[selected.type] ?? selected.type} · ${selected.zone} · ${STATUS_META[selected.statut].label}` : ''}
+        description={
+          selected
+            ? `${TYPE_LABEL[selected.type] ?? selected.type} · ${selected.zone} · ${STATUS_META[selected.statut].label}`
+            : ''
+        }
         footer={
           action === 'fermeture' ? (
             <>
               <Button variant="secondary" onClick={() => setAction(null)}>
                 Annuler
               </Button>
-              <Button variant="danger" loading={busy} disabled={busy} onClick={() => void runFermeture()}>
+              <Button
+                variant="danger"
+                isLoading={busy}
+                disabled={busy}
+                onClick={() => void runFermeture()}
+              >
                 Confirmer la fermeture
               </Button>
             </>
@@ -354,7 +427,11 @@ export default function AgencesPage() {
               <Button variant="secondary" onClick={() => setAction(null)}>
                 Annuler
               </Button>
-              <Button loading={busy} disabled={busy || (!isDemo && !userId)} onClick={() => void runTransfert()}>
+              <Button
+                isLoading={busy}
+                disabled={busy || (!isDemo && !userId)}
+                onClick={() => void runTransfert()}
+              >
                 Rattacher le membre
               </Button>
             </>
@@ -379,12 +456,18 @@ export default function AgencesPage() {
       >
         <div className="space-y-3">
           {actionError ? (
-            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+            <p
+              role="alert"
+              className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+            >
               {actionError}
             </p>
           ) : null}
           {actionDone ? (
-            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+            <p
+              role="status"
+              className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
+            >
               {actionDone}
             </p>
           ) : null}
@@ -394,16 +477,17 @@ export default function AgencesPage() {
               value={userId}
               onChange={e => setUserId(e.target.value)}
               placeholder={isDemo ? 'Démo : sélection non requise' : 'Choisir un utilisateur'}
-              options={(isDemo
-                ? [
-                    { label: 'Agent de crédit (demo)', value: 'u1' },
-                    { label: 'Caissier (demo)', value: 'u2' },
-                  ]
-                : users.map(u => ({
-                    label: `${u.email ?? u.phone ?? u.id} · ${u.structure ?? '—'}`,
-                    value: u.id,
-                  }))
-              )}
+              options={
+                isDemo
+                  ? [
+                      { label: 'Agent de crédit (demo)', value: 'u1' },
+                      { label: 'Caissier (demo)', value: 'u2' },
+                    ]
+                  : users.map(u => ({
+                      label: `${u.email ?? u.phone ?? u.id} · ${u.structure ?? '—'}`,
+                      value: u.id,
+                    }))
+              }
             />
           ) : null}
           {action === 'fermeture' ? (
@@ -425,12 +509,18 @@ export default function AgencesPage() {
                 )}
               </div>
               {caisseError ? (
-                <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+                <p
+                  role="alert"
+                  className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+                >
                   {caisseError}
                 </p>
               ) : null}
               {caisseDone ? (
-                <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+                <p
+                  role="status"
+                  className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
+                >
                   {caisseDone}
                 </p>
               ) : null}
@@ -473,7 +563,12 @@ export default function AgencesPage() {
                     />
                   </div>
                   <div className="flex gap-2">
-                    <Button size="sm" loading={caisseBusy} disabled={caisseBusy} onClick={() => void createCaisse()}>
+                    <Button
+                      size="sm"
+                      isLoading={caisseBusy}
+                      disabled={caisseBusy}
+                      onClick={() => void createCaisse()}
+                    >
                       Créer la caisse
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => setCaisseForm(false)}>
@@ -492,13 +587,17 @@ export default function AgencesPage() {
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         title="Nouvelle agence"
-        description={isDemo ? 'Mode démo : ajout à la liste locale.' : 'L’agence est visible dans le sélecteur de périmètre.'}
+        description={
+          isDemo
+            ? 'Mode démo : ajout à la liste locale.'
+            : 'L’agence est visible dans le sélecteur de périmètre.'
+        }
         footer={
           <>
             <Button variant="secondary" onClick={() => setCreateOpen(false)}>
               Annuler
             </Button>
-            <Button loading={createBusy} disabled={createBusy} onClick={() => void runCreate()}>
+            <Button isLoading={createBusy} disabled={createBusy} onClick={() => void runCreate()}>
               Créer l’agence
             </Button>
           </>
@@ -506,11 +605,19 @@ export default function AgencesPage() {
       >
         <div className="space-y-4">
           {createError ? (
-            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+            <p
+              role="alert"
+              className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+            >
               {createError}
             </p>
           ) : null}
-          <Input label="Nom" value={createNom} onChange={e => setCreateNom(e.target.value)} placeholder="Agence Rufisque" />
+          <Input
+            label="Nom"
+            value={createNom}
+            onChange={e => setCreateNom(e.target.value)}
+            placeholder="Agence Rufisque"
+          />
           <Select
             label="Type"
             value={createType}
@@ -520,7 +627,12 @@ export default function AgencesPage() {
               { label: 'Point de service', value: 'point_service' },
             ]}
           />
-          <Input label="Zone" value={createZone} onChange={e => setCreateZone(e.target.value)} placeholder="Rufisque" />
+          <Input
+            label="Zone"
+            value={createZone}
+            onChange={e => setCreateZone(e.target.value)}
+            placeholder="Rufisque"
+          />
         </div>
       </Modal>
     </div>

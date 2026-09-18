@@ -6,6 +6,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 
 import type { MenuGroup } from '../../lib/menu';
 import { Avatar, Badge } from '../ui';
+
 import { ApiStatus } from './ApiStatus';
 import { ScopeSelector } from './ScopeSelector';
 import { Sidebar } from './Sidebar';
@@ -50,7 +51,7 @@ export function AppShell({
   }, [groups, pathname]);
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="flex min-h-screen bg-[#050810]">
       {/* Sidebar — desktop */}
       <aside className="sticky top-0 hidden h-screen w-[300px] shrink-0 border-r border-white/10 lg:block">
         <Sidebar groups={groups} tenantLabel={tenantLabel} />
@@ -77,11 +78,11 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Header */}
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-black/[0.05] bg-[#F6F6FA]/85 px-4 backdrop-blur-md sm:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-white/[0.06] bg-[#0a0e17]/85 px-4 backdrop-blur-md sm:px-6">
           <button
             type="button"
             aria-label="Ouvrir le menu"
-            className="grid size-9 place-items-center rounded-xl text-slate-500 hover:bg-slate-200/70 lg:hidden"
+            className="grid size-9 place-items-center rounded-xl text-slate-400 hover:bg-white/10 lg:hidden"
             onClick={() => setMobileOpen(true)}
           >
             <svg aria-hidden className="size-5" viewBox="0 0 20 20" fill="currentColor">
@@ -95,11 +96,19 @@ export function AppShell({
 
           <div className="min-w-0 flex-1">
             {crumb ? (
-              <nav aria-label="Fil d'Ariane" className="hidden items-center gap-1.5 text-sm sm:flex">
+              <nav
+                aria-label="Fil d'Ariane"
+                className="hidden items-center gap-1.5 text-sm sm:flex"
+              >
                 <span className="text-slate-400">Back-office</span>
                 {crumb.group ? (
                   <>
-                    <svg aria-hidden className="size-3.5 text-slate-300" viewBox="0 0 20 20" fill="currentColor">
+                    <svg
+                      aria-hidden
+                      className="size-3.5 text-slate-600"
+                      viewBox="0 0 20 20"
+                      fill="currentColor"
+                    >
                       <path
                         fillRule="evenodd"
                         d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.17 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z"
@@ -109,14 +118,19 @@ export function AppShell({
                     <span className="text-slate-400">{crumb.group}</span>
                   </>
                 ) : null}
-                <svg aria-hidden className="size-3.5 text-slate-300" viewBox="0 0 20 20" fill="currentColor">
+                <svg
+                  aria-hidden
+                  className="size-3.5 text-slate-600"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                >
                   <path
                     fillRule="evenodd"
                     d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.17 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z"
                     clipRule="evenodd"
                   />
                 </svg>
-                <span className="text-violet-600 font-medium">{crumb.label}</span>
+                <span className="text-primary-400 font-medium">{crumb.label}</span>
               </nav>
             ) : null}
           </div>
@@ -124,7 +138,7 @@ export function AppShell({
           {/* Console plateforme — super admin (onboarding opérateurs, supervision) */}
           <Link
             href="/pf"
-            className="text-violet-600 hidden items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-semibold transition-colors hover:bg-primary-50 md:inline-flex"
+            className="text-primary-400 hover:bg-primary-500/10 hidden items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-semibold transition-colors md:inline-flex"
           >
             <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
               <path d="M2.75 4.5A1.75 1.75 0 0 1 4.5 2.75h11a1.75 1.75 0 0 1 1.75 1.75v6a1.75 1.75 0 0 1-1.75 1.75h-7.25a1 1 0 0 0-.7.3l-2.05 2.04a1 1 0 0 1-1.7-.7V13h-.3A1.75 1.75 0 0 1 2.75 11.25v-6.75Z" />
@@ -142,7 +156,7 @@ export function AppShell({
           <Link
             href="/bo/notifications"
             aria-label={`Notifications (${notificationCount} non lues)`}
-            className="relative grid size-9 place-items-center rounded-xl text-slate-500 hover:bg-slate-200/70"
+            className="relative grid size-9 place-items-center rounded-xl text-slate-400 hover:bg-white/10"
           >
             <svg aria-hidden className="size-5" viewBox="0 0 20 20" fill="currentColor">
               <path
@@ -165,18 +179,20 @@ export function AppShell({
               aria-haspopup="menu"
               aria-expanded={profileOpen}
               onClick={() => setProfileOpen(v => !v)}
-              className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 hover:bg-slate-200/70"
+              className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 hover:bg-white/10"
             >
               <Avatar name={user.name} size="sm" />
               <span className="hidden text-left sm:block">
-                <span className="block text-sm leading-tight font-medium text-slate-800">
+                <span className="block text-sm leading-tight font-medium text-slate-200">
                   {user.name}
                 </span>
                 <span className="block text-xs leading-tight text-slate-500">{user.roleLabel}</span>
                 {user.roles.length > 0 ? (
                   <span className="mt-0.5 flex flex-wrap gap-1">
                     {user.roles.map(r => (
-                      <Badge key={r.code} tone="neutral">{r.name}</Badge>
+                      <Badge key={r.code} tone="neutral">
+                        {r.name}
+                      </Badge>
                     ))}
                   </span>
                 ) : null}
@@ -205,17 +221,17 @@ export function AppShell({
                 />
                 <div
                   role="menu"
-                  className="shadow-pop absolute right-0 z-50 mt-2 w-60 rounded-2xl border border-slate-200 bg-white p-1.5"
+                  className="shadow-pop absolute right-0 z-50 mt-2 w-60 rounded-2xl border border-white/10 bg-slate-950 p-1.5"
                 >
-                  <div className="border-b border-slate-100 px-3 py-2.5">
-                    <p className="truncate text-sm font-medium text-slate-900">{user.name}</p>
+                  <div className="border-b border-white/10 px-3 py-2.5">
+                    <p className="truncate text-sm font-medium text-slate-100">{user.name}</p>
                     <p className="truncate text-xs text-slate-500">{user.email}</p>
                   </div>
                   <Link
                     role="menuitem"
                     href="/bo/profil"
                     onClick={() => setProfileOpen(false)}
-                    className="mt-1 block rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                    className="mt-1 block rounded-xl px-3 py-2 text-sm text-slate-300 hover:bg-slate-800"
                   >
                     Mon profil
                   </Link>
@@ -227,7 +243,7 @@ export function AppShell({
                         setProfileOpen(false);
                         void onLogout();
                       }}
-                      className="block w-full rounded-xl px-3 py-2 text-left text-sm text-danger hover:bg-danger-bg"
+                      className="text-danger hover:bg-danger-bg block w-full rounded-xl px-3 py-2 text-left text-sm"
                     >
                       Se déconnecter
                     </button>
@@ -240,7 +256,7 @@ export function AppShell({
 
         {/* Bandeau démo (repli API injoignable) */}
         {demoNotice ? (
-          <div className="border-b border-warning/20 bg-warning-bg px-6 py-2 text-center text-sm font-medium text-warning">
+          <div className="border-warning/20 bg-warning-bg text-warning border-b px-6 py-2 text-center text-sm font-medium">
             {demoNotice}
           </div>
         ) : null}

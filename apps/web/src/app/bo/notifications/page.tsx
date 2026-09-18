@@ -5,10 +5,25 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, StatCard, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  StatCard,
+  type Column,
+} from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
-import { fetchNotifications, sendNotificationApi, type ApiNotification } from '../../../lib/notifications';
+import {
+  fetchNotifications,
+  sendNotificationApi,
+  type ApiNotification,
+} from '../../../lib/notifications';
 
 interface NotificationRow {
   id: string;
@@ -21,9 +36,33 @@ interface NotificationRow {
 }
 
 const DEMO_NOTIFICATIONS: NotificationRow[] = [
-  { id: 'N-1042', templateId: 'tpl-relance-3j', recipientType: 'client', recipientId: 'CL-101', recipient: 'Awa Diop · +221 77 123 45 67', status: 'envoyee', sentAt: '12/08/2026 08:30' },
-  { id: 'N-1041', templateId: 'tpl-bienvenue', recipientType: 'client', recipientId: 'CL-102', recipient: 'Oumar Sarr · in_app', status: 'envoyee', sentAt: '12/08/2026 08:12' },
-  { id: 'N-1038', templateId: null, recipientType: 'agent', recipientId: 'US-504', recipient: 'Fatou Ba · +221 76 555 12 34', status: 'echouee', sentAt: '11/08/2026 17:45' },
+  {
+    id: 'N-1042',
+    templateId: 'tpl-relance-3j',
+    recipientType: 'client',
+    recipientId: 'CL-101',
+    recipient: 'Awa Diop · +221 77 123 45 67',
+    status: 'envoyee',
+    sentAt: '12/08/2026 08:30',
+  },
+  {
+    id: 'N-1041',
+    templateId: 'tpl-bienvenue',
+    recipientType: 'client',
+    recipientId: 'CL-102',
+    recipient: 'Oumar Sarr · in_app',
+    status: 'envoyee',
+    sentAt: '12/08/2026 08:12',
+  },
+  {
+    id: 'N-1038',
+    templateId: null,
+    recipientType: 'agent',
+    recipientId: 'US-504',
+    recipient: 'Fatou Ba · +221 76 555 12 34',
+    status: 'echouee',
+    sentAt: '11/08/2026 17:45',
+  },
 ];
 
 const statusTone: Record<string, 'success' | 'danger' | 'warning' | 'neutral'> = {
@@ -59,7 +98,7 @@ export default function NotificationsPage() {
 
   useEffect(() => {
     if (isDemo) return;
-    (async () => {
+    void (async () => {
       try {
         const list: ApiNotification[] = await fetchNotifications();
         setNotifications(
@@ -76,7 +115,9 @@ export default function NotificationsPage() {
         setLiveLoaded(true);
         setError(null);
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : 'Impossible de charger les notifications.');
+        setError(
+          err instanceof ApiError ? err.message : 'Impossible de charger les notifications.'
+        );
       }
     })();
   }, [isDemo]);
@@ -121,15 +162,28 @@ export default function NotificationsPage() {
   };
 
   const columns: Column<NotificationRow>[] = [
-    { key: 'id', header: 'Référence', render: row => <span className="font-mono text-sm">{row.id}</span> },
+    {
+      key: 'id',
+      header: 'Référence',
+      render: row => <span className="font-mono text-sm">{row.id}</span>,
+    },
     { key: 'recipient', header: 'Destinataire', render: row => row.recipient },
     {
       key: 'status',
       header: 'Statut',
       align: 'center',
-      render: row => <Badge tone={statusTone[row.status] ?? 'neutral'}>{statusLabel[row.status] ?? row.status}</Badge>,
+      render: row => (
+        <Badge tone={statusTone[row.status] ?? 'neutral'}>
+          {statusLabel[row.status] ?? row.status}
+        </Badge>
+      ),
     },
-    { key: 'sentAt', header: 'Envoi', align: 'right', render: row => <span className="tabular">{row.sentAt}</span> },
+    {
+      key: 'sentAt',
+      header: 'Envoi',
+      align: 'right',
+      render: row => <span className="tabular">{row.sentAt}</span>,
+    },
   ];
 
   const envoyees = notifications.filter(n => n.status === 'envoyee').length;
@@ -144,16 +198,29 @@ export default function NotificationsPage() {
       />
 
       {error ? (
-        <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+        <p
+          role="alert"
+          className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+        >
           {error}
         </p>
       ) : null}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Notifications" value={String(notifications.length)} hint={liveLoaded ? 'API' : 'démo'} tone="brand" />
+        <StatCard
+          label="Notifications"
+          value={String(notifications.length)}
+          hint={liveLoaded ? 'API' : 'démo'}
+          tone="brand"
+        />
         <StatCard label="Envoyées" value={String(envoyees)} tone="success" />
         <StatCard label="Échouées" value={String(echouees)} tone="danger" />
-        <StatCard label="Canal" value={isDemo ? 'SMS · Email · In-app' : '—'} hint={isDemo ? 'canaux configurés' : 'non exposé par l’API'} tone="neutral" />
+        <StatCard
+          label="Canal"
+          value={isDemo ? 'SMS · Email · In-app' : '—'}
+          hint={isDemo ? 'canaux configurés' : 'non exposé par l’API'}
+          tone="neutral"
+        />
       </div>
 
       <Card
@@ -167,7 +234,12 @@ export default function NotificationsPage() {
           )
         }
       >
-        <DataTable columns={columns} data={notifications} rowKey={r => r.id} onRowClick={row => setSelected(row)} />
+        <DataTable
+          columns={columns}
+          data={notifications}
+          rowKey={r => r.id}
+          onRowClick={row => setSelected(row)}
+        />
       </Card>
 
       <Modal
@@ -183,11 +255,27 @@ export default function NotificationsPage() {
       >
         {selected ? (
           <div className="space-y-2 text-sm">
-            <p><span className="text-slate-500">Destinataire :</span> {selected.recipient}</p>
-            <p><span className="text-slate-500">Type :</span> {selected.recipientType}</p>
-            {selected.templateId ? <p><span className="text-slate-500">Template :</span> <span className="font-mono">{selected.templateId}</span></p> : null}
-            <p><span className="text-slate-500">Statut :</span> <Badge tone={statusTone[selected.status] ?? 'neutral'}>{statusLabel[selected.status] ?? selected.status}</Badge></p>
-            <p><span className="text-slate-500">Envoyé le :</span> {selected.sentAt}</p>
+            <p>
+              <span className="text-slate-500">Destinataire :</span> {selected.recipient}
+            </p>
+            <p>
+              <span className="text-slate-500">Type :</span> {selected.recipientType}
+            </p>
+            {selected.templateId ? (
+              <p>
+                <span className="text-slate-500">Template :</span>{' '}
+                <span className="font-mono">{selected.templateId}</span>
+              </p>
+            ) : null}
+            <p>
+              <span className="text-slate-500">Statut :</span>{' '}
+              <Badge tone={statusTone[selected.status] ?? 'neutral'}>
+                {statusLabel[selected.status] ?? selected.status}
+              </Badge>
+            </p>
+            <p>
+              <span className="text-slate-500">Envoyé le :</span> {selected.sentAt}
+            </p>
           </div>
         ) : null}
       </Modal>
@@ -203,7 +291,7 @@ export default function NotificationsPage() {
             <Button variant="secondary" onClick={() => setSendOpen(false)}>
               Annuler
             </Button>
-            <Button loading={sendBusy} disabled={sendBusy} onClick={() => void send()}>
+            <Button isLoading={sendBusy} disabled={sendBusy} onClick={() => void send()}>
               Envoyer
             </Button>
           </>
@@ -211,12 +299,18 @@ export default function NotificationsPage() {
       >
         <div className="space-y-4">
           {sendError ? (
-            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+            <p
+              role="alert"
+              className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+            >
               {sendError}
             </p>
           ) : null}
           {sendDone ? (
-            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+            <p
+              role="status"
+              className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
+            >
               {sendDone}
             </p>
           ) : null}

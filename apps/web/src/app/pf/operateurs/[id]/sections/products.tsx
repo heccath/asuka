@@ -3,11 +3,16 @@
 // Section Produits : catalogue de l'opérateur + création (migration 0032).
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Select } from '../../../../../components/ui';
 import { useSession } from '../../../../../components/auth/AuthGate';
+import { Badge, Button, Card, DataTable, Input, Select } from '../../../../../components/ui';
 import { ApiError } from '../../../../../lib/api';
 import { createTenantProductApi, fetchTenantProducts } from '../../../../../lib/platform-operators';
-import { PRODUCT_CURRENCY_OPTIONS, PRODUCT_TYPE_LABEL, PRODUCT_TYPE_OPTIONS, type TenantRow } from '../../shared';
+import {
+  PRODUCT_CURRENCY_OPTIONS,
+  PRODUCT_TYPE_LABEL,
+  PRODUCT_TYPE_OPTIONS,
+  type TenantRow,
+} from '../../shared';
 
 interface ProductsSectionProps {
   tenant: TenantRow | null;
@@ -27,8 +32,26 @@ const DEMO_TENANT_PRODUCTS: Awaited<ReturnType<typeof fetchTenantProducts>> = [
       { fee_type: 'assurance', mode: 'pourcentage', value: '0.01', imputation: 'client' },
     ],
   },
-  { id: 'P2', code: 'EPN', name: 'Épargne', type: 'epargne', status: 'actif', currencies: ['XOF'], params: {}, fees: [] },
-  { id: 'P3', code: 'TON', name: 'Tontine', type: 'tontine', status: 'actif', currencies: ['XOF'], params: {}, fees: [] },
+  {
+    id: 'P2',
+    code: 'EPN',
+    name: 'Épargne',
+    type: 'epargne',
+    status: 'actif',
+    currencies: ['XOF'],
+    params: {},
+    fees: [],
+  },
+  {
+    id: 'P3',
+    code: 'TON',
+    name: 'Tontine',
+    type: 'tontine',
+    status: 'actif',
+    currencies: ['XOF'],
+    params: {},
+    fees: [],
+  },
 ];
 
 export function ProductsSection({ tenant }: ProductsSectionProps) {
@@ -91,8 +114,20 @@ export function ProductsSection({ tenant }: ProductsSectionProps) {
       if (duration) params.duree_max = duration;
       if (rate) params.taux_mensuel = String(Number(rate) / 100);
       const fees: Array<{ fee_type: string; mode: string; value: number; imputation: string }> = [];
-      if (feeDossier) fees.push({ fee_type: 'dossier', mode: 'pourcentage', value: Number(feeDossier) / 100, imputation: 'client' });
-      if (feeAssurance) fees.push({ fee_type: 'assurance', mode: 'pourcentage', value: Number(feeAssurance) / 100, imputation: 'client' });
+      if (feeDossier)
+        fees.push({
+          fee_type: 'dossier',
+          mode: 'pourcentage',
+          value: Number(feeDossier) / 100,
+          imputation: 'client',
+        });
+      if (feeAssurance)
+        fees.push({
+          fee_type: 'assurance',
+          mode: 'pourcentage',
+          value: Number(feeAssurance) / 100,
+          imputation: 'client',
+        });
       if (!isDemo) {
         await createTenantProductApi(tenant.id, {
           code: code.trim(),
@@ -138,24 +173,85 @@ export function ProductsSection({ tenant }: ProductsSectionProps) {
     <div className="space-y-4">
       <Card title="Nouveau produit" subtitle="ajouté au catalogue de l'opérateur">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <Input label="Code" placeholder="CRED-EXPR" value={code} onChange={e => setCode(e.target.value)} />
-          <Input label="Nom" placeholder="Crédit express" value={name} onChange={e => setName(e.target.value)} />
-          <Select label="Type" value={type} onChange={e => setType(e.target.value)} options={PRODUCT_TYPE_OPTIONS.map(t => ({ value: t, label: PRODUCT_TYPE_LABEL[t] ?? t }))} />
-          <Select label="Devise" value={currency} onChange={e => setCurrency(e.target.value)} options={PRODUCT_CURRENCY_OPTIONS} />
-          <Input label="Montant min (FCFA)" placeholder="50 000" value={min} onChange={e => setMin(e.target.value)} />
-          <Input label="Montant max (FCFA)" placeholder="5 000 000" value={max} onChange={e => setMax(e.target.value)} />
-          <Input label="Durée max (mois)" placeholder="24" value={duration} onChange={e => setDuration(e.target.value)} />
-          <Input label="Taux mensuel (%)" placeholder="3" value={rate} onChange={e => setRate(e.target.value)} />
-          <Input label="Frais de dossier (%)" placeholder="2" value={feeDossier} onChange={e => setFeeDossier(e.target.value)} />
-          <Input label="Assurance (%)" placeholder="1" value={feeAssurance} onChange={e => setFeeAssurance(e.target.value)} />
+          <Input
+            label="Code"
+            placeholder="CRED-EXPR"
+            value={code}
+            onChange={e => setCode(e.target.value)}
+          />
+          <Input
+            label="Nom"
+            placeholder="Crédit express"
+            value={name}
+            onChange={e => setName(e.target.value)}
+          />
+          <Select
+            label="Type"
+            value={type}
+            onChange={e => setType(e.target.value)}
+            options={PRODUCT_TYPE_OPTIONS.map(t => ({
+              value: t,
+              label: PRODUCT_TYPE_LABEL[t] ?? t,
+            }))}
+          />
+          <Select
+            label="Devise"
+            value={currency}
+            onChange={e => setCurrency(e.target.value)}
+            options={PRODUCT_CURRENCY_OPTIONS}
+          />
+          <Input
+            label="Montant min (FCFA)"
+            placeholder="50 000"
+            value={min}
+            onChange={e => setMin(e.target.value)}
+          />
+          <Input
+            label="Montant max (FCFA)"
+            placeholder="5 000 000"
+            value={max}
+            onChange={e => setMax(e.target.value)}
+          />
+          <Input
+            label="Durée max (mois)"
+            placeholder="24"
+            value={duration}
+            onChange={e => setDuration(e.target.value)}
+          />
+          <Input
+            label="Taux mensuel (%)"
+            placeholder="3"
+            value={rate}
+            onChange={e => setRate(e.target.value)}
+          />
+          <Input
+            label="Frais de dossier (%)"
+            placeholder="2"
+            value={feeDossier}
+            onChange={e => setFeeDossier(e.target.value)}
+          />
+          <Input
+            label="Assurance (%)"
+            placeholder="1"
+            value={feeAssurance}
+            onChange={e => setFeeAssurance(e.target.value)}
+          />
         </div>
         {error ? (
-          <p role="alert" className="mt-4 rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+          <p
+            role="alert"
+            className="border-danger/20 bg-danger-bg text-danger mt-4 rounded-xl border px-3 py-2 text-sm font-medium"
+          >
             {error}
           </p>
         ) : null}
         <div className="mt-4 flex items-center gap-3">
-          <Button variant="primary" loading={busy} disabled={busy || !code.trim() || !name.trim()} onClick={() => void create()}>
+          <Button
+            variant="primary"
+            isLoading={busy}
+            disabled={busy || !code.trim() || !name.trim()}
+            onClick={() => void create()}
+          >
             Créer le produit
           </Button>
           {sent ? <p className="text-sm text-emerald-600">✓ Produit ajouté au catalogue</p> : null}
@@ -165,23 +261,44 @@ export function ProductsSection({ tenant }: ProductsSectionProps) {
       <Card title="Catalogue de produits">
         <DataTable
           columns={[
-            { key: 'code', header: 'Code', render: r => <span className="font-mono text-sm">{r.code}</span> },
-            { key: 'name', header: 'Produit', render: r => <span className="font-medium">{r.name}</span> },
+            {
+              key: 'code',
+              header: 'Code',
+              render: r => <span className="font-mono text-sm">{r.code}</span>,
+            },
+            {
+              key: 'name',
+              header: 'Produit',
+              render: r => <span className="font-medium">{r.name}</span>,
+            },
             { key: 'type', header: 'Type', render: r => PRODUCT_TYPE_LABEL[r.type] ?? r.type },
             {
               key: 'params',
               header: 'Paramètres',
               render: r => {
-                const p = r.params as Record<string, unknown>;
+                const p = r.params;
                 const parts: string[] = [];
-                if (p.montant_min) parts.push(`min ${Number(p.montant_min).toLocaleString('fr-FR')}`);
-                if (p.montant_max) parts.push(`max ${Number(p.montant_max).toLocaleString('fr-FR')}`);
-                if (p.duree_max) parts.push(`${p.duree_max} mois`);
+                if (p.montant_min)
+                  parts.push(`min ${Number(p.montant_min).toLocaleString('fr-FR')}`);
+                if (p.montant_max)
+                  parts.push(`max ${Number(p.montant_max).toLocaleString('fr-FR')}`);
+                if (p.duree_max) parts.push(`${String(p.duree_max)} mois`);
                 if (p.taux_mensuel) parts.push(`${Number(p.taux_mensuel) * 100} %/mois`);
-                return parts.length > 0 ? <span className="text-xs text-slate-500">{parts.join(' · ')}</span> : <span className="text-xs text-slate-400">—</span>;
+                return parts.length > 0 ? (
+                  <span className="text-xs text-slate-500">{parts.join(' · ')}</span>
+                ) : (
+                  <span className="text-xs text-slate-400">—</span>
+                );
               },
             },
-            { key: 'status', header: 'Statut', align: 'center', render: r => <Badge tone={r.status === 'actif' ? 'success' : 'warning'}>{r.status}</Badge> },
+            {
+              key: 'status',
+              header: 'Statut',
+              align: 'center',
+              render: r => (
+                <Badge tone={r.status === 'actif' ? 'success' : 'warning'}>{r.status}</Badge>
+              ),
+            },
           ]}
           data={products}
           rowKey={r => r.id}

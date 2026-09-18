@@ -3,14 +3,14 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { DonutChart } from '../../components/dashboard/Charts';
-import { Avatar, Card, LinkButton, PageHeader, StatCard } from '../../components/ui';
 import { useSession } from '../../components/auth/AuthGate';
+import { DonutChart } from '../../components/dashboard/Charts';
 import { DEMO_STRUCTURES, getScopeStructure } from '../../components/layout/ScopeSelector';
-import { ApiError } from '../../lib/api';
-import { fetchApplications } from '../../lib/credits';
-import { fetchArrears } from '../../lib/collections';
+import { Avatar, Card, LinkButton, PageHeader, StatCard } from '../../components/ui';
 import { fetchJournal, type ApiJournalEntry } from '../../lib/accounting';
+import { ApiError } from '../../lib/api';
+import { fetchArrears } from '../../lib/collections';
+import { fetchApplications } from '../../lib/credits';
 import { fetchProspects } from '../../lib/kyc';
 import { fetchConsolidated, fetchKpis } from '../../lib/reporting';
 import { fetchStructures } from '../../lib/structures';
@@ -62,7 +62,11 @@ function PercentIcon() {
   );
 }
 
-const TO_PROCESS_DEMO: { label: string; count: number; tone: 'danger' | 'warning' | 'info' | 'neutral' }[] = [
+const TO_PROCESS_DEMO: {
+  label: string;
+  count: number;
+  tone: 'danger' | 'warning' | 'info' | 'neutral';
+}[] = [
   { label: 'Validations KYC en attente', count: 4, tone: 'danger' },
   { label: 'Demandes au comité', count: 2, tone: 'warning' },
   { label: 'Clôtures de caisse à valider', count: 1, tone: 'info' },
@@ -79,6 +83,7 @@ const TONE_CLASSES: Record<string, string> = {
   warning: 'bg-warning-bg text-warning',
   info: 'bg-info-bg text-info',
   neutral: 'bg-slate-100 text-slate-600',
+  terracotta: 'bg-terracotta-100 text-terracotta-700',
 };
 
 function ToneBadge({ tone, children }: { tone: string; children: ReactNode }) {
@@ -90,7 +95,10 @@ function ToneBadge({ tone, children }: { tone: string; children: ReactNode }) {
 }
 
 // KPIs de repli (mode démo — « Explorer la démo ») par agence (S4.2).
-const SCOPE_KPIS: Record<string, { portefeuille: number; epargne: number; impayes: number; taux: string }> = {
+const SCOPE_KPIS: Record<
+  string,
+  { portefeuille: number; epargne: number; impayes: number; taux: string }
+> = {
   'demo-siege': { portefeuille: 3_650_000, epargne: 2_180_000, impayes: 450_000, taux: '96,4 %' },
   'demo-dakar': { portefeuille: 1_520_000, epargne: 980_000, impayes: 210_000, taux: '95,1 %' },
   'demo-pikine': { portefeuille: 1_180_000, epargne: 640_000, impayes: 130_000, taux: '97,2 %' },
@@ -120,7 +128,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (isDemo) return;
-    (async () => {
+    void (async () => {
       try {
         const [k, c, arrears, prospects, apps, journal, structures] = await Promise.all([
           fetchKpis(),
@@ -169,18 +177,20 @@ export default function DashboardPage() {
   const impayes = live?.impayes30 ?? (isDemo ? Math.round(kpisDemo.impayes / 100000) : 0);
   const kycCount = live?.kycAValider ?? 0;
 
-  const structuresChart = (live?.structures ?? []).filter(l => l.encours > 0 || l.savings > 0).map(l => ({
-    label: l.name,
-    value: l.encours + l.savings,
-    colorClass: 'fill-primary-600',
-  }));
+  const structuresChart = (live?.structures ?? [])
+    .filter(l => l.encours > 0 || l.savings > 0)
+    .map(l => ({
+      label: l.name,
+      value: l.encours + l.savings,
+      colorClass: 'fill-primary-600',
+    }));
 
   const toProcess = live
     ? [
         { label: 'Validations KYC en attente', count: live.kycAValider, tone: 'danger' as const },
         { label: 'Demandes au comité', count: live.comite, tone: 'warning' as const },
         { label: 'Impayés > 30 j à relancer', count: live.impayes30, tone: 'danger' as const },
-        { label: 'Relances planifiées', count: live.relances, tone: 'neutral' as const },
+        { label: 'Relances planifiées', count: live.relances, tone: 'terracotta' as const },
       ]
     : TO_PROCESS_DEMO;
 
@@ -213,7 +223,10 @@ export default function DashboardPage() {
       </PageHeader>
 
       {error ? (
-        <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+        <p
+          role="alert"
+          className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+        >
           {error}
         </p>
       ) : null}
@@ -259,14 +272,19 @@ export default function DashboardPage() {
           className="lg:col-span-2"
         >
           {live && live.structures.length === 0 ? (
-            <p className="text-sm text-slate-500">Aucune structure — créez votre première agence.</p>
+            <p className="text-sm text-slate-500">
+              Aucune structure — créez votre première agence.
+            </p>
           ) : structuresChart.length === 0 && isDemo ? (
             <p className="text-sm text-slate-500">Démonstration sans structure.</p>
           ) : (
             <ul className="space-y-3">
               {(live?.structures ?? []).map(l => {
                 const total = l.encours + l.savings;
-                const max = Math.max(1, ...(live?.structures ?? []).map(x => x.encours + x.savings));
+                const max = Math.max(
+                  1,
+                  ...(live?.structures ?? []).map(x => x.encours + x.savings)
+                );
                 return (
                   <li key={l.name} className="space-y-1">
                     <div className="flex items-center justify-between text-sm">
@@ -275,12 +293,13 @@ export default function DashboardPage() {
                     </div>
                     <div className="h-1.5 w-full rounded-full bg-black/[0.05]">
                       <div
-                        className="from-primary-500 to-fuchsia-500 h-1.5 rounded-full bg-gradient-to-r transition-[width] duration-500 ease-out"
+                        className="from-primary-500 h-1.5 rounded-full bg-gradient-to-r to-fuchsia-500 transition-[width] duration-500 ease-out"
                         style={{ width: `${(total / max) * 100}%` }}
                       />
                     </div>
                     <p className="text-xs text-slate-400">
-                      Encours {fmt(l.encours)} · épargne {fmt(l.savings)} · flux du mois {fmt(l.cashFlowMonth)}
+                      Encours {fmt(l.encours)} · épargne {fmt(l.savings)} · flux du mois{' '}
+                      {fmt(l.cashFlowMonth)}
                     </p>
                   </li>
                 );
@@ -310,10 +329,17 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card title="À traiter" subtitle={live ? 'files réelles' : 'démonstration'} className="lg:col-span-2">
+        <Card
+          title="À traiter"
+          subtitle={live ? 'files réelles' : 'démonstration'}
+          className="lg:col-span-2"
+        >
           <ul className="divide-y divide-slate-100">
             {toProcess.map(item => (
-              <li key={item.label} className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5">
+              <li
+                key={item.label}
+                className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5"
+              >
                 <span className="text-[13px] text-slate-700">{item.label}</span>
                 <ToneBadge tone={item.tone}>{item.count}</ToneBadge>
               </li>
@@ -334,7 +360,10 @@ export default function DashboardPage() {
                   href={href}
                   className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] text-slate-700 transition-colors hover:bg-slate-50"
                 >
-                  <span aria-hidden className="bg-primary-100 text-primary-700 size-1.5 rounded-full" />
+                  <span
+                    aria-hidden
+                    className="bg-primary-100 text-primary-700 size-1.5 rounded-full"
+                  />
                   {label}
                 </a>
               </li>
@@ -343,7 +372,10 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      <Card title="Activité récente" subtitle={live ? 'dernières écritures comptables' : 'démonstration'}>
+      <Card
+        title="Activité récente"
+        subtitle={live ? 'dernières écritures comptables' : 'démonstration'}
+      >
         <ul className="divide-y divide-slate-100">
           {recent.length === 0 ? (
             <li className="py-4 text-sm text-slate-500">
@@ -351,7 +383,10 @@ export default function DashboardPage() {
             </li>
           ) : (
             recent.map((item, i) => (
-              <li key={`${item.who}-${i}`} className="flex items-center gap-3 rounded-xl px-2.5 py-2.5">
+              <li
+                key={`${item.who}-${i}`}
+                className="flex items-center gap-3 rounded-xl px-2.5 py-2.5"
+              >
                 <Avatar name={item.who} size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13px] text-slate-800">

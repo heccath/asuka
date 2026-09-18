@@ -9,9 +9,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { Button, Input, Modal } from '../../components/ui';
 import { forgotPassword, login, resetPassword, verifyOtp, type OtpChallenge } from '../../lib/auth';
 import { getToken, isDemoSession, enterDemo } from '../../lib/session';
-import { Button, Input, Modal } from '../../components/ui';
 
 const BRAND_POINTS = [
   ['Crédits, épargne et tontines', 'Du prospect au remboursement, tout est suivi.'],
@@ -45,7 +45,7 @@ function CheckIcon() {
   return (
     <svg
       aria-hidden
-      className="size-5 shrink-0 text-primary-400"
+      className="text-primary-400 size-5 shrink-0"
       viewBox="0 0 20 20"
       fill="currentColor"
     >
@@ -85,7 +85,7 @@ function LockIcon() {
 function BrandMark({ size = 'md' }: { size?: 'md' | 'lg' }) {
   return (
     <span
-      className={`from-primary-500 to-primary-700 grid place-items-center rounded-xl bg-gradient-to-br font-bold text-white shadow-glow ${
+      className={`from-primary-500 to-primary-700 shadow-glow grid place-items-center rounded-xl bg-gradient-to-br font-bold text-white ${
         size === 'lg' ? 'size-14 text-xl' : 'size-10 text-base'
       }`}
     >
@@ -146,7 +146,9 @@ export default function LoginPage() {
       await resetPassword(resetIdentifier.trim(), resetCode, resetPasswordValue);
       setResetSent(true);
     } catch (err) {
-      setResetError(err instanceof Error ? err.message : 'Réinitialisation impossible — réessayez.');
+      setResetError(
+        err instanceof Error ? err.message : 'Réinitialisation impossible — réessayez.'
+      );
     } finally {
       setResetBusy(false);
     }
@@ -188,9 +190,7 @@ export default function LoginPage() {
       }
       router.replace('/bo');
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Connexion impossible — réessayez plus tard.'
-      );
+      setError(err instanceof Error ? err.message : 'Connexion impossible — réessayez plus tard.');
     } finally {
       setBusy(false);
     }
@@ -229,7 +229,7 @@ export default function LoginPage() {
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       {/* Panneau marque — dégradé violet sombre (masqué sur mobile) */}
-      <aside className="from-[#1A1225] to-[#2D1B3D] relative hidden overflow-hidden bg-gradient-to-br lg:flex lg:flex-col lg:justify-between lg:p-12">
+      <aside className="relative hidden overflow-hidden bg-gradient-to-br from-[#1A1225] to-[#2D1B3D] lg:flex lg:flex-col lg:justify-between lg:p-12">
         {/* Décor : halo violet + trame fine */}
         <div
           aria-hidden
@@ -262,8 +262,8 @@ export default function LoginPage() {
             Pilotez votre institution de microfinance.
           </h1>
           <p className="mt-4 text-sm leading-relaxed text-slate-400">
-            Clients, crédits, caisse et comptabilité réunis dans un seul espace —
-            conçu pour les équipes de terrain comme pour la direction.
+            Clients, crédits, caisse et comptabilité réunis dans un seul espace — conçu pour les
+            équipes de terrain comme pour la direction.
           </p>
 
           {/* Signal d'activité — l'outil en vrai, pas une promesse */}
@@ -271,8 +271,14 @@ export default function LoginPage() {
             <div>
               <p className="flex items-center gap-2 text-xs text-slate-400">
                 <span aria-hidden className="bg-success relative flex size-2">
-                  <span aria-hidden className="bg-success absolute inline-flex h-full w-full animate-ping opacity-60" />
-                  <span aria-hidden className="bg-success relative inline-flex size-2 rounded-full" />
+                  <span
+                    aria-hidden
+                    className="bg-success absolute inline-flex h-full w-full animate-ping opacity-60"
+                  />
+                  <span
+                    aria-hidden
+                    className="bg-success relative inline-flex size-2 rounded-full"
+                  />
                 </span>
                 Encaissé aujourd&apos;hui
               </p>
@@ -302,7 +308,7 @@ export default function LoginPage() {
         <p className="relative text-xs text-slate-500">© 2026 Asuka · Plateforme multi-opérateur</p>
         <p className="relative mt-1 text-xs text-slate-500">
           Vous êtes client ?{' '}
-          <Link href="/client/login" className="font-medium text-primary-400 hover:underline">
+          <Link href="/client/login" className="text-primary-400 font-medium hover:underline">
             Accéder à l&apos;espace client
           </Link>
         </p>
@@ -332,248 +338,284 @@ export default function LoginPage() {
 
           <div className="shadow-pop rounded-3xl border border-slate-200 bg-white p-6 ring-1 ring-slate-900/5 sm:p-8">
             {step === 'credentials' ? (
-            <form onSubmit={handleLogin} className="space-y-5" noValidate>
-              <header>
-                <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
-                  Connexion
-                </h1>
-                <p className="mt-1 text-sm text-slate-500">
-                  Accédez à votre espace de travail.
-                </p>
-              </header>
+              <form
+                onSubmit={e => {
+                  void handleLogin(e);
+                }}
+                className="space-y-5"
+                noValidate
+              >
+                <header>
+                  <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
+                    Connexion
+                  </h1>
+                  <p className="mt-1 text-sm text-slate-500">Accédez à votre espace de travail.</p>
+                </header>
 
-              {error ? (
-                <p
-                  role="alert"
-                  className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2.5 text-sm font-medium text-danger"
+                {error ? (
+                  <p
+                    role="alert"
+                    className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2.5 text-sm font-medium"
+                  >
+                    {error}
+                  </p>
+                ) : null}
+
+                <div className="space-y-4">
+                  <div>
+                    <label
+                      htmlFor="identifier"
+                      className="mb-1.5 block text-sm font-medium text-slate-700"
+                    >
+                      Identifiant
+                    </label>
+                    <div className="relative">
+                      <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400">
+                        <UserIcon />
+                      </span>
+                      <input
+                        id="identifier"
+                        name="identifier"
+                        type="text"
+                        autoComplete="username"
+                        required
+                        value={identifier}
+                        onChange={e => setIdentifier(e.target.value)}
+                        placeholder="Email ou téléphone"
+                        className="focus:border-primary-500 focus:ring-primary-100 h-11 w-full rounded-xl border border-slate-300 bg-white pr-3 pl-10 text-sm text-slate-900 transition-colors placeholder:text-slate-400 hover:border-slate-400 focus:ring-2 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <label
+                        htmlFor="password"
+                        className="block text-sm font-medium text-slate-700"
+                      >
+                        Mot de passe
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResetStep('demande');
+                          setResetError(null);
+                          setResetSent(false);
+                        }}
+                        className="text-primary-700 text-xs font-medium hover:underline"
+                      >
+                        Mot de passe oublié ?
+                      </button>
+                    </div>
+                    <div className="relative">
+                      <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400">
+                        <LockIcon />
+                      </span>
+                      <input
+                        id="password"
+                        name="password"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete="current-password"
+                        required
+                        value={password}
+                        onChange={e => setPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="focus:border-primary-500 focus:ring-primary-100 h-11 w-full rounded-xl border border-slate-300 bg-white pr-11 pl-10 text-sm text-slate-900 transition-colors placeholder:text-slate-400 hover:border-slate-400 focus:ring-2 focus:outline-none"
+                      />
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={
+                          showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'
+                        }
+                        onClick={() => setShowPassword(v => !v)}
+                        className="absolute top-1/2 right-2 grid !h-7 !w-7 -translate-y-1/2 place-items-center !p-0 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                      >
+                        {showPassword ? (
+                          <svg
+                            aria-hidden
+                            className="size-4.5"
+                            viewBox="0 0 20 20"
+                            fill="currentColor"
+                          >
+                            <path
+                              fillRule="evenodd"
+                              d="M3.28 2.22a.75.75 0 0 0-1.06 1.06l14.5 14.5a.75.75 0 1 0 1.06-1.06l-1.745-1.745a10.03 10.03 0 0 0 3.043-3.9c.28-.697.28-1.45 0-2.147C17.313 6.55 13.926 4 10 4c-1.207 0-2.348.31-3.328.862L3.28 2.22Zm4.782 4.782 1.283 1.283a2.25 2.25 0 0 1 3.108 3.108l1.283 1.283A3.75 3.75 0 0 0 8.062 7.002ZM4.741 7.588c-.875.845-1.6 1.854-2.115 2.966-.28.696-.28 1.449 0 2.146C2.687 15.45 6.074 18 10 18c1.16 0 2.278-.243 3.275-.69l-1.96-1.96a3.75 3.75 0 0 1-5.097-5.097L4.74 7.588Z"
+                              clipRule="evenodd"
+                            />
+                            <path d="M14.348 12.226a2.25 2.25 0 0 0-3.126-3.126l3.126 3.126Z" />
+                          </svg>
+                        ) : (
+                          <svg
+                            aria-hidden
+                            className="size-4.5"
+                            viewBox="0 0 20 20"
+                            fill="currentColor"
+                          >
+                            <path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
+                            <path
+                              fillRule="evenodd"
+                              d="M.664 10.59a1.65 1.65 0 0 1 0-1.18C2.425 5.08 5.96 3 10 3c4.04 0 7.575 2.08 9.336 6.41.144.363.144.777 0 1.18C17.575 14.92 14.04 17 10 17c-4.04 0-7.575-2.08-9.336-6.41Zm8.885 4.16a5.75 5.75 0 0 1-5.4-4.75 4.5 4.5 0 0 1 5.4-6.36 4.5 4.5 0 0 1 0 9.36 5.74 5.74 0 0 0 0 1.75Z"
+                              clipRule="evenodd"
+                            />
+                          </svg>
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                <Button type="submit" size="lg" isLoading={busy} className="w-full">
+                  Se connecter
+                </Button>
+
+                <div className="flex items-center gap-3" aria-hidden>
+                  <span className="h-px flex-1 bg-slate-200" />
+                  <span className="text-xs text-slate-400">ou</span>
+                  <span className="h-px flex-1 bg-slate-200" />
+                </div>
+
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="lg"
+                  onClick={handleDemo}
+                  className="w-full"
                 >
-                  {error}
+                  Explorer la démo
+                </Button>
+                <p className="text-center text-xs text-slate-400">
+                  Le mode démo ouvre l&apos;application avec des données fictives, sans backend.
                 </p>
-              ) : null}
 
-              <div className="space-y-4">
+                {isDev ? (
+                  <div className="border-t border-slate-100 pt-4">
+                    <p className="mb-2 text-center text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                      Connexion rapide · comptes seedés (dev)
+                    </p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {DEV_PROFILES.map(profile => (
+                        <Button
+                          key={profile.email}
+                          variant="secondary"
+                          disabled={busy}
+                          onClick={() => handleQuickLogin(profile)}
+                          className="group hover:!border-primary-300 hover:!bg-primary-50 flex !h-auto !w-full items-center justify-between gap-2 !border-slate-200 !bg-slate-50 !px-3 !py-2 text-left disabled:cursor-not-allowed"
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-medium text-slate-800">
+                              {profile.role}
+                            </span>
+                            <span className="block truncate text-xs text-slate-400">
+                              {profile.email} · {profile.desc}
+                            </span>
+                          </span>
+                          <svg
+                            aria-hidden
+                            className="group-hover:text-primary-600 size-4 shrink-0 text-slate-300 transition-colors"
+                            viewBox="0 0 20 20"
+                            fill="currentColor"
+                          >
+                            <path
+                              fillRule="evenodd"
+                              d="M3 10a.75.75 0 0 1 .75-.75h10.94L10.94 5.5a.75.75 0 1 1 1.06-1.06l5 5a.75.75 0 0 1 0 1.06l-5 5a.75.75 0 1 1-1.06-1.06l3.75-3.75H3.75A.75.75 0 0 1 3 10Z"
+                              clipRule="evenodd"
+                            />
+                          </svg>
+                        </Button>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-center text-[11px] text-slate-400">
+                      Nécessite l&apos;API (4004) et le compte plateforme provisionné. Un clic =
+                      connexion immédiate.
+                    </p>
+                  </div>
+                ) : null}
+              </form>
+            ) : (
+              <form
+                onSubmit={e => {
+                  void handleVerify(e);
+                }}
+                className="space-y-5"
+                noValidate
+              >
+                <header>
+                  <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
+                    Vérification en deux étapes
+                  </p>
+                  <h1 className="font-display mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+                    Code de confirmation
+                  </h1>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Un code à 6 chiffres a été envoyé par{' '}
+                    {challenge?.delivery === 'sms' ? 'SMS' : 'SMS / email'}.
+                  </p>
+                </header>
+
+                {error ? (
+                  <p
+                    role="alert"
+                    className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2.5 text-sm font-medium"
+                  >
+                    {error}
+                  </p>
+                ) : null}
+
                 <div>
-                  <label htmlFor="identifier" className="mb-1.5 block text-sm font-medium text-slate-700">
-                    Identifiant
+                  <label htmlFor="otp" className="mb-1.5 block text-sm font-medium text-slate-700">
+                    Code à 6 chiffres
                   </label>
                   <div className="relative">
-                    <span className="text-slate-400 pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
-                      <UserIcon />
+                    <span className="text-primary-500 pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
+                      <svg aria-hidden className="size-4.5" viewBox="0 0 20 20" fill="currentColor">
+                        <path
+                          fillRule="evenodd"
+                          d="M9.661 2.237a.53.53 0 0 1 .678 0 6.96 6.96 0 0 0 3.16 1.465c.164.019.327.03.49.033a.53.53 0 0 1 .504.54c.028 3.06-.786 5.712-2.515 7.77a8.76 8.76 0 0 1-2.646 2.058.53.53 0 0 1-.5 0 8.76 8.76 0 0 1-2.646-2.057c-1.729-2.059-2.543-4.711-2.515-7.77a.53.53 0 0 1 .504-.541c.163-.003.326-.014.49-.033a6.96 6.96 0 0 0 3.16-1.465l.34-.243.339.243Zm-.339 6.657a1.573 1.573 0 1 0 1.356-2.838 1.573 1.573 0 0 0-1.356 2.838Z"
+                          clipRule="evenodd"
+                        />
+                      </svg>
                     </span>
                     <input
-                      id="identifier"
-                      name="identifier"
+                      id="otp"
+                      name="otp"
                       type="text"
-                      autoComplete="username"
-                      required
-                      value={identifier}
-                      onChange={e => setIdentifier(e.target.value)}
-                      placeholder="Email ou téléphone"
-                      className="h-11 w-full rounded-xl border border-slate-300 bg-white pr-3 pl-10 text-sm text-slate-900 transition-colors placeholder:text-slate-400 hover:border-slate-400 focus:border-primary-500 focus:ring-primary-100 focus:ring-2 focus:outline-none"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      pattern="[0-9]{6}"
+                      value={code}
+                      onChange={e => setCode(e.target.value.replace(/\D/g, ''))}
+                      placeholder="••••••"
+                      className="tabular focus:border-primary-500 focus:ring-primary-100 h-11 w-full rounded-xl border border-slate-300 bg-white pr-3 pl-10 text-center text-lg tracking-[0.5em] text-slate-900 transition-colors placeholder:text-slate-300 hover:border-slate-400 focus:ring-2 focus:outline-none"
                     />
                   </div>
-                </div>
-                <div>
-                    <div className="mb-1.5 flex items-center justify-between">
-                    <label htmlFor="password" className="block text-sm font-medium text-slate-700">
-                      Mot de passe
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setResetStep('demande');
-                        setResetError(null);
-                        setResetSent(false);
-                      }}
-                      className="text-xs font-medium text-primary-700 hover:underline"
-                    >
-                      Mot de passe oublié ?
-                    </button>
-                  </div>
-                  <div className="relative">
-                    <span className="text-slate-400 pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
-                      <LockIcon />
-                    </span>
-                    <input
-                      id="password"
-                      name="password"
-                      type={showPassword ? 'text' : 'password'}
-                      autoComplete="current-password"
-                      required
-                      value={password}
-                      onChange={e => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="h-11 w-full rounded-xl border border-slate-300 bg-white pr-11 pl-10 text-sm text-slate-900 transition-colors placeholder:text-slate-400 hover:border-slate-400 focus:border-primary-500 focus:ring-primary-100 focus:ring-2 focus:outline-none"
-                    />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
-                      onClick={() => setShowPassword(v => !v)}
-                      className="text-slate-400 absolute top-1/2 right-2 grid !h-7 !w-7 -translate-y-1/2 place-items-center !p-0 hover:bg-slate-100 hover:text-slate-600"
-                    >
-                      {showPassword ? (
-                        <svg aria-hidden className="size-4.5" viewBox="0 0 20 20" fill="currentColor">
-                          <path
-                            fillRule="evenodd"
-                            d="M3.28 2.22a.75.75 0 0 0-1.06 1.06l14.5 14.5a.75.75 0 1 0 1.06-1.06l-1.745-1.745a10.03 10.03 0 0 0 3.043-3.9c.28-.697.28-1.45 0-2.147C17.313 6.55 13.926 4 10 4c-1.207 0-2.348.31-3.328.862L3.28 2.22Zm4.782 4.782 1.283 1.283a2.25 2.25 0 0 1 3.108 3.108l1.283 1.283A3.75 3.75 0 0 0 8.062 7.002ZM4.741 7.588c-.875.845-1.6 1.854-2.115 2.966-.28.696-.28 1.449 0 2.146C2.687 15.45 6.074 18 10 18c1.16 0 2.278-.243 3.275-.69l-1.96-1.96a3.75 3.75 0 0 1-5.097-5.097L4.74 7.588Z"
-                            clipRule="evenodd"
-                          />
-                          <path d="M14.348 12.226a2.25 2.25 0 0 0-3.126-3.126l3.126 3.126Z" />
-                        </svg>
-                      ) : (
-                        <svg aria-hidden className="size-4.5" viewBox="0 0 20 20" fill="currentColor">
-                          <path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
-                          <path
-                            fillRule="evenodd"
-                            d="M.664 10.59a1.65 1.65 0 0 1 0-1.18C2.425 5.08 5.96 3 10 3c4.04 0 7.575 2.08 9.336 6.41.144.363.144.777 0 1.18C17.575 14.92 14.04 17 10 17c-4.04 0-7.575-2.08-9.336-6.41Zm8.885 4.16a5.75 5.75 0 0 1-5.4-4.75 4.5 4.5 0 0 1 5.4-6.36 4.5 4.5 0 0 1 0 9.36 5.74 5.74 0 0 0 0 1.75Z"
-                            clipRule="evenodd"
-                          />
-                        </svg>
-                      )}
-                    </Button>
-                  </div>
-                </div>
-              </div>
-
-              <Button type="submit" size="lg" loading={busy} className="w-full">
-                Se connecter
-              </Button>
-
-              <div className="flex items-center gap-3" aria-hidden>
-                <span className="h-px flex-1 bg-slate-200" />
-                <span className="text-xs text-slate-400">ou</span>
-                <span className="h-px flex-1 bg-slate-200" />
-              </div>
-
-              <Button type="button" variant="secondary" size="lg" onClick={handleDemo} className="w-full">
-                Explorer la démo
-              </Button>
-              <p className="text-center text-xs text-slate-400">
-                Le mode démo ouvre l&apos;application avec des données fictives, sans backend.
-              </p>
-
-              {isDev ? (
-                <div className="border-t border-slate-100 pt-4">
-                  <p className="mb-2 text-center text-xs font-semibold tracking-wide text-slate-500 uppercase">
-                    Connexion rapide · comptes seedés (dev)
-                  </p>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {DEV_PROFILES.map(profile => (
-                      <Button
-                        key={profile.email}
-                        variant="secondary"
-                        disabled={busy}
-                        onClick={() => handleQuickLogin(profile)}
-                        className="group flex !h-auto !w-full items-center justify-between gap-2 !border-slate-200 !bg-slate-50 !px-3 !py-2 text-left hover:!border-primary-300 hover:!bg-primary-50 disabled:cursor-not-allowed"
-                      >
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-medium text-slate-800">
-                            {profile.role}
-                          </span>
-                          <span className="block truncate text-xs text-slate-400">
-                            {profile.email} · {profile.desc}
-                          </span>
-                        </span>
-                        <svg
-                          aria-hidden
-                          className="text-slate-300 size-4 shrink-0 transition-colors group-hover:text-primary-600"
-                          viewBox="0 0 20 20"
-                          fill="currentColor"
-                        >
-                          <path
-                            fillRule="evenodd"
-                            d="M3 10a.75.75 0 0 1 .75-.75h10.94L10.94 5.5a.75.75 0 1 1 1.06-1.06l5 5a.75.75 0 0 1 0 1.06l-5 5a.75.75 0 1 1-1.06-1.06l3.75-3.75H3.75A.75.75 0 0 1 3 10Z"
-                            clipRule="evenodd"
-                          />
-                        </svg>
-                      </Button>
-                    ))}
-                  </div>
-                  <p className="mt-2 text-center text-[11px] text-slate-400">
-                    Nécessite l&apos;API (4004) et le compte plateforme provisionné. Un clic = connexion immédiate.
+                  <p className="mt-1.5 text-xs text-slate-500" aria-live="polite">
+                    {remaining !== null && remaining > 0
+                      ? `Code valide pendant ${remaining} s.`
+                      : 'Code expiré — revenez en arrière pour en demander un nouveau.'}
                   </p>
                 </div>
-              ) : null}
-            </form>
-          ) : (
-            <form onSubmit={handleVerify} className="space-y-5" noValidate>
-              <header>
-                <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
-                  Vérification en deux étapes
-                </p>
-                <h1 className="font-display mt-1 text-2xl font-semibold tracking-tight text-slate-900">
-                  Code de confirmation
-                </h1>
-                <p className="mt-1 text-sm text-slate-500">
-                  Un code à 6 chiffres a été envoyé par {challenge?.delivery === 'sms' ? 'SMS' : 'SMS / email'}.
-                </p>
-              </header>
 
-              {error ? (
-                <p
-                  role="alert"
-                  className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2.5 text-sm font-medium text-danger"
+                <Button type="submit" size="lg" isLoading={busy} className="w-full">
+                  Vérifier et continuer
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="lg"
+                  className="w-full"
+                  disabled={busy}
+                  onClick={() => {
+                    setStep('credentials');
+                    setCode('');
+                    setError(null);
+                    setRemaining(null);
+                  }}
                 >
-                  {error}
-                </p>
-              ) : null}
-
-              <div>
-                <label htmlFor="otp" className="mb-1.5 block text-sm font-medium text-slate-700">
-                  Code à 6 chiffres
-                </label>
-                <div className="relative">
-                  <span className="text-primary-500 pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
-                    <svg aria-hidden className="size-4.5" viewBox="0 0 20 20" fill="currentColor">
-                      <path
-                        fillRule="evenodd"
-                        d="M9.661 2.237a.53.53 0 0 1 .678 0 6.96 6.96 0 0 0 3.16 1.465c.164.019.327.03.49.033a.53.53 0 0 1 .504.54c.028 3.06-.786 5.712-2.515 7.77a8.76 8.76 0 0 1-2.646 2.058.53.53 0 0 1-.5 0 8.76 8.76 0 0 1-2.646-2.057c-1.729-2.059-2.543-4.711-2.515-7.77a.53.53 0 0 1 .504-.541c.163-.003.326-.014.49-.033a6.96 6.96 0 0 0 3.16-1.465l.34-.243.339.243Zm-.339 6.657a1.573 1.573 0 1 0 1.356-2.838 1.573 1.573 0 0 0-1.356 2.838Z"
-                        clipRule="evenodd"
-                      />
-                    </svg>
-                  </span>
-                  <input
-                    id="otp"
-                    name="otp"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    pattern="[0-9]{6}"
-                    value={code}
-                    onChange={e => setCode(e.target.value.replace(/\D/g, ''))}
-                    placeholder="••••••"
-                    className="tabular h-11 w-full rounded-xl border border-slate-300 bg-white pr-3 pl-10 text-center text-lg tracking-[0.5em] text-slate-900 transition-colors placeholder:text-slate-300 hover:border-slate-400 focus:border-primary-500 focus:ring-primary-100 focus:ring-2 focus:outline-none"
-                  />
-                </div>
-                <p className="mt-1.5 text-xs text-slate-500" aria-live="polite">
-                  {remaining !== null && remaining > 0
-                    ? `Code valide pendant ${remaining} s.`
-                    : 'Code expiré — revenez en arrière pour en demander un nouveau.'}
-                </p>
-              </div>
-
-              <Button type="submit" size="lg" loading={busy} className="w-full">
-                Vérifier et continuer
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="lg"
-                className="w-full"
-                disabled={busy}
-                onClick={() => {
-                  setStep('credentials');
-                  setCode('');
-                  setError(null);
-                  setRemaining(null);
-                }}
-              >
-                ← Retour à la connexion
-              </Button>
-            </form>
-          )}
+                  ← Retour à la connexion
+                </Button>
+              </form>
+            )}
           </div>
 
           <p className="mt-8 text-center text-xs text-slate-400">
@@ -608,7 +650,11 @@ export default function LoginPage() {
                 >
                   Annuler
                 </Button>
-                <Button disabled={!resetIdentifier.trim() || resetBusy} loading={resetBusy} onClick={() => void handleForgot()}>
+                <Button
+                  disabled={!resetIdentifier.trim() || resetBusy}
+                  isLoading={resetBusy}
+                  onClick={() => void handleForgot()}
+                >
                   Envoyer le code
                 </Button>
               </>
@@ -632,7 +678,7 @@ export default function LoginPage() {
                 </Button>
                 <Button
                   disabled={resetCode.length < 6 || !resetPasswordValue || resetBusy}
-                  loading={resetBusy}
+                  isLoading={resetBusy}
                   onClick={() => void handleReset()}
                 >
                   Réinitialiser
@@ -643,12 +689,18 @@ export default function LoginPage() {
         >
           <div className="space-y-4">
             {resetError ? (
-              <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+              <p
+                role="alert"
+                className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+              >
                 {resetError}
               </p>
             ) : null}
             {resetSent ? (
-              <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+              <p
+                role="status"
+                className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
+              >
                 Mot de passe réinitialisé — connectez-vous avec le nouveau mot de passe.
               </p>
             ) : resetStep === 'demande' ? (

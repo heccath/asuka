@@ -12,7 +12,7 @@ const meta: Meta<typeof Button> = {
       options: ['primary', 'secondary', 'ghost', 'danger'],
     },
     size: { control: 'select', options: ['sm', 'md', 'lg'] },
-    loading: { control: 'boolean' },
+    isLoading: { control: 'boolean' },
     disabled: { control: 'boolean' },
   },
   args: { children: 'Valider le KYC', variant: 'primary', size: 'md' },
@@ -27,5 +27,5 @@ export const Ghost: Story = { args: { variant: 'ghost', children: 'Annuler' } };
 export const Danger: Story = { args: { variant: 'danger', children: 'Bloquer le compte' } };
 export const Small: Story = { args: { size: 'sm', children: 'Nouveau crédit' } };
 export const Large: Story = { args: { size: 'lg', children: 'Enregistrer le prospect' } };
-export const Loading: Story = { args: { loading: true, children: 'Envoi…' } };
+export const Loading: Story = { args: { isLoading: true, children: 'Envoi…' } };
 export const Disabled: Story = { args: { disabled: true, children: 'Action indisponible' } };

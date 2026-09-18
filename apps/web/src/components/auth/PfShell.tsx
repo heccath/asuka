@@ -127,7 +127,7 @@ export function PfShell({ children }: { children: ReactNode }) {
 
       {/* Panneau principal */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-black/[0.05] bg-[#F6F6FA]/85 px-4 backdrop-blur-md sm:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-white/[0.06] bg-[#0a0e17]/85 px-4 backdrop-blur-md sm:px-6">
           <nav aria-label="Fil d'Ariane" className="hidden items-center gap-1.5 text-sm sm:flex">
             <span className="text-slate-400">Console plateforme</span>
             <svg
@@ -156,7 +156,7 @@ export function PfShell({ children }: { children: ReactNode }) {
           <ApiStatus />
 
           <div className="hidden text-right sm:block">
-            <p className="text-sm leading-tight font-medium text-slate-800">{user?.name}</p>
+            <p className="text-sm leading-tight font-medium text-slate-200">{user?.name}</p>
             <p className="text-xs leading-tight text-slate-500">
               {isDemo
                 ? 'Mode démo'
@@ -168,7 +168,7 @@ export function PfShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={() => void logout()}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
+            className="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-sm font-medium text-slate-300 shadow-sm transition-colors hover:bg-slate-800"
           >
             Se déconnecter
           </button>

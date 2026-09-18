@@ -461,7 +461,7 @@ export default function RolesPage() {
                 Number(delegationMontant) <= 0 ||
                 delegationBusy
               }
-              loading={delegationBusy}
+              isLoading={delegationBusy}
               onClick={() => void saveDelegation()}
             >
               Enregistrer
@@ -522,7 +522,7 @@ export default function RolesPage() {
             </Button>
             <Button
               disabled={!createCode.trim() || !createNom.trim() || createBusy}
-              loading={createBusy}
+              isLoading={createBusy}
               onClick={() => void createRole()}
             >
               Créer le rôle
@@ -567,7 +567,7 @@ export default function RolesPage() {
               <Button variant="secondary" onClick={() => setEditor(null)}>
                 Annuler
               </Button>
-              <Button loading={editorBusy} onClick={() => void savePermissions()}>
+              <Button isLoading={editorBusy} onClick={() => void savePermissions()}>
                 Enregistrer
               </Button>
             </>

@@ -5,8 +5,19 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, StatCard, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  StatCard,
+  type Column,
+} from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
 import { fetchApplications, submitApplicationApi, type ApiApplication } from '../../../lib/credits';
 import { fetchClients, type ApiKycRow } from '../../../lib/kyc';
@@ -23,10 +34,42 @@ interface Application {
 }
 
 const DEMO_APPLICATIONS: Application[] = [
-  { id: 'D-2301', client: 'Awa Diallo', produit: 'Crédit commerce', montant: 1_500_000, duree: 12, statut: 'en_comite', date: '12/08/2026' },
-  { id: 'D-2300', client: 'Moussa Sarr', produit: 'Crédit micro-entreprise', montant: 2_000_000, duree: 18, statut: 'en_evaluation', date: '12/08/2026' },
-  { id: 'D-2299', client: 'Fatou Ndiaye', produit: 'Crédit équipement', montant: 800_000, duree: 9, statut: 'approuvee', date: '11/08/2026' },
-  { id: 'D-2298', client: 'Ousmane Ba', produit: 'Crédit commerce', montant: 600_000, duree: 6, statut: 'refusee', date: '10/08/2026' },
+  {
+    id: 'D-2301',
+    client: 'Awa Diallo',
+    produit: 'Crédit commerce',
+    montant: 1_500_000,
+    duree: 12,
+    statut: 'en_comite',
+    date: '12/08/2026',
+  },
+  {
+    id: 'D-2300',
+    client: 'Moussa Sarr',
+    produit: 'Crédit micro-entreprise',
+    montant: 2_000_000,
+    duree: 18,
+    statut: 'en_evaluation',
+    date: '12/08/2026',
+  },
+  {
+    id: 'D-2299',
+    client: 'Fatou Ndiaye',
+    produit: 'Crédit équipement',
+    montant: 800_000,
+    duree: 9,
+    statut: 'approuvee',
+    date: '11/08/2026',
+  },
+  {
+    id: 'D-2298',
+    client: 'Ousmane Ba',
+    produit: 'Crédit commerce',
+    montant: 600_000,
+    duree: 6,
+    statut: 'refusee',
+    date: '10/08/2026',
+  },
 ];
 
 const STATUS_TONE: Record<string, 'neutral' | 'success' | 'warning' | 'danger'> = {
@@ -74,7 +117,7 @@ export default function DemandesPage() {
 
   useEffect(() => {
     if (isDemo) return;
-    (async () => {
+    void (async () => {
       try {
         const list: ApiApplication[] = await fetchApplications();
         setApplications(
@@ -110,12 +153,19 @@ export default function DemandesPage() {
         setClientsList(
           rows
             .filter(c => c.status === 'client' || c.kycStatus === 'valide')
-            .map(c => ({ id: c.id, nom: `${c.firstName ?? ''} ${c.lastName ?? ''}`.trim() || c.phone || c.id }))
+            .map(c => ({
+              id: c.id,
+              nom: `${c.firstName ?? ''} ${c.lastName ?? ''}`.trim() || c.phone || c.id,
+            }))
         );
       }
       if (productsList.length === 0) {
         const products: ApiProduct[] = await fetchProducts();
-        setProductsList(products.filter(p => p.status === 'actif').map(p => ({ id: p.id, name: `${p.name} (${p.code})` })));
+        setProductsList(
+          products
+            .filter(p => p.status === 'actif')
+            .map(p => ({ id: p.id, name: `${p.name} (${p.code})` }))
+        );
       }
     } catch {
       // les selects resteront vides — le serveur validera de toute façon
@@ -145,7 +195,12 @@ export default function DemandesPage() {
     setCError(null);
     try {
       if (!isDemo) {
-        await submitApplicationApi({ clientId: cClientId, productId: cProductId, amount, duration });
+        await submitApplicationApi({
+          clientId: cClientId,
+          productId: cProductId,
+          amount,
+          duration,
+        });
         const list: ApiApplication[] = await fetchApplications();
         setApplications(
           list.map(a => ({
@@ -184,15 +239,28 @@ export default function DemandesPage() {
   const enAttente = byStatus('en_evaluation') + byStatus('en_comite');
 
   const columns: Column<Application>[] = [
-    { key: 'id', header: 'N° demande', render: row => <span className="font-medium text-slate-800">{row.id}</span> },
+    {
+      key: 'id',
+      header: 'N° demande',
+      render: row => <span className="font-medium text-slate-800">{row.id}</span>,
+    },
     { key: 'client', header: 'Client', render: row => row.client },
     { key: 'produit', header: 'Produit', render: row => row.produit },
-    { key: 'montant', header: 'Montant', align: 'right', render: row => row.montant.toLocaleString('fr-FR') + ' FCFA' },
+    {
+      key: 'montant',
+      header: 'Montant',
+      align: 'right',
+      render: row => row.montant.toLocaleString('fr-FR') + ' FCFA',
+    },
     { key: 'duree', header: 'Durée', render: row => `${row.duree} mois` },
     {
       key: 'statut',
       header: 'Statut',
-      render: row => <Badge tone={STATUS_TONE[row.statut] ?? 'neutral'}>{STATUS_LABEL[row.statut] ?? row.statut}</Badge>,
+      render: row => (
+        <Badge tone={STATUS_TONE[row.statut] ?? 'neutral'}>
+          {STATUS_LABEL[row.statut] ?? row.statut}
+        </Badge>
+      ),
     },
     { key: 'date', header: 'Déposée le', render: row => row.date },
   ];
@@ -215,13 +283,21 @@ export default function DemandesPage() {
       />
 
       {error ? (
-        <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+        <p
+          role="alert"
+          className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+        >
           {error}
         </p>
       ) : null}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Demandes totales" value={String(applications.length)} hint={liveLoaded ? 'API' : 'démo'} tone="brand" />
+        <StatCard
+          label="Demandes totales"
+          value={String(applications.length)}
+          hint={liveLoaded ? 'API' : 'démo'}
+          tone="brand"
+        />
         <StatCard label="En évaluation" value={String(byStatus('en_evaluation'))} tone="warning" />
         <StatCard label="En comité" value={String(byStatus('en_comite'))} tone="warning" />
         <StatCard label="Approuvées" value={String(byStatus('approuvee'))} tone="success" />
@@ -258,7 +334,9 @@ export default function DemandesPage() {
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div className="rounded-xl bg-slate-50 px-3 py-2">
                   <p className="text-slate-500">Montant</p>
-                  <p className="font-semibold text-slate-900">{selected.montant.toLocaleString('fr-FR')} FCFA</p>
+                  <p className="font-semibold text-slate-900">
+                    {selected.montant.toLocaleString('fr-FR')} FCFA
+                  </p>
                 </div>
                 <div className="rounded-xl bg-slate-50 px-3 py-2">
                   <p className="text-slate-500">Durée</p>
@@ -266,7 +344,9 @@ export default function DemandesPage() {
                 </div>
               </div>
               <div>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Parcours</p>
+                <p className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                  Parcours
+                </p>
                 <ol className="flex items-center gap-1">
                   {PIPELINE_STEPS.map((step, i) => (
                     <li key={step} className="flex flex-1 flex-col items-center gap-1">
@@ -285,7 +365,8 @@ export default function DemandesPage() {
                 </ol>
               </div>
               <p className="text-xs text-slate-400">
-                Statut actuel : {STATUS_LABEL[selected.statut] ?? selected.statut} — {enAttente} demande(s) en attente de traitement.
+                Statut actuel : {STATUS_LABEL[selected.statut] ?? selected.statut} — {enAttente}{' '}
+                demande(s) en attente de traitement.
               </p>
             </>
           ) : null}
@@ -303,7 +384,7 @@ export default function DemandesPage() {
             <Button variant="secondary" onClick={() => setCreateOpen(false)}>
               Annuler
             </Button>
-            <Button loading={cBusy} disabled={cBusy} onClick={() => void submitCreate()}>
+            <Button isLoading={cBusy} disabled={cBusy} onClick={() => void submitCreate()}>
               Soumettre la demande
             </Button>
           </>
@@ -311,7 +392,10 @@ export default function DemandesPage() {
       >
         <div className="space-y-4">
           {cError ? (
-            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+            <p
+              role="alert"
+              className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+            >
               {cError}
             </p>
           ) : null}
@@ -344,8 +428,24 @@ export default function DemandesPage() {
             }
           />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input label="Montant" type="number" min={0} prefix="FCFA" value={cAmount} onChange={e => setCAmount(e.target.value)} placeholder="500 000" />
-            <Input label="Durée" type="number" min={1} suffix="mois" value={cDuration} onChange={e => setCDuration(e.target.value)} placeholder="12" />
+            <Input
+              label="Montant"
+              type="number"
+              min={0}
+              prefix="FCFA"
+              value={cAmount}
+              onChange={e => setCAmount(e.target.value)}
+              placeholder="500 000"
+            />
+            <Input
+              label="Durée"
+              type="number"
+              min={1}
+              suffix="mois"
+              value={cDuration}
+              onChange={e => setCDuration(e.target.value)}
+              placeholder="12"
+            />
           </div>
         </div>
       </Modal>

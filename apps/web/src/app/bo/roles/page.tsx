@@ -5,11 +5,25 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, type Column } from '../../../components/ui';
-import { DetailGrid, RowAction } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  type Column,
+} from '../../../components/ui';
+import { DetailGrid, RowAction } from '../../../components/ui/DetailGrid';
 import { ApiError } from '../../../lib/api';
-import { fetchDelegations, upsertDelegationApi, type ApiDelegation } from '../../../lib/delegations';
+import {
+  fetchDelegations,
+  upsertDelegationApi,
+  type ApiDelegation,
+} from '../../../lib/delegations';
 import {
   createRoleApi,
   deleteRoleApi,
@@ -28,19 +42,70 @@ interface RoleRow {
 }
 
 const DEMO_ROLES: RoleRow[] = [
-  { id: 'R1', code: 'dg', nom: 'Directeur général', template: true, membres: 1, permissions: [{ module: 'parametrage', action: 'configurer' }] },
-  { id: 'R2', code: 'comptable', nom: 'Comptable', template: true, membres: 1, permissions: [{ module: 'comptabilite', action: 'lire' }] },
-  { id: 'R3', code: 'caissier', nom: 'Caissier', template: true, membres: 2, permissions: [{ module: 'caisse', action: 'encaisser' }] },
-  { id: 'R4', code: 'agent', nom: 'Agent de terrain', template: true, membres: 2, permissions: [{ module: 'clients', action: 'lire' }] },
+  {
+    id: 'R1',
+    code: 'dg',
+    nom: 'Directeur général',
+    template: true,
+    membres: 1,
+    permissions: [{ module: 'parametrage', action: 'configurer' }],
+  },
+  {
+    id: 'R2',
+    code: 'comptable',
+    nom: 'Comptable',
+    template: true,
+    membres: 1,
+    permissions: [{ module: 'comptabilite', action: 'lire' }],
+  },
+  {
+    id: 'R3',
+    code: 'caissier',
+    nom: 'Caissier',
+    template: true,
+    membres: 2,
+    permissions: [{ module: 'caisse', action: 'encaisser' }],
+  },
+  {
+    id: 'R4',
+    code: 'agent',
+    nom: 'Agent de terrain',
+    template: true,
+    membres: 2,
+    permissions: [{ module: 'clients', action: 'lire' }],
+  },
 ];
 
 const MODULES = [
-  'tableau_de_bord', 'prospects', 'clients', 'demandes', 'credits', 'groupes',
-  'tontines', 'epargne', 'caisse', 'remboursements', 'recouvrement', 'comptabilite',
-  'reporting', 'notifications', 'utilisateurs', 'roles', 'parametrage',
+  'tableau_de_bord',
+  'prospects',
+  'clients',
+  'demandes',
+  'credits',
+  'groupes',
+  'tontines',
+  'epargne',
+  'caisse',
+  'remboursements',
+  'recouvrement',
+  'comptabilite',
+  'reporting',
+  'notifications',
+  'utilisateurs',
+  'roles',
+  'parametrage',
 ];
 
-const ACTIONS = ['lire', 'creer', 'modifier', 'supprimer', 'approuver', 'executer', 'exporter', 'configurer'];
+const ACTIONS = [
+  'lire',
+  'creer',
+  'modifier',
+  'supprimer',
+  'approuver',
+  'executer',
+  'exporter',
+  'configurer',
+];
 
 export default function RolesPage() {
   const { isDemo } = useSession();
@@ -92,13 +157,19 @@ export default function RolesPage() {
     setDelegationError(null);
     try {
       if (!isDemo) {
-        await upsertDelegationApi({ roleId: delegationRole, action: delegationAction, maxAmount: montant });
+        await upsertDelegationApi({
+          roleId: delegationRole,
+          action: delegationAction,
+          maxAmount: montant,
+        });
         setDelegations(await fetchDelegations());
       }
       setDelegationSent(true);
       setTimeout(() => setDelegationOpen(false), 1400);
     } catch (err) {
-      setDelegationError(err instanceof ApiError ? err.message : 'Enregistrement impossible — réessayez.');
+      setDelegationError(
+        err instanceof ApiError ? err.message : 'Enregistrement impossible — réessayez.'
+      );
     } finally {
       setDelegationBusy(false);
     }
@@ -126,11 +197,10 @@ export default function RolesPage() {
 
   useEffect(() => {
     if (isDemo) return;
-    (async () => {
+    void (async () => {
       await load();
       await loadDelegations();
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDemo]);
 
   const createRole = async () => {
@@ -144,7 +214,14 @@ export default function RolesPage() {
       } else {
         setRoles(prev => [
           ...prev,
-          { id: `R${prev.length + 1}`, code: createCode.toLowerCase(), nom: createNom, template: false, membres: 0, permissions: [] },
+          {
+            id: `R${prev.length + 1}`,
+            code: createCode.toLowerCase(),
+            nom: createNom,
+            template: false,
+            membres: 0,
+            permissions: [],
+          },
         ]);
       }
       setCreateOpen(false);
@@ -192,7 +269,9 @@ export default function RolesPage() {
       setEditorSent(true);
       setTimeout(() => setEditor(null), 1400);
     } catch (err) {
-      setEditorError(err instanceof ApiError ? err.message : 'Enregistrement impossible — réessayez.');
+      setEditorError(
+        err instanceof ApiError ? err.message : 'Enregistrement impossible — réessayez.'
+      );
     } finally {
       setEditorBusy(false);
     }
@@ -212,19 +291,34 @@ export default function RolesPage() {
   };
 
   const columns: Column<RoleRow>[] = [
-    { key: 'code', header: 'Code', render: row => <span className="tabular text-xs">{row.code}</span> },
-    { key: 'nom', header: 'Rôle', sortable: true, render: row => <span className="font-medium">{row.nom}</span> },
+    {
+      key: 'code',
+      header: 'Code',
+      render: row => <span className="tabular text-xs">{row.code}</span>,
+    },
+    {
+      key: 'nom',
+      header: 'Rôle',
+      sortable: true,
+      render: row => <span className="font-medium">{row.nom}</span>,
+    },
     {
       key: 'template',
       header: 'Origine',
       align: 'center',
-      render: row => <Badge tone={row.template ? 'neutral' : 'brand'}>{row.template ? 'Template' : 'Personnalisé'}</Badge>,
+      render: row => (
+        <Badge tone={row.template ? 'neutral' : 'brand'}>
+          {row.template ? 'Template' : 'Personnalisé'}
+        </Badge>
+      ),
     },
     { key: 'membres', header: 'Membres', align: 'center', render: row => row.membres },
     {
       key: 'permissions',
       header: 'Permissions',
-      render: row => <span className="tabular text-xs text-slate-500">{row.permissions.length}</span>,
+      render: row => (
+        <span className="tabular text-xs text-slate-500">{row.permissions.length}</span>
+      ),
     },
     {
       key: 'actions',
@@ -261,7 +355,11 @@ export default function RolesPage() {
         description={
           <>
             Éditeur RBAC — créez des rôles et réglez leurs permissions.{' '}
-            {liveLoaded ? 'Synchronisé avec l’API.' : isDemo ? 'Mode démo : données fictives.' : 'Chargement…'}
+            {liveLoaded
+              ? 'Synchronisé avec l’API.'
+              : isDemo
+                ? 'Mode démo : données fictives.'
+                : 'Chargement…'}
           </>
         }
         actions={
@@ -272,13 +370,24 @@ export default function RolesPage() {
       />
 
       {error ? (
-        <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+        <p
+          role="alert"
+          className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+        >
           {error}
         </p>
       ) : null}
 
-      <Card title="Rôles de l'opérateur" subtitle={`${roles.length} rôle(s) — clic sur une ligne pour voir le détail`}>
-        <DataTable columns={columns} data={roles} rowKey={r => r.id} onRowClick={row => setDetail(row)} />
+      <Card
+        title="Rôles de l'opérateur"
+        subtitle={`${roles.length} rôle(s) — clic sur une ligne pour voir le détail`}
+      >
+        <DataTable
+          columns={columns}
+          data={roles}
+          rowKey={r => r.id}
+          onRowClick={row => setDetail(row)}
+        />
       </Card>
 
       {/* Délégations par montant (P5) */}
@@ -313,8 +422,13 @@ export default function RolesPage() {
               const role = roles.find(r => r.id === d.roleId);
               const action = DELEGATION_ACTIONS.find(a => a.value === d.action);
               return (
-                <li key={d.id} className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 hover:bg-slate-50">
-                  <span className="text-[13px] font-medium text-slate-800">{role?.nom ?? d.roleId}</span>
+                <li
+                  key={d.id}
+                  className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 hover:bg-slate-50"
+                >
+                  <span className="text-[13px] font-medium text-slate-800">
+                    {role?.nom ?? d.roleId}
+                  </span>
                   <span className="text-[13px] text-slate-500">{action?.label ?? d.action}</span>
                   <Badge tone="brand">{Number(d.maxAmount).toLocaleString('fr-FR')} FCFA</Badge>
                 </li>
@@ -322,7 +436,10 @@ export default function RolesPage() {
             })}
           </ul>
         ) : (
-          <p className="text-sm text-slate-500">Aucune délégation — les validations suivent les règles par défaut (comité, double validation).</p>
+          <p className="text-sm text-slate-500">
+            Aucune délégation — les validations suivent les règles par défaut (comité, double
+            validation).
+          </p>
         )}
       </Card>
 
@@ -338,8 +455,13 @@ export default function RolesPage() {
               Annuler
             </Button>
             <Button
-              disabled={!delegationRole || !delegationMontant || Number(delegationMontant) <= 0 || delegationBusy}
-              loading={delegationBusy}
+              disabled={
+                !delegationRole ||
+                !delegationMontant ||
+                Number(delegationMontant) <= 0 ||
+                delegationBusy
+              }
+              isLoading={delegationBusy}
               onClick={() => void saveDelegation()}
             >
               Enregistrer
@@ -349,12 +471,18 @@ export default function RolesPage() {
       >
         <div className="space-y-4">
           {delegationError ? (
-            <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+            <p
+              role="alert"
+              className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+            >
               {delegationError}
             </p>
           ) : null}
           {delegationSent ? (
-            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+            <p
+              role="status"
+              className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
+            >
               Délégation enregistrée — audit tracé.
             </p>
           ) : null}
@@ -392,7 +520,11 @@ export default function RolesPage() {
             <Button variant="secondary" onClick={() => setCreateOpen(false)}>
               Annuler
             </Button>
-            <Button disabled={!createCode.trim() || !createNom.trim() || createBusy} loading={createBusy} onClick={() => void createRole()}>
+            <Button
+              disabled={!createCode.trim() || !createNom.trim() || createBusy}
+              isLoading={createBusy}
+              onClick={() => void createRole()}
+            >
               Créer le rôle
             </Button>
           </>
@@ -400,12 +532,25 @@ export default function RolesPage() {
       >
         <div className="space-y-4">
           {createError ? (
-            <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+            <p
+              role="alert"
+              className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+            >
               {createError}
             </p>
           ) : null}
-          <Input label="Code" placeholder="ex. chef_agence" value={createCode} onChange={e => setCreateCode(e.target.value)} />
-          <Input label="Nom" placeholder="ex. Chef d'agence" value={createNom} onChange={e => setCreateNom(e.target.value)} />
+          <Input
+            label="Code"
+            placeholder="ex. chef_agence"
+            value={createCode}
+            onChange={e => setCreateCode(e.target.value)}
+          />
+          <Input
+            label="Nom"
+            placeholder="ex. Chef d'agence"
+            value={createNom}
+            onChange={e => setCreateNom(e.target.value)}
+          />
         </div>
       </Modal>
 
@@ -422,7 +567,7 @@ export default function RolesPage() {
               <Button variant="secondary" onClick={() => setEditor(null)}>
                 Annuler
               </Button>
-              <Button loading={editorBusy} onClick={() => void savePermissions()}>
+              <Button isLoading={editorBusy} onClick={() => void savePermissions()}>
                 Enregistrer
               </Button>
             </>
@@ -432,12 +577,18 @@ export default function RolesPage() {
         {editor ? (
           <div className="space-y-4">
             {editorError ? (
-              <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+              <p
+                role="alert"
+                className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+              >
                 {editorError}
               </p>
             ) : null}
             {editorSent ? (
-              <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+              <p
+                role="status"
+                className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
+              >
                 Permissions enregistrées — audit tracé.
               </p>
             ) : null}
@@ -456,7 +607,9 @@ export default function RolesPage() {
                 <tbody className="divide-y divide-slate-100">
                   {MODULES.map(module => (
                     <tr key={module} className="hover:bg-slate-50">
-                      <td className="px-3 py-1.5 text-[13px] font-medium text-slate-700">{module}</td>
+                      <td className="px-3 py-1.5 text-[13px] font-medium text-slate-700">
+                        {module}
+                      </td>
                       {ACTIONS.map(action => {
                         const key = `${module}.${action}`;
                         return (
@@ -466,7 +619,7 @@ export default function RolesPage() {
                               aria-label={`${module}.${action}`}
                               checked={editorChecks.has(key)}
                               onChange={() => togglePerm(module, action)}
-                              className="accent-violet-600 size-4"
+                              className="size-4 accent-violet-600"
                             />
                           </td>
                         );
@@ -485,7 +638,9 @@ export default function RolesPage() {
         open={detail !== null}
         onClose={() => setDetail(null)}
         title={detail?.nom ?? 'Rôle'}
-        description={detail ? `${detail.code} · ${detail.template ? 'template' : 'personnalisé'}` : undefined}
+        description={
+          detail ? `${detail.code} · ${detail.template ? 'template' : 'personnalisé'}` : undefined
+        }
         footer={
           detail ? (
             <Button variant="secondary" onClick={() => setDetail(null)}>
@@ -505,7 +660,9 @@ export default function RolesPage() {
               ]}
             />
             <div>
-              <p className="text-sm font-medium text-slate-700">Permissions ({detail.permissions.length})</p>
+              <p className="text-sm font-medium text-slate-700">
+                Permissions ({detail.permissions.length})
+              </p>
               {detail.permissions.length === 0 ? (
                 <p className="mt-1 text-xs text-slate-400">Aucune permission attribuée.</p>
               ) : (
@@ -516,11 +673,16 @@ export default function RolesPage() {
                       return acc;
                     }, {})
                   ).map(([mod, acts]) => (
-                    <div key={mod} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                    <div
+                      key={mod}
+                      className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2"
+                    >
                       <p className="text-xs font-semibold text-slate-600">{mod}</p>
                       <div className="mt-1 flex flex-wrap gap-1">
                         {acts.map(a => (
-                          <Badge key={a} tone="success">{a}</Badge>
+                          <Badge key={a} tone="success">
+                            {a}
+                          </Badge>
                         ))}
                       </div>
                     </div>

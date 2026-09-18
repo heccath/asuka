@@ -3,12 +3,16 @@
 // Section Utilisateurs : comptes de l'opérateur + création (migration 0032).
 import { useEffect, useState } from 'react';
 
+import { useSession } from '../../../../../components/auth/AuthGate';
 import { Badge, Button, Card, DataTable, Input, Modal, Select } from '../../../../../components/ui';
 import { DetailGrid, RowAction } from '../../../../../components/ui/DetailGrid';
-import { useSession } from '../../../../../components/auth/AuthGate';
 import { ApiError } from '../../../../../lib/api';
 import { startImpersonation } from '../../../../../lib/auth';
-import { createTenantUserApi, fetchTenantDetail, fetchTenantUsers } from '../../../../../lib/platform-operators';
+import {
+  createTenantUserApi,
+  fetchTenantDetail,
+  fetchTenantUsers,
+} from '../../../../../lib/platform-operators';
 import { ROLE_LABEL, ROLE_OPTIONS, type TenantRow } from '../../shared';
 
 interface UsersSectionProps {
@@ -47,8 +51,12 @@ const DEMO_USERS: Awaited<ReturnType<typeof fetchTenantUsers>> = [
 export function UsersSection({ tenant }: UsersSectionProps) {
   const { isDemo, user: sessionUser } = useSession();
   const currentEmail = sessionUser?.email ?? '';
-  const [users, setUsers] = useState<Awaited<ReturnType<typeof fetchTenantUsers>>>(isDemo ? DEMO_USERS : []);
-  const [structures, setStructures] = useState<{ id: string; name: string; type: string; zone: string | null }[]>(
+  const [users, setUsers] = useState<Awaited<ReturnType<typeof fetchTenantUsers>>>(
+    isDemo ? DEMO_USERS : []
+  );
+  const [structures, setStructures] = useState<
+    { id: string; name: string; type: string; zone: string | null }[]
+  >(
     isDemo
       ? [
           { id: 'S1', name: 'Siège social', type: 'siege', zone: null },
@@ -67,7 +75,13 @@ export function UsersSection({ tenant }: UsersSectionProps) {
   const [sent, setSent] = useState(false);
 
   // Impersonation (migration 0036).
-  const [toImpersonate, setToImpersonate] = useState<{ id: string; email: string; firstName?: string | null; lastName?: string | null; roles: string[] } | null>(null);
+  const [toImpersonate, setToImpersonate] = useState<{
+    id: string;
+    email: string;
+    firstName?: string | null;
+    lastName?: string | null;
+    roles: string[];
+  } | null>(null);
   const [impMotif, setImpMotif] = useState('');
   const [impBusy, setImpBusy] = useState(false);
   const [impError, setImpError] = useState<string | null>(null);
@@ -164,7 +178,7 @@ export function UsersSection({ tenant }: UsersSectionProps) {
   const confirmImpersonate = async () => {
     if (!toImpersonate) return;
     if (!impMotif.trim()) {
-      setImpError('Le motif est obligatoire pour ouvrir une session d\'impersonation.');
+      setImpError("Le motif est obligatoire pour ouvrir une session d'impersonation.");
       return;
     }
     if (impBusy) return;
@@ -174,7 +188,9 @@ export function UsersSection({ tenant }: UsersSectionProps) {
       const result = await startImpersonation(toImpersonate.id, impMotif.trim());
       window.location.href = result.user.level === 'plateforme' ? '/pf' : '/bo';
     } catch (err) {
-      setImpError(err instanceof ApiError ? err.message : 'Impossible d\'ouvrir la session d\'impersonation.');
+      setImpError(
+        err instanceof ApiError ? err.message : "Impossible d'ouvrir la session d'impersonation."
+      );
     } finally {
       setImpBusy(false);
     }
@@ -184,15 +200,42 @@ export function UsersSection({ tenant }: UsersSectionProps) {
     <div className="space-y-4">
       <Card title="Nouveau compte" subtitle="accès immédiat au portail opérateur">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <Input label="Nom (famille)" placeholder="ex. Ndiaye" value={lastName} onChange={e => setLastName(e.target.value)} autoComplete="family-name" />
-          <Input label="Prénom(s)" placeholder="ex. Mamadou" value={firstName} onChange={e => setFirstName(e.target.value)} autoComplete="given-name" />
-          <Input label="Email" placeholder="comptable@operateur.imf" value={email} onChange={e => setEmail(e.target.value)} />
-          <Input label="Mot de passe" type="password" placeholder="8 caractères minimum" value={password} onChange={e => setPassword(e.target.value)} />
+          <Input
+            label="Nom (famille)"
+            placeholder="ex. Ndiaye"
+            value={lastName}
+            onChange={e => setLastName(e.target.value)}
+            autoComplete="family-name"
+          />
+          <Input
+            label="Prénom(s)"
+            placeholder="ex. Mamadou"
+            value={firstName}
+            onChange={e => setFirstName(e.target.value)}
+            autoComplete="given-name"
+          />
+          <Input
+            label="Email"
+            placeholder="comptable@operateur.imf"
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+          />
+          <Input
+            label="Mot de passe"
+            type="password"
+            placeholder="8 caractères minimum"
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+          />
           <Select
             label="Structure de rattachement"
             value={structureId}
             onChange={e => setStructureId(e.target.value)}
-            placeholder={structures.length === 0 ? 'Aucune structure — créez une agence d\'abord' : 'Choisir une structure'}
+            placeholder={
+              structures.length === 0
+                ? "Aucune structure — créez une agence d'abord"
+                : 'Choisir une structure'
+            }
             options={structures.map(s => ({
               value: s.id,
               label: `${s.name}${s.type === 'siege' ? ' — Siège (direction)' : s.zone ? ` — ${s.zone}` : ''}`,
@@ -200,9 +243,12 @@ export function UsersSection({ tenant }: UsersSectionProps) {
           />
           <div className="lg:col-span-3">
             <p className="mb-1.5 text-sm font-medium text-slate-700">Profils (un ou plusieurs)</p>
-            {roles.includes('dg') && structureId && structures.find(s => s.id === structureId)?.type !== 'siege' ? (
-              <p className="mb-2 rounded-xl border border-warning/20 bg-warning-bg px-3 py-2 text-xs font-medium text-warning">
-                Le directeur général se rattache au siège (avec l&apos;opérateur) — sélectionnez la structure siège.
+            {roles.includes('dg') &&
+            structureId &&
+            structures.find(s => s.id === structureId)?.type !== 'siege' ? (
+              <p className="border-warning/20 bg-warning-bg text-warning mb-2 rounded-xl border px-3 py-2 text-xs font-medium">
+                Le directeur général se rattache au siège (avec l&apos;opérateur) — sélectionnez la
+                structure siège.
               </p>
             ) : null}
             <div className="flex flex-wrap gap-2">
@@ -218,7 +264,11 @@ export function UsersSection({ tenant }: UsersSectionProps) {
                   <input
                     type="checkbox"
                     checked={roles.includes(role)}
-                    onChange={() => setRoles(prev => (prev.includes(role) ? prev.filter(r => r !== role) : [...prev, role]))}
+                    onChange={() =>
+                      setRoles(prev =>
+                        prev.includes(role) ? prev.filter(r => r !== role) : [...prev, role]
+                      )
+                    }
                     className="accent-primary-600"
                   />
                   {ROLE_LABEL[role] ?? role}
@@ -228,28 +278,56 @@ export function UsersSection({ tenant }: UsersSectionProps) {
           </div>
         </div>
         {error ? (
-          <p role="alert" className="mt-4 rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+          <p
+            role="alert"
+            className="border-danger/20 bg-danger-bg text-danger mt-4 rounded-xl border px-3 py-2 text-sm font-medium"
+          >
             {error}
           </p>
         ) : null}
         <div className="mt-4 flex items-center gap-3">
-          <Button variant="primary" loading={busy} disabled={busy || !firstName.trim() || !lastName.trim() || !email.trim() || !password || roles.length === 0} onClick={() => void create()}>
+          <Button
+            variant="primary"
+            isLoading={busy}
+            disabled={
+              busy ||
+              !firstName.trim() ||
+              !lastName.trim() ||
+              !email.trim() ||
+              !password ||
+              roles.length === 0
+            }
+            onClick={() => void create()}
+          >
             Créer le compte
           </Button>
-          {sent ? <p className="text-sm text-emerald-600">✓ Compte créé — accès immédiat au portail opérateur</p> : null}
+          {sent ? (
+            <p className="text-sm text-emerald-600">
+              ✓ Compte créé — accès immédiat au portail opérateur
+            </p>
+          ) : null}
         </div>
         <p className="mt-3 text-xs text-slate-400">
           Les comptes sont rattachés à une agence (structure) — créez vos agences dans la section
-          Structure avant les utilisateurs. Le directeur général est rattaché au siège de l&apos;opérateur.
+          Structure avant les utilisateurs. Le directeur général est rattaché au siège de
+          l&apos;opérateur.
         </p>
       </Card>
 
       <Card title="Comptes de l'opérateur">
         <DataTable
           columns={[
-            { key: 'lastName', header: 'Nom', render: r => <span className="font-medium">{r.lastName || '—'}</span> },
+            {
+              key: 'lastName',
+              header: 'Nom',
+              render: r => <span className="font-medium">{r.lastName || '—'}</span>,
+            },
             { key: 'firstName', header: 'Prénom', render: r => r.firstName || '—' },
-            { key: 'email', header: 'Email', render: r => <span className="font-medium">{r.email}</span> },
+            {
+              key: 'email',
+              header: 'Email',
+              render: r => <span className="font-medium">{r.email}</span>,
+            },
             { key: 'structure', header: 'Structure', render: r => r.structure_name ?? '—' },
             {
               key: 'roles',
@@ -264,7 +342,14 @@ export function UsersSection({ tenant }: UsersSectionProps) {
                 </span>
               ),
             },
-            { key: 'status', header: 'Statut', align: 'center', render: r => <Badge tone={r.status === 'actif' ? 'success' : 'danger'}>{r.status}</Badge> },
+            {
+              key: 'status',
+              header: 'Statut',
+              align: 'center',
+              render: r => (
+                <Badge tone={r.status === 'actif' ? 'success' : 'danger'}>{r.status}</Badge>
+              ),
+            },
             {
               key: 'actions',
               header: '',
@@ -274,7 +359,13 @@ export function UsersSection({ tenant }: UsersSectionProps) {
                   <RowAction
                     label="Se connecter"
                     onClick={() => {
-                      setToImpersonate({ id: r.id, email: r.email, firstName: r.firstName, lastName: r.lastName, roles: r.roles });
+                      setToImpersonate({
+                        id: r.id,
+                        email: r.email,
+                        firstName: r.firstName,
+                        lastName: r.lastName,
+                        roles: r.roles,
+                      });
                       setImpMotif('');
                       setImpError(null);
                     }}
@@ -295,14 +386,17 @@ export function UsersSection({ tenant }: UsersSectionProps) {
       <Modal
         open={!!toImpersonate}
         onClose={() => setToImpersonate(null)}
-        title={`Se connecter en tant que ${([toImpersonate?.lastName, toImpersonate?.firstName].filter(Boolean).join(' ') || (toImpersonate?.email ?? ''))}`}
+        title={`Se connecter en tant que ${[toImpersonate?.lastName, toImpersonate?.firstName].filter(Boolean).join(' ') || (toImpersonate?.email ?? '')}`}
       >
         <DetailGrid
           items={[
             ['Nom', toImpersonate?.lastName ?? ''],
             ['Prénom', toImpersonate?.firstName ?? ''],
             ['Email', toImpersonate?.email ?? ''],
-            ['Profils', (toImpersonate?.roles ?? []).map(r => ROLE_LABEL[r] ?? r).join(', ') || '—'],
+            [
+              'Profils',
+              (toImpersonate?.roles ?? []).map(r => ROLE_LABEL[r] ?? r).join(', ') || '—',
+            ],
           ]}
         />
         <div className="mt-4">
@@ -314,12 +408,15 @@ export function UsersSection({ tenant }: UsersSectionProps) {
           />
         </div>
         {impError ? (
-          <p role="alert" className="mt-3 rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+          <p
+            role="alert"
+            className="border-danger/20 bg-danger-bg text-danger mt-3 rounded-xl border px-3 py-2 text-sm font-medium"
+          >
             {impError}
           </p>
         ) : null}
         <div className="mt-4 flex items-center gap-3">
-          <Button variant="primary" loading={impBusy} onClick={() => void confirmImpersonate()}>
+          <Button variant="primary" isLoading={impBusy} onClick={() => void confirmImpersonate()}>
             Confirmer
           </Button>
           <Button variant="secondary" onClick={() => setToImpersonate(null)}>

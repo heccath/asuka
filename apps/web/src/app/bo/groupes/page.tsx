@@ -5,8 +5,19 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, StatCard, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  StatCard,
+  type Column,
+} from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
 import {
   closeGroupApi,
@@ -61,7 +72,7 @@ export default function GroupesPage() {
 
   useEffect(() => {
     if (isDemo) return;
-    (async () => {
+    void (async () => {
       try {
         const list: ApiGroup[] = await fetchGroups();
         setGroupes(
@@ -91,14 +102,24 @@ export default function GroupesPage() {
         const all = await fetchProducts();
         setProducts(all.filter(p => p.type === 'credit_groupe' && p.status === 'actif'));
       } catch (err) {
-        setCreateError(err instanceof ApiError ? err.message : 'Impossible de charger les produits.');
+        setCreateError(
+          err instanceof ApiError ? err.message : 'Impossible de charger les produits.'
+        );
       }
     }
   };
 
   const createGroup = async () => {
     if (isDemo) {
-      setGroupes(prev => [{ id: `GR-${Math.random().toString(16).slice(2, 6)}`, nom: createNom, membres: 3, statut: 'actif' }, ...prev]);
+      setGroupes(prev => [
+        {
+          id: `GR-${Math.random().toString(16).slice(2, 6)}`,
+          nom: createNom,
+          membres: 3,
+          statut: 'actif',
+        },
+        ...prev,
+      ]);
       setCreateOpen(false);
       return;
     }
@@ -150,9 +171,36 @@ export default function GroupesPage() {
     if (isDemo) {
       setDetail({
         members: [
-          { id: 'm1', clientId: 'c1', role: 'president', joinedAt: '2026-01-05', status: 'actif', lastName: 'DIALLO', firstName: 'Awa', phone: '+221 77 111 11 11' },
-          { id: 'm2', clientId: 'c2', role: 'tresorier', joinedAt: '2026-01-05', status: 'actif', lastName: 'SARR', firstName: 'Aïssatou', phone: '+221 77 222 22 22' },
-          { id: 'm3', clientId: 'c3', role: null, joinedAt: '2026-01-05', status: 'actif', lastName: 'FALL', firstName: 'Ibrahima', phone: '+221 77 333 33 33' },
+          {
+            id: 'm1',
+            clientId: 'c1',
+            role: 'president',
+            joinedAt: '2026-01-05',
+            status: 'actif',
+            lastName: 'DIALLO',
+            firstName: 'Awa',
+            phone: '+221 77 111 11 11',
+          },
+          {
+            id: 'm2',
+            clientId: 'c2',
+            role: 'tresorier',
+            joinedAt: '2026-01-05',
+            status: 'actif',
+            lastName: 'SARR',
+            firstName: 'Aïssatou',
+            phone: '+221 77 222 22 22',
+          },
+          {
+            id: 'm3',
+            clientId: 'c3',
+            role: null,
+            joinedAt: '2026-01-05',
+            status: 'actif',
+            lastName: 'FALL',
+            firstName: 'Ibrahima',
+            phone: '+221 77 333 33 33',
+          },
         ],
         cycles: 1,
       });
@@ -189,13 +237,20 @@ export default function GroupesPage() {
   const membresTotal = groupes.reduce((sum, g) => sum + g.membres, 0);
 
   const columns: Column<GroupeRow>[] = [
-    { key: 'nom', header: 'Groupe', sortable: true, render: row => <span className="font-medium">{row.nom}</span> },
+    {
+      key: 'nom',
+      header: 'Groupe',
+      sortable: true,
+      render: row => <span className="font-medium">{row.nom}</span>,
+    },
     { key: 'membres', header: 'Membres', align: 'center', render: row => row.membres },
     {
       key: 'statut',
       header: 'Statut',
       align: 'center',
-      render: row => <Badge tone={STATUS_META[row.statut].tone}>{STATUS_META[row.statut].label}</Badge>,
+      render: row => (
+        <Badge tone={STATUS_META[row.statut].tone}>{STATUS_META[row.statut].label}</Badge>
+      ),
     },
   ];
 
@@ -208,13 +263,21 @@ export default function GroupesPage() {
       />
 
       {error ? (
-        <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+        <p
+          role="alert"
+          className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+        >
           {error}
         </p>
       ) : null}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Groupes actifs" value={String(actifs)} hint={liveLoaded ? 'API' : 'démo'} tone="brand" />
+        <StatCard
+          label="Groupes actifs"
+          value={String(actifs)}
+          hint={liveLoaded ? 'API' : 'démo'}
+          tone="brand"
+        />
         <StatCard label="Membres couverts" value={String(membresTotal)} tone="success" />
         <StatCard label="Groupes clôturés" value={String(groupes.length - actifs)} tone="neutral" />
         <StatCard label="Caution solidaire" value="Oui" hint="règle du groupe" tone="warning" />
@@ -255,7 +318,7 @@ export default function GroupesPage() {
             <Button variant="secondary" onClick={() => setCreateOpen(false)}>
               Annuler
             </Button>
-            <Button loading={createBusy} disabled={createBusy} onClick={() => void createGroup()}>
+            <Button isLoading={createBusy} disabled={createBusy} onClick={() => void createGroup()}>
               Créer le groupe
             </Button>
           </>
@@ -263,7 +326,10 @@ export default function GroupesPage() {
       >
         <div className="space-y-4">
           {createError ? (
-            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+            <p
+              role="alert"
+              className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+            >
               {createError}
             </p>
           ) : null}
@@ -278,7 +344,9 @@ export default function GroupesPage() {
               label="Produit crédit groupe"
               value={productId}
               onChange={e => setProductId(e.target.value)}
-              placeholder={products.length === 0 ? 'Aucun produit credit_groupe actif' : 'Choisir un produit'}
+              placeholder={
+                products.length === 0 ? 'Aucun produit credit_groupe actif' : 'Choisir un produit'
+              }
               options={products.map(p => ({ label: `${p.code} · ${p.name}`, value: p.id }))}
             />
           )}
@@ -313,7 +381,10 @@ export default function GroupesPage() {
       >
         <div className="space-y-3">
           {detailError ? (
-            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+            <p
+              role="alert"
+              className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+            >
               {detailError}
             </p>
           ) : null}
@@ -332,7 +403,13 @@ export default function GroupesPage() {
                       <p className="text-xs text-slate-500">{m.phone}</p>
                     </div>
                     <span className="text-xs text-slate-500">
-                      {m.role === 'president' ? 'Président·e' : m.role === 'tresorier' ? 'Trésorier·ère' : m.role === 'secretaire' ? 'Secrétaire' : 'Membre'}
+                      {m.role === 'president'
+                        ? 'Président·e'
+                        : m.role === 'tresorier'
+                          ? 'Trésorier·ère'
+                          : m.role === 'secretaire'
+                            ? 'Secrétaire'
+                            : 'Membre'}
                     </span>
                   </li>
                 ))}

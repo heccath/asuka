@@ -6,9 +6,20 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, StatCard, type Column } from '../../../components/ui';
-import { DetailGrid, RowAction } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  StatCard,
+  type Column,
+} from '../../../components/ui';
+import { DetailGrid, RowAction } from '../../../components/ui/DetailGrid';
 import { ApiError } from '../../../lib/api';
 import {
   closeSupportSessionApi,
@@ -32,13 +43,56 @@ interface HealthRow {
 }
 
 const DEMO_HEALTH: HealthRow[] = [
-  { id: 'T-1', tenant: 'PILOT1 · IMF Soleil', statut: 'ok', usersActifs: 42, structures: 5, contractsActifs: 120, clients: 3400, detail: 'CA 4,8 M', derniereActivite: 'il y a 5 min' },
-  { id: 'T-2', tenant: 'DEMO · IMF Dakar', statut: 'ok', usersActifs: 28, structures: 3, contractsActifs: 85, clients: 2100, detail: 'CA 3,1 M', derniereActivite: 'il y a 12 min' },
-  { id: 'T-3', tenant: 'RECIT2 · IMF Nord', statut: 'alerte', usersActifs: 9, structures: 2, contractsActifs: 34, clients: 890, detail: 'CA 0,9 M', derniereActivite: 'il y a 2 h' },
-  { id: 'T-4', tenant: 'SOLEIL · Microfinance SA', statut: 'critique', usersActifs: 0, structures: 1, contractsActifs: 0, clients: 0, detail: 'CA —', derniereActivite: 'il y a 3 j' },
+  {
+    id: 'T-1',
+    tenant: 'PILOT1 · IMF Soleil',
+    statut: 'ok',
+    usersActifs: 42,
+    structures: 5,
+    contractsActifs: 120,
+    clients: 3400,
+    detail: 'CA 4,8 M',
+    derniereActivite: 'il y a 5 min',
+  },
+  {
+    id: 'T-2',
+    tenant: 'DEMO · IMF Dakar',
+    statut: 'ok',
+    usersActifs: 28,
+    structures: 3,
+    contractsActifs: 85,
+    clients: 2100,
+    detail: 'CA 3,1 M',
+    derniereActivite: 'il y a 12 min',
+  },
+  {
+    id: 'T-3',
+    tenant: 'RECIT2 · IMF Nord',
+    statut: 'alerte',
+    usersActifs: 9,
+    structures: 2,
+    contractsActifs: 34,
+    clients: 890,
+    detail: 'CA 0,9 M',
+    derniereActivite: 'il y a 2 h',
+  },
+  {
+    id: 'T-4',
+    tenant: 'SOLEIL · Microfinance SA',
+    statut: 'critique',
+    usersActifs: 0,
+    structures: 1,
+    contractsActifs: 0,
+    clients: 0,
+    detail: 'CA —',
+    derniereActivite: 'il y a 3 j',
+  },
 ];
 
-const STATUS_META: Record<HealthRow['statut'], { label: string; tone: 'success' | 'warning' | 'danger' }> = {
+const STATUS_META: Record<
+  HealthRow['statut'],
+  { label: string; tone: 'success' | 'warning' | 'danger' }
+> = {
   ok: { label: 'Sain', tone: 'success' },
   alerte: { label: 'Alerte', tone: 'warning' },
   critique: { label: 'Critique', tone: 'danger' },
@@ -90,14 +144,16 @@ export default function PfSupervisionPage() {
 
   useEffect(() => {
     if (isDemo) return;
-    (async () => {
+    void (async () => {
       try {
         const [rows, sessions] = await Promise.all([fetchSupervision(), fetchSupportSessions()]);
         setLiveRows(rows);
         setLiveSessions(sessions);
         setLiveError(null);
       } catch (err) {
-        setLiveError(err instanceof ApiError ? err.message : 'Impossible de charger la supervision.');
+        setLiveError(
+          err instanceof ApiError ? err.message : 'Impossible de charger la supervision.'
+        );
       }
     })();
   }, [isDemo]);
@@ -133,16 +189,37 @@ export default function PfSupervisionPage() {
   };
 
   const columns: Column<HealthRow>[] = [
-    { key: 'tenant', header: 'Opérateur', sortable: true, render: row => <span className="font-medium">{row.tenant}</span> },
+    {
+      key: 'tenant',
+      header: 'Opérateur',
+      sortable: true,
+      render: row => <span className="font-medium">{row.tenant}</span>,
+    },
     {
       key: 'statut',
       header: 'Santé',
       align: 'center',
-      render: row => <Badge tone={STATUS_META[row.statut].tone}>{STATUS_META[row.statut].label}</Badge>,
+      render: row => (
+        <Badge tone={STATUS_META[row.statut].tone}>{STATUS_META[row.statut].label}</Badge>
+      ),
     },
-    { key: 'usersActifs', header: 'Utilisateurs actifs', align: 'center', render: row => row.usersActifs },
-    { key: 'detail', header: 'Détail', render: row => <span className="text-xs text-slate-500">{row.detail}</span> },
-    { key: 'derniereActivite', header: 'Dernière activité', align: 'right', render: row => row.derniereActivite },
+    {
+      key: 'usersActifs',
+      header: 'Utilisateurs actifs',
+      align: 'center',
+      render: row => row.usersActifs,
+    },
+    {
+      key: 'detail',
+      header: 'Détail',
+      render: row => <span className="text-xs text-slate-500">{row.detail}</span>,
+    },
+    {
+      key: 'derniereActivite',
+      header: 'Dernière activité',
+      align: 'right',
+      render: row => row.derniereActivite,
+    },
   ];
 
   return (
@@ -153,7 +230,11 @@ export default function PfSupervisionPage() {
         description={
           <>
             Santé des opérateurs, KPI d&apos;usage et sessions de support.{' '}
-            {liveRows ? 'Synchronisé avec l’API.' : isDemo ? 'Mode démo : données fictives.' : 'Chargement…'}
+            {liveRows
+              ? 'Synchronisé avec l’API.'
+              : isDemo
+                ? 'Mode démo : données fictives.'
+                : 'Chargement…'}
           </>
         }
         actions={
@@ -164,42 +245,83 @@ export default function PfSupervisionPage() {
       />
 
       {liveError ? (
-        <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+        <p
+          role="alert"
+          className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+        >
           {liveError}
         </p>
       ) : null}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Opérateurs sains" value={String(shown.filter(r => r.statut === 'ok').length)} tone="success" />
-        <StatCard label="En alerte" value={String(shown.filter(r => r.statut === 'alerte').length)} tone="warning" />
-        <StatCard label="Critiques" value={String(shown.filter(r => r.statut === 'critique').length)} tone="danger" />
+        <StatCard
+          label="Opérateurs sains"
+          value={String(shown.filter(r => r.statut === 'ok').length)}
+          tone="success"
+        />
+        <StatCard
+          label="En alerte"
+          value={String(shown.filter(r => r.statut === 'alerte').length)}
+          tone="warning"
+        />
+        <StatCard
+          label="Critiques"
+          value={String(shown.filter(r => r.statut === 'critique').length)}
+          tone="danger"
+        />
         <StatCard
           label="Sessions support actives"
-          value={String(liveRows ? liveSessions.filter(s => s.status_effectif === 'active').length : isDemo ? 7 : 0)}
+          value={String(
+            liveRows
+              ? liveSessions.filter(s => s.status_effectif === 'active').length
+              : isDemo
+                ? 7
+                : 0
+          )}
           tone="neutral"
         />
       </div>
 
       <Card title="Santé des opérateurs" subtitle={`${shown.length} opérateur(s)`}>
-        <DataTable columns={columns} data={shown} rowKey={r => r.id} onRowClick={row => setSelected(row)} />
+        <DataTable
+          columns={columns}
+          data={shown}
+          rowKey={r => r.id}
+          onRowClick={row => setSelected(row)}
+        />
       </Card>
 
       {/* Sessions de support actives */}
       {liveRows && liveSessions.length > 0 ? (
-        <Card title="Sessions de support" subtitle="Sessions ouvertes par le support ou le super admin">
+        <Card
+          title="Sessions de support"
+          subtitle="Sessions ouvertes par le support ou le super admin"
+        >
           <DataTable
             columns={[
-              { key: 'tenant_code', header: 'Opérateur', render: row => <Badge tone="brand">{row.tenant_code}</Badge> },
+              {
+                key: 'tenant_code',
+                header: 'Opérateur',
+                render: row => <Badge tone="brand">{row.tenant_code}</Badge>,
+              },
               { key: 'opened_by_email', header: 'Ouverte par', render: row => row.opened_by_email },
               { key: 'reason', header: 'Motif', render: row => row.reason },
-              { key: 'opened_at', header: 'Ouverte le', render: row => new Date(row.opened_at).toLocaleString('fr-FR') },
+              {
+                key: 'opened_at',
+                header: 'Ouverte le',
+                render: row => new Date(row.opened_at).toLocaleString('fr-FR'),
+              },
               {
                 key: 'actions',
                 header: '',
                 align: 'right',
                 render: row =>
                   row.status_effectif === 'active' ? (
-                    <RowAction label="Clôturer" tone="danger" onClick={() => void closeSession(row.id)}>
+                    <RowAction
+                      label="Clôturer"
+                      tone="danger"
+                      onClick={() => void closeSession(row.id)}
+                    >
                       <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
                         <path
                           fillRule="evenodd"
@@ -260,7 +382,7 @@ export default function PfSupervisionPage() {
             </Button>
             <Button
               disabled={(!isDemo && !sessionTenant) || sessionBusy}
-              loading={sessionBusy}
+              isLoading={sessionBusy}
               onClick={() => void submitSession()}
             >
               Ouvrir la session
@@ -270,12 +392,18 @@ export default function PfSupervisionPage() {
       >
         <div className="space-y-4">
           {sessionError ? (
-            <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+            <p
+              role="alert"
+              className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+            >
               {sessionError}
             </p>
           ) : null}
           {sessionSent ? (
-            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+            <p
+              role="status"
+              className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
+            >
               Session de support ouverte — expirera dans 30 minutes, chaque action est journalisée.
             </p>
           ) : null}
@@ -288,8 +416,8 @@ export default function PfSupervisionPage() {
             />
           ) : (
             <p className="text-sm text-slate-600">
-              Choisissez un opérateur et confirmez — chaque action de la session est journalisée dans
-              l&apos;audit (migration 0017).
+              Choisissez un opérateur et confirmez — chaque action de la session est journalisée
+              dans l&apos;audit (migration 0017).
             </p>
           )}
           <Input

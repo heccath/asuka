@@ -5,8 +5,8 @@
 // (RBAC — migration 0034).
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, Input } from '../../../../../components/ui';
 import { useSession } from '../../../../../components/auth/AuthGate';
+import { Badge, Button, Card, Input } from '../../../../../components/ui';
 import { ApiError } from '../../../../../lib/api';
 import {
   createTenantRoleApi,
@@ -170,11 +170,14 @@ export function RolesSection({ tenant }: RolesSectionProps) {
 
   return (
     <div className="space-y-4">
-      <Card title="Créer un profil personnalisé" subtitle="composez les droits (module + action) de ce profil">
+      <Card
+        title="Créer un profil personnalisé"
+        subtitle="composez les droits (module + action) de ce profil"
+      >
         <div className="flex items-start justify-between gap-4">
           <p className="text-sm text-slate-500">
-            En plus des profils provisionnés, créez des profils adaptés à l&apos;organisation
-            de l&apos;opérateur (audit interne, chargé de clientèle…).
+            En plus des profils provisionnés, créez des profils adaptés à l&apos;organisation de
+            l&apos;opérateur (audit interne, chargé de clientèle…).
           </p>
           <Button variant="secondary" onClick={() => setFormOpen(v => !v)}>
             {formOpen ? 'Fermer' : '+ Créer un profil'}
@@ -249,14 +252,17 @@ export function RolesSection({ tenant }: RolesSectionProps) {
             </div>
 
             {error ? (
-              <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+              <p
+                role="alert"
+                className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+              >
                 {error}
               </p>
             ) : null}
             <div className="flex items-center gap-3">
               <Button
                 variant="primary"
-                loading={busy}
+                isLoading={busy}
                 disabled={busy || !code.trim() || !name.trim() || selected.size === 0}
                 onClick={() => void create()}
               >
@@ -290,7 +296,8 @@ export function RolesSection({ tenant }: RolesSectionProps) {
                       )}
                     </div>
                     <p className="mt-0.5 text-xs text-slate-400">
-                      {role.members} utilisateur{role.members > 1 ? 's' : ''} · {role.permissions.length} permission
+                      {role.members} utilisateur{role.members > 1 ? 's' : ''} ·{' '}
+                      {role.permissions.length} permission
                       {role.permissions.length > 1 ? 's' : ''}
                     </p>
                   </div>
@@ -301,7 +308,8 @@ export function RolesSection({ tenant }: RolesSectionProps) {
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {role.permissions.slice(0, 8).map(p => (
                     <Badge key={`${p.module}:${p.action}`} tone="neutral">
-                      {RBAC_MODULE_LABEL[p.module] ?? p.module} · {RBAC_ACTION_LABEL[p.action] ?? p.action}
+                      {RBAC_MODULE_LABEL[p.module] ?? p.module} ·{' '}
+                      {RBAC_ACTION_LABEL[p.action] ?? p.action}
                     </Badge>
                   ))}
                   {role.permissions.length > 8 ? (

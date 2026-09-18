@@ -5,10 +5,25 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, StatCard, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  StatCard,
+  type Column,
+} from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
-import { fetchSavingsAccounts, withdrawSavingsApi, type ApiSavingsAccount } from '../../../lib/savings';
+import {
+  fetchSavingsAccounts,
+  withdrawSavingsApi,
+  type ApiSavingsAccount,
+} from '../../../lib/savings';
 
 interface CompteRow {
   id: string;
@@ -21,14 +36,57 @@ interface CompteRow {
 }
 
 const DEMO_COMPTES: CompteRow[] = [
-  { id: 'EP-401', client: 'DIALLO Awa', produit: 'Épargne libre', solde: 240_000, depotsMois: 75_000, retraitsMois: 0, statut: 'actif' },
-  { id: 'EP-402', client: 'SARR Oumar', produit: 'Épargne programmée', solde: 480_000, depotsMois: 100_000, retraitsMois: 0, statut: 'actif' },
-  { id: 'EP-403', client: 'BA Fatou', produit: 'Épargne libre', solde: 95_000, depotsMois: 25_000, retraitsMois: 40_000, statut: 'actif' },
-  { id: 'EP-404', client: 'KANE Moussa', produit: 'Dépôt à terme', solde: 1_200_000, depotsMois: 0, retraitsMois: 0, statut: 'bloque' },
-  { id: 'EP-405', client: 'FALL Ndèye', produit: 'Épargne libre', solde: 0, depotsMois: 0, retraitsMois: 120_000, statut: 'cloture' },
+  {
+    id: 'EP-401',
+    client: 'DIALLO Awa',
+    produit: 'Épargne libre',
+    solde: 240_000,
+    depotsMois: 75_000,
+    retraitsMois: 0,
+    statut: 'actif',
+  },
+  {
+    id: 'EP-402',
+    client: 'SARR Oumar',
+    produit: 'Épargne programmée',
+    solde: 480_000,
+    depotsMois: 100_000,
+    retraitsMois: 0,
+    statut: 'actif',
+  },
+  {
+    id: 'EP-403',
+    client: 'BA Fatou',
+    produit: 'Épargne libre',
+    solde: 95_000,
+    depotsMois: 25_000,
+    retraitsMois: 40_000,
+    statut: 'actif',
+  },
+  {
+    id: 'EP-404',
+    client: 'KANE Moussa',
+    produit: 'Dépôt à terme',
+    solde: 1_200_000,
+    depotsMois: 0,
+    retraitsMois: 0,
+    statut: 'bloque',
+  },
+  {
+    id: 'EP-405',
+    client: 'FALL Ndèye',
+    produit: 'Épargne libre',
+    solde: 0,
+    depotsMois: 0,
+    retraitsMois: 120_000,
+    statut: 'cloture',
+  },
 ];
 
-const STATUS_META: Record<CompteRow['statut'], { label: string; tone: 'success' | 'warning' | 'neutral' }> = {
+const STATUS_META: Record<
+  CompteRow['statut'],
+  { label: string; tone: 'success' | 'warning' | 'neutral' }
+> = {
   actif: { label: 'Actif', tone: 'success' },
   bloque: { label: 'Bloqué', tone: 'warning' },
   cloture: { label: 'Clôturé', tone: 'neutral' },
@@ -49,7 +107,7 @@ export default function EpargnePage() {
 
   useEffect(() => {
     if (isDemo) return;
-    (async () => {
+    void (async () => {
       try {
         const accounts: ApiSavingsAccount[] = await fetchSavingsAccounts();
         setComptes(
@@ -87,9 +145,13 @@ export default function EpargnePage() {
     try {
       if (!isDemo) {
         await withdrawSavingsApi(withdrawTarget.id, amount);
-        setComptes(prev => prev.map(c => (c.id === withdrawTarget.id ? { ...c, solde: c.solde - amount } : c)));
+        setComptes(prev =>
+          prev.map(c => (c.id === withdrawTarget.id ? { ...c, solde: c.solde - amount } : c))
+        );
       } else {
-        setComptes(prev => prev.map(c => (c.id === withdrawTarget.id ? { ...c, solde: c.solde - amount } : c)));
+        setComptes(prev =>
+          prev.map(c => (c.id === withdrawTarget.id ? { ...c, solde: c.solde - amount } : c))
+        );
       }
       setWithdrawSent(true);
       setTimeout(() => setWithdrawTarget(null), 1400);
@@ -101,16 +163,39 @@ export default function EpargnePage() {
   };
 
   const columns: Column<CompteRow>[] = [
-    { key: 'client', header: 'Client', sortable: true, render: row => <span className="font-medium">{row.client}</span> },
+    {
+      key: 'client',
+      header: 'Client',
+      sortable: true,
+      render: row => <span className="font-medium">{row.client}</span>,
+    },
     { key: 'produit', header: 'Produit', render: row => row.produit },
-    { key: 'solde', header: 'Solde', align: 'right', sortable: true, render: row => <span className="tabular font-medium">{fmt(row.solde)}</span> },
-    { key: 'depotsMois', header: 'Dépôts (mois)', align: 'right', render: row => <span className="tabular text-success">{fmt(row.depotsMois)}</span> },
-    { key: 'retraitsMois', header: 'Retraits (mois)', align: 'right', render: row => <span className="tabular text-danger">{fmt(row.retraitsMois)}</span> },
+    {
+      key: 'solde',
+      header: 'Solde',
+      align: 'right',
+      sortable: true,
+      render: row => <span className="tabular font-medium">{fmt(row.solde)}</span>,
+    },
+    {
+      key: 'depotsMois',
+      header: 'Dépôts (mois)',
+      align: 'right',
+      render: row => <span className="tabular text-success">{fmt(row.depotsMois)}</span>,
+    },
+    {
+      key: 'retraitsMois',
+      header: 'Retraits (mois)',
+      align: 'right',
+      render: row => <span className="tabular text-danger">{fmt(row.retraitsMois)}</span>,
+    },
     {
       key: 'statut',
       header: 'Statut',
       align: 'center',
-      render: row => <Badge tone={STATUS_META[row.statut].tone}>{STATUS_META[row.statut].label}</Badge>,
+      render: row => (
+        <Badge tone={STATUS_META[row.statut].tone}>{STATUS_META[row.statut].label}</Badge>
+      ),
     },
   ];
 
@@ -122,26 +207,63 @@ export default function EpargnePage() {
         description={
           <>
             Comptes d&apos;épargne clients — clic sur une ligne pour retirer.{' '}
-            {liveLoaded ? 'Synchronisé avec l’API.' : isDemo ? 'Mode démo : données fictives.' : 'Chargement…'}
+            {liveLoaded
+              ? 'Synchronisé avec l’API.'
+              : isDemo
+                ? 'Mode démo : données fictives.'
+                : 'Chargement…'}
           </>
         }
       />
 
       {error ? (
-        <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+        <p
+          role="alert"
+          className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+        >
           {error}
         </p>
       ) : null}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Épargne collectée" value={fmt(comptes.reduce((s, c) => s + c.solde, 0))} delta={isDemo ? { value: '+1,8 %', direction: 'up', positive: true } : undefined} hint="solde total" tone="brand" />
-        <StatCard label="Comptes actifs" value={String(comptes.filter(c => c.statut === 'actif').length)} delta={isDemo ? { value: '+12', direction: 'up', positive: true } : undefined} hint={isDemo ? 'vs mois dernier' : 'tous comptes'} tone="success" />
-        <StatCard label="Dépôts (mois)" value={isDemo ? '684 000 FCFA' : '—'} hint={isDemo ? 'tous comptes' : 'non exposé par l’API'} tone="neutral" />
-        <StatCard label="Retraits (mois)" value={isDemo ? '160 000 FCFA' : '—'} hint={isDemo ? 'tous comptes' : 'non exposé par l’API'} tone="warning" />
+        <StatCard
+          label="Épargne collectée"
+          value={fmt(comptes.reduce((s, c) => s + c.solde, 0))}
+          delta={isDemo ? { value: '+1,8 %', direction: 'up', positive: true } : undefined}
+          hint="solde total"
+          tone="brand"
+        />
+        <StatCard
+          label="Comptes actifs"
+          value={String(comptes.filter(c => c.statut === 'actif').length)}
+          delta={isDemo ? { value: '+12', direction: 'up', positive: true } : undefined}
+          hint={isDemo ? 'vs mois dernier' : 'tous comptes'}
+          tone="success"
+        />
+        <StatCard
+          label="Dépôts (mois)"
+          value={isDemo ? '684 000 FCFA' : '—'}
+          hint={isDemo ? 'tous comptes' : 'non exposé par l’API'}
+          tone="neutral"
+        />
+        <StatCard
+          label="Retraits (mois)"
+          value={isDemo ? '160 000 FCFA' : '—'}
+          hint={isDemo ? 'tous comptes' : 'non exposé par l’API'}
+          tone="warning"
+        />
       </div>
 
-      <Card title="Comptes d'épargne" subtitle={`${comptes.length} compte(s) — clic sur une ligne pour retirer`}>
-        <DataTable columns={columns} data={comptes} rowKey={r => r.id} onRowClick={row => openWithdraw(row)} />
+      <Card
+        title="Comptes d'épargne"
+        subtitle={`${comptes.length} compte(s) — clic sur une ligne pour retirer`}
+      >
+        <DataTable
+          columns={columns}
+          data={comptes}
+          rowKey={r => r.id}
+          onRowClick={row => openWithdraw(row)}
+        />
       </Card>
 
       {/* Retrait d'épargne */}
@@ -161,8 +283,13 @@ export default function EpargnePage() {
                 Annuler
               </Button>
               <Button
-                disabled={!withdrawMontant || Number(withdrawMontant) <= 0 || Number(withdrawMontant) > withdrawTarget.solde || withdrawBusy}
-                loading={withdrawBusy}
+                disabled={
+                  !withdrawMontant ||
+                  Number(withdrawMontant) <= 0 ||
+                  Number(withdrawMontant) > withdrawTarget.solde ||
+                  withdrawBusy
+                }
+                isLoading={withdrawBusy}
                 onClick={() => void confirmWithdraw()}
               >
                 Retirer
@@ -174,12 +301,18 @@ export default function EpargnePage() {
         {withdrawTarget ? (
           <div className="space-y-4">
             {withdrawError ? (
-              <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+              <p
+                role="alert"
+                className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+              >
                 {withdrawError}
               </p>
             ) : null}
             {withdrawSent ? (
-              <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+              <p
+                role="status"
+                className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
+              >
                 Retrait enregistré — reçu généré, solde mis à jour.
               </p>
             ) : null}

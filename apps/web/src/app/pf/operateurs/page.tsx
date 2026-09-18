@@ -436,7 +436,7 @@ export default function OperatorsPage() {
             ) : (
               <Button
                 variant="primary"
-                loading={createBusy}
+                isLoading={createBusy}
                 disabled={
                   createBusy ||
                   !code.trim() ||
@@ -648,7 +648,7 @@ export default function OperatorsPage() {
               </Button>
               <Button
                 variant={statusTarget.status === 'suspendu' ? 'primary' : 'danger'}
-                loading={statusBusy}
+                isLoading={statusBusy}
                 onClick={() => void confirmStatus()}
               >
                 {statusTarget.status === 'suspendu' ? 'Réactiver' : 'Suspendre définitivement'}

@@ -50,7 +50,7 @@ export default function ClientLoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center justify-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-600 text-base font-bold text-white">
+          <span className="bg-primary-600 flex h-8 w-8 items-center justify-center rounded-xl text-base font-bold text-white">
             A
           </span>
           <span className="text-lg font-semibold text-slate-900">Espace client</span>
@@ -66,7 +66,10 @@ export default function ClientLoginPage() {
               </p>
             </div>
             {error ? (
-              <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+              <p
+                role="alert"
+                className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+              >
                 {error}
               </p>
             ) : null}
@@ -82,7 +85,12 @@ export default function ClientLoginPage() {
                       : undefined
                   }
                 />
-                <Button className="w-full" loading={busy} disabled={busy} onClick={() => void handleRequest()}>
+                <Button
+                  className="w-full"
+                  isLoading={busy}
+                  disabled={busy}
+                  onClick={() => void handleRequest()}
+                >
                   Recevoir un code
                 </Button>
               </>
@@ -98,7 +106,7 @@ export default function ClientLoginPage() {
                 />
                 <Button
                   className="w-full"
-                  loading={busy}
+                  isLoading={busy}
                   disabled={busy || code.length < 6}
                   onClick={() => void handleVerify()}
                 >
@@ -121,7 +129,7 @@ export default function ClientLoginPage() {
             window.localStorage.setItem('asuka_client_demo', '1');
             router.replace('/client/portefeuille');
           }}
-          className="mx-auto mt-4 block text-sm font-medium text-primary-700 hover:underline"
+          className="text-primary-700 mx-auto mt-4 block text-sm font-medium hover:underline"
         >
           Explorer en démo
         </button>

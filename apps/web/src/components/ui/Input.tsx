@@ -24,13 +24,13 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   return (
     <div className="flex flex-col gap-1.5">
       {label ? (
-        <label htmlFor={inputId} className="text-sm font-medium text-slate-700">
+        <label htmlFor={inputId} className="text-sm font-medium text-slate-300">
           {label}
         </label>
       ) : null}
       <div className="relative flex items-center">
         {prefix ? (
-          <span className="pointer-events-none absolute left-3 text-sm text-slate-400">
+          <span className="pointer-events-none absolute left-3 text-sm text-slate-500">
             {prefix}
           </span>
         ) : null}
@@ -39,15 +39,15 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           id={inputId}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errId : hint ? hintId : undefined}
-          className={`focus:border-primary-500 focus:ring-primary-100 h-10 w-full rounded-xl border bg-white text-sm text-slate-900 transition-colors placeholder:text-slate-400 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 ${
+          className={`focus:ring-primary-500 focus:border-primary-500 h-10 w-full rounded-xl border bg-slate-950 text-sm text-slate-100 transition-colors placeholder:text-slate-500 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-950 ${
             error
               ? 'border-danger focus:border-danger focus:ring-danger/10'
-              : 'border-slate-300 hover:border-slate-400'
+              : 'border-slate-800 hover:border-slate-700'
           } ${prefix ? 'pl-12' : 'pl-3'} ${suffix ? 'pr-12' : 'pr-3'} ${className}`}
           {...rest}
         />
         {suffix ? (
-          <span className="pointer-events-none absolute right-3 text-sm text-slate-400">
+          <span className="pointer-events-none absolute right-3 text-sm text-slate-500">
             {suffix}
           </span>
         ) : null}
@@ -57,7 +57,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           {error}
         </p>
       ) : hint ? (
-        <p id={hintId} className="text-xs text-slate-500">
+        <p id={hintId} className="text-xs text-slate-400">
           {hint}
         </p>
       ) : null}

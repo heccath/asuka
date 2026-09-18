@@ -622,7 +622,7 @@ export default function UtilisateursPage() {
             <Button variant="secondary" onClick={() => setCreateOpen(false)}>
               Annuler
             </Button>
-            <Button loading={createBusy} disabled={createBusy} onClick={() => void createUser()}>
+            <Button isLoading={createBusy} disabled={createBusy} onClick={() => void createUser()}>
               {createPassword.length > 0 ? 'Créer le compte' : "Envoyer l'invitation"}
             </Button>
           </>
@@ -734,15 +734,15 @@ export default function UtilisateursPage() {
               <>
                 <Button
                   variant="danger"
-                  loading={detailBusy}
+                  isLoading={detailBusy}
                   disabled={detailBusy}
                   onClick={() => setRejectOpen(true)}
                 >
                   Refuser
                 </Button>
                 <Button
-                  variant="success"
-                  loading={detailBusy}
+                  variant="primary"
+                  isLoading={detailBusy}
                   disabled={detailBusy}
                   onClick={() => void confirmApprove()}
                 >
@@ -754,7 +754,7 @@ export default function UtilisateursPage() {
               <>
                 <Button
                   variant="secondary"
-                  loading={detailBusy}
+                  isLoading={detailBusy}
                   disabled={detailBusy}
                   onClick={() => void saveProfile()}
                 >
@@ -762,15 +762,15 @@ export default function UtilisateursPage() {
                 </Button>
                 <Button
                   variant="secondary"
-                  loading={detailBusy}
+                  isLoading={detailBusy}
                   disabled={detailBusy}
                   onClick={() => void saveRoles()}
                 >
                   Enregistrer les rôles
                 </Button>
                 <Button
-                  variant={selected?.statut === 'actif' ? 'danger' : 'success'}
-                  loading={detailBusy}
+                  variant={selected?.statut === 'actif' ? 'danger' : 'primary'}
+                  isLoading={detailBusy}
                   disabled={detailBusy}
                   onClick={() => void toggleStatus()}
                 >
@@ -900,7 +900,11 @@ export default function UtilisateursPage() {
             <Button variant="secondary" onClick={() => setImpOpen(false)}>
               Annuler
             </Button>
-            <Button loading={impBusy} disabled={impBusy} onClick={() => void confirmImpersonate()}>
+            <Button
+              isLoading={impBusy}
+              disabled={impBusy}
+              onClick={() => void confirmImpersonate()}
+            >
               Se connecter en tant que
             </Button>
           </>
@@ -984,7 +988,7 @@ export default function UtilisateursPage() {
             </Button>
             <Button
               variant="danger"
-              loading={detailBusy}
+              isLoading={detailBusy}
               disabled={detailBusy}
               onClick={() => void confirmReject()}
             >

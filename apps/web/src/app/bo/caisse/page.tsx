@@ -7,8 +7,19 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, StatCard, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  StatCard,
+  type Column,
+} from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
 import {
   fetchCashOperations,
@@ -40,9 +51,30 @@ const DEMO_REGISTERS: RegisterRow[] = [
 ];
 
 const DEMO_OPS: CashOpRow[] = [
-  { id: 'OP-1', receiptNo: '000124', type: 'encaissement', category: 'echeance', montant: 120_000, statut: 'validee' },
-  { id: 'OP-2', receiptNo: '000125', type: 'encaissement', category: 'epargne', montant: 25_000, statut: 'validee' },
-  { id: 'OP-3', receiptNo: '—', type: 'decaissement', category: 'credit', montant: 600_000, statut: 'en_attente' },
+  {
+    id: 'OP-1',
+    receiptNo: '000124',
+    type: 'encaissement',
+    category: 'echeance',
+    montant: 120_000,
+    statut: 'validee',
+  },
+  {
+    id: 'OP-2',
+    receiptNo: '000125',
+    type: 'encaissement',
+    category: 'epargne',
+    montant: 25_000,
+    statut: 'validee',
+  },
+  {
+    id: 'OP-3',
+    receiptNo: '—',
+    type: 'decaissement',
+    category: 'credit',
+    montant: 600_000,
+    statut: 'en_attente',
+  },
 ];
 
 const CATEGORY_LABEL: Record<string, string> = {
@@ -106,7 +138,7 @@ export default function CaissePage() {
 
   useEffect(() => {
     if (isDemo) return;
-    (async () => {
+    void (async () => {
       try {
         const list: ApiCashRegister[] = await fetchCashRegisters();
         const rows: RegisterRow[] = list.map(r => ({
@@ -141,7 +173,9 @@ export default function CaissePage() {
   const runOpen = async () => {
     if (!registerId) return;
     if (isDemo) {
-      setRegisters(prev => prev.map(r => (r.id === registerId ? { ...r, statut: 'ouverte' as const } : r)));
+      setRegisters(prev =>
+        prev.map(r => (r.id === registerId ? { ...r, statut: 'ouverte' as const } : r))
+      );
       setPageNote('Journée ouverte (démo).');
       setOpenOpen(false);
       return;
@@ -150,7 +184,9 @@ export default function CaissePage() {
     setOpenError(null);
     try {
       await openCashRegisterApi(registerId, Number(openFund) || 0);
-      setRegisters(prev => prev.map(r => (r.id === registerId ? { ...r, statut: 'ouverte' as const } : r)));
+      setRegisters(prev =>
+        prev.map(r => (r.id === registerId ? { ...r, statut: 'ouverte' as const } : r))
+      );
       setPageNote('Journée ouverte — la caisse accepte les opérations.');
       setOpenOpen(false);
     } catch (err) {
@@ -164,7 +200,14 @@ export default function CaissePage() {
     if (!registerId) return;
     if (isDemo) {
       setOps(prev => [
-        { id: `OP-${prev.length + 1}`, receiptNo: '—', type: opType as 'encaissement', category: opCategory, montant: Number(opMontant), statut: 'validee' },
+        {
+          id: `OP-${prev.length + 1}`,
+          receiptNo: '—',
+          type: opType as 'encaissement',
+          category: opCategory,
+          montant: Number(opMontant),
+          statut: 'validee',
+        },
         ...prev,
       ]);
       setOpDone(`Opération enregistrée (démo) — reçu numéroté généré.`);
@@ -211,8 +254,17 @@ export default function CaissePage() {
         </Badge>
       ),
     },
-    { key: 'category', header: 'Catégorie', render: row => CATEGORY_LABEL[row.category] ?? row.category },
-    { key: 'montant', header: 'Montant', align: 'right', render: row => row.montant.toLocaleString('fr-FR') + ' FCFA' },
+    {
+      key: 'category',
+      header: 'Catégorie',
+      render: row => CATEGORY_LABEL[row.category] ?? row.category,
+    },
+    {
+      key: 'montant',
+      header: 'Montant',
+      align: 'right',
+      render: row => row.montant.toLocaleString('fr-FR') + ' FCFA',
+    },
     {
       key: 'statut',
       header: 'Statut',
@@ -249,13 +301,19 @@ export default function CaissePage() {
       />
 
       {error ? (
-        <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+        <p
+          role="alert"
+          className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+        >
           {error}
         </p>
       ) : null}
 
       {pageNote ? (
-        <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+        <p
+          role="status"
+          className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
+        >
           {pageNote}
         </p>
       ) : null}
@@ -272,22 +330,51 @@ export default function CaissePage() {
           className="w-80"
         />
         {currentRegister?.statut === 'fermee' && !isDemo ? (
-          <p className="text-sm text-amber-600">Caisse fermée — ouvrez la journée avant d&apos;enregistrer une opération.</p>
+          <p className="text-sm text-amber-600">
+            Caisse fermée — ouvrez la journée avant d&apos;enregistrer une opération.
+          </p>
         ) : null}
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Fonds de caisse" value={encaisse.toLocaleString('fr-FR') + ' FCFA'} hint="jour" tone="brand" />
-        <StatCard label="Encaissé (jour)" value={encaisse.toLocaleString('fr-FR') + ' FCFA'} tone="success" />
-        <StatCard label="Décaissé (jour)" value={decaisse.toLocaleString('fr-FR') + ' FCFA'} tone="warning" />
-        <StatCard label="Plafond caisse" value={currentRegister ? `${currentRegister.name} · ${currentRegister.statut === 'ouverte' ? 'Ouverte' : 'Fermée'}` : '—'} hint="voir configuration agence" tone="neutral" />
+        <StatCard
+          label="Fonds de caisse"
+          value={encaisse.toLocaleString('fr-FR') + ' FCFA'}
+          hint="jour"
+          tone="brand"
+        />
+        <StatCard
+          label="Encaissé (jour)"
+          value={encaisse.toLocaleString('fr-FR') + ' FCFA'}
+          tone="success"
+        />
+        <StatCard
+          label="Décaissé (jour)"
+          value={decaisse.toLocaleString('fr-FR') + ' FCFA'}
+          tone="warning"
+        />
+        <StatCard
+          label="Plafond caisse"
+          value={
+            currentRegister
+              ? `${currentRegister.name} · ${currentRegister.statut === 'ouverte' ? 'Ouverte' : 'Fermée'}`
+              : '—'
+          }
+          hint="voir configuration agence"
+          tone="neutral"
+        />
       </div>
 
       <Card
         title="Opérations du jour"
         subtitle={liveLoaded ? 'Données API' : isDemo ? 'Démonstration' : 'aucune donnée'}
       >
-        <DataTable columns={columns} data={ops} rowKey={r => r.id} emptyMessage="Aucune opération aujourd’hui." />
+        <DataTable
+          columns={columns}
+          data={ops}
+          rowKey={r => r.id}
+          emptyMessage="Aucune opération aujourd’hui."
+        />
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -341,7 +428,7 @@ export default function CaissePage() {
             <Button variant="secondary" onClick={() => setOpenOpen(false)}>
               Annuler
             </Button>
-            <Button loading={busy} disabled={busy} onClick={() => void runOpen()}>
+            <Button isLoading={busy} disabled={busy} onClick={() => void runOpen()}>
               Ouvrir
             </Button>
           </>
@@ -349,7 +436,10 @@ export default function CaissePage() {
       >
         <div className="space-y-4">
           {openError ? (
-            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+            <p
+              role="alert"
+              className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+            >
               {openError}
             </p>
           ) : null}
@@ -375,7 +465,7 @@ export default function CaissePage() {
             <Button variant="secondary" onClick={() => setOperationOpen(false)}>
               Annuler
             </Button>
-            <Button loading={busy} disabled={busy} onClick={() => void runOperation()}>
+            <Button isLoading={busy} disabled={busy} onClick={() => void runOperation()}>
               Enregistrer l&apos;opération
             </Button>
           </>
@@ -383,12 +473,18 @@ export default function CaissePage() {
       >
         <div className="space-y-4">
           {opError ? (
-            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+            <p
+              role="alert"
+              className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+            >
               {opError}
             </p>
           ) : null}
           {opDone ? (
-            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+            <p
+              role="status"
+              className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
+            >
               {opDone}
             </p>
           ) : null}

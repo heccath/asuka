@@ -9,9 +9,20 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, StatCard, type Column } from '../../../components/ui';
-import { DetailGrid, RowAction } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  StatCard,
+  type Column,
+} from '../../../components/ui';
+import { DetailGrid, RowAction } from '../../../components/ui/DetailGrid';
 import { ApiError } from '../../../lib/api';
 import { startImpersonation } from '../../../lib/auth';
 import {
@@ -45,19 +56,116 @@ interface TenantUserRow {
 }
 
 const DEMO_PF_ACCOUNTS: PfAccountRow[] = [
-  { id: 'PU-1', nom: 'El Hadji Ndiaye', email: 'recit-pf@test.test', firstName: 'El Hadji', lastName: 'Ndiaye', role: 'super_admin', statut: 'actif', dernierAcces: 'il y a 2 min' },
-  { id: 'PU-2', nom: 'Sokhna Diallo', email: 'support@asuka.sn', firstName: 'Sokhna', lastName: 'Diallo', role: 'support', statut: 'actif', dernierAcces: 'il y a 1 h' },
-  { id: 'PU-3', nom: 'Ibrahima Sy', email: 'i.sy@asuka.sn', firstName: 'Ibrahima', lastName: 'Sy', role: 'support', statut: 'suspendu', dernierAcces: 'il y a 8 j' },
+  {
+    id: 'PU-1',
+    nom: 'El Hadji Ndiaye',
+    email: 'recit-pf@test.test',
+    firstName: 'El Hadji',
+    lastName: 'Ndiaye',
+    role: 'super_admin',
+    statut: 'actif',
+    dernierAcces: 'il y a 2 min',
+  },
+  {
+    id: 'PU-2',
+    nom: 'Sokhna Diallo',
+    email: 'support@asuka.sn',
+    firstName: 'Sokhna',
+    lastName: 'Diallo',
+    role: 'support',
+    statut: 'actif',
+    dernierAcces: 'il y a 1 h',
+  },
+  {
+    id: 'PU-3',
+    nom: 'Ibrahima Sy',
+    email: 'i.sy@asuka.sn',
+    firstName: 'Ibrahima',
+    lastName: 'Sy',
+    role: 'support',
+    statut: 'suspendu',
+    dernierAcces: 'il y a 8 j',
+  },
 ];
 
 const DEMO_TENANT_USERS: TenantUserRow[] = [
-  { id: 'TU-1', nom: 'Mamadou Ndiaye', email: 'dg@soleil.imf', firstName: 'Mamadou', lastName: 'Ndiaye', tenant: 'PILOT1', role: 'Directeur général', statut: 'actif', estDg: true },
-  { id: 'TU-2', nom: 'Awa Cissé', email: 'comptable@soleil.imf', firstName: 'Awa', lastName: 'Cissé', tenant: 'PILOT1', role: 'Comptable', statut: 'actif', estDg: false },
-  { id: 'TU-3', nom: 'Oumar Sarr', email: 'caissier@soleil.imf', firstName: 'Oumar', lastName: 'Sarr', tenant: 'PILOT1', role: 'Caissier', statut: 'actif', estDg: false },
-  { id: 'TU-4', nom: 'Fatou Ba', email: 'agent@soleil.imf', firstName: 'Fatou', lastName: 'Ba', tenant: 'PILOT1', role: 'Agent de crédit', statut: 'actif', estDg: false },
-  { id: 'TU-5', nom: 'Jean Dupont', email: 'dg@imf-dakar.sn', firstName: 'Jean', lastName: 'Dupont', tenant: 'DEMO', role: 'Directeur général', statut: 'actif', estDg: true },
-  { id: 'TU-6', nom: 'Idrissa Kane', email: 'caissier@imf-dakar.sn', firstName: 'Idrissa', lastName: 'Kane', tenant: 'DEMO', role: 'Caissier', statut: 'suspendu', estDg: false },
-  { id: 'TU-7', nom: 'El Hadji Ndiaye', email: 'recit-pf@test.test', firstName: 'El Hadji', lastName: 'Ndiaye', tenant: 'Plateforme', role: 'Super admin', statut: 'actif', estDg: false },
+  {
+    id: 'TU-1',
+    nom: 'Mamadou Ndiaye',
+    email: 'dg@soleil.imf',
+    firstName: 'Mamadou',
+    lastName: 'Ndiaye',
+    tenant: 'PILOT1',
+    role: 'Directeur général',
+    statut: 'actif',
+    estDg: true,
+  },
+  {
+    id: 'TU-2',
+    nom: 'Awa Cissé',
+    email: 'comptable@soleil.imf',
+    firstName: 'Awa',
+    lastName: 'Cissé',
+    tenant: 'PILOT1',
+    role: 'Comptable',
+    statut: 'actif',
+    estDg: false,
+  },
+  {
+    id: 'TU-3',
+    nom: 'Oumar Sarr',
+    email: 'caissier@soleil.imf',
+    firstName: 'Oumar',
+    lastName: 'Sarr',
+    tenant: 'PILOT1',
+    role: 'Caissier',
+    statut: 'actif',
+    estDg: false,
+  },
+  {
+    id: 'TU-4',
+    nom: 'Fatou Ba',
+    email: 'agent@soleil.imf',
+    firstName: 'Fatou',
+    lastName: 'Ba',
+    tenant: 'PILOT1',
+    role: 'Agent de crédit',
+    statut: 'actif',
+    estDg: false,
+  },
+  {
+    id: 'TU-5',
+    nom: 'Jean Dupont',
+    email: 'dg@imf-dakar.sn',
+    firstName: 'Jean',
+    lastName: 'Dupont',
+    tenant: 'DEMO',
+    role: 'Directeur général',
+    statut: 'actif',
+    estDg: true,
+  },
+  {
+    id: 'TU-6',
+    nom: 'Idrissa Kane',
+    email: 'caissier@imf-dakar.sn',
+    firstName: 'Idrissa',
+    lastName: 'Kane',
+    tenant: 'DEMO',
+    role: 'Caissier',
+    statut: 'suspendu',
+    estDg: false,
+  },
+  {
+    id: 'TU-7',
+    nom: 'El Hadji Ndiaye',
+    email: 'recit-pf@test.test',
+    firstName: 'El Hadji',
+    lastName: 'Ndiaye',
+    tenant: 'Plateforme',
+    role: 'Super admin',
+    statut: 'actif',
+    estDg: false,
+  },
 ];
 
 const ROLE_META: Record<PfAccountRow['role'], { label: string; tone: 'brand' | 'neutral' }> = {
@@ -123,13 +231,15 @@ export default function PfUtilisateursPage() {
       setLiveUsers(await fetchPlatformUsers());
       setLiveError(null);
     } catch (err) {
-      setLiveError(err instanceof ApiError ? err.message : 'Impossible de charger les utilisateurs.');
+      setLiveError(
+        err instanceof ApiError ? err.message : 'Impossible de charger les utilisateurs.'
+      );
     }
   };
 
   useEffect(() => {
     if (isDemo) return;
-    (async () => {
+    void (async () => {
       await loadLive();
     })();
   }, [isDemo]);
@@ -163,7 +273,7 @@ export default function PfUtilisateursPage() {
         firstName: u.firstName,
         lastName: u.lastName,
         tenant: u.tenantCode ?? 'Plateforme',
-      role: u.roleCodes.length > 0 ? (ROLE_LABEL[u.roleCodes[0]] ?? u.roleCodes[0]) : '—',
+        role: u.roleCodes.length > 0 ? (ROLE_LABEL[u.roleCodes[0]] ?? u.roleCodes[0]) : '—',
         statut: u.status === 'actif' ? 'actif' : 'suspendu',
         estDg: u.roleCodes.includes('dg'),
       };
@@ -174,12 +284,13 @@ export default function PfUtilisateursPage() {
 
   const tenantOptions = Array.from(new Set(shownTenantUsers.map(u => u.tenant)));
   const filteredTenantUsers =
-    tenantFilter === 'tous' ? shownTenantUsers : shownTenantUsers.filter(u => u.tenant === tenantFilter);
+    tenantFilter === 'tous'
+      ? shownTenantUsers
+      : shownTenantUsers.filter(u => u.tenant === tenantFilter);
 
   const isDg = toDelete ? toDelete.estDg : false;
   const isSelf = toDelete ? toDelete.email === currentEmail : false;
-  const canDelete =
-    toDelete !== null && !isSelf && motif.trim().length > 0 && (!isDg || confirmDg);
+  const canDelete = toDelete !== null && !isSelf && motif.trim().length > 0 && (!isDg || confirmDg);
 
   const openDelete = (row: TenantUserRow) => {
     setToDelete(row);
@@ -203,7 +314,9 @@ export default function PfUtilisateursPage() {
       setDeleteSent(true);
       setTimeout(() => setToDelete(null), 1400);
     } catch (err) {
-      setDeleteError(err instanceof ApiError ? err.message : 'Désactivation impossible — réessayez.');
+      setDeleteError(
+        err instanceof ApiError ? err.message : 'Désactivation impossible — réessayez.'
+      );
     } finally {
       setDeleteBusy(false);
     }
@@ -212,7 +325,7 @@ export default function PfUtilisateursPage() {
   const confirmImpersonate = async () => {
     if (!toImpersonate) return;
     if (!impMotif.trim()) {
-      setImpError('Le motif est obligatoire pour ouvrir une session d\'impersonation.');
+      setImpError("Le motif est obligatoire pour ouvrir une session d'impersonation.");
       return;
     }
     if (impBusy) return;
@@ -223,7 +336,9 @@ export default function PfUtilisateursPage() {
       const dest = result.user.level === 'plateforme' ? '/pf' : '/bo';
       window.location.href = dest;
     } catch (err) {
-      setImpError(err instanceof ApiError ? err.message : 'Impossible d\'ouvrir la session d\'impersonation.');
+      setImpError(
+        err instanceof ApiError ? err.message : "Impossible d'ouvrir la session d'impersonation."
+      );
     } finally {
       setImpBusy(false);
     }
@@ -269,7 +384,12 @@ export default function PfUtilisateursPage() {
   };
 
   const pfColumns: Column<PfAccountRow>[] = [
-    { key: 'lastName', header: 'Nom', sortable: true, render: row => <span className="font-medium">{row.lastName || '—'}</span> },
+    {
+      key: 'lastName',
+      header: 'Nom',
+      sortable: true,
+      render: row => <span className="font-medium">{row.lastName || '—'}</span>,
+    },
     { key: 'firstName', header: 'Prénom', sortable: true, render: row => row.firstName || '—' },
     { key: 'email', header: 'Email', render: row => row.email },
     {
@@ -282,9 +402,18 @@ export default function PfUtilisateursPage() {
       key: 'statut',
       header: 'Statut',
       align: 'center',
-      render: row => <Badge tone={row.statut === 'actif' ? 'success' : 'danger'}>{row.statut === 'actif' ? 'Actif' : 'Désactivé'}</Badge>,
+      render: row => (
+        <Badge tone={row.statut === 'actif' ? 'success' : 'danger'}>
+          {row.statut === 'actif' ? 'Actif' : 'Désactivé'}
+        </Badge>
+      ),
     },
-    { key: 'dernierAcces', header: 'Dernier accès', align: 'right', render: row => row.dernierAcces },
+    {
+      key: 'dernierAcces',
+      header: 'Dernier accès',
+      align: 'right',
+      render: row => row.dernierAcces,
+    },
     {
       key: 'impersonate',
       header: '',
@@ -294,7 +423,13 @@ export default function PfUtilisateursPage() {
           <RowAction
             label="Se connecter"
             onClick={() => {
-              setToImpersonate({ ...row, tenant: 'Plateforme', role: ROLE_META[row.role].label, statut: row.statut, estDg: false });
+              setToImpersonate({
+                ...row,
+                tenant: 'Plateforme',
+                role: ROLE_META[row.role].label,
+                statut: row.statut,
+                estDg: false,
+              });
               setImpMotif('');
               setImpError(null);
             }}
@@ -308,7 +443,12 @@ export default function PfUtilisateursPage() {
   ];
 
   const tenantColumns: Column<TenantUserRow>[] = [
-    { key: 'lastName', header: 'Nom', sortable: true, render: row => <span className="font-medium">{row.lastName || '—'}</span> },
+    {
+      key: 'lastName',
+      header: 'Nom',
+      sortable: true,
+      render: row => <span className="font-medium">{row.lastName || '—'}</span>,
+    },
     { key: 'firstName', header: 'Prénom', sortable: true, render: row => row.firstName || '—' },
     { key: 'email', header: 'Email', render: row => row.email },
     { key: 'tenant', header: 'Opérateur', sortable: true, render: row => row.tenant },
@@ -317,7 +457,11 @@ export default function PfUtilisateursPage() {
       key: 'statut',
       header: 'Statut',
       align: 'center',
-      render: row => <Badge tone={row.statut === 'actif' ? 'success' : 'danger'}>{row.statut === 'actif' ? 'Actif' : 'Désactivé'}</Badge>,
+      render: row => (
+        <Badge tone={row.statut === 'actif' ? 'success' : 'danger'}>
+          {row.statut === 'actif' ? 'Actif' : 'Désactivé'}
+        </Badge>
+      ),
     },
     {
       key: 'actions',
@@ -361,7 +505,11 @@ export default function PfUtilisateursPage() {
           <>
             Comptes globaux (super admins, support) et gestion des utilisateurs de tous les
             opérateurs — désactivation d&apos;un directeur incluse.{' '}
-            {liveUsers ? 'Synchronisé avec l’API.' : isDemo ? 'Mode démo : données fictives.' : 'Chargement…'}
+            {liveUsers
+              ? 'Synchronisé avec l’API.'
+              : isDemo
+                ? 'Mode démo : données fictives.'
+                : 'Chargement…'}
           </>
         }
         actions={
@@ -372,20 +520,44 @@ export default function PfUtilisateursPage() {
       />
 
       {liveError ? (
-        <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+        <p
+          role="alert"
+          className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+        >
           {liveError}
         </p>
       ) : null}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Super admins" value={String(shownPfAccounts.filter(u => u.role === 'super_admin').length)} tone="brand" />
-        <StatCard label="Support" value={String(shownPfAccounts.filter(u => u.role === 'support').length)} tone="neutral" />
-        <StatCard label="Comptes actifs" value={String(shownTenantUsers.filter(u => u.statut === 'actif').length)} tone="success" />
-        <StatCard label="Comptes désactivés" value={String(shownTenantUsers.filter(u => u.statut === 'suspendu').length)} tone="danger" />
+        <StatCard
+          label="Super admins"
+          value={String(shownPfAccounts.filter(u => u.role === 'super_admin').length)}
+          tone="brand"
+        />
+        <StatCard
+          label="Support"
+          value={String(shownPfAccounts.filter(u => u.role === 'support').length)}
+          tone="neutral"
+        />
+        <StatCard
+          label="Comptes actifs"
+          value={String(shownTenantUsers.filter(u => u.statut === 'actif').length)}
+          tone="success"
+        />
+        <StatCard
+          label="Comptes désactivés"
+          value={String(shownTenantUsers.filter(u => u.statut === 'suspendu').length)}
+          tone="danger"
+        />
       </div>
 
       <Card title="Comptes plateforme" subtitle="Super admins et support — sans tenant">
-        <DataTable columns={pfColumns} data={shownPfAccounts} rowKey={r => r.id} onRowClick={row => setSelected(row)} />
+        <DataTable
+          columns={pfColumns}
+          data={shownPfAccounts}
+          rowKey={r => r.id}
+          onRowClick={row => setSelected(row)}
+        />
       </Card>
 
       <Card
@@ -402,7 +574,12 @@ export default function PfUtilisateursPage() {
           />
         }
       >
-        <DataTable columns={tenantColumns} data={filteredTenantUsers} rowKey={r => r.id} onRowClick={row => setSelectedTenant(row)} />
+        <DataTable
+          columns={tenantColumns}
+          data={filteredTenantUsers}
+          rowKey={r => r.id}
+          onRowClick={row => setSelectedTenant(row)}
+        />
       </Card>
 
       {/* Détail compte */}
@@ -437,8 +614,15 @@ export default function PfUtilisateursPage() {
       <Modal
         open={selectedTenant !== null}
         onClose={() => setSelectedTenant(null)}
-        title={selectedTenant ? `${selectedTenant.lastName || ''} ${selectedTenant.firstName || ''}`.trim() || selectedTenant.email : 'Utilisateur'}
-        description={selectedTenant ? `${selectedTenant.email} · ${selectedTenant.tenant}` : undefined}
+        title={
+          selectedTenant
+            ? `${selectedTenant.lastName || ''} ${selectedTenant.firstName || ''}`.trim() ||
+              selectedTenant.email
+            : 'Utilisateur'
+        }
+        description={
+          selectedTenant ? `${selectedTenant.email} · ${selectedTenant.tenant}` : undefined
+        }
         footer={
           selectedTenant ? (
             <Button variant="secondary" onClick={() => setSelectedTenant(null)}>
@@ -473,24 +657,36 @@ export default function PfUtilisateursPage() {
               Annuler
             </Button>
             <Button
-              disabled={!inviteLastName.trim() || !inviteFirstName.trim() || !inviteEmail.trim() || inviteBusy}
-              loading={inviteBusy}
+              disabled={
+                !inviteLastName.trim() ||
+                !inviteFirstName.trim() ||
+                !inviteEmail.trim() ||
+                inviteBusy
+              }
+              isLoading={inviteBusy}
               onClick={() => void createAccount()}
             >
-              {invitePassword.length > 0 ? 'Créer le compte' : 'Envoyer l\'invitation'}
+              {invitePassword.length > 0 ? 'Créer le compte' : "Envoyer l'invitation"}
             </Button>
           </>
         }
       >
         <div className="space-y-4">
           {inviteError ? (
-            <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+            <p
+              role="alert"
+              className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+            >
               {inviteError}
             </p>
           ) : null}
           {inviteSent ? (
-            <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
-              Compte plateforme créé pour {inviteEmail} — {isDemo ? 'invitation envoyée.' : 'actif immédiatement.'}
+            <p
+              role="status"
+              className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
+            >
+              Compte plateforme créé pour {inviteEmail} —{' '}
+              {isDemo ? 'invitation envoyée.' : 'actif immédiatement.'}
             </p>
           ) : null}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -517,7 +713,9 @@ export default function PfUtilisateursPage() {
               autoComplete="off"
             />
           </div>
-          <p className="-mt-2 text-xs text-slate-400">Si le nom complet est rempli, les champs Nom/Prénom sont pré-remplis automatiquement.</p>
+          <p className="-mt-2 text-xs text-slate-400">
+            Si le nom complet est rempli, les champs Nom/Prénom sont pré-remplis automatiquement.
+          </p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {!isDemo ? (
               <Input
@@ -558,7 +756,12 @@ export default function PfUtilisateursPage() {
               <Button variant="secondary" onClick={() => setToDelete(null)}>
                 Annuler
               </Button>
-              <Button variant="danger" disabled={!canDelete || deleteBusy} loading={deleteBusy} onClick={() => void confirmDelete()}>
+              <Button
+                variant="danger"
+                disabled={!canDelete || deleteBusy}
+                isLoading={deleteBusy}
+                onClick={() => void confirmDelete()}
+              >
                 Désactiver définitivement
               </Button>
             </>
@@ -568,17 +771,26 @@ export default function PfUtilisateursPage() {
         {toDelete ? (
           <div className="space-y-4">
             {deleteError ? (
-              <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+              <p
+                role="alert"
+                className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+              >
                 {deleteError}
               </p>
             ) : null}
             {deleteSent ? (
-              <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+              <p
+                role="status"
+                className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
+              >
                 Compte désactivé — sessions révoquées et audit tracé.
               </p>
             ) : null}
             {isSelf ? (
-              <p role="alert" className="bg-warning-bg text-warning rounded-xl px-3 py-2 text-sm font-medium">
+              <p
+                role="alert"
+                className="bg-warning-bg text-warning rounded-xl px-3 py-2 text-sm font-medium"
+              >
                 Vous ne pouvez pas désactiver votre propre compte (RG-3).
               </p>
             ) : null}
@@ -597,7 +809,7 @@ export default function PfUtilisateursPage() {
               onChange={e => setMotif(e.target.value)}
             />
             {isDg ? (
-              <label className="flex items-start gap-2 rounded-2xl border border-warning/30 bg-warning-bg p-3 text-sm">
+              <label className="border-warning/30 bg-warning-bg flex items-start gap-2 rounded-2xl border p-3 text-sm">
                 <input
                   type="checkbox"
                   checked={confirmDg}
@@ -605,19 +817,23 @@ export default function PfUtilisateursPage() {
                   className="accent-warning mt-0.5 size-4"
                 />
                 <span className="text-slate-700">
-                  Il s&apos;agit d&apos;un <strong>directeur général</strong>. Je confirme la désactivation
-                  définitive de ce compte (double confirmation requise).
+                  Il s&apos;agit d&apos;un <strong>directeur général</strong>. Je confirme la
+                  désactivation définitive de ce compte (double confirmation requise).
                 </span>
               </label>
             ) : null}
           </div>
         ) : null}
       </Modal>
-    {/* Impersonation (migration 0036) — agir en tant que la cible */}
+      {/* Impersonation (migration 0036) — agir en tant que la cible */}
       <Modal
         open={toImpersonate !== null}
         onClose={() => setToImpersonate(null)}
-        title={toImpersonate ? `Se connecter en tant que ${[toImpersonate.lastName, toImpersonate.firstName].filter(Boolean).join(' ') || toImpersonate.email}` : 'Impersonation'}
+        title={
+          toImpersonate
+            ? `Se connecter en tant que ${[toImpersonate.lastName, toImpersonate.firstName].filter(Boolean).join(' ') || toImpersonate.email}`
+            : 'Impersonation'
+        }
         description={
           toImpersonate
             ? `${toImpersonate.nom} · ${toImpersonate.tenant} · ${toImpersonate.role} — chaque action sera tracée à votre nom (audit).`
@@ -631,7 +847,7 @@ export default function PfUtilisateursPage() {
               </Button>
               <Button
                 disabled={impBusy}
-                loading={impBusy}
+                isLoading={impBusy}
                 onClick={() => void confirmImpersonate()}
               >
                 Se connecter en tant que
@@ -643,7 +859,10 @@ export default function PfUtilisateursPage() {
         {toImpersonate ? (
           <div className="space-y-4">
             {impError ? (
-              <p role="alert" className="rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+              <p
+                role="alert"
+                className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+              >
                 {impError}
               </p>
             ) : null}

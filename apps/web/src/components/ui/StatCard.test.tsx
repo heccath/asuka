@@ -11,7 +11,7 @@ describe('StatCard', () => {
     expect(screen.getByText('ce mois')).toBeInTheDocument();
   });
 
-  it('delta positif en vert (text-success)', () => {
+  it('delta positif en vert', () => {
     const { container } = render(
       <StatCard
         label="Épargne"
@@ -19,11 +19,12 @@ describe('StatCard', () => {
         delta={{ value: '4,2 %', direction: 'up', positive: true }}
       />
     );
-    const delta = container.querySelector('article span.inline-flex');
-    expect(delta?.className).toContain('text-success');
+    const delta = container.querySelector('span.inline-flex');
+    expect(delta).toBeInTheDocument();
+    expect(delta!.className).toContain('text-success');
   });
 
-  it('delta négatif en rouge (text-danger)', () => {
+  it('delta négatif en rouge', () => {
     const { container } = render(
       <StatCard
         label="PAR"
@@ -31,7 +32,8 @@ describe('StatCard', () => {
         delta={{ value: '-0,3 pt', direction: 'down', positive: false }}
       />
     );
-    const delta = container.querySelector('article span.inline-flex');
-    expect(delta?.className).toContain('text-danger');
+    const delta = container.querySelector('span.inline-flex');
+    expect(delta).toBeInTheDocument();
+    expect(delta!.className).toContain('text-danger');
   });
 });

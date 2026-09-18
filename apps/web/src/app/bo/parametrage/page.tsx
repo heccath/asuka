@@ -880,7 +880,7 @@ export default function ParametragePage() {
             </Button>
             <Button
               disabled={(productModal?.mode !== 'version' && !nom.trim()) || productBusy}
-              loading={productBusy}
+              isLoading={productBusy}
               onClick={() => void saveProduct()}
             >
               {productModal?.mode === 'version' ? 'Créer la version' : 'Enregistrer'}
@@ -999,7 +999,7 @@ export default function ParametragePage() {
             </Button>
             <Button
               disabled={!structureNom.trim() || structureBusy}
-              loading={structureBusy}
+              isLoading={structureBusy}
               onClick={() => void saveStructure()}
             >
               Enregistrer
@@ -1062,7 +1062,7 @@ export default function ParametragePage() {
             <Button variant="secondary" onClick={() => setPrefModal(false)}>
               Annuler
             </Button>
-            <Button loading={prefBusy} onClick={() => void savePreferences()}>
+            <Button isLoading={prefBusy} onClick={() => void savePreferences()}>
               Enregistrer
             </Button>
           </>
@@ -1178,7 +1178,7 @@ export default function ParametragePage() {
             <Button variant="secondary" onClick={() => setTenantModal(false)}>
               Annuler
             </Button>
-            <Button loading={tenantBusy} onClick={() => void saveTenant()}>
+            <Button isLoading={tenantBusy} onClick={() => void saveTenant()}>
               Enregistrer
             </Button>
           </>

@@ -1,18 +1,11 @@
 import type { Metadata } from 'next';
-import { Inter, Space_Grotesk } from 'next/font/google';
+import { Manrope } from 'next/font/google';
 import type { ReactNode } from 'react';
 
 import './globals.css';
 
-const inter = Inter({
-  variable: '--font-inter',
-  subsets: ['latin'],
-  display: 'swap',
-});
-
-// Display « CloudBoard » : titres, grands chiffres, marque (tokens.css).
-const spaceGrotesk = Space_Grotesk({
-  variable: '--font-display',
+const manrope = Manrope({
+  variable: '--font-sans',
   subsets: ['latin'],
   display: 'swap',
 });
@@ -29,9 +22,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="fr" className="h-full antialiased" data-scroll-behavior="smooth">
-      <body
-        className={`${inter.variable} ${spaceGrotesk.variable} min-h-full font-sans text-slate-900`}
-      >
+      <body className={`${manrope.variable} starfield min-h-full bg-[#050810] text-slate-100`}>
         {children}
       </body>
     </html>

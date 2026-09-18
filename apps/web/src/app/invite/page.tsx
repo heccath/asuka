@@ -177,7 +177,7 @@ function InviteForm() {
               <Button
                 className="w-full"
                 disabled={!isValid || password !== confirm || busy}
-                loading={busy}
+                isLoading={busy}
                 onClick={() => void handleSubmit()}
               >
                 Définir le mot de passe

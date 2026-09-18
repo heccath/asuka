@@ -5,8 +5,8 @@
 // rattachement aux comptes de l'opérateur (US-P-04/05).
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, Input, Select } from '../../../../../components/ui';
 import { useSession } from '../../../../../components/auth/AuthGate';
+import { Badge, Button, Card, Input, Select } from '../../../../../components/ui';
 import { ApiError } from '../../../../../lib/api';
 import { createTenantStructureApi, fetchTenantDetail } from '../../../../../lib/platform-operators';
 import type { TenantRow } from '../../shared';
@@ -56,17 +56,15 @@ export function StructureSection({ tenant }: StructureSectionProps) {
         const detail = await fetchTenantDetail(t.id);
         if (cancelled) return;
         setRows(
-          (Array.isArray(detail.structures) ? detail.structures : []).map(
-            (s): StructureRow => {
-              const raw = s as { id?: unknown; type?: unknown; name?: unknown; zone?: unknown };
-              return {
-                id: String(raw.id ?? ''),
-                type: String(raw.type ?? ''),
-                name: String(raw.name ?? ''),
-                zone: typeof raw.zone === 'string' ? raw.zone : null,
-              };
-            }
-          )
+          (Array.isArray(detail.structures) ? detail.structures : []).map((s): StructureRow => {
+            const raw = s as { id?: unknown; type?: unknown; name?: unknown; zone?: unknown };
+            return {
+              id: String(raw.id ?? ''),
+              type: String(raw.type ?? ''),
+              name: String(raw.name ?? ''),
+              zone: typeof raw.zone === 'string' ? raw.zone : null,
+            };
+          })
         );
       } catch (err) {
         if (cancelled) return;
@@ -85,17 +83,15 @@ export function StructureSection({ tenant }: StructureSectionProps) {
     try {
       const detail = await fetchTenantDetail(tenant.id);
       setRows(
-        (Array.isArray(detail.structures) ? detail.structures : []).map(
-          (s): StructureRow => {
-            const raw = s as { id?: unknown; type?: unknown; name?: unknown; zone?: unknown };
-            return {
-              id: String(raw.id ?? ''),
-              type: String(raw.type ?? ''),
-              name: String(raw.name ?? ''),
-              zone: typeof raw.zone === 'string' ? raw.zone : null,
-            };
-          }
-        )
+        (Array.isArray(detail.structures) ? detail.structures : []).map((s): StructureRow => {
+          const raw = s as { id?: unknown; type?: unknown; name?: unknown; zone?: unknown };
+          return {
+            id: String(raw.id ?? ''),
+            type: String(raw.type ?? ''),
+            name: String(raw.name ?? ''),
+            zone: typeof raw.zone === 'string' ? raw.zone : null,
+          };
+        })
       );
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Chargement des structures impossible.');
@@ -136,8 +132,8 @@ export function StructureSection({ tenant }: StructureSectionProps) {
       <Card title="Structure organisationnelle" subtitle="siège et agences de l'opérateur">
         <div className="flex items-start justify-between gap-4">
           <p className="text-sm text-slate-500">
-            Créez d&apos;abord les agences : elles serviront de rattachement aux utilisateurs
-            de l&apos;opérateur (le directeur est rattaché au siège).
+            Créez d&apos;abord les agences : elles serviront de rattachement aux utilisateurs de
+            l&apos;opérateur (le directeur est rattaché au siège).
           </p>
           <Button variant="secondary" onClick={() => setFormOpen(v => !v)}>
             {formOpen ? 'Fermer' : '+ Créer une agence'}
@@ -146,7 +142,12 @@ export function StructureSection({ tenant }: StructureSectionProps) {
 
         {formOpen ? (
           <div className="mt-4 grid gap-4 rounded-2xl border border-slate-200 p-4 md:grid-cols-3">
-            <Input label="Nom" placeholder="Agence Pikine" value={name} onChange={e => setName(e.target.value)} />
+            <Input
+              label="Nom"
+              placeholder="Agence Pikine"
+              value={name}
+              onChange={e => setName(e.target.value)}
+            />
             <Select
               label="Type"
               value={type}
@@ -156,18 +157,33 @@ export function StructureSection({ tenant }: StructureSectionProps) {
                 { value: 'point_de_service', label: 'Point de service' },
               ]}
             />
-            <Input label="Zone / ville" placeholder="Dakar" value={zone} onChange={e => setZone(e.target.value)} />
+            <Input
+              label="Zone / ville"
+              placeholder="Dakar"
+              value={zone}
+              onChange={e => setZone(e.target.value)}
+            />
             <div className="md:col-span-3">
-              <Button variant="primary" loading={busy} disabled={busy || !name.trim()} onClick={() => void create()}>
+              <Button
+                variant="primary"
+                isLoading={busy}
+                disabled={busy || !name.trim()}
+                onClick={() => void create()}
+              >
                 Créer la structure
               </Button>
-              {sent ? <span className="ml-3 text-sm text-emerald-600">✓ Structure créée</span> : null}
+              {sent ? (
+                <span className="ml-3 text-sm text-emerald-600">✓ Structure créée</span>
+              ) : null}
             </div>
           </div>
         ) : null}
 
         {error ? (
-          <p role="alert" className="mt-4 rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+          <p
+            role="alert"
+            className="border-danger/20 bg-danger-bg text-danger mt-4 rounded-xl border px-3 py-2 text-sm font-medium"
+          >
             {error}
           </p>
         ) : null}
@@ -186,7 +202,9 @@ export function StructureSection({ tenant }: StructureSectionProps) {
                   <p className="truncate text-sm font-medium text-slate-800">{s.name}</p>
                   <p className="text-xs text-slate-400">{s.zone ?? '—'}</p>
                 </div>
-                <Badge tone={s.type === 'siege' ? 'brand' : s.type === 'agence' ? 'neutral' : 'warning'}>
+                <Badge
+                  tone={s.type === 'siege' ? 'brand' : s.type === 'agence' ? 'neutral' : 'warning'}
+                >
                   {TYPE_LABEL[s.type] ?? s.type}
                 </Badge>
               </li>

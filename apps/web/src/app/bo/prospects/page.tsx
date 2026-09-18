@@ -4,10 +4,23 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Input, Modal, PageHeader, PhoneInput, Select, StatCard, isValidPhone, type Column } from '../../../components/ui';
-import { RowAction } from '../../../components/ui/DetailGrid';
-import { ClientEditModal } from '../../../components/dossiers/ClientEditModal';
 import { useSession } from '../../../components/auth/AuthGate';
+import { ClientEditModal } from '../../../components/dossiers/ClientEditModal';
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  Input,
+  Modal,
+  PageHeader,
+  PhoneInput,
+  Select,
+  StatCard,
+  isValidPhone,
+  type Column,
+} from '../../../components/ui';
+import { RowAction } from '../../../components/ui/DetailGrid';
 import { ApiError } from '../../../lib/api';
 import { convertClientApi, fetchProspects, openDossierApi, type ApiKycRow } from '../../../lib/kyc';
 import { fetchStructures } from '../../../lib/structures';
@@ -24,8 +37,26 @@ interface ProspectRow {
 }
 
 const DEMO_PROSPECTS: ProspectRow[] = [
-  { id: 'PR-201', nom: 'Awa Diallo', phone: '+221 77 111 11 11', email: 'a.diallo@mail.sn', structure: 'Agence Dakar', statut: 'prospect', kyc: 'a_valider', date: '12/08/2026' },
-  { id: 'PR-202', nom: 'Moussa Sarr', phone: '+221 77 222 22 22', email: null, structure: 'Agence Pikine', statut: 'prospect_qualifie', kyc: 'valide', date: '11/08/2026' },
+  {
+    id: 'PR-201',
+    nom: 'Awa Diallo',
+    phone: '+221 77 111 11 11',
+    email: 'a.diallo@mail.sn',
+    structure: 'Agence Dakar',
+    statut: 'prospect',
+    kyc: 'a_valider',
+    date: '12/08/2026',
+  },
+  {
+    id: 'PR-202',
+    nom: 'Moussa Sarr',
+    phone: '+221 77 222 22 22',
+    email: null,
+    structure: 'Agence Pikine',
+    statut: 'prospect_qualifie',
+    kyc: 'valide',
+    date: '11/08/2026',
+  },
 ];
 
 const STATUS_LABEL: Record<string, string> = {
@@ -35,7 +66,10 @@ const STATUS_LABEL: Record<string, string> = {
   refuse: 'Refusé',
 };
 
-const KYC_LABEL: Record<string, { label: string; tone: 'warning' | 'success' | 'danger' | 'neutral' }> = {
+const KYC_LABEL: Record<
+  string,
+  { label: string; tone: 'warning' | 'success' | 'danger' | 'neutral' }
+> = {
   a_valider: { label: 'À valider', tone: 'warning' },
   valide: { label: 'Validé', tone: 'success' },
   pieces_demandees: { label: 'Pièces demandées', tone: 'neutral' },
@@ -44,8 +78,10 @@ const KYC_LABEL: Record<string, { label: string; tone: 'warning' | 'success' | '
 
 export default function ProspectsPage() {
   const { isDemo, permissions } = useSession();
-  const canCreer = isDemo || permissions.some(p => p.module === 'prospects' && p.action === 'creer');
-  const canModifier = !isDemo && permissions.some(p => p.module === 'clients' && p.action === 'modifier');
+  const canCreer =
+    isDemo || permissions.some(p => p.module === 'prospects' && p.action === 'creer');
+  const canModifier =
+    !isDemo && permissions.some(p => p.module === 'clients' && p.action === 'modifier');
   const [prospects, setProspects] = useState<ProspectRow[]>(DEMO_PROSPECTS);
   const [liveLoaded, setLiveLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -126,7 +162,7 @@ export default function ProspectsPage() {
 
   useEffect(() => {
     if (isDemo) return;
-    (async () => {
+    void (async () => {
       try {
         await reload();
         setLiveLoaded(true);
@@ -206,7 +242,12 @@ export default function ProspectsPage() {
   };
 
   const columns: Column<ProspectRow>[] = [
-    { key: 'nom', header: 'Nom', sortable: true, render: row => <span className="font-medium">{row.nom}</span> },
+    {
+      key: 'nom',
+      header: 'Nom',
+      sortable: true,
+      render: row => <span className="font-medium">{row.nom}</span>,
+    },
     { key: 'phone', header: 'Téléphone', render: row => row.phone },
     { key: 'structure', header: 'Structure', render: row => row.structure },
     { key: 'statut', header: 'Statut', render: row => STATUS_LABEL[row.statut] ?? row.statut },
@@ -274,16 +315,32 @@ export default function ProspectsPage() {
       />
 
       {error ? (
-        <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+        <p
+          role="alert"
+          className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+        >
           {error}
         </p>
       ) : null}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Prospects" value={String(prospects.length)} hint={liveLoaded ? 'API' : 'démo'} tone="brand" />
+        <StatCard
+          label="Prospects"
+          value={String(prospects.length)}
+          hint={liveLoaded ? 'API' : 'démo'}
+          tone="brand"
+        />
         <StatCard label="À valider (KYC)" value={String(aValider)} tone="warning" />
-        <StatCard label="Qualifiés" value={String(prospects.filter(p => p.statut === 'prospect_qualifie').length)} tone="success" />
-        <StatCard label="Refusés" value={String(prospects.filter(p => p.statut === 'refuse').length)} tone="danger" />
+        <StatCard
+          label="Qualifiés"
+          value={String(prospects.filter(p => p.statut === 'prospect_qualifie').length)}
+          tone="success"
+        />
+        <StatCard
+          label="Refusés"
+          value={String(prospects.filter(p => p.statut === 'refuse').length)}
+          tone="danger"
+        />
       </div>
 
       <Card title="File des prospects" subtitle={liveLoaded ? 'Données API' : 'Démonstration'}>
@@ -310,7 +367,7 @@ export default function ProspectsPage() {
               <Button variant="secondary" onClick={() => setSelected(null)}>
                 Fermer
               </Button>
-              <Button loading={convBusy} disabled={convBusy} onClick={() => void submitConvert()}>
+              <Button isLoading={convBusy} disabled={convBusy} onClick={() => void submitConvert()}>
                 Convertir en client
               </Button>
             </>
@@ -328,16 +385,47 @@ export default function ProspectsPage() {
         {selected ? (
           <div className="space-y-2 text-sm">
             {convError ? (
-              <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+              <p
+                role="alert"
+                className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+              >
                 {convError}
               </p>
             ) : null}
-            <p><span className="text-slate-500">Téléphone :</span> {selected.phone}</p>
-            {selected.email ? <p><span className="text-slate-500">Email :</span> {selected.email}</p> : null}
-            <p><span className="text-slate-500">Structure :</span> {selected.structure}</p>
-            <p><span className="text-slate-500">Statut :</span> <Badge tone={selected.statut === 'prospect_qualifie' ? 'success' : selected.statut === 'refuse' ? 'danger' : 'neutral'}>{STATUS_LABEL[selected.statut] ?? selected.statut}</Badge></p>
-            <p><span className="text-slate-500">KYC :</span> <Badge tone={KYC_LABEL[selected.kyc]?.tone ?? 'neutral'}>{KYC_LABEL[selected.kyc]?.label ?? selected.kyc}</Badge></p>
-            <p><span className="text-slate-500">Inscrit le :</span> {selected.date}</p>
+            <p>
+              <span className="text-slate-500">Téléphone :</span> {selected.phone}
+            </p>
+            {selected.email ? (
+              <p>
+                <span className="text-slate-500">Email :</span> {selected.email}
+              </p>
+            ) : null}
+            <p>
+              <span className="text-slate-500">Structure :</span> {selected.structure}
+            </p>
+            <p>
+              <span className="text-slate-500">Statut :</span>{' '}
+              <Badge
+                tone={
+                  selected.statut === 'prospect_qualifie'
+                    ? 'success'
+                    : selected.statut === 'refuse'
+                      ? 'danger'
+                      : 'neutral'
+                }
+              >
+                {STATUS_LABEL[selected.statut] ?? selected.statut}
+              </Badge>
+            </p>
+            <p>
+              <span className="text-slate-500">KYC :</span>{' '}
+              <Badge tone={KYC_LABEL[selected.kyc]?.tone ?? 'neutral'}>
+                {KYC_LABEL[selected.kyc]?.label ?? selected.kyc}
+              </Badge>
+            </p>
+            <p>
+              <span className="text-slate-500">Inscrit le :</span> {selected.date}
+            </p>
             {canCreer && selected.statut === 'prospect_qualifie' && selected.kyc !== 'valide' ? (
               <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
                 Conversion en client possible dès que le KYC est validé (US-C-08).
@@ -348,7 +436,11 @@ export default function ProspectsPage() {
       </Modal>
 
       {/* Modification d'un dossier (identité + agence) */}
-      <ClientEditModal dossier={editRaw} onClose={() => setEditRaw(null)} onSaved={() => reload()} />
+      <ClientEditModal
+        dossier={editRaw}
+        onClose={() => setEditRaw(null)}
+        onSaved={() => reload()}
+      />
 
       {/* Nouveau prospect (canal agent) */}
       <Modal
@@ -361,7 +453,7 @@ export default function ProspectsPage() {
             <Button variant="secondary" onClick={() => setCreateOpen(false)}>
               Annuler
             </Button>
-            <Button loading={cBusy} disabled={cBusy} onClick={() => void submitCreate()}>
+            <Button isLoading={cBusy} disabled={cBusy} onClick={() => void submitCreate()}>
               Créer la fiche
             </Button>
           </>
@@ -369,18 +461,42 @@ export default function ProspectsPage() {
       >
         <div className="space-y-4">
           {cError ? (
-            <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+            <p
+              role="alert"
+              className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+            >
               {cError}
             </p>
           ) : null}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input label="Prénom" value={cFirstName} onChange={e => setCFirstName(e.target.value)} placeholder="Awa" />
-            <Input label="Nom" value={cLastName} onChange={e => setCLastName(e.target.value)} placeholder="Diallo" />
+            <Input
+              label="Prénom"
+              value={cFirstName}
+              onChange={e => setCFirstName(e.target.value)}
+              placeholder="Awa"
+            />
+            <Input
+              label="Nom"
+              value={cLastName}
+              onChange={e => setCLastName(e.target.value)}
+              placeholder="Diallo"
+            />
           </div>
           <PhoneInput label="Téléphone" value={cPhone} onChange={setCPhone} />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input label="Email (optionnel)" type="email" value={cEmail} onChange={e => setCEmail(e.target.value)} placeholder="awa@mail.sn" />
-            <Input label="Zone (optionnel — affectation auto)" value={cZone} onChange={e => setCZone(e.target.value)} placeholder="Pikine" />
+            <Input
+              label="Email (optionnel)"
+              type="email"
+              value={cEmail}
+              onChange={e => setCEmail(e.target.value)}
+              placeholder="awa@mail.sn"
+            />
+            <Input
+              label="Zone (optionnel — affectation auto)"
+              value={cZone}
+              onChange={e => setCZone(e.target.value)}
+              placeholder="Pikine"
+            />
           </div>
           <Select
             label="Agence de rattachement"

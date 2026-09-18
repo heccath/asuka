@@ -1,73 +1,81 @@
 'use client';
 
+import { Button as HeroButton } from '@heroui/react';
 import Link from 'next/link';
 import {
   forwardRef,
   type AnchorHTMLAttributes,
   type ButtonHTMLAttributes,
+  type ComponentProps,
+  type FocusEvent,
   type ReactNode,
 } from 'react';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success';
-type Size = 'sm' | 'md' | 'lg';
-
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: Variant;
-  size?: Size;
-  loading?: boolean;
+export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'value'> {
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-soft' | 'outline' | 'tertiary';
+  size?: 'md' | 'sm' | 'lg';
+  isLoading?: boolean;
   icon?: ReactNode;
+  value?: string;
+  onFocus?: (e: FocusEvent<Element, Element>) => void;
+  onBlur?: (e: FocusEvent<Element, Element>) => void;
 }
 
 export interface LinkButtonProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> {
   href: string;
-  variant?: Variant;
-  size?: Size;
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-soft' | 'outline' | 'tertiary';
+  size?: 'sm' | 'md' | 'lg';
   icon?: ReactNode;
 }
 
-const variantClasses: Record<Variant, string> = {
-  primary: 'bg-primary-600 text-white hover:bg-primary-700 active:bg-primary-800 shadow-sm',
+const baseClasses =
+  'inline-flex items-center justify-center rounded-xl font-medium transition-all duration-150 ease-out select-none active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100';
+
+const variantClasses: Record<NonNullable<ButtonProps['variant']>, string> = {
+  primary: 'bg-danger text-white hover:bg-danger/90 active:bg-danger/80 shadow-red-glow',
   secondary:
-    'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 active:bg-slate-100 shadow-sm',
-  ghost: 'text-slate-600 hover:bg-slate-100 active:bg-slate-200',
-  danger: 'bg-danger text-white hover:bg-red-700 active:bg-red-800 shadow-sm',
-  success: 'bg-success text-white hover:bg-green-700 active:bg-green-800 shadow-sm',
+    'bg-slate-950 text-slate-300 border border-slate-800/60 hover:bg-slate-900 active:bg-slate-800/80 shadow-sm',
+  ghost: 'text-slate-400 hover:bg-slate-900 active:bg-slate-800',
+  danger: 'bg-danger text-white hover:bg-danger/90 active:bg-danger/80 shadow-red-glow',
+  'danger-soft': 'bg-danger/20 text-danger hover:bg-danger/30',
+  outline: 'border border-danger hover:border-danger/80 text-danger hover:text-danger',
+  tertiary: 'bg-danger/10 text-danger hover:bg-danger/20',
 };
 
-const sizeClasses: Record<Size, string> = {
+const sizeClasses: Record<'sm' | 'md' | 'lg', string> = {
   sm: 'h-8 px-3 text-sm gap-1.5',
   md: 'h-10 px-4 text-sm gap-2',
   lg: 'h-12 px-6 text-base gap-2.5',
 };
 
-const baseClasses =
-  'inline-flex items-center justify-center rounded-xl font-medium transition-all duration-150 ease-out select-none active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100';
-
-/** Bouton d'action — libellé explicite (« Valider le KYC », pas « OK » — §13). */
+/** Bouton Hero UI — remplace le composant custom.
+ *  API compatibilité : variant, size, loading, icon, enfants maintenus. */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   {
     variant = 'primary',
     size = 'md',
-    loading = false,
+    isLoading = false,
     icon,
     className = '',
     children,
     disabled,
     type = 'button',
     ...rest
-  },
+  }: ButtonProps,
   ref
 ) {
   return (
-    <button
+    <HeroButton
       ref={ref}
+      variant={variant}
+      size={size}
+      isDisabled={disabled || isLoading}
+      className={className}
       type={type}
-      disabled={disabled || loading}
-      aria-busy={loading}
-      className={`${baseClasses} ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
-      {...rest}
+      aria-busy={isLoading ? 'true' : undefined}
+      {...(rest as ComponentProps<typeof HeroButton>)}
     >
-      {loading ? (
+      {isLoading ? (
         // Même langage visuel que le Loader (ui/Loader.tsx) : anneau conique,
         // coloré par le texte du bouton via currentColor.
         <span
@@ -85,7 +93,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         icon
       )}
       {children}
-    </button>
+    </HeroButton>
   );
 });
 

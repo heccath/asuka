@@ -12,12 +12,12 @@ export interface BadgeProps {
 }
 
 const toneClasses: Record<BadgeTone, string> = {
-  neutral: 'bg-slate-100 text-slate-700 ring-slate-200',
+  neutral: 'bg-slate-800 text-slate-300 ring-white/[0.08]',
   success: 'bg-success-bg text-success ring-success/20',
   warning: 'bg-warning-bg text-warning ring-warning/25',
   danger: 'bg-danger-bg text-danger ring-danger/20',
   info: 'bg-info-bg text-info ring-info/20',
-  brand: 'bg-primary-50 text-primary-700 ring-primary-200',
+  brand: 'bg-danger/10 text-danger ring-danger/20',
 };
 
 const dotClasses: Record<BadgeTone, string> = {

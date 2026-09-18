@@ -1,11 +1,11 @@
 'use client';
 
 const avatarTones = [
-  'bg-primary-100 text-primary-800',
-  'bg-slate-200 text-slate-700',
-  'bg-amber-100 text-amber-800',
-  'bg-indigo-100 text-indigo-800',
-  'bg-rose-100 text-rose-800',
+  'bg-primary-950/70 text-primary-300',
+  'bg-slate-800 text-slate-200',
+  'bg-amber-950/70 text-amber-300',
+  'bg-indigo-950/70 text-indigo-300',
+  'bg-rose-950/70 text-rose-300',
 ];
 
 const sizeClasses = {
@@ -44,7 +44,6 @@ export function Avatar({ name, size = 'md', src, alt, className = '' }: AvatarPr
   if (src) {
     return (
       // Composant générique du kit : doit rester exécutable hors Next.js (Storybook).
-      // eslint-disable-next-line @next/next/no-img-element
       <img
         src={src}
         alt={alt ?? label}
