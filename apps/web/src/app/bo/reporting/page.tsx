@@ -5,8 +5,8 @@
 
 import { useEffect, useState } from 'react';
 
-import { Card, DataTable, PageHeader, StatCard, Tabs, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
+import { Card, DataTable, PageHeader, StatCard, Tabs, type Column } from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
 import { fetchKpis } from '../../../lib/reporting';
 
@@ -41,21 +41,64 @@ export default function ReportingPage() {
 
   useEffect(() => {
     if (isDemo) return;
-    (async () => {
+    void (async () => {
       try {
         const k = await fetchKpis();
-        const p = (k.portfolio as { encours?: number; activeLoans?: number; disbursedMonth?: number }) ?? {};
+        const p =
+          (k.portfolio as { encours?: number; activeLoans?: number; disbursedMonth?: number }) ??
+          {};
         const s = (k.savings as { balance?: number; mobilizationRate?: number }) ?? {};
-        const c = (k.clients as { active?: number; prospects?: number; conversionRate?: number }) ?? {};
+        const c =
+          (k.clients as { active?: number; prospects?: number; conversionRate?: number }) ?? {};
         setKpis([
-          { famille: 'Portefeuille', indicateur: 'Encours', valeur: fmt(p.encours ?? 0), cible: '—' },
-          { famille: 'Portefeuille', indicateur: 'Crédits actifs', valeur: String(p.activeLoans ?? 0), cible: '—' },
-          { famille: 'Portefeuille', indicateur: 'Décaissements (mois)', valeur: fmt(p.disbursedMonth ?? 0), cible: '—' },
-          { famille: 'Épargne', indicateur: 'Encours d’épargne', valeur: fmt(s.balance ?? 0), cible: '—' },
-          { famille: 'Épargne', indicateur: 'Taux de mobilisation', valeur: pct(s.mobilizationRate ?? 0), cible: '—' },
-          { famille: 'Clients', indicateur: 'Clients actifs', valeur: String(c.active ?? 0), cible: '—' },
-          { famille: 'Clients', indicateur: 'Prospects', valeur: String(c.prospects ?? 0), cible: '—' },
-          { famille: 'Clients', indicateur: 'Taux de conversion', valeur: pct(c.conversionRate ?? 0), cible: '—' },
+          {
+            famille: 'Portefeuille',
+            indicateur: 'Encours',
+            valeur: fmt(p.encours ?? 0),
+            cible: '—',
+          },
+          {
+            famille: 'Portefeuille',
+            indicateur: 'Crédits actifs',
+            valeur: String(p.activeLoans ?? 0),
+            cible: '—',
+          },
+          {
+            famille: 'Portefeuille',
+            indicateur: 'Décaissements (mois)',
+            valeur: fmt(p.disbursedMonth ?? 0),
+            cible: '—',
+          },
+          {
+            famille: 'Épargne',
+            indicateur: 'Encours d’épargne',
+            valeur: fmt(s.balance ?? 0),
+            cible: '—',
+          },
+          {
+            famille: 'Épargne',
+            indicateur: 'Taux de mobilisation',
+            valeur: pct(s.mobilizationRate ?? 0),
+            cible: '—',
+          },
+          {
+            famille: 'Clients',
+            indicateur: 'Clients actifs',
+            valeur: String(c.active ?? 0),
+            cible: '—',
+          },
+          {
+            famille: 'Clients',
+            indicateur: 'Prospects',
+            valeur: String(c.prospects ?? 0),
+            cible: '—',
+          },
+          {
+            famille: 'Clients',
+            indicateur: 'Taux de conversion',
+            valeur: pct(c.conversionRate ?? 0),
+            cible: '—',
+          },
         ]);
         setAsOf(k.asOf ? new Date(k.asOf as string).toLocaleString('fr-FR') : null);
         setLiveLoaded(true);
@@ -69,7 +112,12 @@ export default function ReportingPage() {
   const kpiColumns: Column<KpiRow>[] = [
     { key: 'famille', header: 'Famille', render: row => row.famille },
     { key: 'indicateur', header: 'Indicateur', render: row => row.indicateur },
-    { key: 'valeur', header: 'Valeur', align: 'right', render: row => <span className="tabular">{row.valeur}</span> },
+    {
+      key: 'valeur',
+      header: 'Valeur',
+      align: 'right',
+      render: row => <span className="tabular">{row.valeur}</span>,
+    },
     { key: 'cible', header: 'Cible', render: row => row.cible },
   ];
 
@@ -87,7 +135,10 @@ export default function ReportingPage() {
       />
 
       {error ? (
-        <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+        <p
+          role="alert"
+          className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+        >
           {error}
         </p>
       ) : null}
@@ -106,8 +157,15 @@ export default function ReportingPage() {
             id: 'kpis',
             label: 'KPIs',
             content: (
-              <Card title="Indicateurs clés" subtitle={liveLoaded ? 'Données API' : 'Démonstration'}>
-                <DataTable columns={kpiColumns} data={kpis} rowKey={r => r.famille + r.indicateur} />
+              <Card
+                title="Indicateurs clés"
+                subtitle={liveLoaded ? 'Données API' : 'Démonstration'}
+              >
+                <DataTable
+                  columns={kpiColumns}
+                  data={kpis}
+                  rowKey={r => r.famille + r.indicateur}
+                />
               </Card>
             ),
           },
@@ -117,7 +175,8 @@ export default function ReportingPage() {
             content: (
               <Card title="Rapport consolidé siège — démo">
                 <p className="text-sm text-slate-400">
-                  Ventilation par agence (portefeuille, encaissements, équipe) — disponible dans une prochaine passe.
+                  Ventilation par agence (portefeuille, encaissements, équipe) — disponible dans une
+                  prochaine passe.
                 </p>
               </Card>
             ),

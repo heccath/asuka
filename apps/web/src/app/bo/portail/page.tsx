@@ -5,10 +5,15 @@
 
 import { useEffect, useState } from 'react';
 
-import { Card, PageHeader, StatCard, Tabs } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
+import { Card, PageHeader, StatCard, Tabs } from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
-import { fetchPortalFlags, fetchPortalView, setFeatureFlagApi, type ApiPortalView } from '../../../lib/portal';
+import {
+  fetchPortalFlags,
+  fetchPortalView,
+  setFeatureFlagApi,
+  type ApiPortalView,
+} from '../../../lib/portal';
 
 interface FlagRow {
   key: string;
@@ -16,7 +21,13 @@ interface FlagRow {
 }
 
 const DEMO_VIEW: ApiPortalView = {
-  tenant: { code: 'PILOT1', name: 'IMF Soleil Microfinance', country: 'SN', base_currency: 'XOF', status: 'actif' },
+  tenant: {
+    code: 'PILOT1',
+    name: 'IMF Soleil Microfinance',
+    country: 'SN',
+    base_currency: 'XOF',
+    status: 'actif',
+  },
   kpis: { users: 12, structures: 5, products: 6, contracts_actifs: 342 },
   features: [],
 };
@@ -30,7 +41,9 @@ const DEMO_FLAGS: FlagRow[] = [
 
 export default function PortailPage() {
   const { isDemo, permissions } = useSession();
-  const canConfigure = permissions.some(p => p.module === 'parametrage' && p.action === 'configurer');
+  const canConfigure = permissions.some(
+    p => p.module === 'parametrage' && p.action === 'configurer'
+  );
   const [view, setView] = useState<ApiPortalView | null>(null);
   const [flags, setFlags] = useState<FlagRow[]>(isDemo ? DEMO_FLAGS : []);
   const [liveLoaded, setLiveLoaded] = useState(false);
@@ -38,7 +51,7 @@ export default function PortailPage() {
 
   useEffect(() => {
     if (isDemo) return;
-    (async () => {
+    void (async () => {
       try {
         const v = await fetchPortalView();
         const f = await fetchPortalFlags();
@@ -74,20 +87,40 @@ export default function PortailPage() {
       <PageHeader
         eyebrow="Back-office · Administration"
         title="Portail self-service"
-        description="Identité de l&apos;opérateur, KPIs d&apos;usage et feature flags (US-P-12 → 14, 17, 18)."
+        description="Identité de l'opérateur, KPIs d'usage et feature flags (US-P-12 → 14, 17, 18)."
       />
 
       {error ? (
-        <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+        <p
+          role="alert"
+          className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+        >
           {error}
         </p>
       ) : null}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Opérateur" value={tenant?.code ?? '—'} hint={liveLoaded ? 'API' : isDemo ? 'démo' : 'indisponible'} tone="brand" />
-        <StatCard label="Utilisateurs" value={kpis ? String(kpis.users ?? '—') : '—'} tone="success" />
-        <StatCard label="Structures" value={kpis ? String(kpis.structures ?? '—') : '—'} tone="neutral" />
-        <StatCard label="Contrats actifs" value={kpis ? String(kpis.contracts_actifs ?? '—') : '—'} tone="warning" />
+        <StatCard
+          label="Opérateur"
+          value={tenant?.code ?? '—'}
+          hint={liveLoaded ? 'API' : isDemo ? 'démo' : 'indisponible'}
+          tone="brand"
+        />
+        <StatCard
+          label="Utilisateurs"
+          value={kpis ? String(kpis.users ?? '—') : '—'}
+          tone="success"
+        />
+        <StatCard
+          label="Structures"
+          value={kpis ? String(kpis.structures ?? '—') : '—'}
+          tone="neutral"
+        />
+        <StatCard
+          label="Contrats actifs"
+          value={kpis ? String(kpis.contracts_actifs ?? '—') : '—'}
+          tone="warning"
+        />
       </div>
 
       <Tabs
@@ -97,7 +130,10 @@ export default function PortailPage() {
             id: 'identite',
             label: 'Identité',
             content: (
-              <Card title="Identité de l’opérateur" subtitle={liveLoaded ? 'Données API' : 'Démonstration'}>
+              <Card
+                title="Identité de l’opérateur"
+                subtitle={liveLoaded ? 'Données API' : 'Démonstration'}
+              >
                 <div className="grid gap-3 text-sm sm:grid-cols-2">
                   {[
                     ['Code', tenant?.code],

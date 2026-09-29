@@ -5,10 +5,23 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Card, DataTable, PageHeader, StatCard, Tabs, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
+import {
+  Badge,
+  Card,
+  DataTable,
+  PageHeader,
+  StatCard,
+  Tabs,
+  type Column,
+} from '../../../components/ui';
+import {
+  fetchBalance,
+  fetchJournal,
+  type ApiBalanceRow,
+  type ApiJournalEntry,
+} from '../../../lib/accounting';
 import { ApiError } from '../../../lib/api';
-import { fetchBalance, fetchJournal, type ApiBalanceRow, type ApiJournalEntry } from '../../../lib/accounting';
 
 const DEMO_JOURNAL: ApiJournalEntry[] = [
   {
@@ -34,9 +47,33 @@ const DEMO_JOURNAL: ApiJournalEntry[] = [
 ];
 
 const DEMO_BALANCE: ApiBalanceRow[] = [
-  { code: '411000', label: 'Clients — crédits en cours', type: 'actif', debit: 3_650_000, credit: 0, soldeDebiteur: 3_650_000, soldeCrediteur: 0 },
-  { code: '521000', label: 'Banques', type: 'actif', debit: 2_800_000, credit: 0, soldeDebiteur: 2_800_000, soldeCrediteur: 0 },
-  { code: '164000', label: 'Emprunts', type: 'passif', debit: 0, credit: 4_500_000, soldeDebiteur: 0, soldeCrediteur: 4_500_000 },
+  {
+    code: '411000',
+    label: 'Clients — crédits en cours',
+    type: 'actif',
+    debit: 3_650_000,
+    credit: 0,
+    soldeDebiteur: 3_650_000,
+    soldeCrediteur: 0,
+  },
+  {
+    code: '521000',
+    label: 'Banques',
+    type: 'actif',
+    debit: 2_800_000,
+    credit: 0,
+    soldeDebiteur: 2_800_000,
+    soldeCrediteur: 0,
+  },
+  {
+    code: '164000',
+    label: 'Emprunts',
+    type: 'passif',
+    debit: 0,
+    credit: 4_500_000,
+    soldeDebiteur: 0,
+    soldeCrediteur: 4_500_000,
+  },
 ];
 
 function fmt(n: number): string {
@@ -45,14 +82,19 @@ function fmt(n: number): string {
 
 export default function ComptabilitePage() {
   const { isDemo } = useSession();
-  const [balance, setBalance] = useState<{ accounts: ApiBalanceRow[]; totalDebit: number; totalCredit: number; balanced: boolean } | null>(null);
+  const [balance, setBalance] = useState<{
+    accounts: ApiBalanceRow[];
+    totalDebit: number;
+    totalCredit: number;
+    balanced: boolean;
+  } | null>(null);
   const [journal, setJournal] = useState<ApiJournalEntry[]>(isDemo ? DEMO_JOURNAL : []);
   const [liveLoaded, setLiveLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isDemo) return;
-    (async () => {
+    void (async () => {
       try {
         const b = await fetchBalance();
         const j = await fetchJournal();
@@ -79,7 +121,11 @@ export default function ComptabilitePage() {
     balance?.totalCredit ?? (isDemo ? DEMO_BALANCE.reduce((s, r) => s + r.credit, 0) : 0);
 
   const balanceColumns: Column<ApiBalanceRow>[] = [
-    { key: 'code', header: 'Compte', render: row => <span className="font-mono text-sm">{row.code}</span> },
+    {
+      key: 'code',
+      header: 'Compte',
+      render: row => <span className="font-mono text-sm">{row.code}</span>,
+    },
     { key: 'label', header: 'Libellé', render: row => row.label },
     { key: 'type', header: 'Type', render: row => row.type },
     { key: 'debit', header: 'Débit', align: 'right', render: row => fmt(row.debit) },
@@ -99,17 +145,32 @@ export default function ComptabilitePage() {
   ];
 
   const journalColumns: Column<ApiJournalEntry>[] = [
-    { key: 'entryNo', header: 'Pièce', render: row => <span className="font-mono text-sm">{row.entryNo}</span> },
-    { key: 'entryDate', header: 'Date', render: row => new Date(row.entryDate).toLocaleDateString('fr-FR') },
+    {
+      key: 'entryNo',
+      header: 'Pièce',
+      render: row => <span className="font-mono text-sm">{row.entryNo}</span>,
+    },
+    {
+      key: 'entryDate',
+      header: 'Date',
+      render: row => new Date(row.entryDate).toLocaleDateString('fr-FR'),
+    },
     { key: 'journal', header: 'Journal', render: row => row.journal },
     { key: 'sourceType', header: 'Source', render: row => row.sourceType ?? '—' },
     { key: 'totalDebit', header: 'Débit', align: 'right', render: row => fmt(row.totalDebit ?? 0) },
-    { key: 'totalCredit', header: 'Crédit', align: 'right', render: row => fmt(row.totalCredit ?? 0) },
+    {
+      key: 'totalCredit',
+      header: 'Crédit',
+      align: 'right',
+      render: row => fmt(row.totalCredit ?? 0),
+    },
     {
       key: 'status',
       header: 'Statut',
       align: 'center',
-      render: row => <Badge tone={row.status === 'validee' ? 'success' : 'warning'}>{row.status}</Badge>,
+      render: row => (
+        <Badge tone={row.status === 'validee' ? 'success' : 'warning'}>{row.status}</Badge>
+      ),
     },
   ];
 
@@ -124,16 +185,28 @@ export default function ComptabilitePage() {
       />
 
       {error ? (
-        <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+        <p
+          role="alert"
+          className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+        >
           {error}
         </p>
       ) : null}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Écritures" value={String(journalEntries)} hint={liveLoaded ? 'API' : 'démo'} tone="brand" />
+        <StatCard
+          label="Écritures"
+          value={String(journalEntries)}
+          hint={liveLoaded ? 'API' : 'démo'}
+          tone="brand"
+        />
         <StatCard label="Total débit" value={fmt(totalDebit)} tone="neutral" />
         <StatCard label="Total crédit" value={fmt(totalCredit)} tone="neutral" />
-        <StatCard label="Balance" value={balanced ? 'Équilibrée' : 'Déséquilibrée'} tone={balanced ? 'success' : 'danger'} />
+        <StatCard
+          label="Balance"
+          value={balanced ? 'Équilibrée' : 'Déséquilibrée'}
+          tone={balanced ? 'success' : 'danger'}
+        />
       </div>
 
       <Tabs
@@ -150,7 +223,10 @@ export default function ComptabilitePage() {
                 {balanced ? (
                   <p className="mb-3 text-sm font-medium text-emerald-600">Balance équilibrée</p>
                 ) : (
-                  <p role="alert" className="mb-3 rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+                  <p
+                    role="alert"
+                    className="border-danger/20 bg-danger-bg text-danger mb-3 rounded-xl border px-3 py-2 text-sm font-medium"
+                  >
                     Balance déséquilibrée — écart : {fmt(Math.abs(totalDebit - totalCredit))}
                   </p>
                 )}
@@ -167,7 +243,10 @@ export default function ComptabilitePage() {
             id: 'journal',
             label: 'Journal',
             content: (
-              <Card title="Journal des écritures" subtitle={liveLoaded ? 'Données API' : 'Démonstration'}>
+              <Card
+                title="Journal des écritures"
+                subtitle={liveLoaded ? 'Données API' : 'Démonstration'}
+              >
                 <DataTable
                   columns={journalColumns}
                   data={journal}
@@ -181,11 +260,14 @@ export default function ComptabilitePage() {
             id: 'clotures',
             label: 'Clôtures',
             content: (
-              <Card title={isDemo ? 'Clôtures de fin de période — démo' : 'Clôtures de fin de période'}>
+              <Card
+                title={isDemo ? 'Clôtures de fin de période — démo' : 'Clôtures de fin de période'}
+              >
                 {isDemo ? (
                   <>
                     <p className="text-sm text-slate-400">
-                      Clôture du mois d&apos;août 2026 — arrêté des comptes, provisions et report à nouveau (démonstration).
+                      Clôture du mois d&apos;août 2026 — arrêté des comptes, provisions et report à
+                      nouveau (démonstration).
                     </p>
                     <div className="mt-4 space-y-3 text-sm">
                       <div className="flex justify-between rounded-xl bg-slate-900 px-4 py-3">
@@ -200,7 +282,8 @@ export default function ComptabilitePage() {
                   </>
                 ) : (
                   <p className="text-sm text-slate-400">
-                    Les clôtures de fin de période ne sont pas exposées par l&apos;API du back-office.
+                    Les clôtures de fin de période ne sont pas exposées par l&apos;API du
+                    back-office.
                   </p>
                 )}
               </Card>

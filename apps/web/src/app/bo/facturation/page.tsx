@@ -4,8 +4,16 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Card, DataTable, PageHeader, StatCard, Tabs, type Column } from '../../../components/ui';
 import { useSession } from '../../../components/auth/AuthGate';
+import {
+  Badge,
+  Card,
+  DataTable,
+  PageHeader,
+  StatCard,
+  Tabs,
+  type Column,
+} from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
 import { fetchInvoices, type ApiInvoice } from '../../../lib/billing';
 
@@ -23,7 +31,10 @@ const DEMO_INVOICES: InvoiceRow[] = [
   { id: 'F-3', period: '2026-05', status: 'partielle', amount: 322_150, amountPaid: 200_000 },
 ];
 
-const STATUS_META: Record<string, { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }> = {
+const STATUS_META: Record<
+  string,
+  { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }
+> = {
   payee: { label: 'Payée', tone: 'success' },
   partielle: { label: 'Partielle', tone: 'warning' },
   emise: { label: 'Émise', tone: 'neutral' },
@@ -42,7 +53,7 @@ export default function FacturationPage() {
 
   useEffect(() => {
     if (isDemo) return;
-    (async () => {
+    void (async () => {
       try {
         const list: ApiInvoice[] = await fetchInvoices();
         setInvoices(
@@ -63,7 +74,11 @@ export default function FacturationPage() {
   }, [isDemo]);
 
   const columns: Column<InvoiceRow>[] = [
-    { key: 'period', header: 'Période', render: row => <span className="font-medium">{row.period}</span> },
+    {
+      key: 'period',
+      header: 'Période',
+      render: row => <span className="font-medium">{row.period}</span>,
+    },
     { key: 'amount', header: 'Montant', align: 'right', render: row => fmt(row.amount) },
     { key: 'amountPaid', header: 'Réglé', align: 'right', render: row => fmt(row.amountPaid) },
     {
@@ -91,13 +106,21 @@ export default function FacturationPage() {
       />
 
       {error ? (
-        <p role="alert" className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium">
+        <p
+          role="alert"
+          className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+        >
           {error}
         </p>
       ) : null}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Factures" value={String(invoices.length)} hint={liveLoaded ? 'API' : 'démo'} tone="brand" />
+        <StatCard
+          label="Factures"
+          value={String(invoices.length)}
+          hint={liveLoaded ? 'API' : 'démo'}
+          tone="brand"
+        />
         <StatCard label="Total facturé" value={fmt(total)} tone="neutral" />
         <StatCard label="Total réglé" value={fmt(paid)} tone="success" />
         <StatCard label="Impayées" value={String(impayees)} tone="danger" />
@@ -111,7 +134,12 @@ export default function FacturationPage() {
             label: 'Factures',
             content: (
               <Card title="Factures" subtitle={liveLoaded ? 'Données API' : 'Démonstration'}>
-                <DataTable columns={columns} data={invoices} rowKey={r => r.id} emptyMessage="Aucune facture." />
+                <DataTable
+                  columns={columns}
+                  data={invoices}
+                  rowKey={r => r.id}
+                  emptyMessage="Aucune facture."
+                />
               </Card>
             ),
           },
