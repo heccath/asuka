@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { ThemeToggle } from '../../components/layout/ThemeToggle';
 import {
   Avatar,
   Badge,
@@ -107,7 +108,7 @@ const columns: Column<LoanRow>[] = [
     render: row => (
       <span className="flex items-center gap-2.5">
         <Avatar name={row.client} size="sm" />
-        <span className="font-medium text-slate-200">{row.client}</span>
+        <span className="text-ink font-medium">{row.client}</span>
       </span>
     ),
   },
@@ -160,24 +161,25 @@ export default function DesignSystemPage() {
   return (
     <div className="min-h-screen">
       {/* Bandeau */}
-      <header className="border-b border-white/10 bg-slate-950">
+      <header className="border-hairline bg-surface border-b">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
-            <span className="bg-primary-700 grid size-9 place-items-center rounded-lg font-bold text-white">
+            <span className="bg-accent-solid grid size-9 place-items-center rounded-lg font-bold text-white">
               A
             </span>
             <div>
-              <p className="text-sm leading-tight font-semibold text-slate-100">Asuka</p>
-              <p className="text-xs leading-tight text-slate-400">IMF de démonstration · Dakar</p>
+              <p className="text-ink text-sm leading-tight font-semibold">Asuka</p>
+              <p className="text-muted text-xs leading-tight">IMF de démonstration · Dakar</p>
             </div>
           </div>
           <nav className="flex items-center gap-1 text-sm" aria-label="Navigation">
-            <span className="bg-primary-500/10 text-primary-300 hidden rounded-md px-3 py-1.5 font-medium sm:inline">
+            <span className="bg-accent-soft text-accent-hover hidden rounded-md px-3 py-1.5 font-medium sm:inline">
               Tableau de bord
             </span>
-            <span className="hidden px-3 py-1.5 text-slate-400 md:inline">Clients</span>
-            <span className="hidden px-3 py-1.5 text-slate-400 md:inline">Crédits</span>
-            <span className="hidden px-3 py-1.5 text-slate-400 md:inline">Caisse</span>
+            <span className="text-muted hidden px-3 py-1.5 md:inline">Clients</span>
+            <span className="text-muted hidden px-3 py-1.5 md:inline">Crédits</span>
+            <span className="text-muted hidden px-3 py-1.5 md:inline">Caisse</span>
+            <ThemeToggle />
             <Avatar name="Mamadou Ndiaye" />
           </nav>
         </div>
@@ -186,13 +188,13 @@ export default function DesignSystemPage() {
       <main className="mx-auto max-w-6xl space-y-8 px-6 py-8">
         {/* Titre */}
         <section>
-          <p className="text-primary-300 text-xs font-semibold tracking-widest uppercase">
+          <p className="text-accent-hover text-xs font-semibold tracking-widest uppercase">
             Design system · Sprint 2
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-100">
+          <h1 className="text-ink mt-1 text-2xl font-semibold tracking-tight">
             Tableau de bord — portefeuille crédits
           </h1>
-          <p className="mt-1 max-w-2xl text-sm text-slate-400">
+          <p className="text-muted mt-1 max-w-2xl text-sm">
             Composants de base : KPIs, tableau de données, badges d&apos;état, formulaires, onglets
             et dialogue — typographie Inter, chiffres tabulaires, contraste AA.
           </p>
@@ -340,7 +342,7 @@ export default function DesignSystemPage() {
                     label: 'Informations',
                     badge: 1,
                     content: (
-                      <p className="text-sm text-slate-400">
+                      <p className="text-muted text-sm">
                         Fiche client, coordonnées et rattachement d&apos;agence. Les champs
                         sensibles demandent une double validation.
                       </p>
@@ -350,7 +352,7 @@ export default function DesignSystemPage() {
                     id: 'hist',
                     label: 'Historique',
                     content: (
-                      <p className="text-sm text-slate-400">
+                      <p className="text-muted text-sm">
                         Opérations, relances et changements d&apos;état — tout est tracé dans
                         l&apos;audit.
                       </p>
@@ -361,7 +363,7 @@ export default function DesignSystemPage() {
                     label: 'Documents',
                     badge: 3,
                     content: (
-                      <p className="text-sm text-slate-400">
+                      <p className="text-muted text-sm">
                         Pièces KYC (CNI, justificatifs) conservées 5 ans après la fin de la
                         relation.
                       </p>
@@ -374,7 +376,7 @@ export default function DesignSystemPage() {
         </section>
 
         {/* Pied */}
-        <footer className="border-t border-white/10 pt-6 text-xs text-slate-400">
+        <footer className="border-hairline text-muted border-t pt-6 text-xs">
           Asuka — design system SP2-T2 · tokens, 10 composants, Storybook · direction : sobre,
           financière, accessible.
         </footer>

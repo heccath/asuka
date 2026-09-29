@@ -131,7 +131,7 @@ export function StructureSection({ tenant }: StructureSectionProps) {
     <div className="space-y-4">
       <Card title="Structure organisationnelle" subtitle="siège et agences de l'opérateur">
         <div className="flex items-start justify-between gap-4">
-          <p className="text-sm text-slate-400">
+          <p className="text-muted text-sm">
             Créez d&apos;abord les agences : elles serviront de rattachement aux utilisateurs de
             l&apos;opérateur (le directeur est rattaché au siège).
           </p>
@@ -141,7 +141,7 @@ export function StructureSection({ tenant }: StructureSectionProps) {
         </div>
 
         {formOpen ? (
-          <div className="mt-4 grid gap-4 rounded-2xl border border-white/10 p-4 md:grid-cols-3">
+          <div className="border-hairline mt-4 grid gap-4 rounded-2xl border p-4 md:grid-cols-3">
             <Input
               label="Nom"
               placeholder="Agence Pikine"
@@ -191,16 +191,16 @@ export function StructureSection({ tenant }: StructureSectionProps) {
 
       <Card title="Structures">
         {rows.length === 0 ? (
-          <p className="px-2.5 py-3 text-sm text-slate-400">
+          <p className="text-muted px-2.5 py-3 text-sm">
             {isDemo ? 'Aucune structure — créez vos agences.' : 'Chargement…'}
           </p>
         ) : (
-          <ul className="divide-y divide-white/10">
+          <ul className="divide-hairline divide-y">
             {rows.map(s => (
               <li key={s.id} className="flex items-center justify-between gap-3 py-2.5">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-slate-200">{s.name}</p>
-                  <p className="text-xs text-slate-400">{s.zone ?? '—'}</p>
+                  <p className="text-ink truncate text-sm font-medium">{s.name}</p>
+                  <p className="text-muted text-xs">{s.zone ?? '—'}</p>
                 </div>
                 <Badge
                   tone={s.type === 'siege' ? 'brand' : s.type === 'agence' ? 'neutral' : 'warning'}
@@ -211,7 +211,7 @@ export function StructureSection({ tenant }: StructureSectionProps) {
             ))}
           </ul>
         )}
-        <p className="mt-3 text-xs text-slate-400">
+        <p className="text-muted mt-3 text-xs">
           La structure siège est provisionnée à la création de l&apos;opérateur — les utilisateurs
           (hors directeur) sont rattachés à une agence.
         </p>

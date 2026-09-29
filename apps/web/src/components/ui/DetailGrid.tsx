@@ -7,11 +7,11 @@ import type { ReactNode } from 'react';
 
 export function DetailGrid({ items }: { items: [string, ReactNode][] }) {
   return (
-    <dl className="grid grid-cols-1 gap-x-6 gap-y-4 rounded-2xl bg-slate-900 p-4 sm:grid-cols-2">
+    <dl className="bg-elevated grid grid-cols-1 gap-x-6 gap-y-4 rounded-2xl p-4 sm:grid-cols-2">
       {items.map(([k, v]) => (
         <div key={k} className="min-w-0">
-          <dt className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">{k}</dt>
-          <dd className="mt-1 truncate text-sm font-medium text-slate-200">{v}</dd>
+          <dt className="text-muted text-[11px] font-semibold tracking-wider uppercase">{k}</dt>
+          <dd className="text-ink mt-1 truncate text-sm font-medium">{v}</dd>
         </div>
       ))}
     </dl>
@@ -25,7 +25,7 @@ export function ViewAction({ label, onClick }: { label: string; onClick: () => v
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="hover:bg-primary-500/10 hover:text-primary-300 grid size-8 place-items-center rounded-xl text-slate-400 transition-colors"
+      className="hover:bg-accent-soft hover:text-accent-hover text-muted grid size-8 place-items-center rounded-xl transition-colors"
     >
       <svg aria-hidden className="size-4.5" viewBox="0 0 20 20" fill="currentColor">
         <path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
@@ -55,7 +55,7 @@ export function IconAction({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="hover:bg-primary-500/10 hover:text-primary-300 grid size-8 place-items-center rounded-xl text-slate-400 transition-colors"
+      className="hover:bg-accent-soft hover:text-accent-hover text-muted grid size-8 place-items-center rounded-xl transition-colors"
     >
       {children}
     </button>
@@ -64,8 +64,8 @@ export function IconAction({
 
 const rowActionTones = {
   neutral:
-    'border-white/10 bg-slate-900 text-slate-300 hover:border-primary-500/40 hover:bg-primary-500/10 hover:text-primary-300',
-  danger: 'border-danger/25 bg-slate-900 text-danger hover:bg-danger-bg',
+    'border-hairline bg-elevated text-ink hover:border-accent/40 hover:bg-accent-soft hover:text-accent-hover',
+  danger: 'border-danger/25 bg-elevated text-danger hover:bg-danger-bg',
 } as const;
 
 /** Action de liste explicite — icône + libellé (jamais l'icône seule). */

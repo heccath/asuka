@@ -5,18 +5,19 @@
 
 import { useState } from 'react';
 
-import { Badge } from './Badge';
-import { Button } from './Button';
-import { DetailGrid } from './DetailGrid';
-import { Input } from './Input';
-import { Modal } from './Modal';
-import { Tabs } from './Tabs';
 import {
   CLIENT_STATUS_LABEL,
   isClient,
   PROSPECT_STATUS_LABEL,
   type Dossier,
 } from '../../lib/demo-data';
+
+import { Badge } from './Badge';
+import { Button } from './Button';
+import { DetailGrid } from './DetailGrid';
+import { Input } from './Input';
+import { Modal } from './Modal';
+import { Tabs } from './Tabs';
 
 const DEMO_DOCUMENTS = [
   {
@@ -41,7 +42,7 @@ export function DossierModal({ dossier, onClose }: DossierModalProps) {
   const statutLabel = dossier
     ? isClient(dossier)
       ? CLIENT_STATUS_LABEL[dossier.statut]
-      : PROSPECT_STATUS_LABEL[dossier.statut] ?? dossier.statut
+      : (PROSPECT_STATUS_LABEL[dossier.statut] ?? dossier.statut)
     : '';
 
   const identite: [string, string][] = dossier
@@ -90,16 +91,16 @@ export function DossierModal({ dossier, onClose }: DossierModalProps) {
                     {DEMO_DOCUMENTS.map(doc => (
                       <div
                         key={doc.type}
-                        className="flex items-center justify-between rounded-xl border border-white/10 p-3"
+                        className="border-hairline flex items-center justify-between rounded-xl border p-3"
                       >
                         <div>
-                          <p className="text-sm font-medium text-slate-200">{doc.type}</p>
+                          <p className="text-ink text-sm font-medium">{doc.type}</p>
                           {doc.ocr && (
-                            <p className="text-xs text-slate-400">
+                            <p className="text-muted text-xs">
                               OCR : {doc.ocr.nom} {doc.ocr.prenom} · {doc.ocr.dateNaissance}
                             </p>
                           )}
-                          <p className="text-xs text-slate-400">Expire le {doc.expireLe}</p>
+                          <p className="text-muted text-xs">Expire le {doc.expireLe}</p>
                         </div>
                         <Badge tone={doc.statut === 'valide' ? 'success' : 'warning'}>
                           {doc.statut === 'valide' ? 'Validé' : 'À vérifier'}
@@ -113,7 +114,7 @@ export function DossierModal({ dossier, onClose }: DossierModalProps) {
                 id: 'historique',
                 label: 'Historique',
                 content: (
-                  <p className="text-sm text-slate-400">
+                  <p className="text-muted text-sm">
                     Inscription en ligne le 05/08/2026 · contrôle AML passé · aucun refus antérieur.
                   </p>
                 ),
@@ -122,10 +123,13 @@ export function DossierModal({ dossier, onClose }: DossierModalProps) {
           />
 
           {/* Décision — intégrée à la modale, aucune navigation */}
-          <div className="border-t border-white/10 pt-5">
-            <p className="mb-3 text-sm font-semibold text-slate-100">Décision de l&apos;agent</p>
+          <div className="border-hairline border-t pt-5">
+            <p className="text-ink mb-3 text-sm font-semibold">Décision de l&apos;agent</p>
             {sent ? (
-              <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2.5 text-sm font-medium">
+              <p
+                role="status"
+                className="bg-success-bg text-success rounded-xl px-3 py-2.5 text-sm font-medium"
+              >
                 {decision === 'valide'
                   ? 'Le KYC est validé : le prospect devient client qualifié (prospect_qualifie).'
                   : decision === 'pieces_demandees'
@@ -144,8 +148,8 @@ export function DossierModal({ dossier, onClose }: DossierModalProps) {
                   </Button>
                 </div>
                 {decision ? (
-                  <div className="rounded-2xl bg-slate-900 p-4">
-                    <p className="text-sm font-medium text-slate-300">
+                  <div className="bg-elevated rounded-2xl p-4">
+                    <p className="text-ink text-sm font-medium">
                       {decision === 'valide'
                         ? 'Confirmer la validation (le compte client sera activé, US-C-08).'
                         : decision === 'pieces_demandees'

@@ -242,7 +242,7 @@ export function UsersSection({ tenant }: UsersSectionProps) {
             }))}
           />
           <div className="lg:col-span-3">
-            <p className="mb-1.5 text-sm font-medium text-slate-300">Profils (un ou plusieurs)</p>
+            <p className="text-ink mb-1.5 text-sm font-medium">Profils (un ou plusieurs)</p>
             {roles.includes('dg') &&
             structureId &&
             structures.find(s => s.id === structureId)?.type !== 'siege' ? (
@@ -257,8 +257,8 @@ export function UsersSection({ tenant }: UsersSectionProps) {
                   key={role}
                   className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
                     roles.includes(role)
-                      ? 'border-primary-300 bg-primary-500/10 text-primary-300'
-                      : 'border-white/10 bg-slate-950 text-slate-400 hover:border-slate-700'
+                      ? 'border-primary-300 bg-accent-soft text-accent-hover'
+                      : 'border-hairline bg-surface text-muted hover:border-hairline'
                   }`}
                 >
                   <input
@@ -307,7 +307,7 @@ export function UsersSection({ tenant }: UsersSectionProps) {
             </p>
           ) : null}
         </div>
-        <p className="mt-3 text-xs text-slate-400">
+        <p className="text-muted mt-3 text-xs">
           Les comptes sont rattachés à une agence (structure) — créez vos agences dans la section
           Structure avant les utilisateurs. Le directeur général est rattaché au siège de
           l&apos;opérateur.

@@ -142,9 +142,9 @@ export default function PortailPage() {
                     ['Devise', tenant?.base_currency],
                     ['Statut', tenant?.status],
                   ].map(([k, v]) => (
-                    <div key={k} className="rounded-xl bg-slate-900 px-3 py-2">
-                      <p className="text-xs text-slate-400">{k}</p>
-                      <p className="font-medium text-slate-100">{v ?? '—'}</p>
+                    <div key={k} className="bg-elevated rounded-xl px-3 py-2">
+                      <p className="text-muted text-xs">{k}</p>
+                      <p className="text-ink font-medium">{v ?? '—'}</p>
                     </div>
                   ))}
                 </div>
@@ -159,17 +159,17 @@ export default function PortailPage() {
                 title="Fonctionnalités"
                 subtitle={`${activedFlags}/${flags.length} activées — ${liveLoaded ? 'API' : 'démo'}`}
               >
-                <ul className="divide-y divide-white/10">
+                <ul className="divide-hairline divide-y">
                   {flags.map(f => (
                     <li key={f.key} className="flex items-center justify-between py-2.5">
                       <div className="flex items-center gap-3">
                         <span
-                          className={`h-2.5 w-2.5 rounded-full ${f.enabled ? 'bg-emerald-500' : 'bg-slate-300'}`}
+                          className={`h-2.5 w-2.5 rounded-full ${f.enabled ? 'bg-emerald-500' : 'bg-muted'}`}
                         />
-                        <span className="font-mono text-sm text-slate-300">{f.key}</span>
+                        <span className="text-ink font-mono text-sm">{f.key}</span>
                       </div>
-                      <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-400">
-                        <span className={f.enabled ? 'text-emerald-600' : 'text-slate-400'}>
+                      <label className="text-muted flex cursor-pointer items-center gap-2 text-sm">
+                        <span className={f.enabled ? 'text-emerald-600' : 'text-muted'}>
                           {f.enabled ? 'Activée' : 'Désactivée'}
                         </span>
                         <input
@@ -184,7 +184,7 @@ export default function PortailPage() {
                   ))}
                 </ul>
                 {!isDemo && !canConfigure ? (
-                  <p className="mt-3 text-xs text-slate-400">
+                  <p className="text-muted mt-3 text-xs">
                     La modification des flags requiert la permission parametrage.configurer.
                   </p>
                 ) : null}

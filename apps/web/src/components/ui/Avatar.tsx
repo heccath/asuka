@@ -1,8 +1,8 @@
 'use client';
 
 const avatarTones = [
-  'bg-primary-950/70 text-primary-300',
-  'bg-slate-800 text-slate-200',
+  'bg-primary-950/70 text-accent-hover',
+  'bg-subtle text-ink',
   'bg-amber-950/70 text-amber-300',
   'bg-indigo-950/70 text-indigo-300',
   'bg-rose-950/70 text-rose-300',

@@ -3,8 +3,8 @@
 // Section Intégrations : connecteurs mobile money / SMS / email.
 import { useState } from 'react';
 
-import { Button, Card, DataTable, Input, Select } from '../../../../../components/ui';
 import { useSession } from '../../../../../components/auth/AuthGate';
+import { Button, Card, DataTable, Input, Select } from '../../../../../components/ui';
 import { DEMO_INTEGRATIONS, INTEGRATION_COLUMNS } from '../../shared';
 
 export function IntegrationsSection() {
@@ -13,10 +13,14 @@ export function IntegrationsSection() {
 
   return (
     <div className="space-y-4">
-      <Card title="Intégrations" subtitle="connecteurs mobile money, SMS et email — sandbox d'abord, secrets chiffrés (AES-256-GCM)">
+      <Card
+        title="Intégrations"
+        subtitle="connecteurs mobile money, SMS et email — sandbox d'abord, secrets chiffrés (AES-256-GCM)"
+      >
         <div className="flex items-start justify-between gap-4">
-          <p className="text-sm text-slate-400">
-            Mise en production uniquement après validation des tests sandbox (US-P-08, integrations.md §7).
+          <p className="text-muted text-sm">
+            Mise en production uniquement après validation des tests sandbox (US-P-08,
+            integrations.md §7).
           </p>
           {isDemo ? (
             <Button variant="secondary" onClick={() => setOpen(v => !v)}>
@@ -38,10 +42,16 @@ export function IntegrationsSection() {
                 { value: 'EMAIL_SMTP', label: 'SMTP transactionnel' },
               ]}
             />
-            <Input label="Numéro marchand" placeholder="SN-WAVE-XXX" value="" onChange={() => undefined} />
-            <p className="text-xs text-slate-400 md:col-span-2">
-              Les clés API saisies sont chiffrées en base et jamais exposées par l&apos;API. La configuration
-              directe en production est refusée : d&apos;abord tester en sandbox, puis activer.
+            <Input
+              label="Numéro marchand"
+              placeholder="SN-WAVE-XXX"
+              value=""
+              onChange={() => undefined}
+            />
+            <p className="text-muted text-xs md:col-span-2">
+              Les clés API saisies sont chiffrées en base et jamais exposées par l&apos;API. La
+              configuration directe en production est refusée : d&apos;abord tester en sandbox, puis
+              activer.
             </p>
           </div>
         ) : null}
@@ -52,9 +62,10 @@ export function IntegrationsSection() {
         </Card>
       ) : (
         <Card>
-          <p className="px-2.5 py-3 text-sm text-slate-400">
-            La gestion des connecteurs se fait dans le back-office de chaque opérateur
-            (Paramètres → Intégrations) : la console plateforme n&apos;expose pas les configurations individuelles.
+          <p className="text-muted px-2.5 py-3 text-sm">
+            La gestion des connecteurs se fait dans le back-office de chaque opérateur (Paramètres →
+            Intégrations) : la console plateforme n&apos;expose pas les configurations
+            individuelles.
           </p>
         </Card>
       )}

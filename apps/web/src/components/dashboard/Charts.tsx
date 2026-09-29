@@ -41,12 +41,12 @@ export function BarChart({ data, seriesA, seriesB, ariaLabel }: BarChartProps) {
   return (
     <figure className="min-w-0">
       <div className="mb-3 flex items-center justify-end gap-4 text-xs">
-        <span className="flex items-center gap-1.5 text-slate-400">
-          <span aria-hidden className="bg-primary-600 size-2.5 rounded-sm" />
+        <span className="text-muted flex items-center gap-1.5">
+          <span aria-hidden className="bg-accent size-2.5 rounded-sm" />
           {seriesA}
         </span>
-        <span className="flex items-center gap-1.5 text-slate-400">
-          <span aria-hidden className="bg-slate-200 size-2.5 rounded-sm ring-1 ring-slate-700" />
+        <span className="text-muted flex items-center gap-1.5">
+          <span aria-hidden className="bg-subtle ring-hairline size-2.5 rounded-sm ring-1" />
           {seriesB}
         </span>
       </div>
@@ -69,7 +69,7 @@ export function BarChart({ data, seriesA, seriesB, ariaLabel }: BarChartProps) {
                 y1={yy}
                 y2={yy}
                 stroke="currentColor"
-                className="text-slate-100"
+                className="text-ink"
                 strokeWidth={1}
               />
               <text
@@ -107,13 +107,7 @@ export function BarChart({ data, seriesA, seriesB, ariaLabel }: BarChartProps) {
                 rx={3}
                 className="fill-slate-200"
               />
-              <text
-                x={cx}
-                y={H - 8}
-                textAnchor="middle"
-                className="fill-slate-500"
-                fontSize={10}
-              >
+              <text x={cx} y={H - 8} textAnchor="middle" className="fill-slate-500" fontSize={10}>
                 {d.label}
               </text>
             </g>
@@ -194,7 +188,7 @@ export function DonutChart({ data, totalLabel, ariaLabel }: DonutChartProps) {
           x={100}
           y={116}
           textAnchor="middle"
-          className="fill-slate-900 font-semibold tabular"
+          className="tabular fill-slate-900 font-semibold"
           fontSize={15}
         >
           {fmt(total)}
@@ -203,13 +197,13 @@ export function DonutChart({ data, totalLabel, ariaLabel }: DonutChartProps) {
       <ul className="mt-4 space-y-2">
         {segments.map(d => (
           <li key={d.label} className="flex items-center justify-between gap-3 text-sm">
-            <span className="flex items-center gap-2 text-slate-400">
+            <span className="text-muted flex items-center gap-2">
               <span aria-hidden className={`size-2.5 rounded-full ${d.colorClass}`} />
               {d.label}
             </span>
-            <span className="tabular font-medium text-slate-200">
+            <span className="tabular text-ink font-medium">
               {fmt(d.value)}
-              <span className="ml-2 text-xs text-slate-400">{d.pct.toFixed(0)} %</span>
+              <span className="text-muted ml-2 text-xs">{d.pct.toFixed(0)} %</span>
             </span>
           </li>
         ))}

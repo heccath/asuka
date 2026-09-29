@@ -380,13 +380,13 @@ export default function CaissePage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Clôture de journée (US-O-08) — démo">
           <DataTable columns={countColumns} data={COUNT_DEMO} rowKey={r => r.denomination} />
-          <div className="mt-4 flex items-center justify-between rounded-2xl bg-slate-900 px-4 py-3">
+          <div className="bg-elevated mt-4 flex items-center justify-between rounded-2xl px-4 py-3">
             <div>
-              <p className="text-sm text-slate-400">Solde théorique</p>
-              <p className="text-lg font-semibold text-slate-100">1 925 000 FCFA</p>
+              <p className="text-muted text-sm">Solde théorique</p>
+              <p className="text-ink text-lg font-semibold">1 925 000 FCFA</p>
             </div>
             <div className="text-right">
-              <p className="text-sm text-slate-400">Écart</p>
+              <p className="text-muted text-sm">Écart</p>
               <p className="text-lg font-semibold text-emerald-600">0 FCFA</p>
             </div>
           </div>
@@ -394,23 +394,23 @@ export default function CaissePage() {
         <Card title="Récapitulatif du jour — démo">
           <div className="space-y-3 text-sm">
             <div className="flex justify-between">
-              <span className="text-slate-400">Fonds de départ</span>
-              <span className="font-medium text-slate-200">1 500 000 FCFA</span>
+              <span className="text-muted">Fonds de départ</span>
+              <span className="text-ink font-medium">1 500 000 FCFA</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-400">Total encaissé</span>
-              <span className="font-medium text-slate-200">845 000 FCFA</span>
+              <span className="text-muted">Total encaissé</span>
+              <span className="text-ink font-medium">845 000 FCFA</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-400">Total décaissé</span>
-              <span className="font-medium text-slate-200">− 620 000 FCFA</span>
+              <span className="text-muted">Total décaissé</span>
+              <span className="text-ink font-medium">− 620 000 FCFA</span>
             </div>
-            <div className="flex justify-between border-t border-white/10 pt-3">
-              <span className="font-medium text-slate-300">Solde théorique</span>
-              <span className="font-semibold text-slate-100">1 925 000 FCFA</span>
+            <div className="border-hairline flex justify-between border-t pt-3">
+              <span className="text-ink font-medium">Solde théorique</span>
+              <span className="text-ink font-semibold">1 925 000 FCFA</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-400">À déposer en banque (excédent)</span>
+              <span className="text-muted">À déposer en banque (excédent)</span>
               <span className="font-medium text-amber-600">0 FCFA</span>
             </div>
           </div>

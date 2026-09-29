@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { ThemeToggle } from '../../components/layout/ThemeToggle';
 import { Button, Input, Modal } from '../../components/ui';
 import { forgotPassword, login, resetPassword, verifyOtp, type OtpChallenge } from '../../lib/auth';
 import { getToken, isDemoSession, enterDemo } from '../../lib/session';
@@ -45,7 +46,7 @@ function CheckIcon() {
   return (
     <svg
       aria-hidden
-      className="text-primary-400 size-5 shrink-0"
+      className="text-accent-hover size-5 shrink-0"
       viewBox="0 0 20 20"
       fill="currentColor"
     >
@@ -228,6 +229,11 @@ export default function LoginPage() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      {/* Bascule de thème — accessible avant connexion (écran public, hors AppShell) */}
+      <div className="fixed top-4 right-4 z-20">
+        <ThemeToggle />
+      </div>
+
       {/* Panneau marque — dégradé violet sombre (masqué sur mobile) */}
       <aside className="relative hidden overflow-hidden bg-gradient-to-br from-[#1A1225] to-[#2D1B3D] lg:flex lg:flex-col lg:justify-between lg:p-12">
         {/* Décor : halo violet + trame fine */}
@@ -253,7 +259,7 @@ export default function LoginPage() {
           <BrandMark />
           <div>
             <p className="font-display text-lg leading-tight font-semibold text-white">Asuka</p>
-            <p className="text-xs leading-tight text-slate-400">Microfinance, réinventée</p>
+            <p className="text-muted text-xs leading-tight">Microfinance, réinventée</p>
           </div>
         </div>
 
@@ -261,15 +267,15 @@ export default function LoginPage() {
           <h1 className="font-display text-4xl leading-tight font-semibold tracking-tight text-white">
             Pilotez votre institution de microfinance.
           </h1>
-          <p className="mt-4 text-sm leading-relaxed text-slate-400">
+          <p className="text-muted mt-4 text-sm leading-relaxed">
             Clients, crédits, caisse et comptabilité réunis dans un seul espace — conçu pour les
             équipes de terrain comme pour la direction.
           </p>
 
           {/* Signal d'activité — l'outil en vrai, pas une promesse */}
-          <div className="mt-8 flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
+          <div className="border-hairline bg-subtle mt-8 flex items-center justify-between gap-4 rounded-xl border p-4 backdrop-blur-sm">
             <div>
-              <p className="flex items-center gap-2 text-xs text-slate-400">
+              <p className="text-muted flex items-center gap-2 text-xs">
                 <span aria-hidden className="bg-success relative flex size-2">
                   <span
                     aria-hidden
@@ -287,7 +293,7 @@ export default function LoginPage() {
               </p>
             </div>
             <div className="text-right">
-              <p className="text-xs text-slate-400">Relances J+1</p>
+              <p className="text-muted text-xs">Relances J+1</p>
               <p className="font-display tabular mt-1 text-xl font-semibold text-white">12</p>
             </div>
           </div>
@@ -298,24 +304,24 @@ export default function LoginPage() {
                 <CheckIcon />
                 <div>
                   <p className="text-sm font-medium text-white">{title}</p>
-                  <p className="text-xs text-slate-400">{detail}</p>
+                  <p className="text-muted text-xs">{detail}</p>
                 </div>
               </li>
             ))}
           </ul>
         </div>
 
-        <p className="relative text-xs text-slate-400">© 2026 Asuka · Plateforme multi-opérateur</p>
-        <p className="relative mt-1 text-xs text-slate-400">
+        <p className="text-muted relative text-xs">© 2026 Asuka · Plateforme multi-opérateur</p>
+        <p className="text-muted relative mt-1 text-xs">
           Vous êtes client ?{' '}
-          <Link href="/client/login" className="text-primary-400 font-medium hover:underline">
+          <Link href="/client/login" className="text-accent-hover font-medium hover:underline">
             Accéder à l&apos;espace client
           </Link>
         </p>
       </aside>
 
       {/* Panneau formulaire */}
-      <main className="relative flex items-center justify-center overflow-hidden bg-slate-900 px-6 py-12">
+      <main className="bg-elevated relative flex items-center justify-center overflow-hidden px-6 py-12">
         {/* Halo violet discret derrière la carte */}
         <div
           aria-hidden
@@ -329,14 +335,12 @@ export default function LoginPage() {
           <div className="mb-8 flex items-center gap-3 lg:hidden">
             <BrandMark />
             <div>
-              <p className="font-display text-base leading-tight font-semibold text-slate-100">
-                Asuka
-              </p>
-              <p className="text-xs leading-tight text-slate-400">Microfinance, réinventée</p>
+              <p className="font-display text-ink text-base leading-tight font-semibold">Asuka</p>
+              <p className="text-muted text-xs leading-tight">Microfinance, réinventée</p>
             </div>
           </div>
 
-          <div className="shadow-pop rounded-3xl border border-white/10 bg-slate-950 p-6 ring-1 ring-slate-900/5 sm:p-8">
+          <div className="shadow-pop border-hairline bg-surface ring-hairline rounded-3xl border p-6 ring-1 sm:p-8">
             {step === 'credentials' ? (
               <form
                 onSubmit={e => {
@@ -346,10 +350,10 @@ export default function LoginPage() {
                 noValidate
               >
                 <header>
-                  <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-100">
+                  <h1 className="font-display text-ink text-2xl font-semibold tracking-tight">
                     Connexion
                   </h1>
-                  <p className="mt-1 text-sm text-slate-400">Accédez à votre espace de travail.</p>
+                  <p className="text-muted mt-1 text-sm">Accédez à votre espace de travail.</p>
                 </header>
 
                 {error ? (
@@ -365,12 +369,12 @@ export default function LoginPage() {
                   <div>
                     <label
                       htmlFor="identifier"
-                      className="mb-1.5 block text-sm font-medium text-slate-300"
+                      className="text-ink mb-1.5 block text-sm font-medium"
                     >
                       Identifiant
                     </label>
                     <div className="relative">
-                      <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400">
+                      <span className="text-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
                         <UserIcon />
                       </span>
                       <input
@@ -382,16 +386,13 @@ export default function LoginPage() {
                         value={identifier}
                         onChange={e => setIdentifier(e.target.value)}
                         placeholder="Email ou téléphone"
-                        className="focus:border-primary-500 focus:ring-primary-500/20 h-11 w-full rounded-xl border border-slate-700 bg-slate-950 pr-3 pl-10 text-sm text-slate-100 transition-colors placeholder:text-slate-500 hover:border-slate-600 focus:ring-2 focus:outline-none"
+                        className="focus:border-accent focus:ring-accent/20 border-hairline bg-surface text-ink placeholder:text-faint hover:border-hairline h-11 w-full rounded-xl border pr-3 pl-10 text-sm transition-colors focus:ring-2 focus:outline-none"
                       />
                     </div>
                   </div>
                   <div>
                     <div className="mb-1.5 flex items-center justify-between">
-                      <label
-                        htmlFor="password"
-                        className="block text-sm font-medium text-slate-300"
-                      >
+                      <label htmlFor="password" className="text-ink block text-sm font-medium">
                         Mot de passe
                       </label>
                       <button
@@ -401,13 +402,13 @@ export default function LoginPage() {
                           setResetError(null);
                           setResetSent(false);
                         }}
-                        className="text-primary-300 text-xs font-medium hover:underline"
+                        className="text-accent-hover text-xs font-medium hover:underline"
                       >
                         Mot de passe oublié ?
                       </button>
                     </div>
                     <div className="relative">
-                      <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400">
+                      <span className="text-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
                         <LockIcon />
                       </span>
                       <input
@@ -419,7 +420,7 @@ export default function LoginPage() {
                         value={password}
                         onChange={e => setPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="focus:border-primary-500 focus:ring-primary-500/20 h-11 w-full rounded-xl border border-slate-700 bg-slate-950 pr-11 pl-10 text-sm text-slate-100 transition-colors placeholder:text-slate-500 hover:border-slate-600 focus:ring-2 focus:outline-none"
+                        className="focus:border-accent focus:ring-accent/20 border-hairline bg-surface text-ink placeholder:text-faint hover:border-hairline h-11 w-full rounded-xl border pr-11 pl-10 text-sm transition-colors focus:ring-2 focus:outline-none"
                       />
                       <Button
                         variant="ghost"
@@ -428,7 +429,7 @@ export default function LoginPage() {
                           showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'
                         }
                         onClick={() => setShowPassword(v => !v)}
-                        className="absolute top-1/2 right-2 grid !h-7 !w-7 -translate-y-1/2 place-items-center !p-0 text-slate-400 hover:bg-slate-900 hover:text-slate-400"
+                        className="text-muted hover:bg-elevated hover:text-muted absolute top-1/2 right-2 grid !h-7 !w-7 -translate-y-1/2 place-items-center !p-0"
                       >
                         {showPassword ? (
                           <svg
@@ -469,9 +470,9 @@ export default function LoginPage() {
                 </Button>
 
                 <div className="flex items-center gap-3" aria-hidden>
-                  <span className="h-px flex-1 bg-slate-200" />
-                  <span className="text-xs text-slate-400">ou</span>
-                  <span className="h-px flex-1 bg-slate-200" />
+                  <span className="bg-hairline h-px flex-1" />
+                  <span className="text-muted text-xs">ou</span>
+                  <span className="bg-hairline h-px flex-1" />
                 </div>
 
                 <Button
@@ -483,13 +484,13 @@ export default function LoginPage() {
                 >
                   Explorer la démo
                 </Button>
-                <p className="text-center text-xs text-slate-400">
+                <p className="text-muted text-center text-xs">
                   Le mode démo ouvre l&apos;application avec des données fictives, sans backend.
                 </p>
 
                 {isDev ? (
-                  <div className="border-t border-white/10 pt-4">
-                    <p className="mb-2 text-center text-xs font-semibold tracking-wide text-slate-400 uppercase">
+                  <div className="border-hairline border-t pt-4">
+                    <p className="text-muted mb-2 text-center text-xs font-semibold tracking-wide uppercase">
                       Connexion rapide · comptes seedés (dev)
                     </p>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -499,19 +500,19 @@ export default function LoginPage() {
                           variant="secondary"
                           disabled={busy}
                           onClick={() => handleQuickLogin(profile)}
-                          className="group hover:!border-primary-300 hover:!bg-primary-500/10 flex !h-auto !w-full items-center justify-between gap-2 !border-white/10 !bg-slate-900 !px-3 !py-2 text-left disabled:cursor-not-allowed"
+                          className="group hover:!border-primary-300 hover:!bg-accent-soft !border-hairline !bg-elevated flex !h-auto !w-full items-center justify-between gap-2 !px-3 !py-2 text-left disabled:cursor-not-allowed"
                         >
                           <span className="min-w-0">
-                            <span className="block truncate text-sm font-medium text-slate-200">
+                            <span className="text-ink block truncate text-sm font-medium">
                               {profile.role}
                             </span>
-                            <span className="block truncate text-xs text-slate-400">
+                            <span className="text-muted block truncate text-xs">
                               {profile.email} · {profile.desc}
                             </span>
                           </span>
                           <svg
                             aria-hidden
-                            className="group-hover:text-primary-300 size-4 shrink-0 text-slate-300 transition-colors"
+                            className="group-hover:text-accent-hover text-ink size-4 shrink-0 transition-colors"
                             viewBox="0 0 20 20"
                             fill="currentColor"
                           >
@@ -524,7 +525,7 @@ export default function LoginPage() {
                         </Button>
                       ))}
                     </div>
-                    <p className="mt-2 text-center text-[11px] text-slate-400">
+                    <p className="text-muted mt-2 text-center text-[11px]">
                       Nécessite l&apos;API (4004) et le compte plateforme provisionné. Un clic =
                       connexion immédiate.
                     </p>
@@ -540,13 +541,13 @@ export default function LoginPage() {
                 noValidate
               >
                 <header>
-                  <p className="text-primary-300 text-xs font-semibold tracking-widest uppercase">
+                  <p className="text-accent-hover text-xs font-semibold tracking-widest uppercase">
                     Vérification en deux étapes
                   </p>
-                  <h1 className="font-display mt-1 text-2xl font-semibold tracking-tight text-slate-100">
+                  <h1 className="font-display text-ink mt-1 text-2xl font-semibold tracking-tight">
                     Code de confirmation
                   </h1>
-                  <p className="mt-1 text-sm text-slate-400">
+                  <p className="text-muted mt-1 text-sm">
                     Un code à 6 chiffres a été envoyé par{' '}
                     {challenge?.delivery === 'sms' ? 'SMS' : 'SMS / email'}.
                   </p>
@@ -562,7 +563,7 @@ export default function LoginPage() {
                 ) : null}
 
                 <div>
-                  <label htmlFor="otp" className="mb-1.5 block text-sm font-medium text-slate-300">
+                  <label htmlFor="otp" className="text-ink mb-1.5 block text-sm font-medium">
                     Code à 6 chiffres
                   </label>
                   <div className="relative">
@@ -586,10 +587,10 @@ export default function LoginPage() {
                       value={code}
                       onChange={e => setCode(e.target.value.replace(/\D/g, ''))}
                       placeholder="••••••"
-                      className="tabular focus:border-primary-500 focus:ring-primary-500/20 h-11 w-full rounded-xl border border-slate-700 bg-slate-950 pr-3 pl-10 text-center text-lg tracking-[0.5em] text-slate-100 transition-colors placeholder:text-slate-600 hover:border-slate-600 focus:ring-2 focus:outline-none"
+                      className="tabular focus:border-accent focus:ring-accent/20 border-hairline bg-surface text-ink placeholder:text-faint hover:border-hairline h-11 w-full rounded-xl border pr-3 pl-10 text-center text-lg tracking-[0.5em] transition-colors focus:ring-2 focus:outline-none"
                     />
                   </div>
-                  <p className="mt-1.5 text-xs text-slate-400" aria-live="polite">
+                  <p className="text-muted mt-1.5 text-xs" aria-live="polite">
                     {remaining !== null && remaining > 0
                       ? `Code valide pendant ${remaining} s.`
                       : 'Code expiré — revenez en arrière pour en demander un nouveau.'}
@@ -618,7 +619,7 @@ export default function LoginPage() {
             )}
           </div>
 
-          <p className="mt-8 text-center text-xs text-slate-400">
+          <p className="text-muted mt-8 text-center text-xs">
             © 2026 Asuka · Plateforme multi-opérateur
           </p>
         </div>

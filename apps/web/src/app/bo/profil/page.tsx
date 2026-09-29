@@ -4,9 +4,9 @@
 
 import { useMemo } from 'react';
 
+import { useSession } from '../../../components/auth/AuthGate';
 import { Avatar, Badge, Card, PageHeader } from '../../../components/ui';
 import { DetailGrid } from '../../../components/ui/DetailGrid';
-import { useSession } from '../../../components/auth/AuthGate';
 
 const DEMO_PERMISSIONS: [string, string][] = [
   ['tableau_de_bord', 'lire, exporter'],
@@ -33,7 +33,7 @@ export default function ProfilPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={`Back-office · ${isDemo ? 'IMF Dakar' : tenant?.name ?? ''}`}
+        eyebrow={`Back-office · ${isDemo ? 'IMF Dakar' : (tenant?.name ?? '')}`}
         title="Mon profil"
         description={
           <>
@@ -48,12 +48,12 @@ export default function ProfilPage() {
           <div className="flex flex-col items-center gap-3 py-2 text-center">
             <Avatar name={user?.name ?? ''} size="lg" />
             <div>
-              <p className="font-semibold text-slate-100">{user?.name ?? '—'}</p>
-              <p className="text-sm text-slate-400">{user?.email ?? '—'}</p>
+              <p className="text-ink font-semibold">{user?.name ?? '—'}</p>
+              <p className="text-muted text-sm">{user?.email ?? '—'}</p>
             </div>
             <Badge tone="brand">{user?.roleLabel ?? 'Opérateur'}</Badge>
           </div>
-          <div className="mt-4 border-t border-white/10 pt-4">
+          <div className="border-hairline mt-4 border-t pt-4">
             <DetailGrid
               items={[
                 ['Structure', structure?.name ?? '—'],
@@ -85,9 +85,9 @@ export default function ProfilPage() {
               ],
               ['Délégations', 'Aucune délégation active.'],
             ].map(([title, desc]) => (
-              <div key={title} className="rounded-xl border border-white/10 bg-slate-900 p-3">
-                <p className="font-medium text-slate-200">{title}</p>
-                <p className="mt-0.5 text-slate-400">{desc}</p>
+              <div key={title} className="border-hairline bg-elevated rounded-xl border p-3">
+                <p className="text-ink font-medium">{title}</p>
+                <p className="text-muted mt-0.5">{desc}</p>
               </div>
             ))}
           </div>
@@ -97,9 +97,9 @@ export default function ProfilPage() {
       <Card title="Permissions" subtitle="Menu dynamique construit côté serveur (actors.md §6.1)">
         <div className="flex flex-wrap gap-2">
           {(isDemo ? DEMO_PERMISSIONS : grouped).map(([module, actions]) => (
-            <div key={module} className="rounded-xl border border-white/10 px-3 py-2 text-sm">
-              <span className="font-medium text-slate-200">{module}</span>
-              <span className="text-slate-400"> · {actions}</span>
+            <div key={module} className="border-hairline rounded-xl border px-3 py-2 text-sm">
+              <span className="text-ink font-medium">{module}</span>
+              <span className="text-muted"> · {actions}</span>
             </div>
           ))}
         </div>

@@ -100,7 +100,7 @@ export default function RecouvrementPage() {
     {
       key: 'id',
       header: 'Arriéré',
-      render: row => <span className="font-medium text-slate-200">{row.id.slice(0, 8)}</span>,
+      render: row => <span className="text-ink font-medium">{row.id.slice(0, 8)}</span>,
     },
     { key: 'daysOverdue', header: 'Ancienneté', render: row => anciennete(row.daysOverdue) },
     {

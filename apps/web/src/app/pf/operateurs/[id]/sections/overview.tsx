@@ -110,9 +110,9 @@ export function OverviewSection({ tenant }: OverviewProps) {
             ['Site web', tenant.website ?? '—'],
             ['Directeur', tenant.directorName ?? '—'],
           ].map(([label, value]) => (
-            <div key={label} className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2">
-              <p className="text-xs text-slate-400">{label}</p>
-              <p className="text-sm font-medium text-slate-300">{value}</p>
+            <div key={label} className="border-hairline bg-elevated rounded-xl border px-3 py-2">
+              <p className="text-muted text-xs">{label}</p>
+              <p className="text-ink text-sm font-medium">{value}</p>
             </div>
           ))}
         </div>
@@ -124,7 +124,7 @@ export function OverviewSection({ tenant }: OverviewProps) {
           isDemo ? 'démonstration' : 'suivi en direct — chaque section est accessible ci-dessus'
         }
       >
-        <ul className="divide-y divide-white/10">
+        <ul className="divide-hairline divide-y">
           {steps.map(step => (
             <li key={step.key} className="flex items-center gap-3 py-2.5">
               <span
@@ -135,8 +135,8 @@ export function OverviewSection({ tenant }: OverviewProps) {
               >
                 {step.done ? '✓' : '•'}
               </span>
-              <span className="flex-1 text-sm text-slate-300">{step.label}</span>
-              <span className="text-xs text-slate-400">{step.detail}</span>
+              <span className="text-ink flex-1 text-sm">{step.label}</span>
+              <span className="text-muted text-xs">{step.detail}</span>
               <Badge tone={step.done ? 'success' : 'warning'}>
                 {step.done ? 'fait' : 'en cours'}
               </Badge>

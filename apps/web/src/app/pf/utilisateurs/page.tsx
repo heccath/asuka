@@ -713,7 +713,7 @@ export default function PfUtilisateursPage() {
               autoComplete="off"
             />
           </div>
-          <p className="-mt-2 text-xs text-slate-400">
+          <p className="text-muted -mt-2 text-xs">
             Si le nom complet est rempli, les champs Nom/Prénom sont pré-remplis automatiquement.
           </p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -816,7 +816,7 @@ export default function PfUtilisateursPage() {
                   onChange={e => setConfirmDg(e.target.checked)}
                   className="accent-warning mt-0.5 size-4"
                 />
-                <span className="text-slate-300">
+                <span className="text-ink">
                   Il s&apos;agit d&apos;un <strong>directeur général</strong>. Je confirme la
                   désactivation définitive de ce compte (double confirmation requise).
                 </span>

@@ -4,9 +4,19 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Modal, PageHeader, StatCard, Tabs, type Column } from '../../../components/ui';
-import { DetailGrid } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  Modal,
+  PageHeader,
+  StatCard,
+  Tabs,
+  type Column,
+} from '../../../components/ui';
+import { DetailGrid } from '../../../components/ui/DetailGrid';
 import { ApiError } from '../../../lib/api';
 import { fetchContracts, type ApiContract } from '../../../lib/credits';
 
@@ -63,7 +73,12 @@ function formatDate(d: string | null): string {
 export default function CreditsPage() {
   const { isDemo } = useSession();
   const [contracts, setContracts] = useState<ApiContract[]>([]);
-  const [summary, setSummary] = useState({ active: 0, outstanding: 0, avgRate: null as number | null, late: 0 });
+  const [summary, setSummary] = useState({
+    active: 0,
+    outstanding: 0,
+    avgRate: null as number | null,
+    late: 0,
+  });
   const [selected, setSelected] = useState<ApiContract | DemoCredit | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,17 +106,21 @@ export default function CreditsPage() {
   }, [isDemo]);
 
   const columns: Column<ApiContract | DemoCredit>[] = [
-    { key: 'contractNo', header: 'Contrat', render: row => <span className="font-medium">{row.contractNo}</span> },
+    {
+      key: 'contractNo',
+      header: 'Contrat',
+      render: row => <span className="font-medium">{row.contractNo}</span>,
+    },
     {
       key: 'client',
       header: 'Client',
-      render: row => ('clientName' in row ? (row.clientName ?? '—') : (row as DemoCredit).client),
+      render: row => ('clientName' in row ? (row.clientName ?? '—') : row.client),
     },
     {
       key: 'montant',
       header: 'Montant',
       render: row => {
-        const m = 'amount' in row ? row.amount : (row as DemoCredit).montant;
+        const m = 'amount' in row ? row.amount : row.montant;
         return <span className="tabular font-medium">{fmt(m)}</span>;
       },
     },
@@ -113,7 +132,7 @@ export default function CreditsPage() {
           ? row.interestRate == null
             ? '—'
             : fmtPct(row.interestRate)
-          : (row as DemoCredit).taux,
+          : row.taux,
     },
     {
       key: 'prochaineEcheance',
@@ -123,13 +142,13 @@ export default function CreditsPage() {
           ? row.nextDueDate == null
             ? '— (solde)'
             : `${fmt(row.nextAmount ?? 0)} — ${formatDate(row.nextDueDate)}`
-          : (row as DemoCredit).prochaineEcheance,
+          : row.prochaineEcheance,
     },
     {
       key: 'statut',
       header: 'Statut',
       render: row => {
-        const status = 'status' in row ? row.status : (row as DemoCredit).statut;
+        const status = 'status' in row ? row.status : row.statut;
         return (
           <Badge tone={status === 'actif' ? 'success' : 'neutral'}>
             {status === 'actif' ? 'Actif' : 'Soldé'}
@@ -142,9 +161,7 @@ export default function CreditsPage() {
   const demoRows: DemoCredit[] = isDemo ? DEMO_CREDITS : [];
   const liveRows = isDemo ? [] : contracts;
 
-  const encours = isDemo
-    ? DEMO_CREDITS.filter(c => c.statut === 'actif').length
-    : summary.active;
+  const encours = isDemo ? DEMO_CREDITS.filter(c => c.statut === 'actif').length : summary.active;
   const volume = isDemo
     ? DEMO_CREDITS.filter(c => c.statut === 'actif').reduce((s, c) => s + c.montant, 0)
     : summary.outstanding;
@@ -163,7 +180,7 @@ export default function CreditsPage() {
       />
 
       {error ? (
-        <p className="rounded-xl border border-danger-bg bg-danger-bg/40 px-4 py-3 text-sm text-danger">
+        <p className="border-danger-bg bg-danger-bg/40 text-danger rounded-xl border px-4 py-3 text-sm">
           {error}
         </p>
       ) : null}
@@ -187,7 +204,7 @@ export default function CreditsPage() {
         subtitle={isDemo ? '3 contrats de démonstration' : loaded ? 'Données API' : 'Chargement…'}
       >
         {!isDemo && loaded && contracts.length === 0 ? (
-          <p className="px-2.5 py-3 text-sm text-slate-400">Aucun contrat émis pour le moment.</p>
+          <p className="text-muted px-2.5 py-3 text-sm">Aucun contrat émis pour le moment.</p>
         ) : (
           <DataTable
             columns={columns}
@@ -206,7 +223,7 @@ export default function CreditsPage() {
         title={selected ? `Contrat ${selected.contractNo}` : 'Contrat'}
         description={
           selected
-            ? `${'clientName' in selected ? (selected.clientName ?? '') : (selected as DemoCredit).client} · ${'status' in selected ? (selected.status === 'actif' ? 'en cours' : 'soldé') : (selected as DemoCredit).statut === 'actif' ? 'en cours' : 'soldé'}`
+            ? `${'clientName' in selected ? (selected.clientName ?? '') : selected.client} · ${'status' in selected ? (selected.status === 'actif' ? 'en cours' : 'soldé') : selected.statut === 'actif' ? 'en cours' : 'soldé'}`
             : undefined
         }
         footer={
@@ -232,20 +249,23 @@ export default function CreditsPage() {
                             ['Contrat', selected.contractNo],
                             ['Client', selected.clientName ?? '—'],
                             ['Montant', fmt(selected.amount)],
-                            ['Taux', selected.interestRate == null ? '—' : fmtPct(selected.interestRate)],
+                            [
+                              'Taux',
+                              selected.interestRate == null ? '—' : fmtPct(selected.interestRate),
+                            ],
                             ['Prochaine échéance', formatDate(selected.nextDueDate)],
                             ['Montant à venir', fmt(selected.nextAmount ?? 0)],
                             ['Échéances restantes', String(selected.remaining)],
                             ['Statut', selected.status === 'actif' ? 'Actif' : 'Soldé'],
                           ]
                         : [
-                            ['Contrat', (selected as DemoCredit).contractNo],
-                            ['Client', (selected as DemoCredit).client],
-                            ['Montant', fmt((selected as DemoCredit).montant)],
-                            ['Taux', (selected as DemoCredit).taux],
-                            ['Prochaine échéance', (selected as DemoCredit).prochaineEcheance],
-                            ['Échéances restantes', (selected as DemoCredit).statut === 'actif' ? '4' : '0'],
-                            ['Statut', (selected as DemoCredit).statut === 'actif' ? 'Actif' : 'Soldé'],
+                            ['Contrat', selected.contractNo],
+                            ['Client', selected.client],
+                            ['Montant', fmt(selected.montant)],
+                            ['Taux', selected.taux],
+                            ['Prochaine échéance', selected.prochaineEcheance],
+                            ['Échéances restantes', selected.statut === 'actif' ? '4' : '0'],
+                            ['Statut', selected.statut === 'actif' ? 'Actif' : 'Soldé'],
                           ]
                     }
                   />
@@ -265,19 +285,19 @@ export default function CreditsPage() {
                       ].map(([num, date, principal, interets, total, statut]) => (
                         <div
                           key={num}
-                          className="flex items-center justify-between rounded-xl border border-white/10 px-3 py-2.5 text-[13px]"
+                          className="border-hairline flex items-center justify-between rounded-xl border px-3 py-2.5 text-[13px]"
                         >
-                          <span className="tabular w-8 text-slate-400">{num}</span>
-                          <span className="w-28 text-slate-300">{date}</span>
-                          <span className="tabular hidden text-slate-400 sm:block">P {principal}</span>
-                          <span className="tabular hidden text-slate-400 sm:block">I {interets}</span>
+                          <span className="tabular text-muted w-8">{num}</span>
+                          <span className="text-ink w-28">{date}</span>
+                          <span className="tabular text-muted hidden sm:block">P {principal}</span>
+                          <span className="tabular text-muted hidden sm:block">I {interets}</span>
                           <span className="tabular w-24 text-right font-medium">{total} FCFA</span>
                           <Badge tone={statut === 'Payée' ? 'success' : 'neutral'}>{statut}</Badge>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-sm text-slate-400">
+                    <p className="text-muted text-sm">
                       {'status' in selected && selected.status === 'solde'
                         ? 'Contrat soldé — aucun remboursement en cours.'
                         : isDemo

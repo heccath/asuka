@@ -30,13 +30,12 @@ export function ApiStatus() {
 
   const label =
     state === 'checking' ? 'API …' : state === 'online' ? 'API connectée' : 'API hors ligne';
-  const dot =
-    state === 'checking' ? 'bg-slate-500' : state === 'online' ? 'bg-success' : 'bg-danger';
+  const dot = state === 'checking' ? 'bg-muted' : state === 'online' ? 'bg-success' : 'bg-danger';
 
   return (
     <span
       title={`${API_URL}/health`}
-      className="flex items-center gap-1.5 rounded-full border border-white/10 bg-slate-900 px-2.5 py-1 text-xs font-medium text-slate-400"
+      className="border-hairline bg-elevated text-muted flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium"
     >
       <span aria-hidden className={`size-2 rounded-full ${dot}`} />
       {label}

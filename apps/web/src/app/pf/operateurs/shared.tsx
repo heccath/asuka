@@ -319,7 +319,7 @@ export const SUPERVISION_COLUMNS: Column<SupervisionRow>[] = [
   {
     key: 'code',
     header: 'Opérateur',
-    render: r => <span className="font-medium text-slate-200">{r.code}</span>,
+    render: r => <span className="text-ink font-medium">{r.code}</span>,
   },
   {
     key: 'status',
@@ -336,7 +336,7 @@ export const SUPERVISION_COLUMNS: Column<SupervisionRow>[] = [
   {
     key: 'derniereActivite',
     header: 'Dernière activité',
-    render: r => <span className="text-slate-400">{r.derniereActivite}</span>,
+    render: r => <span className="text-muted">{r.derniereActivite}</span>,
   },
 ];
 
@@ -372,14 +372,14 @@ export const SUPPORT_COLUMNS: Column<SupportSessionRow>[] = [
   {
     key: 'tenant',
     header: 'Opérateur',
-    render: r => <span className="font-medium text-slate-200">{r.tenant}</span>,
+    render: r => <span className="text-ink font-medium">{r.tenant}</span>,
   },
-  { key: 'agent', header: 'Agent', render: r => <span className="text-slate-400">{r.agent}</span> },
+  { key: 'agent', header: 'Agent', render: r => <span className="text-muted">{r.agent}</span> },
   { key: 'motif', header: 'Motif', render: r => r.motif },
   {
     key: 'fin',
     header: 'Fin / clôture',
-    render: r => <span className="text-slate-400">{r.fin}</span>,
+    render: r => <span className="text-muted">{r.fin}</span>,
   },
   {
     key: 'status',

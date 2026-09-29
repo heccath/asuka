@@ -174,7 +174,7 @@ export default function ReportingPage() {
             label: 'Consolidé',
             content: (
               <Card title="Rapport consolidé siège — démo">
-                <p className="text-sm text-slate-400">
+                <p className="text-muted text-sm">
                   Ventilation par agence (portefeuille, encaissements, équipe) — disponible dans une
                   prochaine passe.
                 </p>
@@ -186,7 +186,7 @@ export default function ReportingPage() {
             label: 'Réglementaire',
             content: (
               <Card title="Rapports réglementaires LCB-FT — démo">
-                <p className="text-sm text-slate-400">
+                <p className="text-muted text-sm">
                   Déclarations AML, états réglementaires et exports (US-O-36) — à venir.
                 </p>
               </Card>

@@ -108,7 +108,7 @@ export function SupportSection({ tenant }: SupportSectionProps) {
   return (
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-4">
-        <p className="text-sm text-slate-400">
+        <p className="text-muted text-sm">
           Assistance tracée (US-P-26) : chaque session est temporaire, limitée et journalisée dans
           l&apos;audit — jamais d&apos;accès silencieux.
         </p>
@@ -160,7 +160,7 @@ export function SupportSection({ tenant }: SupportSectionProps) {
               </Button>
             )}
           </div>
-          <p className="mt-3 text-xs text-slate-400">
+          <p className="text-muted mt-3 text-xs">
             L&apos;ouverture et la clôture sont tracées dans l&apos;audit (action
             support.session_opened / session_closed).
           </p>

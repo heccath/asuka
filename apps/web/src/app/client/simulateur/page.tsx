@@ -18,7 +18,14 @@ export default function ClientSimulatorPage() {
     monthly: number;
     totalInterest: number;
     totalDue: number;
-    rows: Array<{ n: number; dueDate: string; principal: number; interest: number; total: number; balance: number }>;
+    rows: Array<{
+      n: number;
+      dueDate: string;
+      principal: number;
+      interest: number;
+      total: number;
+      balance: number;
+    }>;
   }>(null);
 
   const compute = () => {
@@ -55,8 +62,8 @@ export default function ClientSimulatorPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-slate-100">Simulateur de crédit</h1>
-        <p className="mt-1 text-sm text-slate-400">
+        <h1 className="text-ink text-xl font-semibold">Simulateur de crédit</h1>
+        <p className="text-muted mt-1 text-sm">
           Estimez votre mensualité — sans engagement, aucune donnée n&apos;est enregistrée.
         </p>
       </div>
@@ -97,24 +104,24 @@ export default function ClientSimulatorPage() {
           <Card>
             <div className="space-y-4 p-6">
               <div>
-                <p className="text-sm text-slate-400">Mensualité estimée</p>
-                <p className="text-2xl font-semibold tabular text-primary-300">
+                <p className="text-muted text-sm">Mensualité estimée</p>
+                <p className="tabular text-accent-hover text-2xl font-semibold">
                   {fmt(result.monthly)}
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-3 text-sm">
-                <div className="rounded-xl bg-slate-900 px-3 py-2">
-                  <p className="text-slate-400">Intérêts totaux</p>
-                  <p className="font-semibold tabular text-slate-100">{fmt(result.totalInterest)}</p>
+                <div className="bg-elevated rounded-xl px-3 py-2">
+                  <p className="text-muted">Intérêts totaux</p>
+                  <p className="tabular text-ink font-semibold">{fmt(result.totalInterest)}</p>
                 </div>
-                <div className="rounded-xl bg-slate-900 px-3 py-2">
-                  <p className="text-slate-400">Coût total</p>
-                  <p className="font-semibold tabular text-slate-100">{fmt(result.totalDue)}</p>
+                <div className="bg-elevated rounded-xl px-3 py-2">
+                  <p className="text-muted">Coût total</p>
+                  <p className="tabular text-ink font-semibold">{fmt(result.totalDue)}</p>
                 </div>
               </div>
-              <p className="text-xs text-slate-400">
-                Estimation indicative (amortissement linéaire). Le taux réel dépend de votre profil et du
-                produit choisi.
+              <p className="text-muted text-xs">
+                Estimation indicative (amortissement linéaire). Le taux réel dépend de votre profil
+                et du produit choisi.
               </p>
             </div>
           </Card>
@@ -126,7 +133,7 @@ export default function ClientSimulatorPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-white/10 text-left text-xs uppercase tracking-wide text-slate-400">
+                <tr className="border-hairline text-muted border-b text-left text-xs tracking-wide uppercase">
                   <th className="px-4 py-2">#</th>
                   <th className="px-4 py-2">Échéance</th>
                   <th className="px-4 py-2 text-right">Capital</th>
@@ -135,15 +142,15 @@ export default function ClientSimulatorPage() {
                   <th className="px-4 py-2 text-right">Solde restant</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/10">
+              <tbody className="divide-hairline divide-y">
                 {result.rows.map(row => (
                   <tr key={row.n}>
-                    <td className="px-4 py-2 text-slate-400">{row.n}</td>
-                    <td className="px-4 py-2 text-slate-300">{row.dueDate}</td>
-                    <td className="px-4 py-2 text-right tabular">{fmt(row.principal)}</td>
-                    <td className="px-4 py-2 text-right tabular">{fmt(row.interest)}</td>
-                    <td className="px-4 py-2 text-right font-medium tabular">{fmt(row.total)}</td>
-                    <td className="px-4 py-2 text-right tabular">{fmt(row.balance)}</td>
+                    <td className="text-muted px-4 py-2">{row.n}</td>
+                    <td className="text-ink px-4 py-2">{row.dueDate}</td>
+                    <td className="tabular px-4 py-2 text-right">{fmt(row.principal)}</td>
+                    <td className="tabular px-4 py-2 text-right">{fmt(row.interest)}</td>
+                    <td className="tabular px-4 py-2 text-right font-medium">{fmt(row.total)}</td>
+                    <td className="tabular px-4 py-2 text-right">{fmt(row.balance)}</td>
                   </tr>
                 ))}
               </tbody>

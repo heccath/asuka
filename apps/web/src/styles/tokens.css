@@ -8,6 +8,13 @@
  * Typographie : Manrope (variable, sans-serif + display).
  * L'accent (brand) reste surchargé par opérateur via les variables
  * --brand-* ; le white-label ne demande AUCUN code (multi-tenant.md §4).
+ *
+ * THEMES : deux jeux de valeurs Resolution-driven (voir plus bas).
+ *   :root                 → thème clair (light)
+ *   [data-theme='dark']   → thème sombre (dark, défaut applicatif)
+ * Les rôles --canvas/--surface/--ink/... ne changent JAMAIS de nom : seules
+ * leurs valeurs basculent. C'est ce qui permet d'écrire `bg-surface` /
+ * `text-ink` une fois pour les deux thèmes.
  * ========================================================================== */
 
 @theme {
@@ -18,18 +25,30 @@
   --font-display:
     'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
 
-  /* Neutres — fond noir profond → gris technique */
-  --color-slate-50: #f8fafc;
-  --color-slate-100: #f1f5f9;
-  --color-slate-200: #e2e8f0;
-  --color-slate-300: #cbd5e1;
-  --color-slate-400: #94a3b8;
-  --color-slate-500: #64748b;
-  --color-slate-600: #475569;
-  --color-slate-700: #334155;
-  --color-slate-800: #1e293b;
-  --color-slate-900: #0f172a;
-  --color-slate-950: #020617;
+  /* ==========================================================================
+   * RÔLES SÉMANTIQUES — ils génèrent les utilitaires bg-, text- et border-.
+   * Ce sont les SEULES couleurs à utiliser dans les composants : un simple
+   * `bg-surface` suit automatiquement le thème actif.
+   * ======================================================================== */
+  --color-canvas: var(--canvas); /* fond de page, body                       */
+  --color-surface: var(--surface); /* cartes, panneaux, tableaux             */
+  --color-elevated: var(--elevated); /* modales, menus, popovers             */
+  --color-subtle: var(--subtle); /* survols, chips, en-têtes de tableau      */
+  --color-ink: var(--ink); /* texte principal                            */
+  --color-muted: var(--muted); /* texte secondaire                          */
+  --color-faint: var(--faint); /* texte tertiaire, libellés                */
+  --color-hairline: var(--hairline); /* filets, bordures de cartes            */
+  --color-on-accent: var(--on-accent); /* texte sur aplat de marque           */
+
+  /* Dégradés de marque — utilitaires from-, via- et to- des fonds « hero »
+   * (login, invite) et de la sidebar. */
+  --color-page-from: var(--page-from);
+  --color-page-via: var(--page-via);
+  --color-page-to: var(--page-to);
+  --color-page-ink: var(--page-ink);
+  --color-sidebar-from: var(--sidebar-from);
+  --color-sidebar-to: var(--sidebar-to);
+  --color-sidebar-ink: var(--sidebar-ink);
 
   /* Accent opérateur — les utilitaires primary-* pointent vers les --brand-*.
    * White-label sans code : surchargez --brand-* sur n'importe quel conteneur
@@ -45,18 +64,29 @@
   --color-primary-800: var(--brand-800);
   --color-primary-900: var(--brand-900);
   --color-primary-950: var(--brand-950);
+  --color-accent: var(--brand-500);
+  --color-accent-hover: var(--brand-400);
+  --color-accent-soft: var(--brand-soft);
+  /* Aplat plein : fond de bouton primaire / badge plein. --brand-500 (4.23:1
+   * sur blanc) n'atteint pas AA, on part donc de --brand-600 (5.7:1).
+   * Utiliser `bg-accent` (teinte d'état) et `bg-accent-solid` (aplat). */
+  --color-accent-solid: var(--brand-600);
 
-  /* Sémantique — succès / alerte / erreur / info (teintes sombres) */
-  --color-success: #22c55e;
-  --color-success-bg: #052e16;
-  --color-warning: #f59e0b;
-  --color-warning-bg: #1c1206;
-  --color-danger: #ef233c;
-  --color-danger-bg: #1c0a0e;
-  --color-info: #3b82f6;
-  --color-info-bg: #0a1628;
+  /* Sémantique — succès / alerte / erreur / info.
+   * Les teintes -bg sont volontairement très désaturées : lisibles sur les
+   * deux fonds (AA) tout en gardant le «conomic » de la direction sombre. */
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
 
-  /* Accent terracotta — actions chaudes, mises en garde */
+  /* Accent terracotta — actions chaudes, mises en garde.
+   * Conservé en dur : volontairement identique dans les deux thèmes (c'est
+   * une teinte de marque, pas un rôle de surface). */
   --color-terracotta: #d94a1e;
   --color-terracotta-bg: #1a0a06;
   --color-terracotta-50: #1c0e0a;
@@ -76,10 +106,11 @@
   --radius-lg: 18px;
   --radius-xl: 24px;
 
-  /* Ombres — teintées rouge/noir ; glow accent */
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 14px rgb(0 0 0 / 0.4);
-  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.4), 0 12px 28px rgb(0 0 0 / 0.5);
-  --shadow-pop: 0 24px 64px rgb(0 0 0 / 0.6), 0 8px 20px rgb(0 0 0 / 0.5);
+  /* Ombres — teintées rouge/noir. Redéfinies par thème (voir plus bas) :
+   * en light elles sont beaucoup plus douces pour ne pas « salir » le blanc. */
+  --shadow-card: var(--shadow-card-value);
+  --shadow-lift: var(--shadow-lift-value);
+  --shadow-pop: var(--shadow-pop-value);
   --shadow-glow: 0 0 0 1px rgb(239 35 60 / 0.25), 0 0 24px rgb(239 35 60 / 0.15), 0 8px 24px rgb(0 0 0 / 0.5);
   --shadow-red-glow: 0 0 0 1px rgb(239 35 60 / 0.3), 0 0 32px rgb(239 35 60 / 0.2);
 
@@ -88,14 +119,16 @@
 }
 
 /* ============================================================================
- * Starfield — technique box-shadow, toutes pages (approuvé : Toutes pages)
+ * Starfield — technique box-shadow, fond étoilé animé.
+ * SOMBRE UNIQUEMENT : des étoiles blanches sur un fond clair seraient
+ * invisibles. Le thème clair reçoit un simple aplat --canvas.
  * ========================================================================== */
 @keyframes starfield-drift {
   from { background-position: 0 0; }
   to { background-position: 0 1200px; }
 }
 
-.starfield {
+[data-theme='dark'] .starfield {
   background:
     radial-gradient(1px 1px at 10% 20%, rgb(255 255 255 / 0.55), transparent),
     radial-gradient(1px 1px at 30% 55%, rgb(255 255 255 / 0.35), transparent),
@@ -110,7 +143,7 @@
     radial-gradient(1px 1px at 78% 15%, rgb(255 255 255 / 0.3), transparent),
     radial-gradient(1px 1px at 50% 92%, rgb(255 255 255 / 0.45), transparent),
     radial-gradient(1.5px 1.5px at 38% 68%, rgb(255 255 255 / 0.5), transparent),
-    #050810;
+    var(--canvas);
   background-size: 100% 1200px;
   animation: starfield-drift 180s linear infinite;
 }
@@ -213,17 +246,56 @@
   display: none;                    /* Chrome / Safari / Edge */
 }
 
+/* ============================================================================
+ * THÈME CLAIR (défaut CSS — le thème sombre est posé par data-theme='dark'
+ * côté client, cf. components/layout/ThemeToggle.tsx).
+ *
+ * INVARIANT : toute variable consommée par un composant DOIT être définie
+ * dans LES DEUX blocs ci-dessous. Un `:root` neutre « de secours » a été
+ * supprimé — il laissait des valeurs sombres fuiter en thème clair
+ * (bordures, aplats terracotta), cf. docs/wireframes.md §Couleurs.
+ *
+ * Note : le SSR Next.js rend `data-theme="dark"` sur <html> (layout.tsx), donc
+ * la première peinture est toujours sombre, sans flash.
+ * ========================================================================== */
 :root {
-  /* Alias sémantiques — fond noir, encre claire */
-  --surface: #0a0e17;
-  --canvas: #0d1117;
-  --ink: #e2e8f0;
-  --muted: #94a3b8;
-  --hairline: rgb(255 255 255 / 0.06);
-  --border: #1e293b;
+  color-scheme: light;
 
-  /* Accent opérateur — échelle complète, surchargeable par opérateur
-   * (white-label, multi-tenant.md §4). Défaut : violet SaaS. */
+  /* Surfaces — du fond le plus en retrait à l'élément le plus proche.
+   * --elevated reste blanc en light (une modale sur fond blanc se détache
+   * par son ombre + son filet, pas par un aplat — cf. shadow-pop/border-hairline),
+   * ce qui évite les dégradés gris sales dans les menus. */
+  --canvas: #f4f6fb; /* body, fond de page (froid, fait ressortir les cartes) */
+  --surface: #ffffff; /* cartes, panneaux, tableaux                        */
+  --elevated: #ffffff; /* modales, menus, popovers                           */
+  --subtle: #eef1f7; /* survols, chips, en-têtes de tableau                 */
+
+  /* Encre — texte principal → tertiaire.
+   * --faint est calibré pour passer AA (4.5:1) sur le fond le plus clair
+   * qu'il puisse rencontrer (--subtle). Vérifié par l'audit de contraste. */
+  --ink: #0f172a; /* titres, valeurs, corps        */
+  --muted: #475569; /* libellés, méta-informations  */
+  --faint: #54607d; /* aides, placeholders          */
+
+  /* Filets — gris très clair, jamais du noir (cramoie le blanc) */
+  --hairline: #e2e8f0;
+  --border: #cbd5e1;
+
+  /* Texte sur aplat de marque — blanc dans les deux thèmes */
+  --on-accent: #ffffff;
+
+  /* Dégradés de marque — fonds de page « hero » (login, invite) et sidebar.
+     En light on part d'un blanc cassé pour rester lisible ; en dark on garde
+     le dégradé nocturne d'origine. */
+  --page-from: var(--brand-50);
+  --page-via: var(--brand-100);
+  --page-to: var(--brand-200);
+  --page-ink: #0f172a; /* texte sur le dégradé clair */
+  --sidebar-ink: #0f172a;
+  --sidebar-from: var(--brand-50);
+  --sidebar-to: var(--brand-100);
+
+  /* Accent opérateur — même échelle, white-label (multi-tenant.md §4) */
   --brand-50: #f5f3ff;
   --brand-100: #ede9fe;
   --brand-200: #ddd6fe;
@@ -235,18 +307,85 @@
   --brand-800: #5b21b6;
   --brand-900: #4c1d95;
   --brand-950: #2e1065;
+  /* Teinte d'accent utilisée comme fond de chip/état actif */
+  --brand-soft: #ede9fe;
 
-  /* Terracotta — accent chaud pour actions sensibles, mises en garde */
-  --color-terracotta: #d94a1e;
-  --color-terracotta-bg: #1a0a06;
-  --color-terracotta-50: #1c0e0a;
-  --color-terracotta-100: #2a1510;
-  --color-terracotta-200: #3d1f14;
-  --color-terracotta-300: #5c2e1e;
-  --color-terracotta-400: #8a4a28;
-  --color-terracotta-500: #c45a2e;
-  --color-terracotta-600: #d94a1e;
-  --color-terracotta-700: #b43d18;
-  --color-terracotta-800: #962f12;
-  --color-terracotta-900: #7c2b10;
+  /* Sémantique — teintes assombries pour tenir le contraste AA sur blanc
+   * (#22c55e et #f59e0b ne passent pas AA sur fond clair). */
+  --success: #15803d;
+  --success-bg: #dcfce7;
+  --warning: #b45309;
+  --warning-bg: #fef3c7;
+  --danger: #be123c;
+  --danger-bg: #ffe4e6;
+  --info: #1d4ed8;
+  --info-bg: #dbeafe;
+
+  /* Ombres — douces : une ombre noire à 0.5 « salit » le blanc */
+  --shadow-card-value: 0 1px 2px rgb(15 23 42 / 0.06), 0 4px 14px rgb(15 23 42 / 0.08);
+  --shadow-lift-value: 0 2px 4px rgb(15 23 42 / 0.08), 0 12px 28px rgb(15 23 42 / 0.12);
+  --shadow-pop-value: 0 24px 64px rgb(15 23 42 / 0.16), 0 8px 20px rgb(15 23 42 / 0.1);
+}
+
+/* ============================================================================
+ * THÈME SOMBRE — défaut applicatif, direction « Red/Noir » d'origine.
+ * Ces valeurs sont celles de la v1 dark-only : aucune régression visuelle.
+ * ========================================================================== */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --canvas: #0d1117;
+  --surface: #0a0e17;
+  --elevated: #111827;
+  --subtle: #1e293b;
+
+  /* Encre — texte principal → tertiaire.
+   * --faint calibré pour AA sur le fond le plus SOMBRE qu'il rencontre
+   * (--subtle #1e293b) : #64748b n'y atteignait que 3.07:1. */
+  --ink: #e2e8f0;
+  --muted: #94a3b8;
+  --faint: #8492aa;
+
+  --hairline: rgb(255 255 255 / 0.06);
+  --border: #1e293b;
+
+  --on-accent: #ffffff;
+
+  --page-from: #1e293b;
+  --page-via: #0f172a;
+  --page-to: var(--brand-950);
+  --page-ink: #ffffff;
+  --sidebar-ink: #ffffff;
+  --sidebar-from: #0f172a;
+  --sidebar-to: #1e293b;
+
+  --brand-50: #f5f3ff;
+  --brand-100: #ede9fe;
+  --brand-200: #ddd6fe;
+  --brand-300: #c4b5fd;
+  --brand-400: #a78bfa;
+  --brand-500: #8b5cf6;
+  --brand-600: #7c3aed;
+  --brand-700: #6d28d9;
+  --brand-800: #5b21b6;
+  --brand-900: #4c1d95;
+  --brand-950: #2e1065;
+  --brand-soft: #2e1065;
+
+  /* Sémantique — teintes calibrées pour tenir AA (4.5:1) sur les fonds
+   * où elles apparaissent. `danger` dark passe de #ef233c (3.47:1 sur
+   * --subtle) à #fb7185 (5.29:1) : le rouge de marque ne passait pas
+   * sur les surfaces de survol. */
+  --success: #22c55e;
+  --success-bg: #052e16;
+  --warning: #f59e0b;
+  --warning-bg: #1c1206;
+  --danger: #fb7185;
+  --danger-bg: #1c0a0e;
+  --info: #3b82f6;
+  --info-bg: #0a1628;
+
+  --shadow-card-value: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 14px rgb(0 0 0 / 0.4);
+  --shadow-lift-value: 0 2px 4px rgb(0 0 0 / 0.4), 0 12px 28px rgb(0 0 0 / 0.5);
+  --shadow-pop-value: 0 24px 64px rgb(0 0 0 / 0.6), 0 8px 20px rgb(0 0 0 / 0.5);
 }

@@ -137,13 +137,13 @@ export function Sidebar({ groups, tenantLabel, onNavigate }: SidebarProps) {
   return (
     <nav
       aria-label="Navigation principale"
-      className="flex h-full flex-col bg-gradient-to-br from-slate-900 to-slate-800"
+      className="text-sidebar-ink from-sidebar-from to-sidebar-to flex h-full flex-col bg-gradient-to-br"
     >
       <div className="flex min-h-0 flex-1">
         {/* Rail d'icônes vertical */}
         <nav
           aria-label="Navigation rapide"
-          className="flex w-12 shrink-0 flex-col items-center gap-1 border-r border-white/10 py-5"
+          className="border-hairline flex w-12 shrink-0 flex-col items-center gap-1 border-r py-5"
         >
           {RAIL_LINKS.map(({ label, route, d }, i) => {
             const active = pathname === route;
@@ -155,8 +155,8 @@ export function Sidebar({ groups, tenantLabel, onNavigate }: SidebarProps) {
                 aria-label={label}
                 className={`grid size-9 place-items-center rounded-xl transition-colors ${
                   active || (i === 0 && pathname === '/bo')
-                    ? 'bg-primary-500/20 text-primary-400'
-                    : 'text-slate-400/40 hover:bg-white/5 hover:text-slate-300'
+                    ? 'bg-accent-soft text-accent-hover'
+                    : 'text-muted/50 hover:bg-subtle hover:text-ink'
                 }`}
               >
                 <svg aria-hidden className="size-5" viewBox="0 0 20 20" fill="currentColor">
@@ -178,7 +178,7 @@ export function Sidebar({ groups, tenantLabel, onNavigate }: SidebarProps) {
               <p className="font-display truncate text-sm leading-tight font-semibold text-white">
                 Asuka
               </p>
-              <p className="truncate text-xs leading-tight text-slate-400">
+              <p className="text-muted truncate text-xs leading-tight">
                 {tenantLabel ?? 'Back-office'}
               </p>
             </div>
@@ -188,7 +188,7 @@ export function Sidebar({ groups, tenantLabel, onNavigate }: SidebarProps) {
           <div className="min-h-0 flex-1 scrollbar-none space-y-6 overflow-y-auto px-3 pb-4">
             {groups.map(group => (
               <div key={group.name} className="min-w-0">
-                <p className="px-2.5 pb-2 text-[11px] font-semibold tracking-widest text-slate-500 uppercase">
+                <p className="text-faint px-2.5 pb-2 text-[11px] font-semibold tracking-widest uppercase">
                   {group.name}
                 </p>
                 <ul className="space-y-0.5">
@@ -202,13 +202,13 @@ export function Sidebar({ groups, tenantLabel, onNavigate }: SidebarProps) {
                           aria-current={active ? 'page' : undefined}
                           className={`relative flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm transition-all duration-150 ease-out ${
                             active
-                              ? 'bg-primary-500/15 text-primary-400 ring-primary-500/20 font-medium ring-1 ring-inset'
-                              : 'text-slate-400 hover:bg-white/[0.06] hover:text-white'
+                              ? 'bg-accent-soft text-accent-hover ring-accent/20 font-medium ring-1 ring-inset'
+                              : 'text-muted hover:bg-subtle hover:text-ink'
                           }`}
                         >
                           <span
                             className={`transition-colors ${
-                              active ? 'text-primary-400' : 'text-slate-500'
+                              active ? 'text-accent-hover' : 'text-faint'
                             }`}
                           >
                             <ModuleIcon module={entry.module} />
@@ -224,9 +224,9 @@ export function Sidebar({ groups, tenantLabel, onNavigate }: SidebarProps) {
           </div>
 
           {/* Pied */}
-          <div className="border-t border-white/10 px-5 py-4">
-            <p className="text-[11px] text-slate-500">Session sécurisée · RLS multi-tenant</p>
-            <p className="text-[11px] text-slate-500">Asuka · v0.1</p>
+          <div className="border-hairline border-t px-5 py-4">
+            <p className="text-faint text-[11px]">Session sécurisée · RLS multi-tenant</p>
+            <p className="text-faint text-[11px]">Asuka · v0.1</p>
           </div>
         </div>
       </div>

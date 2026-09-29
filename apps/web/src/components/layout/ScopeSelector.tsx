@@ -85,7 +85,7 @@ export function ScopeSelector() {
   return (
     <label className="hidden items-center gap-2 md:flex" title="Périmètre de consultation">
       <span className="sr-only">Périmètre</span>
-      <svg aria-hidden className="size-4 text-slate-400" viewBox="0 0 20 20" fill="currentColor">
+      <svg aria-hidden className="text-muted size-4" viewBox="0 0 20 20" fill="currentColor">
         <path d="M3 4.25A1.75 1.75 0 0 1 4.75 2.5h10.5A1.75 1.75 0 0 1 17 4.25v11.5A1.75 1.75 0 0 1 15.25 17.5H4.75A1.75 1.75 0 0 1 3 15.75V4.25Zm3.5 1.5a.75.75 0 0 0 0 1.5h3a.75.75 0 0 0 0-1.5h-3Zm6 0a.75.75 0 0 0 0 1.5h1a.75.75 0 0 0 0-1.5h-1Zm-6 4a.75.75 0 0 0 0 1.5h3a.75.75 0 0 0 0-1.5h-3Zm6 0a.75.75 0 0 0 0 1.5h1a.75.75 0 0 0 0-1.5h-1Zm-6 4a.75.75 0 0 0 0 1.5h3a.75.75 0 0 0 0-1.5h-3Zm6 0a.75.75 0 0 0 0 1.5h1a.75.75 0 0 0 0-1.5h-1Z" />
       </svg>
       <select
@@ -96,7 +96,7 @@ export function ScopeSelector() {
           setScopeStructure(v === 'all' ? null : v);
           window.location.reload();
         }}
-        className="focus:border-primary-500 focus:ring-primary-500/20 h-9 max-w-56 rounded-xl border border-white/10 bg-slate-950 px-2.5 text-sm text-slate-300 transition-colors hover:border-white/20 focus:ring-2 focus:outline-none"
+        className="focus:border-accent focus:ring-accent/20 border-hairline bg-surface text-ink hover:border-hairline h-9 max-w-56 rounded-xl border px-2.5 text-sm transition-colors focus:ring-2 focus:outline-none"
       >
         {options.map(o => (
           <option key={o.value} value={o.value}>

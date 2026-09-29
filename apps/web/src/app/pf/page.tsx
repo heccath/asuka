@@ -6,33 +6,63 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, PageHeader, StatCard } from '../../components/ui';
 import { useSession } from '../../components/auth/AuthGate';
+import { Badge, Button, Card, PageHeader, StatCard } from '../../components/ui';
 import { ApiError } from '../../lib/api';
 import { fetchSupervision, type ApiSupervisionRow } from '../../lib/platform-operators';
 
-const TO_PROCESS_DEMO: { label: string; count: number; tone: 'danger' | 'warning' | 'info' | 'neutral' }[] = [
+const TO_PROCESS_DEMO: {
+  label: string;
+  count: number;
+  tone: 'danger' | 'warning' | 'info' | 'neutral';
+}[] = [
   { label: 'Onboardings à terminer (wizard)', count: 3, tone: 'warning' },
   { label: 'Tickets support ouverts', count: 5, tone: 'danger' },
   { label: 'Factures à relancer', count: 2, tone: 'info' },
   { label: 'Opérateurs en période d’essai', count: 4, tone: 'neutral' },
 ];
 
-const ACTIVITY_DEMO: { tenant: string; action: string; time: string; tone: 'success' | 'warning' | 'info' }[] = [
-  { tenant: 'RECIT2', action: 'Opérateur créé — wizard 10/10 terminé', time: 'il y a 12 min', tone: 'success' },
-  { tenant: 'PILOT1', action: 'Facture INV-2026-014 réglée (253 300 FCFA)', time: 'il y a 1 h', tone: 'success' },
-  { tenant: 'DEMO', action: 'Ticket support #42 ouvert (import CSV)', time: 'il y a 2 h', tone: 'info' },
-  { tenant: 'SOLEIL', action: 'Suspension demandée — période d’essai expirée', time: 'il y a 3 h', tone: 'warning' },
+const ACTIVITY_DEMO: {
+  tenant: string;
+  action: string;
+  time: string;
+  tone: 'success' | 'warning' | 'info';
+}[] = [
+  {
+    tenant: 'RECIT2',
+    action: 'Opérateur créé — wizard 10/10 terminé',
+    time: 'il y a 12 min',
+    tone: 'success',
+  },
+  {
+    tenant: 'PILOT1',
+    action: 'Facture INV-2026-014 réglée (253 300 FCFA)',
+    time: 'il y a 1 h',
+    tone: 'success',
+  },
+  {
+    tenant: 'DEMO',
+    action: 'Ticket support #42 ouvert (import CSV)',
+    time: 'il y a 2 h',
+    tone: 'info',
+  },
+  {
+    tenant: 'SOLEIL',
+    action: 'Suspension demandée — période d’essai expirée',
+    time: 'il y a 3 h',
+    tone: 'warning',
+  },
 ];
 
 const TONE_CLASSES: Record<string, string> = {
   danger: 'bg-danger-bg text-danger',
   warning: 'bg-warning-bg text-warning',
   info: 'bg-info-bg text-info',
-  neutral: 'bg-slate-900 text-slate-400',
+  neutral: 'bg-elevated text-muted',
 };
 
-const fmtInt = (n: number): string => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(n);
+const fmtInt = (n: number): string =>
+  new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(n);
 
 function timeAgo(iso: string | null): string {
   if (!iso) return 'jamais';
@@ -142,7 +172,7 @@ export default function PfDashboardPage() {
       />
 
       {error ? (
-        <p className="rounded-xl border border-danger-bg bg-danger-bg/40 px-4 py-3 text-sm text-danger">
+        <p className="border-danger-bg bg-danger-bg/40 text-danger rounded-xl border px-4 py-3 text-sm">
           {error}
         </p>
       ) : null}
@@ -182,20 +212,24 @@ export default function PfDashboardPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card
           title="À traiter"
-          subtitle={isDemo ? 'Files de travail — démonstration' : 'Files de travail de la plateforme'}
+          subtitle={
+            isDemo ? 'Files de travail — démonstration' : 'Files de travail de la plateforme'
+          }
           className="lg:col-span-2"
         >
           {toProcess.length === 0 && !isDemo ? (
-            <p className="px-2.5 py-3 text-sm text-slate-400">Rien à traiter — aucun opérateur.</p>
+            <p className="text-muted px-2.5 py-3 text-sm">Rien à traiter — aucun opérateur.</p>
           ) : (
-            <ul className="divide-y divide-white/10">
+            <ul className="divide-hairline divide-y">
               {toProcess.map(item => (
                 <li
                   key={item.label}
-                  className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-slate-900"
+                  className="hover:bg-elevated flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 transition-colors"
                 >
-                  <span className="text-[13px] text-slate-300">{item.label}</span>
-                  <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${TONE_CLASSES[item.tone]}`}>
+                  <span className="text-ink text-[13px]">{item.label}</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${TONE_CLASSES[item.tone]}`}
+                  >
                     {item.count}
                   </span>
                 </li>
@@ -215,9 +249,12 @@ export default function PfDashboardPage() {
               <li key={href}>
                 <Link
                   href={href}
-                  className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] text-slate-300 transition-colors hover:bg-slate-900"
+                  className="text-ink hover:bg-elevated flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] transition-colors"
                 >
-                  <span aria-hidden className="bg-primary-500/10 text-primary-300 size-1.5 rounded-full" />
+                  <span
+                    aria-hidden
+                    className="bg-accent-soft text-accent-hover size-1.5 rounded-full"
+                  />
                   {label}
                 </Link>
               </li>
@@ -232,21 +269,19 @@ export default function PfDashboardPage() {
         subtitle={isDemo ? 'Démonstration' : 'Derniers opérateurs actifs'}
       >
         {activity.length === 0 && !isDemo ? (
-          <p className="px-2.5 py-3 text-sm text-slate-400">
-            Aucun opérateur actif pour le moment.
-          </p>
+          <p className="text-muted px-2.5 py-3 text-sm">Aucun opérateur actif pour le moment.</p>
         ) : (
-          <ul className="divide-y divide-white/10">
+          <ul className="divide-hairline divide-y">
             {activity.map(item => (
               <li
                 key={`${item.tenant}-${item.action}`}
-                className="flex items-center gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-slate-900"
+                className="hover:bg-elevated flex items-center gap-3 rounded-xl px-2.5 py-2.5 transition-colors"
               >
                 <Badge tone="brand">{item.tenant}</Badge>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] text-slate-200">{item.action}</p>
+                  <p className="text-ink truncate text-[13px]">{item.action}</p>
                 </div>
-                <span className="shrink-0 text-xs text-slate-400">{item.time}</span>
+                <span className="text-muted shrink-0 text-xs">{item.time}</span>
               </li>
             ))}
           </ul>
@@ -267,9 +302,9 @@ export default function PfDashboardPage() {
       >
         <div className="grid grid-cols-2 gap-4 text-center sm:grid-cols-4">
           {healthStats.map(([k, v]) => (
-            <div key={k} className="rounded-2xl bg-slate-900 px-3 py-4">
-              <p className="text-xs text-slate-400 uppercase">{k}</p>
-              <p className="font-display mt-1 text-lg font-semibold text-slate-100">{v}</p>
+            <div key={k} className="bg-elevated rounded-2xl px-3 py-4">
+              <p className="text-muted text-xs uppercase">{k}</p>
+              <p className="font-display text-ink mt-1 text-lg font-semibold">{v}</p>
             </div>
           ))}
         </div>

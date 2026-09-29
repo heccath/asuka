@@ -455,7 +455,7 @@ export default function OperatorsPage() {
           {STEPS.map((s, i) => (
             <div
               key={s.title}
-              className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-primary-600' : 'bg-slate-200'}`}
+              className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-accent' : 'bg-subtle'}`}
             />
           ))}
         </div>
@@ -535,7 +535,7 @@ export default function OperatorsPage() {
         {step === 2 ? (
           <div className="space-y-4">
             <div>
-              <p className="mb-2 text-sm font-medium text-slate-300">
+              <p className="text-ink mb-2 text-sm font-medium">
                 Catalogue standard provisionné à la création
               </p>
               <div className="flex flex-wrap gap-2">
@@ -544,8 +544,8 @@ export default function OperatorsPage() {
                     key={p}
                     className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
                       stdProducts[p]
-                        ? 'border-primary-300 bg-primary-500/10 text-primary-300'
-                        : 'border-white/10 bg-slate-950 text-slate-400 hover:border-slate-700'
+                        ? 'border-primary-300 bg-accent-soft text-accent-hover'
+                        : 'border-hairline bg-surface text-muted hover:border-hairline'
                     }`}
                   >
                     <input
@@ -560,10 +560,8 @@ export default function OperatorsPage() {
                 ))}
               </div>
             </div>
-            <div className="rounded-2xl border border-white/10 p-4">
-              <p className="mb-3 text-sm font-medium text-slate-300">
-                Produit personnalisé (optionnel)
-              </p>
+            <div className="border-hairline rounded-2xl border p-4">
+              <p className="text-ink mb-3 text-sm font-medium">Produit personnalisé (optionnel)</p>
               <div className="grid gap-4 md:grid-cols-2">
                 <Input
                   label="Code"

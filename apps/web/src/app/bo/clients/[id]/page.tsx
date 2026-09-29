@@ -100,18 +100,18 @@ export default function ClientDetailPage({ params }: PageProps) {
       return (
         <div className="space-y-6">
           <section>
-            <p className="text-primary-300 text-xs font-semibold tracking-widest uppercase">
+            <p className="text-accent-hover text-xs font-semibold tracking-widest uppercase">
               Back-office · IMF Dakar
             </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-100">
+            <h1 className="text-ink mt-1 text-2xl font-semibold tracking-tight">
               Dossier introuvable
             </h1>
-            <p className="mt-1 max-w-2xl text-sm text-slate-400">
+            <p className="text-muted mt-1 max-w-2xl text-sm">
               Le dossier « {id} » n&apos;existe pas dans le jeu de démonstration.
             </p>
           </section>
           <Card>
-            <p className="text-sm text-slate-400">
+            <p className="text-muted text-sm">
               Vérifiez l&apos;identifiant, ou revenez à la liste des clients et prospects.
             </p>
             <div className="mt-4">
@@ -148,13 +148,13 @@ export default function ClientDetailPage({ params }: PageProps) {
     return (
       <div className="space-y-6">
         <section>
-          <p className="text-primary-300 text-xs font-semibold tracking-widest uppercase">
+          <p className="text-accent-hover text-xs font-semibold tracking-widest uppercase">
             Back-office · IMF Dakar
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-100">
+          <h1 className="text-ink mt-1 text-2xl font-semibold tracking-tight">
             Dossier {dossier.nom}
           </h1>
-          <p className="mt-1 max-w-2xl text-sm text-slate-400">
+          <p className="text-muted mt-1 max-w-2xl text-sm">
             {dossier.id} · {dossier.agence} — {statutLabel} (mode démonstration).
           </p>
         </section>
@@ -177,16 +177,16 @@ export default function ClientDetailPage({ params }: PageProps) {
                       {DEMO_DOCUMENTS.map(doc => (
                         <div
                           key={doc.type}
-                          className="flex items-center justify-between rounded-xl border border-white/10 p-3"
+                          className="border-hairline flex items-center justify-between rounded-xl border p-3"
                         >
                           <div>
-                            <p className="text-sm font-medium text-slate-200">{doc.type}</p>
+                            <p className="text-ink text-sm font-medium">{doc.type}</p>
                             {doc.ocr && (
-                              <p className="text-xs text-slate-400">
+                              <p className="text-muted text-xs">
                                 OCR : {doc.ocr.nom} {doc.ocr.prenom} · {doc.ocr.dateNaissance}
                               </p>
                             )}
-                            <p className="text-xs text-slate-400">Expire le {doc.expireLe}</p>
+                            <p className="text-muted text-xs">Expire le {doc.expireLe}</p>
                           </div>
                           <Badge tone={doc.statut === 'valide' ? 'success' : 'warning'}>
                             {doc.statut === 'valide' ? 'Validé' : 'À vérifier'}
@@ -200,7 +200,7 @@ export default function ClientDetailPage({ params }: PageProps) {
                   id: 'historique',
                   label: 'Historique',
                   content: (
-                    <p className="text-sm text-slate-400">
+                    <p className="text-muted text-sm">
                       Inscription en ligne le 05/08/2026 · contrôle AML passé · aucun refus
                       antérieur.
                     </p>
@@ -227,8 +227,8 @@ export default function ClientDetailPage({ params }: PageProps) {
               </Button>
 
               {decision && (
-                <div className="mt-4 space-y-3 rounded-2xl bg-slate-900 p-4">
-                  <p className="text-sm font-medium text-slate-300">
+                <div className="bg-elevated mt-4 space-y-3 rounded-2xl p-4">
+                  <p className="text-ink text-sm font-medium">
                     {decision === 'valide'
                       ? 'Confirmer la validation (le compte client sera activé, US-C-08).'
                       : decision === 'pieces_demandees'
@@ -262,7 +262,7 @@ export default function ClientDetailPage({ params }: PageProps) {
         </div>
 
         <Modal open={sent} onClose={() => setSent(false)} title="Décision enregistrée">
-          <p className="text-sm text-slate-400">
+          <p className="text-muted text-sm">
             {decision === 'valide'
               ? 'Le KYC est validé : le prospect devient client qualifié (prospect_qualifie).'
               : decision === 'pieces_demandees'
@@ -279,12 +279,10 @@ export default function ClientDetailPage({ params }: PageProps) {
     return (
       <div className="space-y-6">
         <section>
-          <p className="text-primary-300 text-xs font-semibold tracking-widest uppercase">
+          <p className="text-accent-hover text-xs font-semibold tracking-widest uppercase">
             Back-office · IMF Dakar
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-100">
-            Dossier client
-          </h1>
+          <h1 className="text-ink mt-1 text-2xl font-semibold tracking-tight">Dossier client</h1>
         </section>
         <LoadingPanel label="Chargement du dossier…" hint="Résolution via l'API clients" />
       </div>
@@ -295,20 +293,18 @@ export default function ClientDetailPage({ params }: PageProps) {
     return (
       <div className="space-y-6">
         <section>
-          <p className="text-primary-300 text-xs font-semibold tracking-widest uppercase">
+          <p className="text-accent-hover text-xs font-semibold tracking-widest uppercase">
             Back-office · IMF Dakar
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-100">
+          <h1 className="text-ink mt-1 text-2xl font-semibold tracking-tight">
             Dossier introuvable
           </h1>
-          <p className="mt-1 max-w-2xl text-sm text-slate-400">
+          <p className="text-muted mt-1 max-w-2xl text-sm">
             {error ?? `Aucun dossier « ${id} » dans les clients et prospects de votre opérateur.`}
           </p>
         </section>
         <Card>
-          <p className="text-sm text-slate-400">
-            Vérifiez l&apos;identifiant, ou revenez à la liste.
-          </p>
+          <p className="text-muted text-sm">Vérifiez l&apos;identifiant, ou revenez à la liste.</p>
           <div className="mt-4">
             <Link href="/bo/clients">
               <Button>← Retour à la liste des clients</Button>
@@ -333,13 +329,13 @@ export default function ClientDetailPage({ params }: PageProps) {
   return (
     <div className="space-y-6">
       <section>
-        <p className="text-primary-300 text-xs font-semibold tracking-widest uppercase">
+        <p className="text-accent-hover text-xs font-semibold tracking-widest uppercase">
           Back-office · IMF Dakar
         </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-100">
+        <h1 className="text-ink mt-1 text-2xl font-semibold tracking-tight">
           Dossier {liveDossier.firstName} {liveDossier.lastName}
         </h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-400">
+        <p className="text-muted mt-1 max-w-2xl text-sm">
           {liveDossier.id} · {liveDossier.structureName ?? 'sans agence'} — {statutLabel} (Données
           API).
         </p>
@@ -355,7 +351,7 @@ export default function ClientDetailPage({ params }: PageProps) {
                 id: 'pieces',
                 label: 'Pièces',
                 content: (
-                  <p className="text-sm text-slate-400">
+                  <p className="text-muted text-sm">
                     Les pièces d&apos;identité (CNI, justificatifs) sont conservées côté serveur ;
                     elles ne sont pas exposées en lecture par l&apos;API du back-office.
                   </p>
@@ -365,7 +361,7 @@ export default function ClientDetailPage({ params }: PageProps) {
                 id: 'historique',
                 label: 'Historique',
                 content: (
-                  <p className="text-sm text-slate-400">
+                  <p className="text-muted text-sm">
                     Inscription le {fmtDate(liveDossier.createdAt)} · statut actuel : {statutLabel}{' '}
                     · contrôle AML passé.
                   </p>
@@ -397,8 +393,8 @@ export default function ClientDetailPage({ params }: PageProps) {
             </Button>
 
             {decision && (
-              <div className="mt-4 space-y-3 rounded-2xl bg-slate-900 p-4">
-                <p className="text-sm font-medium text-slate-300">
+              <div className="bg-elevated mt-4 space-y-3 rounded-2xl p-4">
+                <p className="text-ink text-sm font-medium">
                   {decision === 'valide'
                     ? 'Confirmer la validation (le dossier passe en prospect qualifié, US-C-08).'
                     : decision === 'pieces_demandees'
@@ -433,7 +429,7 @@ export default function ClientDetailPage({ params }: PageProps) {
       </div>
 
       <Modal open={sent} onClose={() => setSent(false)} title="Décision enregistrée">
-        <p className="text-sm text-slate-400">
+        <p className="text-muted text-sm">
           {decision === 'valide'
             ? 'Le KYC est validé : le dossier est passé en prospect qualifié (trace en audit).'
             : decision === 'pieces_demandees'

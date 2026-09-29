@@ -256,25 +256,25 @@ export default function NotificationsPage() {
         {selected ? (
           <div className="space-y-2 text-sm">
             <p>
-              <span className="text-slate-400">Destinataire :</span> {selected.recipient}
+              <span className="text-muted">Destinataire :</span> {selected.recipient}
             </p>
             <p>
-              <span className="text-slate-400">Type :</span> {selected.recipientType}
+              <span className="text-muted">Type :</span> {selected.recipientType}
             </p>
             {selected.templateId ? (
               <p>
-                <span className="text-slate-400">Template :</span>{' '}
+                <span className="text-muted">Template :</span>{' '}
                 <span className="font-mono">{selected.templateId}</span>
               </p>
             ) : null}
             <p>
-              <span className="text-slate-400">Statut :</span>{' '}
+              <span className="text-muted">Statut :</span>{' '}
               <Badge tone={statusTone[selected.status] ?? 'neutral'}>
                 {statusLabel[selected.status] ?? selected.status}
               </Badge>
             </p>
             <p>
-              <span className="text-slate-400">Envoyé le :</span> {selected.sentAt}
+              <span className="text-muted">Envoyé le :</span> {selected.sentAt}
             </p>
           </div>
         ) : null}

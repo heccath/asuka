@@ -5,9 +5,18 @@
 
 import { useEffect, useState } from 'react';
 
-import { Badge, Button, Card, DataTable, Modal, PageHeader, StatCard, type Column } from '../../../components/ui';
-import { DetailGrid } from '../../../components/ui/DetailGrid';
 import { useSession } from '../../../components/auth/AuthGate';
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  Modal,
+  PageHeader,
+  StatCard,
+  type Column,
+} from '../../../components/ui';
+import { DetailGrid } from '../../../components/ui/DetailGrid';
 import { ApiError } from '../../../lib/api';
 import { fetchPlatformBilling, type ApiPlatformInvoice } from '../../../lib/platform-operators';
 
@@ -20,10 +29,34 @@ interface DemoInvoice {
 }
 
 const DEMO_INVOICES: DemoInvoice[] = [
-  { id: 'INV-2026-014', tenant: 'PILOT1 · IMF Soleil', periode: 'Août 2026', montant: 253_300, statut: 'payee' },
-  { id: 'INV-2026-015', tenant: 'DEMO · IMF Dakar', periode: 'Août 2026', montant: 310_000, statut: 'partielle' },
-  { id: 'INV-2026-016', tenant: 'RECIT2 · IMF Nord', periode: 'Août 2026', montant: 253_300, statut: 'due' },
-  { id: 'INV-2026-017', tenant: 'SOLEIL · Microfinance SA', periode: 'Août 2026', montant: 0, statut: 'due' },
+  {
+    id: 'INV-2026-014',
+    tenant: 'PILOT1 · IMF Soleil',
+    periode: 'Août 2026',
+    montant: 253_300,
+    statut: 'payee',
+  },
+  {
+    id: 'INV-2026-015',
+    tenant: 'DEMO · IMF Dakar',
+    periode: 'Août 2026',
+    montant: 310_000,
+    statut: 'partielle',
+  },
+  {
+    id: 'INV-2026-016',
+    tenant: 'RECIT2 · IMF Nord',
+    periode: 'Août 2026',
+    montant: 253_300,
+    statut: 'due',
+  },
+  {
+    id: 'INV-2026-017',
+    tenant: 'SOLEIL · Microfinance SA',
+    periode: 'Août 2026',
+    montant: 0,
+    statut: 'due',
+  },
 ];
 
 type StatusTone = 'success' | 'warning' | 'danger';
@@ -47,7 +80,12 @@ function statusOf(inv: { status: string; amount: number; amount_paid: number }):
 export default function PfFacturationPage() {
   const { isDemo } = useSession();
   const [invoices, setInvoices] = useState<ApiPlatformInvoice[]>([]);
-  const [totals, setTotals] = useState({ ca_abonnements: 0, factures_emises: 0, factures_impayees: 0, total_impaye: 0 });
+  const [totals, setTotals] = useState({
+    ca_abonnements: 0,
+    factures_emises: 0,
+    factures_impayees: 0,
+    total_impaye: 0,
+  });
   const [selected, setSelected] = useState<ApiPlatformInvoice | null>(null);
   const [paymentSent, setPaymentSent] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -85,19 +123,19 @@ export default function PfFacturationPage() {
       header: 'Opérateur',
       sortable: true,
       render: row =>
-        'tenant_code' in row ? `${row.tenant_code} · ${row.tenant_name}` : (row as DemoInvoice).tenant,
+        'tenant_code' in row ? `${row.tenant_code} · ${row.tenant_name}` : row.tenant,
     },
     {
       key: 'periode',
       header: 'Période',
-      render: row => ('period' in row ? row.period : (row as DemoInvoice).periode),
+      render: row => ('period' in row ? row.period : row.periode),
     },
     {
       key: 'montant',
       header: 'Montant',
       align: 'right',
       render: row => {
-        const m = 'amount' in row ? row.amount : (row as DemoInvoice).montant;
+        const m = 'amount' in row ? row.amount : row.montant;
         return <span className="tabular font-medium">{fmt(m)}</span>;
       },
     },
@@ -106,9 +144,9 @@ export default function PfFacturationPage() {
       header: 'Statut',
       align: 'center',
       render: row => {
-        const tone = 'amount' in row ? statusOf(row) : STATUS_META[(row as DemoInvoice).statut].tone;
+        const tone = 'amount' in row ? statusOf(row) : STATUS_META[row.statut].tone;
         const label =
-          'amount' in row ? STATUS_META[statusOf(row)].label : STATUS_META[(row as DemoInvoice).statut].label;
+          'amount' in row ? STATUS_META[statusOf(row)].label : STATUS_META[row.statut].label;
         return <Badge tone={tone}>{label}</Badge>;
       },
     },
@@ -128,7 +166,7 @@ export default function PfFacturationPage() {
       />
 
       {error ? (
-        <p className="rounded-xl border border-danger-bg bg-danger-bg/40 px-4 py-3 text-sm text-danger">
+        <p className="border-danger-bg bg-danger-bg/40 text-danger rounded-xl border px-4 py-3 text-sm">
           {error}
         </p>
       ) : null}
@@ -165,7 +203,7 @@ export default function PfFacturationPage() {
         subtitle={isDemo ? '4 factures de démonstration' : loaded ? 'Données API' : 'Chargement…'}
       >
         {!isDemo && invoices.length === 0 && loaded ? (
-          <p className="px-2.5 py-3 text-sm text-slate-400">Aucune facture émise pour le moment.</p>
+          <p className="text-muted px-2.5 py-3 text-sm">Aucune facture émise pour le moment.</p>
         ) : (
           <DataTable
             columns={columns}
@@ -215,7 +253,10 @@ export default function PfFacturationPage() {
         {selected ? (
           <div className="space-y-4">
             {paymentSent ? (
-              <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium">
+              <p
+                role="status"
+                className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
+              >
                 Règlement enregistré — facture marquée payée, solde à jour.
               </p>
             ) : null}

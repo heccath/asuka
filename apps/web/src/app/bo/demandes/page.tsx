@@ -242,7 +242,7 @@ export default function DemandesPage() {
     {
       key: 'id',
       header: 'N° demande',
-      render: row => <span className="font-medium text-slate-200">{row.id}</span>,
+      render: row => <span className="text-ink font-medium">{row.id}</span>,
     },
     { key: 'client', header: 'Client', render: row => row.client },
     { key: 'produit', header: 'Produit', render: row => row.produit },
@@ -322,7 +322,7 @@ export default function DemandesPage() {
           <button
             type="button"
             onClick={() => setSelected(null)}
-            className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-slate-300 hover:bg-slate-200"
+            className="bg-elevated text-ink hover:bg-subtle rounded-xl px-4 py-2 text-sm font-medium"
           >
             Fermer
           </button>
@@ -332,19 +332,19 @@ export default function DemandesPage() {
           {selected ? (
             <>
               <div className="grid grid-cols-2 gap-3 text-sm">
-                <div className="rounded-xl bg-slate-900 px-3 py-2">
-                  <p className="text-slate-400">Montant</p>
-                  <p className="font-semibold text-slate-100">
+                <div className="bg-elevated rounded-xl px-3 py-2">
+                  <p className="text-muted">Montant</p>
+                  <p className="text-ink font-semibold">
                     {selected.montant.toLocaleString('fr-FR')} FCFA
                   </p>
                 </div>
-                <div className="rounded-xl bg-slate-900 px-3 py-2">
-                  <p className="text-slate-400">Durée</p>
-                  <p className="font-semibold text-slate-100">{selected.duree} mois</p>
+                <div className="bg-elevated rounded-xl px-3 py-2">
+                  <p className="text-muted">Durée</p>
+                  <p className="text-ink font-semibold">{selected.duree} mois</p>
                 </div>
               </div>
               <div>
-                <p className="mb-2 text-xs font-semibold tracking-wide text-slate-400 uppercase">
+                <p className="text-muted mb-2 text-xs font-semibold tracking-wide uppercase">
                   Parcours
                 </p>
                 <ol className="flex items-center gap-1">
@@ -356,15 +356,15 @@ export default function DemandesPage() {
                             ? 'bg-emerald-500'
                             : i === pipelineIndex
                               ? 'bg-primary-500'
-                              : 'bg-slate-200'
+                              : 'bg-subtle'
                         }`}
                       />
-                      <span className="text-[10px] text-slate-400">{STATUS_LABEL[step]}</span>
+                      <span className="text-muted text-[10px]">{STATUS_LABEL[step]}</span>
                     </li>
                   ))}
                 </ol>
               </div>
-              <p className="text-xs text-slate-400">
+              <p className="text-muted text-xs">
                 Statut actuel : {STATUS_LABEL[selected.statut] ?? selected.statut} — {enAttente}{' '}
                 demande(s) en attente de traitement.
               </p>

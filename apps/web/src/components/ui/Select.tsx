@@ -28,7 +28,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
   return (
     <div className="flex flex-col gap-1.5">
       {label ? (
-        <label htmlFor={selectId} className="text-sm font-medium text-slate-300">
+        <label htmlFor={selectId} className="text-ink text-sm font-medium">
           {label}
         </label>
       ) : null}
@@ -37,10 +37,10 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
         id={selectId}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errId : hint ? hintId : undefined}
-        className={`focus:ring-primary-500 focus:border-primary-500 h-10 w-full appearance-none rounded-xl border bg-slate-950 px-3 pr-9 text-sm text-slate-100 transition-colors focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-950 ${
+        className={`focus:ring-accent focus:border-accent bg-surface text-ink disabled:bg-surface h-10 w-full appearance-none rounded-xl border px-3 pr-9 text-sm transition-colors focus:ring-2 focus:outline-none disabled:cursor-not-allowed ${
           error
             ? 'border-danger focus:border-danger focus:ring-danger/10'
-            : 'border-slate-800 hover:border-slate-700'
+            : 'border-hairline hover:border-hairline'
         } ${className}`}
         {...rest}
       >
@@ -55,7 +55,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
           </option>
         ))}
       </select>
-      <span aria-hidden className="pointer-events-none -mt-7 mr-3 flex justify-end text-slate-400">
+      <span aria-hidden className="text-muted pointer-events-none -mt-7 mr-3 flex justify-end">
         <svg className="size-4" viewBox="0 0 20 20" fill="currentColor">
           <path
             fillRule="evenodd"
@@ -69,7 +69,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
           {error}
         </p>
       ) : hint ? (
-        <p id={hintId} className="text-xs text-slate-400">
+        <p id={hintId} className="text-muted text-xs">
           {hint}
         </p>
       ) : null}

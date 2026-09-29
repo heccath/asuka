@@ -48,7 +48,7 @@ export function Tabs({ tabs, activeId, onChange, ariaLabel }: TabsProps) {
       <div
         role="tablist"
         aria-label={ariaLabel}
-        className="inline-flex max-w-full scrollbar-none gap-1 overflow-x-auto rounded-lg bg-slate-900 p-1"
+        className="bg-elevated inline-flex max-w-full scrollbar-none gap-1 overflow-x-auto rounded-lg p-1"
       >
         {tabs.map(tab => {
           const selected = tab.id === active;
@@ -67,17 +67,15 @@ export function Tabs({ tabs, activeId, onChange, ariaLabel }: TabsProps) {
               onKeyDown={onKeyDown}
               className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm transition-all duration-150 ease-out ${
                 selected
-                  ? 'bg-slate-700 font-semibold text-slate-100 shadow-sm'
-                  : 'font-medium text-slate-400 hover:text-slate-200'
+                  ? 'bg-subtle text-ink font-semibold shadow-sm'
+                  : 'text-muted hover:text-ink font-medium'
               }`}
             >
               {tab.label}
               {tab.badge != null ? (
                 <span
                   className={`rounded-full px-1.5 text-xs font-semibold ${
-                    selected
-                      ? 'bg-primary-500/20 text-primary-400'
-                      : 'bg-slate-800/70 text-slate-400'
+                    selected ? 'bg-accent-soft text-accent-hover' : 'bg-subtle/70 text-muted'
                   }`}
                 >
                   {tab.badge}

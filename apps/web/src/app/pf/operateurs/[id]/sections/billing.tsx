@@ -3,10 +3,13 @@
 // Section Facturation : factures émises pour cet opérateur.
 import { useEffect, useState } from 'react';
 
-import { Badge, Card } from '../../../../../components/ui';
 import { useSession } from '../../../../../components/auth/AuthGate';
+import { Badge, Card } from '../../../../../components/ui';
 import { ApiError } from '../../../../../lib/api';
-import { fetchPlatformBilling, type ApiPlatformInvoice } from '../../../../../lib/platform-operators';
+import {
+  fetchPlatformBilling,
+  type ApiPlatformInvoice,
+} from '../../../../../lib/platform-operators';
 
 interface BillingSectionProps {
   tenantCode?: string;
@@ -27,7 +30,9 @@ export function BillingSection({ tenantCode }: BillingSectionProps) {
         setInvoices(billing.invoices.filter(i => i.tenant_code === tenantCode));
       } catch (err) {
         if (cancelled) return;
-        setError(err instanceof ApiError ? err.message : 'Chargement de la facturation impossible.');
+        setError(
+          err instanceof ApiError ? err.message : 'Chargement de la facturation impossible.'
+        );
       }
     }
     void load();
@@ -39,14 +44,17 @@ export function BillingSection({ tenantCode }: BillingSectionProps) {
   return (
     <Card title="Facturation" subtitle="factures émises pour cet opérateur">
       {error ? (
-        <p role="alert" className="mb-4 rounded-xl border border-danger/20 bg-danger-bg px-3 py-2 text-sm font-medium text-danger">
+        <p
+          role="alert"
+          className="border-danger/20 bg-danger-bg text-danger mb-4 rounded-xl border px-3 py-2 text-sm font-medium"
+        >
           {error}
         </p>
       ) : null}
       {isDemo ? (
         <table className="w-full text-left text-sm">
           <thead>
-            <tr className="border-b border-white/10 text-xs uppercase tracking-wide text-slate-400">
+            <tr className="border-hairline text-muted border-b text-xs tracking-wide uppercase">
               <th className="py-2 pr-3 font-medium">Période</th>
               <th className="py-2 pr-3 font-medium">Montant</th>
               <th className="py-2 font-medium">Statut</th>
@@ -59,8 +67,8 @@ export function BillingSection({ tenantCode }: BillingSectionProps) {
               ['juin 2026', '780 000 FCFA', 'payee'],
             ].map(([period, amount, status]) => (
               <tr key={period} className="border-b border-slate-50">
-                <td className="py-2 pr-3 text-slate-400">{period}</td>
-                <td className="py-2 pr-3 text-slate-300">{amount}</td>
+                <td className="text-muted py-2 pr-3">{period}</td>
+                <td className="text-ink py-2 pr-3">{amount}</td>
                 <td className="py-2">
                   <Badge tone={status === 'payee' ? 'success' : 'warning'}>{status}</Badge>
                 </td>
@@ -69,11 +77,11 @@ export function BillingSection({ tenantCode }: BillingSectionProps) {
           </tbody>
         </table>
       ) : invoices.length === 0 ? (
-        <p className="px-2.5 py-3 text-sm text-slate-400">Aucune facture émise pour le moment.</p>
+        <p className="text-muted px-2.5 py-3 text-sm">Aucune facture émise pour le moment.</p>
       ) : (
         <table className="w-full text-left text-sm">
           <thead>
-            <tr className="border-b border-white/10 text-xs uppercase tracking-wide text-slate-400">
+            <tr className="border-hairline text-muted border-b text-xs tracking-wide uppercase">
               <th className="py-2 pr-3 font-medium">Période</th>
               <th className="py-2 pr-3 font-medium">Montant</th>
               <th className="py-2 font-medium">Statut</th>
@@ -82,8 +90,8 @@ export function BillingSection({ tenantCode }: BillingSectionProps) {
           <tbody>
             {invoices.map(inv => (
               <tr key={inv.id} className="border-b border-slate-50">
-                <td className="py-2 pr-3 text-slate-400">{inv.period}</td>
-                <td className="py-2 pr-3 text-slate-300">{inv.amount.toLocaleString('fr-FR')} FCFA</td>
+                <td className="text-muted py-2 pr-3">{inv.period}</td>
+                <td className="text-ink py-2 pr-3">{inv.amount.toLocaleString('fr-FR')} FCFA</td>
                 <td className="py-2">
                   <Badge tone={inv.status === 'payee' ? 'success' : 'warning'}>{inv.status}</Badge>
                 </td>

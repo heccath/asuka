@@ -61,9 +61,9 @@ export function PfShell({ children }: { children: ReactNode }) {
   const active = PF_MENU.find(e => e.route === pathname);
 
   return (
-    <div className="flex min-h-screen bg-slate-900">
+    <div className="bg-canvas flex min-h-screen">
       {/* Sidebar console */}
-      <aside className="sticky top-0 hidden h-screen w-[300px] shrink-0 border-r border-white/10 lg:block">
+      <aside className="border-hairline sticky top-0 hidden h-screen w-[300px] shrink-0 border-r lg:block">
         <nav
           aria-label="Navigation console plateforme"
           className="flex h-full flex-col bg-gradient-to-br from-[#1A1225] to-[#2D1B3D]"
@@ -97,7 +97,7 @@ export function PfShell({ children }: { children: ReactNode }) {
                       className={`relative flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm transition-colors ${
                         isActive
                           ? 'bg-gradient-to-r from-violet-500 to-purple-500 font-medium text-white shadow-lg shadow-violet-500/25'
-                          : 'text-violet-200/60 hover:bg-white/5 hover:text-white'
+                          : 'hover:bg-subtle hover:text-ink text-violet-200/60'
                       }`}
                     >
                       <span className={isActive ? 'text-white' : 'text-violet-200/40'}>
@@ -118,7 +118,7 @@ export function PfShell({ children }: { children: ReactNode }) {
             </ul>
           </div>
 
-          <div className="border-t border-white/10 px-5 py-4">
+          <div className="border-hairline border-t px-5 py-4">
             <p className="text-[11px] text-violet-200/40">Session sécurisée · RLS multi-tenant</p>
             <p className="text-[11px] text-violet-200/30">Asuka · Plateforme</p>
           </div>
@@ -127,15 +127,10 @@ export function PfShell({ children }: { children: ReactNode }) {
 
       {/* Panneau principal */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-white/[0.06] bg-[#0a0e17]/85 px-4 backdrop-blur-md sm:px-6">
+        <header className="border-hairline bg-canvas/85 sticky top-0 z-30 flex h-16 items-center gap-3 border-b px-4 backdrop-blur-md sm:px-6">
           <nav aria-label="Fil d'Ariane" className="hidden items-center gap-1.5 text-sm sm:flex">
-            <span className="text-slate-400">Console plateforme</span>
-            <svg
-              aria-hidden
-              className="size-3.5 text-slate-300"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-            >
+            <span className="text-muted">Console plateforme</span>
+            <svg aria-hidden className="text-ink size-3.5" viewBox="0 0 20 20" fill="currentColor">
               <path
                 fillRule="evenodd"
                 d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.17 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z"
@@ -149,15 +144,15 @@ export function PfShell({ children }: { children: ReactNode }) {
 
           <Link
             href="/bo"
-            className="hidden rounded-xl px-3 py-1.5 text-sm font-semibold text-slate-400 hover:bg-slate-200/70 md:inline-flex"
+            className="text-muted hover:bg-subtle hidden rounded-xl px-3 py-1.5 text-sm font-semibold md:inline-flex"
           >
             Back-office
           </Link>
           <ApiStatus />
 
           <div className="hidden text-right sm:block">
-            <p className="text-sm leading-tight font-medium text-slate-200">{user?.name}</p>
-            <p className="text-xs leading-tight text-slate-400">
+            <p className="text-ink text-sm leading-tight font-medium">{user?.name}</p>
+            <p className="text-muted text-xs leading-tight">
               {isDemo
                 ? 'Mode démo'
                 : tenant
@@ -168,7 +163,7 @@ export function PfShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={() => void logout()}
-            className="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-sm font-medium text-slate-300 shadow-sm transition-colors hover:bg-slate-800"
+            className="border-hairline bg-surface text-ink hover:bg-subtle rounded-xl border px-3 py-1.5 text-sm font-medium shadow-sm transition-colors"
           >
             Se déconnecter
           </button>

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
+import { ThemeToggle } from '../../../components/layout/ThemeToggle';
 import { Button, Card, Input, PhoneInput, isValidPhone } from '../../../components/ui';
 import { clientRequestOtp, clientVerifyOtp } from '../../../lib/client-portal';
 
@@ -47,19 +48,23 @@ export default function ClientLoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-900 px-4">
+    <div className="bg-canvas flex min-h-screen items-center justify-center px-4">
+      {/* Bascule de thème — écran public hors AppShell */}
+      <div className="fixed top-4 right-4">
+        <ThemeToggle />
+      </div>
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center justify-center gap-2">
-          <span className="bg-primary-600 flex h-8 w-8 items-center justify-center rounded-xl text-base font-bold text-white">
+          <span className="bg-accent-solid flex h-8 w-8 items-center justify-center rounded-xl text-base font-bold text-white">
             A
           </span>
-          <span className="text-lg font-semibold text-slate-100">Espace client</span>
+          <span className="text-ink text-lg font-semibold">Espace client</span>
         </div>
         <Card>
           <div className="space-y-4 p-6">
             <div>
-              <h1 className="text-base font-semibold text-slate-100">Bienvenue</h1>
-              <p className="mt-1 text-sm text-slate-400">
+              <h1 className="text-ink text-base font-semibold">Bienvenue</h1>
+              <p className="text-muted mt-1 text-sm">
                 {step === 'phone'
                   ? 'Connectez-vous avec votre numéro de téléphone.'
                   : `Un code à 6 chiffres a été envoyé à ${phone} (valide 5 minutes).`}
@@ -115,7 +120,7 @@ export default function ClientLoginPage() {
                 <button
                   type="button"
                   onClick={() => setStep('phone')}
-                  className="w-full text-center text-xs font-medium text-slate-400 hover:underline"
+                  className="text-muted w-full text-center text-xs font-medium hover:underline"
                 >
                   Modifier le numéro
                 </button>
@@ -129,11 +134,11 @@ export default function ClientLoginPage() {
             window.localStorage.setItem('asuka_client_demo', '1');
             router.replace('/client/portefeuille');
           }}
-          className="text-primary-300 mx-auto mt-4 block text-sm font-medium hover:underline"
+          className="text-accent-hover mx-auto mt-4 block text-sm font-medium hover:underline"
         >
           Explorer en démo
         </button>
-        <p className="mt-6 text-center text-xs text-slate-400">
+        <p className="text-muted mt-6 text-center text-xs">
           © 2026 Asuka · Espace client — vos contrats, échéances et épargne
         </p>
       </div>

@@ -783,7 +783,7 @@ export default function ParametragePage() {
             ]}
           />
         ) : (
-          <p className="text-sm text-slate-400">
+          <p className="text-muted text-sm">
             {isDemo ? 'Données fictives — IMF Dakar (démo).' : 'Chargement…'}
           </p>
         )}
@@ -846,7 +846,7 @@ export default function ParametragePage() {
           {isDemo ? (
             <DetailGrid items={REGLES} />
           ) : (
-            <p className="text-sm text-slate-400">
+            <p className="text-muted text-sm">
               Les règles métier (plafond de caisse, relances, escalade, double validation) sont
               fixées par la configuration du déploiement et n&apos;apparaissent pas dans les données
               de l&apos;opérateur.

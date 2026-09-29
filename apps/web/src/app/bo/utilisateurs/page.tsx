@@ -670,7 +670,7 @@ export default function UtilisateursPage() {
                 : undefined
             }
           />
-          <p className="-mt-2 text-xs text-slate-400">
+          <p className="text-muted -mt-2 text-xs">
             Email ou téléphone requis (les deux possibles).
           </p>
           <Input
@@ -689,12 +689,12 @@ export default function UtilisateursPage() {
             options={structureOptions}
           />
           <div>
-            <p className="mb-1.5 text-sm font-medium text-slate-300">Rôles</p>
+            <p className="text-ink mb-1.5 text-sm font-medium">Rôles</p>
             <div className="flex flex-wrap gap-2">
               {roleOptions.map(o => (
                 <label
                   key={o.value}
-                  className="has-checked:border-primary-400 has-checked:bg-primary-500/10 flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-sm text-slate-300"
+                  className="has-checked:border-primary-400 has-checked:bg-accent-soft border-hairline text-ink flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm"
                 >
                   <input
                     type="checkbox"
@@ -851,8 +851,8 @@ export default function UtilisateursPage() {
               }
             />
           </div>
-          <div className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-sm">
-            <p className="text-slate-400">
+          <div className="border-hairline bg-elevated rounded-xl border px-3 py-2 text-sm">
+            <p className="text-muted">
               Statut :{' '}
               <Badge tone={STATUS_META[selected?.statut ?? 'actif'].tone}>
                 {STATUS_META[selected?.statut ?? 'actif'].label}
@@ -860,12 +860,12 @@ export default function UtilisateursPage() {
             </p>
           </div>
           <div>
-            <p className="mb-1.5 text-sm font-medium text-slate-300">Rôles</p>
+            <p className="text-ink mb-1.5 text-sm font-medium">Rôles</p>
             <div className="flex flex-wrap gap-2">
               {roleOptions.map(o => (
                 <label
                   key={o.value}
-                  className="has-checked:border-primary-400 has-checked:bg-primary-500/10 flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-sm text-slate-300"
+                  className="has-checked:border-primary-400 has-checked:bg-accent-soft border-hairline text-ink flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm"
                 >
                   <input
                     type="checkbox"
@@ -935,7 +935,7 @@ export default function UtilisateursPage() {
         title={selected ? `Journal d'audit — ${selected.identifiant}` : "Journal d'audit"}
       >
         {auditBusy ? (
-          <p className="text-sm text-slate-400">Chargement du journal…</p>
+          <p className="text-muted text-sm">Chargement du journal…</p>
         ) : auditError ? (
           <p
             role="alert"
@@ -944,23 +944,21 @@ export default function UtilisateursPage() {
             {auditError}
           </p>
         ) : auditEntries.length === 0 ? (
-          <p className="text-sm text-slate-400">
-            Aucune activité enregistrée pour cet utilisateur.
-          </p>
+          <p className="text-muted text-sm">Aucune activité enregistrée pour cet utilisateur.</p>
         ) : (
           <div className="max-h-96 space-y-2 overflow-y-auto">
             {auditEntries.map(entry => (
               <div
                 key={entry.id}
-                className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2"
+                className="border-hairline bg-elevated rounded-xl border px-3 py-2"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-slate-300">{entry.action}</span>
-                  <span className="shrink-0 text-xs text-slate-400">
+                  <span className="text-ink text-xs font-medium">{entry.action}</span>
+                  <span className="text-muted shrink-0 text-xs">
                     {new Date(entry.createdAt).toLocaleString('fr-SN')}
                   </span>
                 </div>
-                <p className="mt-0.5 text-xs text-slate-400">
+                <p className="text-muted mt-0.5 text-xs">
                   {entry.entityType}
                   {entry.entityId ? ` · ${entry.entityId.slice(0, 8)}…` : ''}
                   {entry.terminal ? ` · ${entry.terminal}` : ''}

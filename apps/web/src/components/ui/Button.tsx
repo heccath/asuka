@@ -1,12 +1,10 @@
 'use client';
 
-import { Button as HeroButton } from '@heroui/react';
 import Link from 'next/link';
 import {
   forwardRef,
   type AnchorHTMLAttributes,
   type ButtonHTMLAttributes,
-  type ComponentProps,
   type FocusEvent,
   type ReactNode,
 } from 'react';
@@ -34,8 +32,8 @@ const baseClasses =
 const variantClasses: Record<NonNullable<ButtonProps['variant']>, string> = {
   primary: 'bg-danger text-white hover:bg-danger/90 active:bg-danger/80 shadow-red-glow',
   secondary:
-    'bg-slate-950 text-slate-300 border border-slate-800/60 hover:bg-slate-900 active:bg-slate-800/80 shadow-sm',
-  ghost: 'text-slate-400 hover:bg-slate-900 active:bg-slate-800',
+    'bg-surface text-ink border border-hairline hover:bg-elevated active:bg-subtle shadow-sm',
+  ghost: 'text-muted hover:bg-elevated active:bg-subtle',
   danger: 'bg-danger text-white hover:bg-danger/90 active:bg-danger/80 shadow-red-glow',
   'danger-soft': 'bg-danger/20 text-danger hover:bg-danger/30',
   outline: 'border border-danger hover:border-danger/80 text-danger hover:text-danger',
@@ -48,24 +46,13 @@ const sizeClasses: Record<'sm' | 'md' | 'lg', string> = {
   lg: 'h-12 px-6 text-base gap-2.5',
 };
 
-/* HeroUI v3 n'expose que primary|secondary|tertiary|outline|ghost|danger.
-   `danger-soft` est notre variant maison : on le pose via `tertiary` (le plus
-   proche visuellement) puis on réimpose nos classes, qui passent après. */
-const herouiVariant: Record<
-  NonNullable<ButtonProps['variant']>,
-  'primary' | 'secondary' | 'tertiary' | 'outline' | 'ghost' | 'danger'
-> = {
-  primary: 'primary',
-  secondary: 'secondary',
-  ghost: 'ghost',
-  danger: 'danger',
-  'danger-soft': 'tertiary',
-  outline: 'outline',
-  tertiary: 'tertiary',
-};
-
-/** Bouton Hero UI — remplace le composant custom.
- *  API compatibilité : variant, size, loading, icon, enfants maintenus. */
+/** Bouton de l'application — `<button>` natif stylé par nos rôles sémantiques.
+ *  L'API est inchangée (variant, size, isLoading, icon, onClick, disabled…).
+ *
+ *  Pourquoi un `<button>` natif plutôt que @heroui/react : HeroUI v3 injecte
+ *  sa propre feuille de style qui redéfinit --muted / --surface / --background
+ *  HORS de tout @layer, donc elle écrasait nos tokens (le texte secondaire
+ *  devenait noir sur fond noir). Notre feuille est la seule source de vérité. */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   {
     variant = 'primary',
@@ -81,17 +68,13 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   ref
 ) {
   return (
-    <HeroButton
+    <button
       ref={ref}
-      variant={herouiVariant[variant]}
-      size={size}
-      isDisabled={disabled || isLoading}
-      // baseClasses + variant + size : sans cela le composant perd toute la
-      // charte dark (les classes HeroUI seules resteraient sur sa palette).
       className={`${baseClasses} ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
       type={type}
+      disabled={disabled || isLoading}
       aria-busy={isLoading ? 'true' : undefined}
-      {...(rest as ComponentProps<typeof HeroButton>)}
+      {...rest}
     >
       {isLoading ? (
         // Même langage visuel que le Loader (ui/Loader.tsx) : anneau conique,
@@ -111,7 +94,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         icon
       )}
       {children}
-    </HeroButton>
+    </button>
   );
 });
 

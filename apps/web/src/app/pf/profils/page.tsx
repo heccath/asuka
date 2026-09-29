@@ -161,7 +161,7 @@ export default function ProfilsPage() {
       key: 'permissions',
       header: 'Actions',
       render: row => (
-        <span className="tabular text-xs text-slate-400">{row.permissions.length} action(s)</span>
+        <span className="tabular text-muted text-xs">{row.permissions.length} action(s)</span>
       ),
     },
   ];
@@ -233,11 +233,11 @@ export default function ProfilsPage() {
               ]}
             />
             <div>
-              <p className="text-sm font-medium text-slate-300">
+              <p className="text-ink text-sm font-medium">
                 Actions autorisées ({detail.permissions.length})
               </p>
               {detail.permissions.length === 0 ? (
-                <p className="mt-1 text-xs text-slate-400">Aucune action — profil vide.</p>
+                <p className="text-muted mt-1 text-xs">Aucune action — profil vide.</p>
               ) : (
                 <div className="mt-2 space-y-2">
                   {Object.entries(
@@ -248,9 +248,9 @@ export default function ProfilsPage() {
                   ).map(([mod, acts]) => (
                     <div
                       key={mod}
-                      className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2"
+                      className="border-hairline bg-elevated rounded-xl border px-3 py-2"
                     >
-                      <p className="text-xs font-semibold text-slate-400">{mod}</p>
+                      <p className="text-muted text-xs font-semibold">{mod}</p>
                       <div className="mt-1 flex flex-wrap gap-1">
                         {acts.map(a => (
                           <Badge key={a} tone="success">

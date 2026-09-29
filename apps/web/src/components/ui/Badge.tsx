@@ -12,7 +12,7 @@ export interface BadgeProps {
 }
 
 const toneClasses: Record<BadgeTone, string> = {
-  neutral: 'bg-slate-800 text-slate-300 ring-white/[0.08]',
+  neutral: 'bg-subtle text-ink ring-hairline',
   success: 'bg-success-bg text-success ring-success/20',
   warning: 'bg-warning-bg text-warning ring-warning/25',
   danger: 'bg-danger-bg text-danger ring-danger/20',
@@ -21,12 +21,12 @@ const toneClasses: Record<BadgeTone, string> = {
 };
 
 const dotClasses: Record<BadgeTone, string> = {
-  neutral: 'bg-slate-400',
+  neutral: 'bg-muted',
   success: 'bg-success',
   warning: 'bg-warning',
   danger: 'bg-danger',
   info: 'bg-info',
-  brand: 'bg-primary-600',
+  brand: 'bg-accent',
 };
 
 /** Petit libellé d'état — toujours icône/point + texte, jamais la couleur seule (§13). */

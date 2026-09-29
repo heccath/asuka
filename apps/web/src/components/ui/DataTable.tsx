@@ -63,9 +63,9 @@ export function DataTable<T>({
 
   return (
     <div className="overflow-x-auto">
-      <table className="shadow-card w-full min-w-max border-collapse bg-slate-950 text-left">
+      <table className="shadow-card bg-surface w-full min-w-max border-collapse text-left">
         <thead>
-          <tr className="border-b border-white/[0.06] text-[11px] tracking-widest text-slate-400 uppercase">
+          <tr className="border-hairline text-muted border-b text-[11px] tracking-widest uppercase">
             {columns.map(col => (
               <th
                 key={col.key}
@@ -79,8 +79,8 @@ export function DataTable<T>({
                   <button
                     type="button"
                     onClick={() => toggleSort(col.key)}
-                    className={`decoration-primary-400 hover:text-primary-300 inline-flex items-center gap-1 rounded underline underline-offset-4 transition-colors ${
-                      sortKey === col.key ? 'text-primary-300' : ''
+                    className={`decoration-accent-hover hover:text-accent-hover inline-flex items-center gap-1 rounded underline underline-offset-4 transition-colors ${
+                      sortKey === col.key ? 'text-accent-hover' : ''
                     }`}
                   >
                     {col.header}
@@ -104,13 +104,13 @@ export function DataTable<T>({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-white/[0.06]">
+        <tbody className="divide-hairline divide-y">
           {loading
             ? Array.from({ length: 4 }).map((_, i) => (
                 <tr key={`skeleton-${i}`}>
                   {columns.map(col => (
                     <td key={col.key} className="px-4 py-3">
-                      <span className="block h-3 w-24 max-w-full animate-pulse rounded-full bg-slate-800/50" />
+                      <span className="bg-subtle/50 block h-3 w-24 max-w-full animate-pulse rounded-full" />
                     </td>
                   ))}
                 </tr>
@@ -119,14 +119,14 @@ export function DataTable<T>({
                 <tr
                   key={rowKey(row)}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
-                  className={`transition-colors duration-150 ease-out hover:bg-slate-800/40 ${
+                  className={`hover:bg-subtle/40 transition-colors duration-150 ease-out ${
                     onRowClick ? 'cursor-pointer' : ''
                   }`}
                 >
                   {columns.map(col => (
                     <td
                       key={col.key}
-                      className={`px-4 py-3 text-[13px] text-slate-300 first:pl-4 last:pr-4 ${alignMap[col.align ?? 'left']} ${col.className ?? ''}`}
+                      className={`text-ink px-4 py-3 text-[13px] first:pl-4 last:pr-4 ${alignMap[col.align ?? 'left']} ${col.className ?? ''}`}
                     >
                       {col.render(row)}
                     </td>
@@ -137,7 +137,7 @@ export function DataTable<T>({
       </table>
       {!loading && sorted.length === 0 ? (
         <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
-          <span className="grid size-12 place-items-center rounded-2xl bg-slate-900 text-slate-400">
+          <span className="bg-elevated text-muted grid size-12 place-items-center rounded-2xl">
             <svg aria-hidden className="size-6" viewBox="0 0 20 20" fill="currentColor">
               <path
                 fillRule="evenodd"
@@ -146,7 +146,7 @@ export function DataTable<T>({
               />
             </svg>
           </span>
-          <p className="text-sm text-slate-400">{emptyMessage}</p>
+          <p className="text-muted text-sm">{emptyMessage}</p>
           {emptyAction}
         </div>
       ) : null}

@@ -1,33 +1,30 @@
 @import 'tailwindcss';
 @import '../styles/tokens.css';
-/* HeroUI v3 : CSS des composants (classes BEM .button--primary…).
-   Requis — sans cet import les composants HeroUI sont sans aucun style. */
-@import '@heroui/styles/css';
+/* HeroUI v3 (migration du bouton) a ete RETIRE : sa feuille de style
+ * redéfinissait --muted / --surface / --background hors de tout @layer et
+ * écrasait nos tokens (texte noir sur fond noir). Button.tsx est de nouveau
+ * un <button> natif stylé par nos rôles sémantiques. */
+
+/* Tailwind v4 détecte les sources automatiquement, mais depuis la racine du
+ * monorepo la détection est incomplète : les classes de couleur ARBITRAIRE
+ * (bg-[#1A1225], from-[#…], to-[#…]) n'étaient pas générées. Conséquence
+ * concrète : le panneau de marque du login perdait son dégradé sombre et son
+ * texte blanc devenait illisible. On déclare donc la source explicitement. */
+@source '../../';
 
 /* Base */
 html {
   scroll-behavior: smooth;
-  /* HeroUI expose un thème clair par défaut (color-scheme: light) ; on force
-     le thème sombre + la palette de marque sur toute la racine. */
+}
+
+/* color-scheme suit le thème actif (cf. lib/theme.ts) : les contrôles
+   natifs (barres de défilement, champs) s'adaptent au mode clair. */
+html.dark {
   color-scheme: dark;
 }
 
-/* Asuka est dark-only : on aligne les variables HeroUI sur les tokens maison
-   pour que les composants migrés (Button) héritent du blanc-label --brand-*.
-   Les utilitaires --button-* de HeroUI sont eux surchargés variante par
-   variante dans components/ui/Button.tsx. */
-:root {
-  --background: var(--canvas);
-  --foreground: var(--ink);
-  --muted: var(--surface);
-  --muted-foreground: var(--muted);
-  --border: var(--hairline);
-  --input: var(--hairline);
-  --ring: var(--brand-500);
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 18px;
-  --radius-xl: 24px;
+html:not(.dark) {
+  color-scheme: light;
 }
 
 body {

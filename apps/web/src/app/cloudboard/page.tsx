@@ -18,11 +18,17 @@ const AVATAR_COLORS = [
   'from-amber-500 to-orange-600',
 ] as const;
 
-function Avatar({ initials, className = 'size-8 text-[10px]' }: { initials: string; className?: string }) {
+function Avatar({
+  initials,
+  className = 'size-8 text-[10px]',
+}: {
+  initials: string;
+  className?: string;
+}) {
   return (
     <span
       aria-hidden
-      className={`grid shrink-0 place-items-center rounded-full bg-gradient-to-br font-semibold text-white ring-2 ring-white ${AVATAR_COLORS[(initials.charCodeAt(0) + initials.charCodeAt(1)) % AVATAR_COLORS.length]} ${className}`}
+      className={`ring-elevated grid shrink-0 place-items-center rounded-full bg-gradient-to-br font-semibold text-white ring-2 ${AVATAR_COLORS[(initials.charCodeAt(0) + initials.charCodeAt(1)) % AVATAR_COLORS.length]} ${className}`}
     >
       {initials}
     </span>
@@ -31,14 +37,17 @@ function Avatar({ initials, className = 'size-8 text-[10px]' }: { initials: stri
 
 function AvatarStack({ people, extra }: { people: string[]; extra?: string }) {
   return (
-    <span className="flex items-center" aria-label={`${people.length} collaborateurs${extra ? ` + ${extra}` : ''}`}>
+    <span
+      className="flex items-center"
+      aria-label={`${people.length} collaborateurs${extra ? ` + ${extra}` : ''}`}
+    >
       {people.slice(0, 3).map((p, i) => (
         <span key={p} className={i > 0 ? '-ml-2' : ''}>
           <Avatar initials={p} />
         </span>
       ))}
       {extra ? (
-        <span className="bg-slate-900 text-slate-400 -ml-2 grid size-8 place-items-center rounded-full text-[10px] font-semibold ring-2 ring-white">
+        <span className="bg-elevated text-muted ring-elevated -ml-2 grid size-8 place-items-center rounded-full text-[10px] font-semibold ring-2">
           +{extra}
         </span>
       ) : null}
@@ -48,14 +57,14 @@ function AvatarStack({ people, extra }: { people: string[]; extra?: string }) {
 
 function StatusBadge({ kind }: { kind: 'shared' | 'restricted' }) {
   return kind === 'shared' ? (
-    <span className="bg-emerald-50 text-emerald-600 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold">
+    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-600">
       <svg aria-hidden className="size-3" viewBox="0 0 20 20" fill="currentColor">
         <path d="M13 4.5a2 2 0 1 1 .5 3.94v1.31a5 5 0 0 1-7 4.54V15a2 2 0 1 1-1.5-3.5v.25a3.5 3.5 0 0 0 7 0V8.44A2 2 0 0 1 13 4.5Z" />
       </svg>
       Shared
     </span>
   ) : (
-    <span className="bg-slate-900 text-slate-400 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold">
+    <span className="bg-elevated text-muted inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold">
       <svg aria-hidden className="size-3" viewBox="0 0 20 20" fill="currentColor">
         <path
           fillRule="evenodd"
@@ -76,7 +85,7 @@ function AppIcon({
   kind: 'word' | 'excel' | 'figma' | 'pdf' | 'docs' | 'sheets' | 'slides' | 'image';
   className?: string;
 }) {
-  const base = `shadow-sm grid shrink-0 place-items-center bg-slate-950 ring-1 ring-slate-200/70 ${className}`;
+  const base = `shadow-sm grid shrink-0 place-items-center bg-surface ring-1 ring-hairline ${className}`;
   switch (kind) {
     case 'word':
       return (
@@ -176,8 +185,16 @@ const STARRED_TREE: TreeItem[] = [
       },
     ],
   },
-  { name: 'Project Assets', type: 'folder', children: [{ name: 'Logo Pack.zip', type: 'file', app: 'image' }] },
-  { name: 'Client Reports', type: 'folder', children: [{ name: 'Q2 Report.pdf', type: 'file', app: 'pdf' }] },
+  {
+    name: 'Project Assets',
+    type: 'folder',
+    children: [{ name: 'Logo Pack.zip', type: 'file', app: 'image' }],
+  },
+  {
+    name: 'Client Reports',
+    type: 'folder',
+    children: [{ name: 'Q2 Report.pdf', type: 'file', app: 'pdf' }],
+  },
 ];
 
 function FolderIcon({ open }: { open: boolean }) {
@@ -197,7 +214,13 @@ function FolderIcon({ open }: { open: boolean }) {
   );
 }
 
-function FileGlyph({ kind, size = 'size-3.5' }: { kind: NonNullable<TreeItem['app']>; size?: string }) {
+function FileGlyph({
+  kind,
+  size = 'size-3.5',
+}: {
+  kind: NonNullable<TreeItem['app']>;
+  size?: string;
+}) {
   const colors: Record<NonNullable<TreeItem['app']>, string> = {
     word: 'text-blue-500',
     excel: 'text-emerald-500',
@@ -207,13 +230,21 @@ function FileGlyph({ kind, size = 'size-3.5' }: { kind: NonNullable<TreeItem['ap
     image: 'text-fuchsia-500',
   };
   return (
-    <svg aria-hidden className={`${size} shrink-0 ${colors[kind]}`} viewBox="0 0 20 20" fill="currentColor">
+    <svg
+      aria-hidden
+      className={`${size} shrink-0 ${colors[kind]}`}
+      viewBox="0 0 20 20"
+      fill="currentColor"
+    >
       <path
         fillRule="evenodd"
         d="M4.5 2.5A1.5 1.5 0 0 1 6 1h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 14 19H6a1.5 1.5 0 0 1-1.5-1.5v-15Z"
         clipRule="evenodd"
       />
-      <path fill="#fff" d="M8 5.5a.75.75 0 0 1 .75-.75h2.5a.75.75 0 0 1 0 1.5h-2.5A.75.75 0 0 1 8 5.5Zm0 3a.75.75 0 0 1 .75-.75h4a.75.75 0 0 1 0 1.5h-4A.75.75 0 0 1 8 8.5Zm0 3a.75.75 0 0 1 .75-.75h2.5a.75.75 0 0 1 0 1.5h-2.5A.75.75 0 0 1 8 11.5Z" />
+      <path
+        fill="#fff"
+        d="M8 5.5a.75.75 0 0 1 .75-.75h2.5a.75.75 0 0 1 0 1.5h-2.5A.75.75 0 0 1 8 5.5Zm0 3a.75.75 0 0 1 .75-.75h4a.75.75 0 0 1 0 1.5h-4A.75.75 0 0 1 8 8.5Zm0 3a.75.75 0 0 1 .75-.75h2.5a.75.75 0 0 1 0 1.5h-2.5A.75.75 0 0 1 8 11.5Z"
+      />
     </svg>
   );
 }
@@ -231,7 +262,7 @@ function TreeRow({ item, depth }: { item: TreeItem; depth: number }) {
             aria-expanded={open}
             aria-label={`${open ? 'Replier' : 'Déplier'} ${item.name}`}
             onClick={() => setOpen(v => !v)}
-            className="grid size-5 shrink-0 place-items-center rounded text-violet-300 hover:bg-white/10"
+            className="hover:bg-subtle grid size-5 shrink-0 place-items-center rounded text-violet-300"
           >
             <FolderIcon open={open} />
           </button>
@@ -239,18 +270,25 @@ function TreeRow({ item, depth }: { item: TreeItem; depth: number }) {
           <span className="size-5 shrink-0" />
         )}
         {item.type === 'folder' ? (
-          <svg aria-hidden className="size-3.5 shrink-0 text-violet-400" viewBox="0 0 20 20" fill="currentColor">
+          <svg
+            aria-hidden
+            className="size-3.5 shrink-0 text-violet-400"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+          >
             <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3h3.06a2.5 2.5 0 0 1 1.98 1l.98 1.26a.5.5 0 0 0 .4.2h4.58A2.5 2.5 0 0 1 18 8v6.5A2.5 2.5 0 0 1 15.5 17h-11A2.5 2.5 0 0 1 2 14.5v-9Z" />
           </svg>
         ) : (
           <FileGlyph kind={item.app ?? 'word'} />
         )}
-        <span className={`truncate text-[13px] ${item.type === 'folder' ? 'font-medium text-white' : 'text-slate-400'}`}>
+        <span
+          className={`truncate text-[13px] ${item.type === 'folder' ? 'font-medium text-white' : 'text-muted'}`}
+        >
           {item.name}
         </span>
       </div>
       {hasChildren && open ? (
-        <ul className={`relative ml-[9px] space-y-1 border-l border-white/10 pl-3 pt-1`}>
+        <ul className={`border-hairline relative ml-[9px] space-y-1 border-l pt-1 pl-3`}>
           {item.children!.map(child => (
             <TreeRow key={child.name} item={child} depth={depth + 1} />
           ))}
@@ -308,16 +346,21 @@ const RAIL_ICONS: { label: string; d: string }[] = [
 
 function Sidebar() {
   return (
-    <aside className="from-[#1A1225] to-[#2D1B3D] sticky top-0 hidden h-screen w-[300px] shrink-0 bg-gradient-to-br lg:flex">
+    <aside className="sticky top-0 hidden h-screen w-[300px] shrink-0 bg-gradient-to-br from-[#1A1225] to-[#2D1B3D] lg:flex">
       {/* Rail d'icônes vertical */}
-      <nav aria-label="Navigation rapide" className="flex w-12 shrink-0 flex-col items-center gap-1 border-r border-white/10 py-5">
+      <nav
+        aria-label="Navigation rapide"
+        className="border-hairline flex w-12 shrink-0 flex-col items-center gap-1 border-r py-5"
+      >
         {RAIL_ICONS.map((icon, i) => (
           <button
             key={icon.label}
             type="button"
             aria-label={icon.label}
             className={`grid size-9 place-items-center rounded-xl transition-colors ${
-              i === 0 ? 'bg-violet-500/20 text-violet-300' : 'text-violet-200/40 hover:bg-white/5 hover:text-violet-200'
+              i === 0
+                ? 'bg-violet-500/20 text-violet-300'
+                : 'hover:bg-subtle text-violet-200/40 hover:text-violet-200'
             }`}
           >
             <svg aria-hidden className="size-5" viewBox="0 0 20 20" fill="currentColor">
@@ -332,8 +375,13 @@ function Sidebar() {
         {/* Marque + collapse */}
         <div className="flex items-center justify-between px-1">
           <div className="flex items-center gap-2.5">
-            <span className="from-violet-500 to-fuchsia-500 grid size-9 place-items-center rounded-xl bg-gradient-to-br shadow-lg shadow-violet-500/30">
-              <svg aria-hidden className="size-5 text-white" viewBox="0 0 20 20" fill="currentColor">
+            <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-500 shadow-lg shadow-violet-500/30">
+              <svg
+                aria-hidden
+                className="size-5 text-white"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+              >
                 <path d="M9.25 3.5a2 2 0 0 1 3.56 1.14 4.5 4.5 0 0 1 4.17 4.19A3 3 0 0 1 15 15H7a4 4 0 0 1-1.2-7.84A4.25 4.25 0 0 1 9.25 3.5Z" />
               </svg>
             </span>
@@ -342,7 +390,7 @@ function Sidebar() {
           <button
             type="button"
             aria-label="Réduire la sidebar"
-            className="grid size-7 place-items-center rounded-lg text-violet-200/50 hover:bg-white/10 hover:text-white"
+            className="text-faint hover:bg-subtle hover:text-ink grid size-7 place-items-center rounded-lg"
           >
             <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
               <path
@@ -360,7 +408,7 @@ function Sidebar() {
             <span className="sr-only">Rechercher des fichiers</span>
             <svg
               aria-hidden
-              className="text-violet-200/40 pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-violet-200/40"
               viewBox="0 0 20 20"
               fill="currentColor"
             >
@@ -373,9 +421,9 @@ function Sidebar() {
             <input
               type="search"
               placeholder="Search"
-              className="bg-white/10 text-white placeholder:text-violet-200/40 h-9 w-full rounded-xl pr-14 pl-9 text-sm transition-colors outline-none focus:bg-white/15 focus:ring-2 focus:ring-violet-400/50"
+              className="bg-subtle text-ink placeholder:text-faint h-9 w-full rounded-xl pr-14 pl-9 text-sm transition-colors outline-none focus:bg-white/15 focus:ring-2 focus:ring-violet-400/50"
             />
-            <kbd className="bg-white/10 text-violet-200/60 absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md px-1.5 py-0.5 text-[10px] font-semibold">
+            <kbd className="bg-subtle text-muted absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md px-1.5 py-0.5 text-[10px] font-semibold">
               ⌘K
             </kbd>
           </label>
@@ -383,7 +431,7 @@ function Sidebar() {
 
         {/* Menu principal */}
         <nav aria-label="Menu principal" className="mt-5">
-          <div className="bg-violet-500/20 rounded-2xl p-1.5 ring-1 ring-violet-400/20">
+          <div className="rounded-2xl bg-violet-500/20 p-1.5 ring-1 ring-violet-400/20">
             <p className="flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-violet-500 to-purple-500 px-3 py-2 text-sm font-semibold text-white shadow-lg shadow-violet-500/25">
               <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
                 <path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h11A1.5 1.5 0 0 1 17 4.5v9A1.5 1.5 0 0 1 15.5 15H9.24l-3.6 3.1a.75.75 0 0 1-1.24-.57V15H4.5A1.5 1.5 0 0 1 3 13.5v-9Z" />
@@ -394,7 +442,12 @@ function Sidebar() {
               <li>
                 <span className="flex items-center justify-between rounded-xl px-3 py-1.5 text-[13px] text-violet-100">
                   My Overview
-                  <svg aria-hidden className="size-3.5 text-violet-300" viewBox="0 0 20 20" fill="currentColor">
+                  <svg
+                    aria-hidden
+                    className="size-3.5 text-violet-300"
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                  >
                     <path
                       fillRule="evenodd"
                       d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.17 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z"
@@ -406,7 +459,7 @@ function Sidebar() {
               <li>
                 <span className="flex items-center justify-between rounded-xl px-3 py-1.5 text-[13px] text-violet-100">
                   Recent Activity
-                  <span className="bg-fuchsia-500 grid min-w-5 place-items-center rounded-full px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  <span className="grid min-w-5 place-items-center rounded-full bg-fuchsia-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
                     5
                   </span>
                 </span>
@@ -417,7 +470,9 @@ function Sidebar() {
 
         {/* Starred Files */}
         <div className="mt-5 min-h-0 flex-1 overflow-y-auto">
-          <p className="text-violet-200/40 px-2 text-[11px] font-semibold tracking-widest uppercase">Starred Files</p>
+          <p className="px-2 text-[11px] font-semibold tracking-widest text-violet-200/40 uppercase">
+            Starred Files
+          </p>
           <ul className="mt-2 space-y-0.5">
             {STARRED_TREE.map(item => (
               <TreeRow key={item.name} item={item} depth={0} />
@@ -428,7 +483,7 @@ function Sidebar() {
         {/* New Folder */}
         <button
           type="button"
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-violet-300/30 py-2 text-[13px] font-medium text-violet-200/70 transition-colors hover:border-violet-300/60 hover:text-white"
+          className="hover:text-ink mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-violet-300/30 py-2 text-[13px] font-medium text-violet-200/70 transition-colors hover:border-violet-300/60"
         >
           <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
             <path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" />
@@ -437,7 +492,7 @@ function Sidebar() {
         </button>
 
         {/* Carte promo */}
-        <div className="relative mt-4 overflow-hidden rounded-2xl bg-white/5 p-4 text-center ring-1 ring-white/10">
+        <div className="bg-subtle ring-hairline relative mt-4 overflow-hidden rounded-2xl p-4 text-center ring-1">
           <div
             aria-hidden
             className="pointer-events-none absolute inset-0"
@@ -453,7 +508,7 @@ function Sidebar() {
           </p>
           <button
             type="button"
-            className="from-violet-500 to-purple-500 relative mt-3 w-full rounded-xl bg-gradient-to-r py-2 text-[13px] font-semibold text-white shadow-lg shadow-violet-500/25 transition-transform hover:scale-[1.02]"
+            className="relative mt-3 w-full rounded-xl bg-gradient-to-r from-violet-500 to-purple-500 py-2 text-[13px] font-semibold text-white shadow-lg shadow-violet-500/25 transition-transform hover:scale-[1.02]"
           >
             Upgrade to Pro
           </button>
@@ -476,8 +531,8 @@ const RECENT_FILES: { name: string; type: 'word' | 'excel' | 'figma' | 'pdf'; me
 
 function RecentFileCard({ file }: { file: (typeof RECENT_FILES)[number] }) {
   return (
-    <article className="group rounded-3xl border border-white/10 bg-slate-950 p-3 shadow-sm transition-shadow hover:shadow-lg">
-      <div className="relative mb-3 h-24 overflow-hidden rounded-2xl bg-slate-900">
+    <article className="group border-hairline bg-surface rounded-3xl border p-3 shadow-sm transition-shadow hover:shadow-lg">
+      <div className="bg-elevated relative mb-3 h-24 overflow-hidden rounded-2xl">
         <div
           aria-hidden
           className="absolute inset-0 opacity-60 blur-[18px]"
@@ -502,13 +557,13 @@ function RecentFileCard({ file }: { file: (typeof RECENT_FILES)[number] }) {
       <div className="flex items-center gap-2.5">
         <AppIcon kind={file.type} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-semibold text-slate-200">{file.name}</p>
-          <p className="text-[11px] text-slate-400">{file.meta}</p>
+          <p className="text-ink truncate text-[13px] font-semibold">{file.name}</p>
+          <p className="text-muted text-[11px]">{file.meta}</p>
         </div>
       </div>
       <button
         type="button"
-        className="from-violet-500 to-purple-500 mt-3 w-full rounded-xl bg-gradient-to-r py-1.5 text-[12px] font-semibold text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
+        className="mt-3 w-full rounded-xl bg-gradient-to-r from-violet-500 to-purple-500 py-1.5 text-[12px] font-semibold text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
       >
         See details
       </button>
@@ -526,9 +581,28 @@ interface SharedFolder {
 }
 
 const SHARED_FOLDERS: SharedFolder[] = [
-  { name: 'Design Team', items: '12 items · 2.4GB', dark: true, icon: 'figma', people: ['AD', 'BK', 'CM'], extra: '9' },
-  { name: 'Marketing Assets', items: '28 items · 4.1GB', icon: 'word', people: ['JD', 'SM'], extra: '6' },
-  { name: 'Finance Reports', items: '8 items · 1.2GB', icon: 'excel', people: ['ET', 'RA', 'NP'], extra: '3' },
+  {
+    name: 'Design Team',
+    items: '12 items · 2.4GB',
+    dark: true,
+    icon: 'figma',
+    people: ['AD', 'BK', 'CM'],
+    extra: '9',
+  },
+  {
+    name: 'Marketing Assets',
+    items: '28 items · 4.1GB',
+    icon: 'word',
+    people: ['JD', 'SM'],
+    extra: '6',
+  },
+  {
+    name: 'Finance Reports',
+    items: '8 items · 1.2GB',
+    icon: 'excel',
+    people: ['ET', 'RA', 'NP'],
+    extra: '3',
+  },
 ];
 
 function SharedFolderCard({ folder }: { folder: SharedFolder }) {
@@ -536,15 +610,18 @@ function SharedFolderCard({ folder }: { folder: SharedFolder }) {
     <article
       className={`group relative overflow-hidden rounded-3xl p-5 shadow-sm transition-shadow hover:shadow-lg ${
         folder.dark
-          ? 'from-[#2D1B3D] to-[#4C2A63] bg-gradient-to-br text-white'
-          : 'border border-white/10 bg-slate-950'
+          ? 'bg-gradient-to-br from-[#2D1B3D] to-[#4C2A63] text-white'
+          : 'border-hairline bg-surface border'
       }`}
     >
       {folder.dark ? (
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0"
-          style={{ backgroundImage: 'radial-gradient(70% 60% at 90% 0%, rgb(168 85 247 / 0.35), transparent 70%)' }}
+          style={{
+            backgroundImage:
+              'radial-gradient(70% 60% at 90% 0%, rgb(168 85 247 / 0.35), transparent 70%)',
+          }}
         />
       ) : null}
       <div className="relative flex items-start justify-between">
@@ -552,7 +629,7 @@ function SharedFolderCard({ folder }: { folder: SharedFolder }) {
         <span
           aria-hidden
           className={`grid size-8 place-items-center rounded-xl transition-opacity ${
-            folder.dark ? 'bg-white/10 text-violet-200' : 'bg-slate-900 text-slate-400'
+            folder.dark ? 'bg-subtle text-violet-200' : 'bg-elevated text-muted'
           }`}
         >
           <svg className="size-4" viewBox="0 0 20 20" fill="currentColor">
@@ -564,17 +641,23 @@ function SharedFolderCard({ folder }: { folder: SharedFolder }) {
           </svg>
         </span>
       </div>
-      <p className={`relative mt-4 text-[15px] font-semibold ${folder.dark ? 'text-white' : 'text-slate-200'}`}>
+      <p
+        className={`relative mt-4 text-[15px] font-semibold ${folder.dark ? 'text-white' : 'text-ink'}`}
+      >
         {folder.name}
       </p>
-      <p className={`relative text-xs ${folder.dark ? 'text-violet-200/60' : 'text-slate-400'}`}>{folder.items}</p>
+      <p className={`relative text-xs ${folder.dark ? 'text-violet-200/60' : 'text-muted'}`}>
+        {folder.items}
+      </p>
       <div className="relative mt-4 flex items-center justify-between">
         <AvatarStack people={folder.people} extra={folder.extra} />
         <button
           type="button"
           aria-label={`Ouvrir ${folder.name}`}
           className={`grid size-8 place-items-center rounded-xl transition-colors ${
-            folder.dark ? 'bg-white/10 text-white hover:bg-white/20' : 'bg-slate-900 text-slate-400 hover:bg-slate-200'
+            folder.dark
+              ? 'bg-subtle text-ink hover:bg-elevated'
+              : 'bg-elevated text-muted hover:bg-subtle'
           }`}
         >
           <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
@@ -600,12 +683,54 @@ interface OpenedRow {
 }
 
 const OPENED_ROWS: OpenedRow[] = [
-  { name: 'Brand Guidelines.docx', type: 'word', status: 'shared', modified: 'Aug 12, 2026', size: '2.4 MB', owner: 'AK' },
-  { name: 'Q3 Financials.xlsx', type: 'excel', status: 'restricted', modified: 'Aug 11, 2026', size: '1.8 MB', owner: 'JS' },
-  { name: 'Website Mockups.fig', type: 'figma', status: 'shared', modified: 'Aug 10, 2026', size: '8.6 MB', owner: 'ML' },
-  { name: 'Investor Deck.pdf', type: 'pdf', status: 'shared', modified: 'Aug 09, 2026', size: '12 MB', owner: 'EP' },
-  { name: 'Product Roadmap.docx', type: 'docs', status: 'restricted', modified: 'Aug 08, 2026', size: '1.1 MB', owner: 'TN' },
-  { name: 'Team Budget.xlsx', type: 'sheets', status: 'restricted', modified: 'Aug 07, 2026', size: '940 KB', owner: 'RS' },
+  {
+    name: 'Brand Guidelines.docx',
+    type: 'word',
+    status: 'shared',
+    modified: 'Aug 12, 2026',
+    size: '2.4 MB',
+    owner: 'AK',
+  },
+  {
+    name: 'Q3 Financials.xlsx',
+    type: 'excel',
+    status: 'restricted',
+    modified: 'Aug 11, 2026',
+    size: '1.8 MB',
+    owner: 'JS',
+  },
+  {
+    name: 'Website Mockups.fig',
+    type: 'figma',
+    status: 'shared',
+    modified: 'Aug 10, 2026',
+    size: '8.6 MB',
+    owner: 'ML',
+  },
+  {
+    name: 'Investor Deck.pdf',
+    type: 'pdf',
+    status: 'shared',
+    modified: 'Aug 09, 2026',
+    size: '12 MB',
+    owner: 'EP',
+  },
+  {
+    name: 'Product Roadmap.docx',
+    type: 'docs',
+    status: 'restricted',
+    modified: 'Aug 08, 2026',
+    size: '1.1 MB',
+    owner: 'TN',
+  },
+  {
+    name: 'Team Budget.xlsx',
+    type: 'sheets',
+    status: 'restricted',
+    modified: 'Aug 07, 2026',
+    size: '940 KB',
+    owner: 'RS',
+  },
 ];
 
 const OPENED_TABS = ['Recently Opened', 'Shared Documents', 'Shared Folders'] as const;
@@ -624,23 +749,23 @@ function OpenedTable() {
   };
 
   return (
-    <section className="rounded-3xl border border-white/10 bg-slate-950 shadow-sm">
+    <section className="border-hairline bg-surface rounded-3xl border shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
-        <div className="bg-slate-900 flex items-center gap-1 rounded-xl p-1">
+        <div className="bg-elevated flex items-center gap-1 rounded-xl p-1">
           {OPENED_TABS.map(t => (
             <button
               key={t}
               type="button"
               onClick={() => setTab(t)}
               className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
-                tab === t ? 'bg-slate-950 text-slate-100 shadow-sm' : 'text-slate-400 hover:text-slate-300'
+                tab === t ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'
               }`}
             >
               {t}
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-2 text-slate-400">
+        <div className="text-muted flex items-center gap-2">
           <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
             <path
               fillRule="evenodd"
@@ -655,7 +780,7 @@ function OpenedTable() {
       <div className="overflow-x-auto px-2 pt-2">
         <table className="w-full min-w-[640px] border-collapse text-left">
           <thead>
-            <tr className="text-[11px] tracking-wider text-slate-400 uppercase">
+            <tr className="text-muted text-[11px] tracking-wider uppercase">
               <th className="w-10 px-3 py-2" />
               <th className="px-3 py-2 font-semibold">Name</th>
               <th className="px-3 py-2 font-semibold">Status</th>
@@ -664,29 +789,32 @@ function OpenedTable() {
               <th className="px-3 py-2 font-semibold">Owner</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/10">
+          <tbody className="divide-hairline divide-y">
             {OPENED_ROWS.map(row => (
-              <tr key={row.name} className={`transition-colors ${checked.has(row.name) ? 'bg-violet-50/60' : 'hover:bg-slate-900'}`}>
+              <tr
+                key={row.name}
+                className={`transition-colors ${checked.has(row.name) ? 'bg-violet-50/60' : 'hover:bg-elevated'}`}
+              >
                 <td className="px-3 py-2.5">
                   <input
                     type="checkbox"
                     aria-label={`Sélectionner ${row.name}`}
                     checked={checked.has(row.name)}
                     onChange={() => toggle(row.name)}
-                    className="bg-slate-950 size-4 rounded border-slate-700 accent-violet-600"
+                    className="bg-surface border-hairline size-4 rounded accent-violet-600"
                   />
                 </td>
                 <td className="px-3 py-2.5">
                   <span className="flex items-center gap-3">
                     <AppIcon kind={row.type} className="size-9 rounded-xl" />
-                    <span className="text-[13px] font-medium text-slate-200">{row.name}</span>
+                    <span className="text-ink text-[13px] font-medium">{row.name}</span>
                   </span>
                 </td>
                 <td className="px-3 py-2.5">
                   <StatusBadge kind={row.status} />
                 </td>
-                <td className="px-3 py-2.5 text-[13px] text-slate-400">{row.modified}</td>
-                <td className="px-3 py-2.5 text-[13px] text-slate-400">{row.size}</td>
+                <td className="text-muted px-3 py-2.5 text-[13px]">{row.modified}</td>
+                <td className="text-muted px-3 py-2.5 text-[13px]">{row.size}</td>
                 <td className="px-3 py-2.5">
                   <Avatar initials={row.owner} />
                 </td>
@@ -701,44 +829,59 @@ function OpenedTable() {
 
 export default function CloudboardPage() {
   return (
-    <div className="bg-[#0a0e17] flex min-h-screen text-slate-100">
+    <div className="bg-canvas text-ink flex min-h-screen">
       <Sidebar />
 
       {/* Panneau principal */}
       <main className="min-w-0 flex-1">
         {/* Header : breadcrumb + stockage */}
-        <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0a0e17]/90 backdrop-blur">
+        <header className="border-hairline bg-canvas/90 sticky top-0 z-30 border-b backdrop-blur">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
             <nav aria-label="Fil d'Ariane" className="flex items-center gap-1.5 text-sm">
-              <span className="font-medium text-slate-200">Dashboard</span>
-              <svg aria-hidden className="size-3.5 text-slate-300" viewBox="0 0 20 20" fill="currentColor">
+              <span className="text-ink font-medium">Dashboard</span>
+              <svg
+                aria-hidden
+                className="text-ink size-3.5"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+              >
                 <path
                   fillRule="evenodd"
                   d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.17 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z"
                   clipRule="evenodd"
                 />
               </svg>
-              <span className="text-slate-400">Overview</span>
-              <svg aria-hidden className="size-3.5 text-slate-300" viewBox="0 0 20 20" fill="currentColor">
+              <span className="text-muted">Overview</span>
+              <svg
+                aria-hidden
+                className="text-ink size-3.5"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+              >
                 <path
                   fillRule="evenodd"
                   d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.17 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z"
                   clipRule="evenodd"
                 />
               </svg>
-              <span className="text-violet-600 font-medium">Recent Activity</span>
+              <span className="font-medium text-violet-600">Recent Activity</span>
             </nav>
 
             <div className="flex items-center gap-3">
-              <span className="from-violet-500 to-purple-500 grid size-8 place-items-center rounded-xl bg-gradient-to-br">
-                <svg aria-hidden className="size-4 text-white" viewBox="0 0 20 20" fill="currentColor">
+              <span className="grid size-8 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-purple-500">
+                <svg
+                  aria-hidden
+                  className="size-4 text-white"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                >
                   <path d="M9.25 3.5a2 2 0 0 1 3.56 1.14 4.5 4.5 0 0 1 4.17 4.19A3 3 0 0 1 15 15H7a4 4 0 0 1-1.2-7.84A4.25 4.25 0 0 1 9.25 3.5Z" />
                 </svg>
               </span>
               <div className="min-w-44">
                 <div className="flex items-baseline justify-between text-[11px]">
-                  <span className="font-semibold text-slate-300">Basic Storage</span>
-                  <span className="text-slate-400">50GB/100GB</span>
+                  <span className="text-ink font-semibold">Basic Storage</span>
+                  <span className="text-muted">50GB/100GB</span>
                 </div>
                 <div
                   role="progressbar"
@@ -746,9 +889,9 @@ export default function CloudboardPage() {
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-label="Stockage utilisé : 50 %"
-                  className="bg-slate-200/80 mt-1 h-1.5 overflow-hidden rounded-full"
+                  className="bg-subtle mt-1 h-1.5 overflow-hidden rounded-full"
                 >
-                  <div className="from-violet-500 to-purple-500 h-full w-1/2 rounded-full bg-gradient-to-r" />
+                  <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-violet-500 to-purple-500" />
                 </div>
               </div>
               <Avatar initials="AK" />
@@ -761,10 +904,15 @@ export default function CloudboardPage() {
           <section>
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <h1 className="text-xl font-semibold tracking-tight text-slate-100">Recent edited</h1>
-                <p className="mt-0.5 text-[13px] text-slate-400">Files you have edited recently across all projects.</p>
+                <h1 className="text-ink text-xl font-semibold tracking-tight">Recent edited</h1>
+                <p className="text-muted mt-0.5 text-[13px]">
+                  Files you have edited recently across all projects.
+                </p>
               </div>
-              <button type="button" className="text-[13px] font-semibold text-violet-600 hover:text-violet-700">
+              <button
+                type="button"
+                className="text-[13px] font-semibold text-violet-600 hover:text-violet-700"
+              >
                 See all
               </button>
             </div>
@@ -779,10 +927,15 @@ export default function CloudboardPage() {
           <section>
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <h2 className="text-xl font-semibold tracking-tight text-slate-100">Shared Folders</h2>
-                <p className="mt-0.5 text-[13px] text-slate-400">Folders shared with your team and collaborators.</p>
+                <h2 className="text-ink text-xl font-semibold tracking-tight">Shared Folders</h2>
+                <p className="text-muted mt-0.5 text-[13px]">
+                  Folders shared with your team and collaborators.
+                </p>
               </div>
-              <button type="button" className="text-[13px] font-semibold text-violet-600 hover:text-violet-700">
+              <button
+                type="button"
+                className="text-[13px] font-semibold text-violet-600 hover:text-violet-700"
+              >
                 See all
               </button>
             </div>
@@ -796,8 +949,10 @@ export default function CloudboardPage() {
           {/* Recently opened */}
           <section>
             <div className="mb-4">
-              <h2 className="text-xl font-semibold tracking-tight text-slate-100">Recently Opened</h2>
-              <p className="mt-0.5 text-[13px] text-slate-400">Your most recent files, documents and folders.</p>
+              <h2 className="text-ink text-xl font-semibold tracking-tight">Recently Opened</h2>
+              <p className="text-muted mt-0.5 text-[13px]">
+                Your most recent files, documents and folders.
+              </p>
             </div>
             <OpenedTable />
           </section>

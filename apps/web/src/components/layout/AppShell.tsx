@@ -10,6 +10,7 @@ import { Avatar, Badge } from '../ui';
 import { ApiStatus } from './ApiStatus';
 import { ScopeSelector } from './ScopeSelector';
 import { Sidebar } from './Sidebar';
+import { ThemeToggle } from './ThemeToggle';
 
 export interface AppShellProps {
   groups: MenuGroup[];
@@ -51,9 +52,9 @@ export function AppShell({
   }, [groups, pathname]);
 
   return (
-    <div className="flex min-h-screen bg-[#050810]">
+    <div className="bg-canvas flex min-h-screen">
       {/* Sidebar — desktop */}
-      <aside className="sticky top-0 hidden h-screen w-[300px] shrink-0 border-r border-white/10 lg:block">
+      <aside className="border-hairline sticky top-0 hidden h-screen w-[300px] shrink-0 border-r lg:block">
         <Sidebar groups={groups} tenantLabel={tenantLabel} />
       </aside>
 
@@ -63,7 +64,7 @@ export function AppShell({
           <button
             type="button"
             aria-label="Fermer le menu"
-            className="absolute inset-0 bg-slate-950/60"
+            className="bg-surface/60 absolute inset-0"
             onClick={() => setMobileOpen(false)}
           />
           <aside className="absolute inset-y-0 left-0 w-[300px] shadow-2xl">
@@ -78,11 +79,11 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Header */}
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-white/[0.06] bg-[#0a0e17]/85 px-4 backdrop-blur-md sm:px-6">
+        <header className="border-hairline bg-canvas/85 sticky top-0 z-30 flex h-16 items-center gap-3 border-b px-4 backdrop-blur-md sm:px-6">
           <button
             type="button"
             aria-label="Ouvrir le menu"
-            className="grid size-9 place-items-center rounded-xl text-slate-400 hover:bg-white/10 lg:hidden"
+            className="text-muted hover:bg-subtle grid size-9 place-items-center rounded-xl lg:hidden"
             onClick={() => setMobileOpen(true)}
           >
             <svg aria-hidden className="size-5" viewBox="0 0 20 20" fill="currentColor">
@@ -100,12 +101,12 @@ export function AppShell({
                 aria-label="Fil d'Ariane"
                 className="hidden items-center gap-1.5 text-sm sm:flex"
               >
-                <span className="text-slate-400">Back-office</span>
+                <span className="text-muted">Back-office</span>
                 {crumb.group ? (
                   <>
                     <svg
                       aria-hidden
-                      className="size-3.5 text-slate-400"
+                      className="text-muted size-3.5"
                       viewBox="0 0 20 20"
                       fill="currentColor"
                     >
@@ -115,12 +116,12 @@ export function AppShell({
                         clipRule="evenodd"
                       />
                     </svg>
-                    <span className="text-slate-400">{crumb.group}</span>
+                    <span className="text-muted">{crumb.group}</span>
                   </>
                 ) : null}
                 <svg
                   aria-hidden
-                  className="size-3.5 text-slate-400"
+                  className="text-muted size-3.5"
                   viewBox="0 0 20 20"
                   fill="currentColor"
                 >
@@ -130,7 +131,7 @@ export function AppShell({
                     clipRule="evenodd"
                   />
                 </svg>
-                <span className="text-primary-400 font-medium">{crumb.label}</span>
+                <span className="text-accent-hover font-medium">{crumb.label}</span>
               </nav>
             ) : null}
           </div>
@@ -138,7 +139,7 @@ export function AppShell({
           {/* Console plateforme — super admin (onboarding opérateurs, supervision) */}
           <Link
             href="/pf"
-            className="text-primary-400 hover:bg-primary-500/10 hidden items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-semibold transition-colors md:inline-flex"
+            className="text-accent-hover hover:bg-accent-soft hidden items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-semibold transition-colors md:inline-flex"
           >
             <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
               <path d="M2.75 4.5A1.75 1.75 0 0 1 4.5 2.75h11a1.75 1.75 0 0 1 1.75 1.75v6a1.75 1.75 0 0 1-1.75 1.75h-7.25a1 1 0 0 0-.7.3l-2.05 2.04a1 1 0 0 1-1.7-.7V13h-.3A1.75 1.75 0 0 1 2.75 11.25v-6.75Z" />
@@ -149,6 +150,9 @@ export function AppShell({
           {/* État de l'API (NEXT_PUBLIC_API_URL → port 4004) */}
           <ApiStatus />
 
+          {/* Thème clair/sombre — persisté en localStorage (cf. lib/theme.ts) */}
+          <ThemeToggle />
+
           {/* Périmètre de consultation (plan-structures-agences.md S3) */}
           <ScopeSelector />
 
@@ -156,7 +160,7 @@ export function AppShell({
           <Link
             href="/bo/notifications"
             aria-label={`Notifications (${notificationCount} non lues)`}
-            className="relative grid size-9 place-items-center rounded-xl text-slate-400 hover:bg-white/10"
+            className="text-muted hover:bg-subtle relative grid size-9 place-items-center rounded-xl"
           >
             <svg aria-hidden className="size-5" viewBox="0 0 20 20" fill="currentColor">
               <path
@@ -179,14 +183,14 @@ export function AppShell({
               aria-haspopup="menu"
               aria-expanded={profileOpen}
               onClick={() => setProfileOpen(v => !v)}
-              className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 hover:bg-white/10"
+              className="hover:bg-subtle flex items-center gap-2.5 rounded-xl px-2 py-1.5"
             >
               <Avatar name={user.name} size="sm" />
               <span className="hidden text-left sm:block">
-                <span className="block text-sm leading-tight font-medium text-slate-200">
+                <span className="text-ink block text-sm leading-tight font-medium">
                   {user.name}
                 </span>
-                <span className="block text-xs leading-tight text-slate-400">{user.roleLabel}</span>
+                <span className="text-muted block text-xs leading-tight">{user.roleLabel}</span>
                 {user.roles.length > 0 ? (
                   <span className="mt-0.5 flex flex-wrap gap-1">
                     {user.roles.map(r => (
@@ -199,7 +203,7 @@ export function AppShell({
               </span>
               <svg
                 aria-hidden
-                className={`size-4 text-slate-400 transition-transform ${profileOpen ? 'rotate-180' : ''}`}
+                className={`text-muted size-4 transition-transform ${profileOpen ? 'rotate-180' : ''}`}
                 viewBox="0 0 20 20"
                 fill="currentColor"
               >
@@ -221,17 +225,17 @@ export function AppShell({
                 />
                 <div
                   role="menu"
-                  className="shadow-pop absolute right-0 z-50 mt-2 w-60 rounded-2xl border border-white/10 bg-slate-950 p-1.5"
+                  className="shadow-pop border-hairline bg-surface absolute right-0 z-50 mt-2 w-60 rounded-2xl border p-1.5"
                 >
-                  <div className="border-b border-white/10 px-3 py-2.5">
-                    <p className="truncate text-sm font-medium text-slate-100">{user.name}</p>
-                    <p className="truncate text-xs text-slate-400">{user.email}</p>
+                  <div className="border-hairline border-b px-3 py-2.5">
+                    <p className="text-ink truncate text-sm font-medium">{user.name}</p>
+                    <p className="text-muted truncate text-xs">{user.email}</p>
                   </div>
                   <Link
                     role="menuitem"
                     href="/bo/profil"
                     onClick={() => setProfileOpen(false)}
-                    className="mt-1 block rounded-xl px-3 py-2 text-sm text-slate-300 hover:bg-slate-800"
+                    className="text-ink hover:bg-subtle mt-1 block rounded-xl px-3 py-2 text-sm"
                   >
                     Mon profil
                   </Link>

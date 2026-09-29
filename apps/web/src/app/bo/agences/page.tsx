@@ -501,7 +501,7 @@ export default function AgencesPage() {
           {action === null ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-slate-100">Caisses de l’agence</p>
+                <p className="text-ink text-sm font-semibold">Caisses de l’agence</p>
                 {(isDemo || canCreateCaisse) && !caisseForm && selected?.statut === 'active' && (
                   <Button size="sm" variant="secondary" onClick={() => setCaisseForm(true)}>
                     Nouvelle caisse
@@ -525,14 +525,14 @@ export default function AgencesPage() {
                 </p>
               ) : null}
               {caisses.length === 0 && !caisseForm ? (
-                <p className="text-sm text-slate-400">Aucune caisse rattachée.</p>
+                <p className="text-muted text-sm">Aucune caisse rattachée.</p>
               ) : null}
               {caisses.length > 0 ? (
-                <ul className="divide-y divide-white/10 rounded-xl border border-white/10">
+                <ul className="divide-hairline border-hairline divide-y rounded-xl border">
                   {caisses.map(c => (
                     <li key={c.id} className="flex items-center justify-between px-3 py-2">
-                      <p className="text-sm font-medium text-slate-100">{c.name}</p>
-                      <span className="text-xs text-slate-400">
+                      <p className="text-ink text-sm font-medium">{c.name}</p>
+                      <span className="text-muted text-xs">
                         {c.status === 'ouverte' ? 'Ouverte' : 'Fermée'} · plafond{' '}
                         {Number(c.cashCap).toLocaleString('fr-FR')} FCFA
                       </span>
@@ -541,7 +541,7 @@ export default function AgencesPage() {
                 </ul>
               ) : null}
               {caisseForm ? (
-                <div className="space-y-3 rounded-xl border border-white/10 p-3">
+                <div className="border-hairline space-y-3 rounded-xl border p-3">
                   <Input
                     label="Nom de la caisse"
                     value={caisseName}

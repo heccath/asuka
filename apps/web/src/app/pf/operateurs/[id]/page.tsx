@@ -42,7 +42,7 @@ type SectionId = (typeof SECTIONS)[number]['id'];
 export default function TenantDetailPage() {
   return (
     <Suspense
-      fallback={<p className="px-6 py-8 text-sm text-slate-400">Chargement de l&apos;opérateur…</p>}
+      fallback={<p className="text-muted px-6 py-8 text-sm">Chargement de l&apos;opérateur…</p>}
     >
       <TenantDetailInner />
     </Suspense>
@@ -139,7 +139,7 @@ function TenantDetailInner() {
     <div className="mx-auto max-w-6xl px-6 py-8">
       <Link
         href="/pf/operateurs"
-        className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-400 transition-colors hover:text-slate-200"
+        className="text-muted hover:text-ink mb-4 inline-flex items-center gap-1.5 text-sm font-medium transition-colors"
       >
         <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
           <path
@@ -153,13 +153,13 @@ function TenantDetailInner() {
 
       {notFound ? (
         <Card>
-          <p className="px-2.5 py-3 text-sm text-slate-400">
+          <p className="text-muted px-2.5 py-3 text-sm">
             Opérateur introuvable — il a peut-être été supprimé.
           </p>
           <button
             type="button"
             onClick={() => router.push('/pf/operateurs')}
-            className="text-primary-300 px-2.5 pb-3 text-sm font-medium hover:underline"
+            className="text-accent-hover px-2.5 pb-3 text-sm font-medium hover:underline"
           >
             Retour à la liste
           </button>
@@ -177,10 +177,10 @@ function TenantDetailInner() {
         <>
           <div className="mb-5 flex flex-wrap items-center gap-3">
             <div className="min-w-0">
-              <p className="text-primary-300 text-xs font-semibold tracking-widest uppercase">
+              <p className="text-accent-hover text-xs font-semibold tracking-widest uppercase">
                 Opérateur
               </p>
-              <h1 className="font-display truncate text-2xl font-semibold tracking-tight text-slate-100">
+              <h1 className="font-display text-ink truncate text-2xl font-semibold tracking-tight">
                 {row.code} — {row.name}
               </h1>
             </div>
@@ -191,14 +191,14 @@ function TenantDetailInner() {
             >
               {row.status}
             </Badge>
-            <span className="text-xs text-slate-400">
+            <span className="text-muted text-xs">
               {row.country} · {row.currency} · {row.users} utilisateurs · {row.products} produits
             </span>
           </div>
 
           <nav
             aria-label="Sections de l'opérateur"
-            className="-mx-1 mb-6 flex scrollbar-none gap-1 overflow-x-auto rounded-2xl border border-white/10 bg-slate-950 px-1 py-1"
+            className="border-hairline bg-surface -mx-1 mb-6 flex scrollbar-none gap-1 overflow-x-auto rounded-2xl border px-1 py-1"
           >
             {SECTIONS.map(s => {
               const isActive = s.id === active;
@@ -209,8 +209,8 @@ function TenantDetailInner() {
                   aria-current={isActive ? 'page' : undefined}
                   className={`shrink-0 rounded-xl px-3 py-1.5 text-sm font-medium transition-colors ${
                     isActive
-                      ? 'bg-primary-600 text-white shadow-sm'
-                      : 'text-slate-400 hover:bg-slate-900 hover:text-slate-100'
+                      ? 'bg-accent text-white shadow-sm'
+                      : 'text-muted hover:bg-elevated hover:text-ink'
                   }`}
                 >
                   {s.label}

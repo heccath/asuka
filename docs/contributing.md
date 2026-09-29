@@ -60,7 +60,36 @@ yarn dev
 yarn lint
 yarn typecheck
 yarn test
+
+# Web : vérifier que les deux thèmes (clair/sombre) restent lisibles (WCAG AA)
+yarn workspace @repo/web check:contrast
 ```
+
+> **Couleurs du web** : n'écrivez **jamais** de couleur Tailwind en dur
+> (`text-slate-900`, `bg-white`, `text-primary-700`…). Utilisez les **rôles
+> sémantiques** générés par `apps/web/src/styles/tokens.css` — `bg-canvas`,
+> `bg-surface`, `bg-elevated`, `bg-subtle`, `text-ink`, `text-muted`,
+> `text-faint`, `border-hairline`, `text-on-accent`, `bg-accent-solid`…
+> Ils sont définis une fois en clair (`:root`) et une fois en sombre
+> (`[data-theme='dark']`), donc un même composant reste lisible dans les deux
+> thèmes sans code supplémentaire. Toute nouvelle couleur doit être ajoutée
+> dans les **deux** blocs, sinon `check:contrast` échoue.
+
+> **`@source` obligatoire** : `apps/web/src/app/globals.css` déclare
+> `@source '../../'`. Sans lui, Tailwind v4 (détection automatique depuis la
+> racine du monorepo) **ne génère pas les classes de couleur arbitraire**
+> (`bg-[#1A1225]`, `from-[#…]`, `to-[#…]`). Symptôme rencontré : l'aplat de
+> marque du login perdait son dégradé sombre, et son texte blanc devenait
+> **illisible sur fond blanc**. Après toute modification de `globals.css`,
+> vérifier que `.from-\[#…\]` est bien présent dans le CSS servi.
+
+> **HeroUI retiré** : la feuille `@heroui/styles` injecte `--muted`,
+> `--surface`, `--background` **hors de tout `@layer`**, donc elle écrasait
+> les tokens de `tokens.css` — symptôme observé : texte secondaire **noir sur
+> fond noir**. `Button.tsx` est redevenu un `<button>` natif (API identique) et
+> `globals.css` n'importe plus HeroUI. **Ne pas réintroduire `@heroui/styles`
+> sans vérifier les collisions de variables** (`--muted`, `--surface`,
+> `--background`, `--border` sont des rôles de l'app).
 
 ### 3. Committer
 

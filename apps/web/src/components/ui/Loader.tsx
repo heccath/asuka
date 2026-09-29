@@ -8,6 +8,8 @@
 // Toutes les animations sont neutralisées par prefers-reduced-motion
 // (garde-fou global de globals.css). Keyframes : tokens.css §Loaders.
 
+import { ThemeToggle } from '../layout/ThemeToggle';
+
 /** Anneau conique en rotation — l'orbite (masque radial = anneau fin). */
 function OrbitRing({ sizeClass, className = '' }: { sizeClass: string; className?: string }) {
   return (
@@ -70,7 +72,7 @@ export function Loader({ size = 'md', label, className = '' }: LoaderProps) {
         <LoaderCore variant={size === 'lg' ? 'brand' : 'dot'} className={LOADER_CORE[size]} />
       </span>
       {label ? (
-        <span className={`animate-loader-fade-up font-medium text-slate-400 ${LOADER_LABEL[size]}`}>
+        <span className={`animate-loader-fade-up text-muted font-medium ${LOADER_LABEL[size]}`}>
           {label}
         </span>
       ) : null}
@@ -100,7 +102,7 @@ export function LoadingPanel({
     <div
       role="status"
       aria-live="polite"
-      className={`shadow-card animate-panel-in relative flex flex-col items-center justify-center gap-4 overflow-hidden rounded-2xl border border-white/[0.08] bg-slate-950 px-6 ${
+      className={`shadow-card animate-panel-in border-hairline bg-surface relative flex flex-col items-center justify-center gap-4 overflow-hidden rounded-2xl border px-6 ${
         tall ? 'min-h-52 py-12' : 'py-8'
       } ${className}`}
     >
@@ -113,10 +115,8 @@ export function LoadingPanel({
         <LoaderCore variant="brand" className="size-5 text-[10px]" />
       </span>
       <span className="relative text-center">
-        <span className="animate-loader-fade-up block text-sm font-medium text-slate-300">
-          {label}
-        </span>
-        {hint ? <span className="mt-0.5 block text-xs text-slate-400">{hint}</span> : null}
+        <span className="animate-loader-fade-up text-ink block text-sm font-medium">{label}</span>
+        {hint ? <span className="text-muted mt-0.5 block text-xs">{hint}</span> : null}
       </span>
       <span className="sr-only">Chargement en cours…</span>
     </div>
@@ -133,7 +133,7 @@ export function SplashLoader() {
     <div
       role="status"
       aria-live="polite"
-      className="relative grid min-h-screen place-items-center overflow-hidden bg-[#050810]"
+      className="bg-canvas relative grid min-h-screen place-items-center overflow-hidden"
     >
       {/* Halos de marque — même décor que la sidebar / page de connexion */}
       <div
@@ -150,17 +150,23 @@ export function SplashLoader() {
           <LoaderCore variant="brand" className="size-7 text-base" />
         </span>
         <span className="text-center">
-          <span className="animate-loader-fade-up font-display block text-sm font-semibold tracking-tight text-slate-100">
+          <span className="animate-loader-fade-up font-display text-ink block text-sm font-semibold tracking-tight">
             Asuka
           </span>
-          <span className="mt-0.5 block text-xs text-slate-400">Résolution de votre session…</span>
+          <span className="text-muted mt-0.5 block text-xs">Résolution de votre session…</span>
         </span>
         {/* Barre de progression indéterminée — fine, discrète */}
-        <span aria-hidden className="h-0.5 w-40 overflow-hidden rounded-full bg-slate-800">
+        <span aria-hidden className="bg-subtle h-0.5 w-40 overflow-hidden rounded-full">
           <span className="animate-loader-sweep from-primary-500 to-primary-400 block h-full w-1/3 rounded-full bg-gradient-to-r" />
         </span>
       </div>
       <span className="sr-only">Chargement de votre session…</span>
+
+      {/* Bascule de thème — l'écran de chargement est le premier écran vu par
+          l'utilisateur (AuthGate) : le contrôle doit y être accessible. */}
+      <div className="absolute top-4 right-4">
+        <ThemeToggle />
+      </div>
     </div>
   );
 }
