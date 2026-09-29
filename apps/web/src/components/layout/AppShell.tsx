@@ -105,7 +105,7 @@ export function AppShell({
                   <>
                     <svg
                       aria-hidden
-                      className="size-3.5 text-slate-600"
+                      className="size-3.5 text-slate-400"
                       viewBox="0 0 20 20"
                       fill="currentColor"
                     >
@@ -120,7 +120,7 @@ export function AppShell({
                 ) : null}
                 <svg
                   aria-hidden
-                  className="size-3.5 text-slate-600"
+                  className="size-3.5 text-slate-400"
                   viewBox="0 0 20 20"
                   fill="currentColor"
                 >
@@ -186,7 +186,7 @@ export function AppShell({
                 <span className="block text-sm leading-tight font-medium text-slate-200">
                   {user.name}
                 </span>
-                <span className="block text-xs leading-tight text-slate-500">{user.roleLabel}</span>
+                <span className="block text-xs leading-tight text-slate-400">{user.roleLabel}</span>
                 {user.roles.length > 0 ? (
                   <span className="mt-0.5 flex flex-wrap gap-1">
                     {user.roles.map(r => (
@@ -225,7 +225,7 @@ export function AppShell({
                 >
                   <div className="border-b border-white/10 px-3 py-2.5">
                     <p className="truncate text-sm font-medium text-slate-100">{user.name}</p>
-                    <p className="truncate text-xs text-slate-500">{user.email}</p>
+                    <p className="truncate text-xs text-slate-400">{user.email}</p>
                   </div>
                   <Link
                     role="menuitem"

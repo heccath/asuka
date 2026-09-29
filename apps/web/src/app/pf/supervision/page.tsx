@@ -212,7 +212,7 @@ export default function PfSupervisionPage() {
     {
       key: 'detail',
       header: 'Détail',
-      render: row => <span className="text-xs text-slate-500">{row.detail}</span>,
+      render: row => <span className="text-xs text-slate-400">{row.detail}</span>,
     },
     {
       key: 'derniereActivite',
@@ -415,7 +415,7 @@ export default function PfSupervisionPage() {
               options={shown.map(r => ({ value: r.id, label: r.tenant }))}
             />
           ) : (
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-slate-400">
               Choisissez un opérateur et confirmez — chaque action de la session est journalisée
               dans l&apos;audit (migration 0017).
             </p>

@@ -15,7 +15,7 @@ export function IntegrationsSection() {
     <div className="space-y-4">
       <Card title="Intégrations" subtitle="connecteurs mobile money, SMS et email — sandbox d'abord, secrets chiffrés (AES-256-GCM)">
         <div className="flex items-start justify-between gap-4">
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-400">
             Mise en production uniquement après validation des tests sandbox (US-P-08, integrations.md §7).
           </p>
           {isDemo ? (
@@ -52,7 +52,7 @@ export function IntegrationsSection() {
         </Card>
       ) : (
         <Card>
-          <p className="px-2.5 py-3 text-sm text-slate-500">
+          <p className="px-2.5 py-3 text-sm text-slate-400">
             La gestion des connecteurs se fait dans le back-office de chaque opérateur
             (Paramètres → Intégrations) : la console plateforme n&apos;expose pas les configurations individuelles.
           </p>

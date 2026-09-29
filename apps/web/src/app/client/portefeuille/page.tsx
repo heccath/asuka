@@ -71,7 +71,7 @@ export default function ClientPortfolioPage() {
   if (error || !portfolio) {
     return (
       <div className="space-y-6">
-        <h1 className="text-xl font-semibold text-slate-900">Mon portefeuille</h1>
+        <h1 className="text-xl font-semibold text-slate-100">Mon portefeuille</h1>
         <p
           role="alert"
           className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
@@ -92,8 +92,8 @@ export default function ClientPortfolioPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-slate-900">Bonjour {portfolio.client.name}</h1>
-        <p className="mt-1 text-sm text-slate-500">{portfolio.client.phone}</p>
+        <h1 className="text-xl font-semibold text-slate-100">Bonjour {portfolio.client.name}</h1>
+        <p className="mt-1 text-sm text-slate-400">{portfolio.client.phone}</p>
       </div>
 
       {error ? (
@@ -124,27 +124,27 @@ export default function ClientPortfolioPage() {
       </div>
 
       <Card>
-        <div className="border-b border-slate-200 px-4 py-3">
-          <h2 className="text-sm font-semibold text-slate-900">Mes crédits</h2>
+        <div className="border-b border-white/10 px-4 py-3">
+          <h2 className="text-sm font-semibold text-slate-100">Mes crédits</h2>
         </div>
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-white/10">
           {portfolio.contracts.length === 0 ? (
-            <li className="px-4 py-6 text-sm text-slate-500">Aucun contrat de crédit.</li>
+            <li className="px-4 py-6 text-sm text-slate-400">Aucun contrat de crédit.</li>
           ) : (
             portfolio.contracts.map(c => (
               <li key={c.id} className="flex items-center justify-between px-4 py-3">
                 <div>
-                  <p className="text-sm font-medium text-slate-900">{c.no}</p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-sm font-medium text-slate-100">{c.no}</p>
+                  <p className="text-xs text-slate-400">
                     {c.type === 'credit_individuel' ? 'Crédit individuel' : c.type} · échéance{' '}
                     {dateFr(c.maturityDate)}
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="tabular text-sm font-semibold text-slate-900">
+                  <p className="tabular text-sm font-semibold text-slate-100">
                     {fmt(Number(c.amount))}
                   </p>
-                  <p className="text-xs text-slate-500">{c.status}</p>
+                  <p className="text-xs text-slate-400">{c.status}</p>
                 </div>
               </li>
             ))
@@ -153,12 +153,12 @@ export default function ClientPortfolioPage() {
       </Card>
 
       <Card>
-        <div className="border-b border-slate-200 px-4 py-3">
-          <h2 className="text-sm font-semibold text-slate-900">Prochaines échéances</h2>
+        <div className="border-b border-white/10 px-4 py-3">
+          <h2 className="text-sm font-semibold text-slate-100">Prochaines échéances</h2>
         </div>
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-white/10">
           {portfolio.installments.length === 0 ? (
-            <li className="px-4 py-6 text-sm text-slate-500">Aucune échéance planifiée.</li>
+            <li className="px-4 py-6 text-sm text-slate-400">Aucune échéance planifiée.</li>
           ) : (
             portfolio.installments
               .filter(i => i.status !== 'paye')
@@ -166,15 +166,15 @@ export default function ClientPortfolioPage() {
               .slice(0, 5)
               .map(i => (
                 <li key={i.id} className="flex items-center justify-between px-4 py-3">
-                  <p className="text-sm text-slate-700">{dateFr(i.dueDate)}</p>
+                  <p className="text-sm text-slate-300">{dateFr(i.dueDate)}</p>
                   <div className="text-right">
-                    <p className="tabular text-sm font-semibold text-slate-900">
+                    <p className="tabular text-sm font-semibold text-slate-100">
                       {fmt(Number(i.total) - Number(i.paidAmount))}
                     </p>
                     {i.status === 'en_retard' ? (
                       <p className="text-danger text-xs font-medium">En retard</p>
                     ) : (
-                      <p className="text-xs text-slate-500">À venir</p>
+                      <p className="text-xs text-slate-400">À venir</p>
                     )}
                   </div>
                 </li>
@@ -184,25 +184,25 @@ export default function ClientPortfolioPage() {
       </Card>
 
       <Card>
-        <div className="border-b border-slate-200 px-4 py-3">
-          <h2 className="text-sm font-semibold text-slate-900">Mon épargne</h2>
+        <div className="border-b border-white/10 px-4 py-3">
+          <h2 className="text-sm font-semibold text-slate-100">Mon épargne</h2>
         </div>
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-white/10">
           {portfolio.savings.length === 0 ? (
-            <li className="px-4 py-6 text-sm text-slate-500">Aucun compte d&apos;épargne.</li>
+            <li className="px-4 py-6 text-sm text-slate-400">Aucun compte d&apos;épargne.</li>
           ) : (
             portfolio.savings.map(s => (
               <li key={s.id} className="flex items-center justify-between px-4 py-3">
                 <div>
-                  <p className="text-sm font-medium text-slate-900">{s.accountNo}</p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-sm font-medium text-slate-100">{s.accountNo}</p>
+                  <p className="text-xs text-slate-400">
                     {s.status === 'actif' ? 'Actif' : s.status}
                     {Number(s.blockedAmount) > 0
                       ? ` · bloqué : ${fmt(Number(s.blockedAmount))}`
                       : ''}
                   </p>
                 </div>
-                <p className="tabular text-sm font-semibold text-slate-900">
+                <p className="tabular text-sm font-semibold text-slate-100">
                   {fmt(Number(s.balance))}
                 </p>
               </li>

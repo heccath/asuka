@@ -242,7 +242,7 @@ export function UsersSection({ tenant }: UsersSectionProps) {
             }))}
           />
           <div className="lg:col-span-3">
-            <p className="mb-1.5 text-sm font-medium text-slate-700">Profils (un ou plusieurs)</p>
+            <p className="mb-1.5 text-sm font-medium text-slate-300">Profils (un ou plusieurs)</p>
             {roles.includes('dg') &&
             structureId &&
             structures.find(s => s.id === structureId)?.type !== 'siege' ? (
@@ -257,8 +257,8 @@ export function UsersSection({ tenant }: UsersSectionProps) {
                   key={role}
                   className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
                     roles.includes(role)
-                      ? 'border-primary-300 bg-primary-50 text-primary-700'
-                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                      ? 'border-primary-300 bg-primary-500/10 text-primary-300'
+                      : 'border-white/10 bg-slate-950 text-slate-400 hover:border-slate-700'
                   }`}
                 >
                   <input

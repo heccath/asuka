@@ -61,7 +61,7 @@ export function PfShell({ children }: { children: ReactNode }) {
   const active = PF_MENU.find(e => e.route === pathname);
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="flex min-h-screen bg-slate-900">
       {/* Sidebar console */}
       <aside className="sticky top-0 hidden h-screen w-[300px] shrink-0 border-r border-white/10 lg:block">
         <nav
@@ -149,7 +149,7 @@ export function PfShell({ children }: { children: ReactNode }) {
 
           <Link
             href="/bo"
-            className="hidden rounded-xl px-3 py-1.5 text-sm font-semibold text-slate-600 hover:bg-slate-200/70 md:inline-flex"
+            className="hidden rounded-xl px-3 py-1.5 text-sm font-semibold text-slate-400 hover:bg-slate-200/70 md:inline-flex"
           >
             Back-office
           </Link>
@@ -157,7 +157,7 @@ export function PfShell({ children }: { children: ReactNode }) {
 
           <div className="hidden text-right sm:block">
             <p className="text-sm leading-tight font-medium text-slate-200">{user?.name}</p>
-            <p className="text-xs leading-tight text-slate-500">
+            <p className="text-xs leading-tight text-slate-400">
               {isDemo
                 ? 'Mode démo'
                 : tenant

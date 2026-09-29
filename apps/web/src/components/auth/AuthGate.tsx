@@ -293,7 +293,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   return (
     <SessionContext.Provider value={value}>
       {impersonatedBy ? (
-        <div className="border-primary-300 bg-primary-50 text-primary-800 sticky top-0 z-50 flex items-center justify-between gap-3 border-b px-4 py-2 text-sm">
+        <div className="border-primary-300 bg-primary-500/10 text-primary-800 sticky top-0 z-50 flex items-center justify-between gap-3 border-b px-4 py-2 text-sm">
           <p className="flex items-center gap-2 font-medium">
             <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
               <path d="M7 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-4.5 7a4.5 4.5 0 0 1 9 0 .75.75 0 0 1-.75.75h-7.5A.75.75 0 0 1 2.5 15Zm10.5-1.25a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 0 1.5h-3a.75.75 0 0 1-.75-.75Zm.75-2.5h2.25a.75.75 0 0 0 0-1.5h-2.25a.75.75 0 0 0 0 1.5Z" />

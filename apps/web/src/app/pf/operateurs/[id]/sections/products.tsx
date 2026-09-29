@@ -285,7 +285,7 @@ export function ProductsSection({ tenant }: ProductsSectionProps) {
                 if (p.duree_max) parts.push(`${String(p.duree_max)} mois`);
                 if (p.taux_mensuel) parts.push(`${Number(p.taux_mensuel) * 100} %/mois`);
                 return parts.length > 0 ? (
-                  <span className="text-xs text-slate-500">{parts.join(' · ')}</span>
+                  <span className="text-xs text-slate-400">{parts.join(' · ')}</span>
                 ) : (
                   <span className="text-xs text-slate-400">—</span>
                 );

@@ -106,9 +106,9 @@ export default function PortailPage() {
                     ['Devise', tenant?.base_currency],
                     ['Statut', tenant?.status],
                   ].map(([k, v]) => (
-                    <div key={k} className="rounded-xl bg-slate-50 px-3 py-2">
-                      <p className="text-xs text-slate-500">{k}</p>
-                      <p className="font-medium text-slate-900">{v ?? '—'}</p>
+                    <div key={k} className="rounded-xl bg-slate-900 px-3 py-2">
+                      <p className="text-xs text-slate-400">{k}</p>
+                      <p className="font-medium text-slate-100">{v ?? '—'}</p>
                     </div>
                   ))}
                 </div>
@@ -123,16 +123,16 @@ export default function PortailPage() {
                 title="Fonctionnalités"
                 subtitle={`${activedFlags}/${flags.length} activées — ${liveLoaded ? 'API' : 'démo'}`}
               >
-                <ul className="divide-y divide-slate-100">
+                <ul className="divide-y divide-white/10">
                   {flags.map(f => (
                     <li key={f.key} className="flex items-center justify-between py-2.5">
                       <div className="flex items-center gap-3">
                         <span
                           className={`h-2.5 w-2.5 rounded-full ${f.enabled ? 'bg-emerald-500' : 'bg-slate-300'}`}
                         />
-                        <span className="font-mono text-sm text-slate-700">{f.key}</span>
+                        <span className="font-mono text-sm text-slate-300">{f.key}</span>
                       </div>
-                      <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-600">
+                      <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-400">
                         <span className={f.enabled ? 'text-emerald-600' : 'text-slate-400'}>
                           {f.enabled ? 'Activée' : 'Désactivée'}
                         </span>

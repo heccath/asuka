@@ -165,7 +165,7 @@ export default function PfFacturationPage() {
         subtitle={isDemo ? '4 factures de démonstration' : loaded ? 'Données API' : 'Chargement…'}
       >
         {!isDemo && invoices.length === 0 && loaded ? (
-          <p className="px-2.5 py-3 text-sm text-slate-500">Aucune facture émise pour le moment.</p>
+          <p className="px-2.5 py-3 text-sm text-slate-400">Aucune facture émise pour le moment.</p>
         ) : (
           <DataTable
             columns={columns}

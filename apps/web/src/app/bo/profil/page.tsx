@@ -48,12 +48,12 @@ export default function ProfilPage() {
           <div className="flex flex-col items-center gap-3 py-2 text-center">
             <Avatar name={user?.name ?? ''} size="lg" />
             <div>
-              <p className="font-semibold text-slate-900">{user?.name ?? '—'}</p>
-              <p className="text-sm text-slate-500">{user?.email ?? '—'}</p>
+              <p className="font-semibold text-slate-100">{user?.name ?? '—'}</p>
+              <p className="text-sm text-slate-400">{user?.email ?? '—'}</p>
             </div>
             <Badge tone="brand">{user?.roleLabel ?? 'Opérateur'}</Badge>
           </div>
-          <div className="mt-4 border-t border-slate-100 pt-4">
+          <div className="mt-4 border-t border-white/10 pt-4">
             <DetailGrid
               items={[
                 ['Structure', structure?.name ?? '—'],
@@ -85,9 +85,9 @@ export default function ProfilPage() {
               ],
               ['Délégations', 'Aucune délégation active.'],
             ].map(([title, desc]) => (
-              <div key={title} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                <p className="font-medium text-slate-800">{title}</p>
-                <p className="mt-0.5 text-slate-500">{desc}</p>
+              <div key={title} className="rounded-xl border border-white/10 bg-slate-900 p-3">
+                <p className="font-medium text-slate-200">{title}</p>
+                <p className="mt-0.5 text-slate-400">{desc}</p>
               </div>
             ))}
           </div>
@@ -97,8 +97,8 @@ export default function ProfilPage() {
       <Card title="Permissions" subtitle="Menu dynamique construit côté serveur (actors.md §6.1)">
         <div className="flex flex-wrap gap-2">
           {(isDemo ? DEMO_PERMISSIONS : grouped).map(([module, actions]) => (
-            <div key={module} className="rounded-xl border border-slate-200 px-3 py-2 text-sm">
-              <span className="font-medium text-slate-800">{module}</span>
+            <div key={module} className="rounded-xl border border-white/10 px-3 py-2 text-sm">
+              <span className="font-medium text-slate-200">{module}</span>
               <span className="text-slate-400"> · {actions}</span>
             </div>
           ))}

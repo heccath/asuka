@@ -90,12 +90,12 @@ export function DossierModal({ dossier, onClose }: DossierModalProps) {
                     {DEMO_DOCUMENTS.map(doc => (
                       <div
                         key={doc.type}
-                        className="flex items-center justify-between rounded-xl border border-slate-200 p-3"
+                        className="flex items-center justify-between rounded-xl border border-white/10 p-3"
                       >
                         <div>
-                          <p className="text-sm font-medium text-slate-800">{doc.type}</p>
+                          <p className="text-sm font-medium text-slate-200">{doc.type}</p>
                           {doc.ocr && (
-                            <p className="text-xs text-slate-500">
+                            <p className="text-xs text-slate-400">
                               OCR : {doc.ocr.nom} {doc.ocr.prenom} · {doc.ocr.dateNaissance}
                             </p>
                           )}
@@ -113,7 +113,7 @@ export function DossierModal({ dossier, onClose }: DossierModalProps) {
                 id: 'historique',
                 label: 'Historique',
                 content: (
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-slate-400">
                     Inscription en ligne le 05/08/2026 · contrôle AML passé · aucun refus antérieur.
                   </p>
                 ),
@@ -122,8 +122,8 @@ export function DossierModal({ dossier, onClose }: DossierModalProps) {
           />
 
           {/* Décision — intégrée à la modale, aucune navigation */}
-          <div className="border-t border-slate-100 pt-5">
-            <p className="mb-3 text-sm font-semibold text-slate-900">Décision de l&apos;agent</p>
+          <div className="border-t border-white/10 pt-5">
+            <p className="mb-3 text-sm font-semibold text-slate-100">Décision de l&apos;agent</p>
             {sent ? (
               <p role="status" className="bg-success-bg text-success rounded-xl px-3 py-2.5 text-sm font-medium">
                 {decision === 'valide'
@@ -144,8 +144,8 @@ export function DossierModal({ dossier, onClose }: DossierModalProps) {
                   </Button>
                 </div>
                 {decision ? (
-                  <div className="rounded-2xl bg-slate-50 p-4">
-                    <p className="text-sm font-medium text-slate-700">
+                  <div className="rounded-2xl bg-slate-900 p-4">
+                    <p className="text-sm font-medium text-slate-300">
                       {decision === 'valide'
                         ? 'Confirmer la validation (le compte client sera activé, US-C-08).'
                         : decision === 'pieces_demandees'

@@ -390,14 +390,14 @@ export function PhoneInput({
   return (
     <div className="flex flex-col gap-1.5">
       {label ? (
-        <label htmlFor={inputId} className="text-sm font-medium text-slate-700">
+        <label htmlFor={inputId} className="text-sm font-medium text-slate-300">
           {label}
           {required ? <span aria-hidden className="text-danger"> *</span> : null}
         </label>
       ) : null}
       <div
-        className={`focus-within:border-primary-500 focus-within:ring-primary-100 relative flex h-10 items-stretch rounded-xl border bg-white transition-colors focus-within:ring-2 ${
-          error ? 'border-danger' : 'border-slate-300 hover:border-slate-400'
+        className={`focus-within:border-primary-500 focus-within:ring-primary-500/20 relative flex h-10 items-stretch rounded-xl border bg-slate-950 transition-colors focus-within:ring-2 ${
+          error ? 'border-danger' : 'border-slate-700 hover:border-slate-600'
         }`}
         ref={rootRef}
       >
@@ -410,7 +410,7 @@ export function PhoneInput({
           onClick={() => (open ? setOpen(false) : openList())}
           onKeyDown={onTriggerKey}
           disabled={disabled}
-          className={`flex shrink-0 cursor-pointer items-center gap-1.5 border-r border-black/[0.06] bg-slate-50 pr-2 pl-2.5 transition-colors hover:bg-slate-100 focus-visible:outline-2 disabled:cursor-not-allowed ${
+          className={`flex shrink-0 cursor-pointer items-center gap-1.5 border-r border-black/[0.06] bg-slate-900 pr-2 pl-2.5 transition-colors hover:bg-slate-900 focus-visible:outline-2 disabled:cursor-not-allowed ${
             open ? 'rounded-tl-xl' : 'rounded-l-xl'
           }`}
         >
@@ -434,7 +434,7 @@ export function PhoneInput({
             role="listbox"
             aria-label="Pays"
             aria-activedescendant={`${inputId}-country-${COUNTRIES[activeIdx]?.code}`}
-            className="shadow-pop absolute top-full left-0 z-20 mt-1.5 max-h-64 w-64 overflow-y-auto overscroll-contain rounded-xl border border-black/[0.07] bg-white p-1"
+            className="shadow-pop absolute top-full left-0 z-20 mt-1.5 max-h-64 w-64 overflow-y-auto overscroll-contain rounded-xl border border-black/[0.07] bg-slate-950 p-1"
           >
             {COUNTRIES.map((c, idx) => {
               const selected = c.code === country.code;
@@ -450,17 +450,17 @@ export function PhoneInput({
                   onMouseEnter={() => setActiveIdx(idx)}
                   className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm ${
                     selected
-                      ? 'bg-primary-50 font-medium text-primary-700'
+                      ? 'bg-primary-500/10 font-medium text-primary-300'
                       : active
-                        ? 'bg-slate-100 text-slate-800'
-                        : 'text-slate-700'
+                        ? 'bg-slate-900 text-slate-200'
+                        : 'text-slate-300'
                   }`}
                 >
                   <Flag code={c.code} />
                   <span className="min-w-0 flex-1 truncate">{c.name}</span>
                   <span className="text-xs text-slate-400 tabular">{c.dial}</span>
                   {selected ? (
-                    <svg aria-hidden className="size-3.5 text-primary-600" viewBox="0 0 20 20" fill="currentColor">
+                    <svg aria-hidden className="size-3.5 text-primary-300" viewBox="0 0 20 20" fill="currentColor">
                       <path
                         fillRule="evenodd"
                         d="M16.7 5.3a1 1 0 0 1 0 1.4l-7.5 7.5a1 1 0 0 1-1.4 0l-3.5-3.5a1 1 0 1 1 1.4-1.4l2.8 2.79 6.8-6.8a1 1 0 0 1 1.4 0Z"
@@ -473,7 +473,7 @@ export function PhoneInput({
             })}
           </ul>
         ) : null}
-        <span className="grid place-items-center px-2.5 text-sm font-medium text-slate-500 select-none">
+        <span className="grid place-items-center px-2.5 text-sm font-medium text-slate-400 select-none">
           {country.dial}
         </span>
         <input
@@ -487,7 +487,7 @@ export function PhoneInput({
           onChange={onInput}
           disabled={disabled}
           placeholder={placeholder ?? example}
-          className="min-w-0 flex-1 bg-transparent py-0 pr-3 pl-2.5 text-sm text-slate-900 tabular placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed"
+          className="min-w-0 flex-1 bg-transparent py-0 pr-3 pl-2.5 text-sm text-slate-100 tabular placeholder:text-slate-500 focus:outline-none disabled:cursor-not-allowed"
         />
       </div>
       {error ? (
@@ -497,7 +497,7 @@ export function PhoneInput({
       ) : (
         <p id={hintId} className="text-xs text-slate-400">
           Format :{' '}
-          <span className="font-medium text-slate-500">
+          <span className="font-medium text-slate-400">
             {country.dial} {example}
           </span>
         </p>

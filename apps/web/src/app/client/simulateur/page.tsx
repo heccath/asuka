@@ -55,8 +55,8 @@ export default function ClientSimulatorPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-slate-900">Simulateur de crédit</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <h1 className="text-xl font-semibold text-slate-100">Simulateur de crédit</h1>
+        <p className="mt-1 text-sm text-slate-400">
           Estimez votre mensualité — sans engagement, aucune donnée n&apos;est enregistrée.
         </p>
       </div>
@@ -97,19 +97,19 @@ export default function ClientSimulatorPage() {
           <Card>
             <div className="space-y-4 p-6">
               <div>
-                <p className="text-sm text-slate-500">Mensualité estimée</p>
-                <p className="text-2xl font-semibold tabular text-primary-700">
+                <p className="text-sm text-slate-400">Mensualité estimée</p>
+                <p className="text-2xl font-semibold tabular text-primary-300">
                   {fmt(result.monthly)}
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-3 text-sm">
-                <div className="rounded-xl bg-slate-50 px-3 py-2">
-                  <p className="text-slate-500">Intérêts totaux</p>
-                  <p className="font-semibold tabular text-slate-900">{fmt(result.totalInterest)}</p>
+                <div className="rounded-xl bg-slate-900 px-3 py-2">
+                  <p className="text-slate-400">Intérêts totaux</p>
+                  <p className="font-semibold tabular text-slate-100">{fmt(result.totalInterest)}</p>
                 </div>
-                <div className="rounded-xl bg-slate-50 px-3 py-2">
-                  <p className="text-slate-500">Coût total</p>
-                  <p className="font-semibold tabular text-slate-900">{fmt(result.totalDue)}</p>
+                <div className="rounded-xl bg-slate-900 px-3 py-2">
+                  <p className="text-slate-400">Coût total</p>
+                  <p className="font-semibold tabular text-slate-100">{fmt(result.totalDue)}</p>
                 </div>
               </div>
               <p className="text-xs text-slate-400">
@@ -126,7 +126,7 @@ export default function ClientSimulatorPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+                <tr className="border-b border-white/10 text-left text-xs uppercase tracking-wide text-slate-400">
                   <th className="px-4 py-2">#</th>
                   <th className="px-4 py-2">Échéance</th>
                   <th className="px-4 py-2 text-right">Capital</th>
@@ -135,11 +135,11 @@ export default function ClientSimulatorPage() {
                   <th className="px-4 py-2 text-right">Solde restant</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-white/10">
                 {result.rows.map(row => (
                   <tr key={row.n}>
-                    <td className="px-4 py-2 text-slate-500">{row.n}</td>
-                    <td className="px-4 py-2 text-slate-700">{row.dueDate}</td>
+                    <td className="px-4 py-2 text-slate-400">{row.n}</td>
+                    <td className="px-4 py-2 text-slate-300">{row.dueDate}</td>
                     <td className="px-4 py-2 text-right tabular">{fmt(row.principal)}</td>
                     <td className="px-4 py-2 text-right tabular">{fmt(row.interest)}</td>
                     <td className="px-4 py-2 text-right font-medium tabular">{fmt(row.total)}</td>

@@ -79,8 +79,8 @@ export function DataTable<T>({
                   <button
                     type="button"
                     onClick={() => toggleSort(col.key)}
-                    className={`hover:text-primary-700 decoration-primary-300 inline-flex items-center gap-1 rounded underline underline-offset-4 transition-colors ${
-                      sortKey === col.key ? 'text-primary-700' : ''
+                    className={`decoration-primary-400 hover:text-primary-300 inline-flex items-center gap-1 rounded underline underline-offset-4 transition-colors ${
+                      sortKey === col.key ? 'text-primary-300' : ''
                     }`}
                   >
                     {col.header}
@@ -137,7 +137,7 @@ export function DataTable<T>({
       </table>
       {!loading && sorted.length === 0 ? (
         <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
-          <span className="grid size-12 place-items-center rounded-2xl bg-slate-900 text-slate-500">
+          <span className="grid size-12 place-items-center rounded-2xl bg-slate-900 text-slate-400">
             <svg aria-hidden className="size-6" viewBox="0 0 20 20" fill="currentColor">
               <path
                 fillRule="evenodd"
@@ -146,7 +146,7 @@ export function DataTable<T>({
               />
             </svg>
           </span>
-          <p className="text-sm text-slate-500">{emptyMessage}</p>
+          <p className="text-sm text-slate-400">{emptyMessage}</p>
           {emptyAction}
         </div>
       ) : null}

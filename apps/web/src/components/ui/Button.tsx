@@ -48,6 +48,22 @@ const sizeClasses: Record<'sm' | 'md' | 'lg', string> = {
   lg: 'h-12 px-6 text-base gap-2.5',
 };
 
+/* HeroUI v3 n'expose que primary|secondary|tertiary|outline|ghost|danger.
+   `danger-soft` est notre variant maison : on le pose via `tertiary` (le plus
+   proche visuellement) puis on réimpose nos classes, qui passent après. */
+const herouiVariant: Record<
+  NonNullable<ButtonProps['variant']>,
+  'primary' | 'secondary' | 'tertiary' | 'outline' | 'ghost' | 'danger'
+> = {
+  primary: 'primary',
+  secondary: 'secondary',
+  ghost: 'ghost',
+  danger: 'danger',
+  'danger-soft': 'tertiary',
+  outline: 'outline',
+  tertiary: 'tertiary',
+};
+
 /** Bouton Hero UI — remplace le composant custom.
  *  API compatibilité : variant, size, loading, icon, enfants maintenus. */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -67,10 +83,12 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   return (
     <HeroButton
       ref={ref}
-      variant={variant}
+      variant={herouiVariant[variant]}
       size={size}
       isDisabled={disabled || isLoading}
-      className={className}
+      // baseClasses + variant + size : sans cela le composant perd toute la
+      // charte dark (les classes HeroUI seules resteraient sur sa palette).
+      className={`${baseClasses} ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
       type={type}
       aria-busy={isLoading ? 'true' : undefined}
       {...(rest as ComponentProps<typeof HeroButton>)}

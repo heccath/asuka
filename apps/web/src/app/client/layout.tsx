@@ -30,15 +30,15 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
+    <div className="min-h-screen bg-slate-900">
+      <header className="border-b border-white/10 bg-slate-950">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
           <div className="flex items-center gap-8">
             <Link href="/client/portefeuille" className="flex items-center gap-2">
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary-600 text-sm font-bold text-white">
                 A
               </span>
-              <span className="text-sm font-semibold text-slate-900">Asuka Client</span>
+              <span className="text-sm font-semibold text-slate-100">Asuka Client</span>
             </Link>
             <nav className="flex items-center gap-1">
               {nav.map(item => (
@@ -47,8 +47,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                   href={item.href}
                   className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
                     pathname.startsWith(item.href)
-                      ? 'bg-primary-50 text-primary-700'
-                      : 'text-slate-600 hover:bg-slate-100'
+                      ? 'bg-primary-500/10 text-primary-300'
+                      : 'text-slate-400 hover:bg-slate-900'
                   }`}
                 >
                   {item.label}
@@ -63,7 +63,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
               window.localStorage.removeItem('asuka_client_demo');
               router.replace('/client/login');
             }}
-            className="text-sm font-medium text-slate-500 hover:text-slate-700"
+            className="text-sm font-medium text-slate-400 hover:text-slate-300"
           >
             Se déconnecter
           </button>

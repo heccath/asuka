@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="fr" className="h-full antialiased" data-scroll-behavior="smooth">
+    <html lang="fr" className="dark h-full antialiased" data-scroll-behavior="smooth">
       <body className={`${manrope.variable} starfield min-h-full bg-[#050810] text-slate-100`}>
         {children}
       </body>

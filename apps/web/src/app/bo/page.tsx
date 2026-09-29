@@ -82,7 +82,7 @@ const TONE_CLASSES: Record<string, string> = {
   danger: 'bg-danger-bg text-danger',
   warning: 'bg-warning-bg text-warning',
   info: 'bg-info-bg text-info',
-  neutral: 'bg-slate-100 text-slate-600',
+  neutral: 'bg-slate-900 text-slate-400',
   terracotta: 'bg-terracotta-100 text-terracotta-700',
 };
 
@@ -272,11 +272,11 @@ export default function DashboardPage() {
           className="lg:col-span-2"
         >
           {live && live.structures.length === 0 ? (
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-400">
               Aucune structure — créez votre première agence.
             </p>
           ) : structuresChart.length === 0 && isDemo ? (
-            <p className="text-sm text-slate-500">Démonstration sans structure.</p>
+            <p className="text-sm text-slate-400">Démonstration sans structure.</p>
           ) : (
             <ul className="space-y-3">
               {(live?.structures ?? []).map(l => {
@@ -288,8 +288,8 @@ export default function DashboardPage() {
                 return (
                   <li key={l.name} className="space-y-1">
                     <div className="flex items-center justify-between text-sm">
-                      <span className="font-medium text-slate-800">{l.name}</span>
-                      <span className="tabular text-slate-600">{fmt(total)}</span>
+                      <span className="font-medium text-slate-200">{l.name}</span>
+                      <span className="tabular text-slate-400">{fmt(total)}</span>
                     </div>
                     <div className="h-1.5 w-full rounded-full bg-black/[0.05]">
                       <div
@@ -305,7 +305,7 @@ export default function DashboardPage() {
                 );
               })}
               {isDemo ? (
-                <li className="text-sm text-slate-500">Démonstration : structure fictive.</li>
+                <li className="text-sm text-slate-400">Démonstration : structure fictive.</li>
               ) : null}
             </ul>
           )}
@@ -321,7 +321,7 @@ export default function DashboardPage() {
               ariaLabel="Composition du portefeuille par structure"
             />
           ) : (
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-400">
               {live ? 'Aucune donnée — portefeuille vide.' : 'Démonstration.'}
             </p>
           )}
@@ -334,13 +334,13 @@ export default function DashboardPage() {
           subtitle={live ? 'files réelles' : 'démonstration'}
           className="lg:col-span-2"
         >
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-white/10">
             {toProcess.map(item => (
               <li
                 key={item.label}
                 className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5"
               >
-                <span className="text-[13px] text-slate-700">{item.label}</span>
+                <span className="text-[13px] text-slate-300">{item.label}</span>
                 <ToneBadge tone={item.tone}>{item.count}</ToneBadge>
               </li>
             ))}
@@ -358,11 +358,11 @@ export default function DashboardPage() {
               <li key={href}>
                 <a
                   href={href}
-                  className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] text-slate-700 transition-colors hover:bg-slate-50"
+                  className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] text-slate-300 transition-colors hover:bg-slate-900"
                 >
                   <span
                     aria-hidden
-                    className="bg-primary-100 text-primary-700 size-1.5 rounded-full"
+                    className="bg-primary-500/10 text-primary-300 size-1.5 rounded-full"
                   />
                   {label}
                 </a>
@@ -376,9 +376,9 @@ export default function DashboardPage() {
         title="Activité récente"
         subtitle={live ? 'dernières écritures comptables' : 'démonstration'}
       >
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-white/10">
           {recent.length === 0 ? (
-            <li className="py-4 text-sm text-slate-500">
+            <li className="py-4 text-sm text-slate-400">
               {live ? 'Aucune écriture pour le moment.' : 'Démonstration.'}
             </li>
           ) : (
@@ -389,7 +389,7 @@ export default function DashboardPage() {
               >
                 <Avatar name={item.who} size="sm" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] text-slate-800">
+                  <p className="truncate text-[13px] text-slate-200">
                     <span className="font-medium">{item.who}</span> — {item.action}
                   </p>
                 </div>

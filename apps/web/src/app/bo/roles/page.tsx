@@ -317,7 +317,7 @@ export default function RolesPage() {
       key: 'permissions',
       header: 'Permissions',
       render: row => (
-        <span className="tabular text-xs text-slate-500">{row.permissions.length}</span>
+        <span className="tabular text-xs text-slate-400">{row.permissions.length}</span>
       ),
     },
     {
@@ -411,7 +411,7 @@ export default function RolesPage() {
         }
       >
         {delegations.length > 0 || isDemo ? (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-white/10">
             {(isDemo
               ? [
                   { id: 'D1', roleId: 'R4', action: 'credits.decider', maxAmount: '500000' },
@@ -424,19 +424,19 @@ export default function RolesPage() {
               return (
                 <li
                   key={d.id}
-                  className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 hover:bg-slate-50"
+                  className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 hover:bg-slate-900"
                 >
-                  <span className="text-[13px] font-medium text-slate-800">
+                  <span className="text-[13px] font-medium text-slate-200">
                     {role?.nom ?? d.roleId}
                   </span>
-                  <span className="text-[13px] text-slate-500">{action?.label ?? d.action}</span>
+                  <span className="text-[13px] text-slate-400">{action?.label ?? d.action}</span>
                   <Badge tone="brand">{Number(d.maxAmount).toLocaleString('fr-FR')} FCFA</Badge>
                 </li>
               );
             })}
           </ul>
         ) : (
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-400">
             Aucune délégation — les validations suivent les règles par défaut (comité, double
             validation).
           </p>
@@ -592,9 +592,9 @@ export default function RolesPage() {
                 Permissions enregistrées — audit tracé.
               </p>
             ) : null}
-            <div className="max-h-96 overflow-y-auto rounded-2xl border border-slate-200">
+            <div className="max-h-96 overflow-y-auto rounded-2xl border border-white/10">
               <table className="w-full text-left">
-                <thead className="sticky top-0 bg-slate-50 text-[11px] tracking-wider text-slate-400 uppercase">
+                <thead className="sticky top-0 bg-slate-900 text-[11px] tracking-wider text-slate-400 uppercase">
                   <tr>
                     <th className="px-3 py-2 font-semibold">Module</th>
                     {ACTIONS.map(a => (
@@ -604,10 +604,10 @@ export default function RolesPage() {
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-white/10">
                   {MODULES.map(module => (
-                    <tr key={module} className="hover:bg-slate-50">
-                      <td className="px-3 py-1.5 text-[13px] font-medium text-slate-700">
+                    <tr key={module} className="hover:bg-slate-900">
+                      <td className="px-3 py-1.5 text-[13px] font-medium text-slate-300">
                         {module}
                       </td>
                       {ACTIONS.map(action => {
@@ -660,7 +660,7 @@ export default function RolesPage() {
               ]}
             />
             <div>
-              <p className="text-sm font-medium text-slate-700">
+              <p className="text-sm font-medium text-slate-300">
                 Permissions ({detail.permissions.length})
               </p>
               {detail.permissions.length === 0 ? (
@@ -675,9 +675,9 @@ export default function RolesPage() {
                   ).map(([mod, acts]) => (
                     <div
                       key={mod}
-                      className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2"
+                      className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2"
                     >
-                      <p className="text-xs font-semibold text-slate-600">{mod}</p>
+                      <p className="text-xs font-semibold text-slate-400">{mod}</p>
                       <div className="mt-1 flex flex-wrap gap-1">
                         {acts.map(a => (
                           <Badge key={a} tone="success">

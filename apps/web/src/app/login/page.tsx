@@ -305,8 +305,8 @@ export default function LoginPage() {
           </ul>
         </div>
 
-        <p className="relative text-xs text-slate-500">© 2026 Asuka · Plateforme multi-opérateur</p>
-        <p className="relative mt-1 text-xs text-slate-500">
+        <p className="relative text-xs text-slate-400">© 2026 Asuka · Plateforme multi-opérateur</p>
+        <p className="relative mt-1 text-xs text-slate-400">
           Vous êtes client ?{' '}
           <Link href="/client/login" className="text-primary-400 font-medium hover:underline">
             Accéder à l&apos;espace client
@@ -315,7 +315,7 @@ export default function LoginPage() {
       </aside>
 
       {/* Panneau formulaire */}
-      <main className="relative flex items-center justify-center overflow-hidden bg-slate-50 px-6 py-12">
+      <main className="relative flex items-center justify-center overflow-hidden bg-slate-900 px-6 py-12">
         {/* Halo violet discret derrière la carte */}
         <div
           aria-hidden
@@ -329,14 +329,14 @@ export default function LoginPage() {
           <div className="mb-8 flex items-center gap-3 lg:hidden">
             <BrandMark />
             <div>
-              <p className="font-display text-base leading-tight font-semibold text-slate-900">
+              <p className="font-display text-base leading-tight font-semibold text-slate-100">
                 Asuka
               </p>
-              <p className="text-xs leading-tight text-slate-500">Microfinance, réinventée</p>
+              <p className="text-xs leading-tight text-slate-400">Microfinance, réinventée</p>
             </div>
           </div>
 
-          <div className="shadow-pop rounded-3xl border border-slate-200 bg-white p-6 ring-1 ring-slate-900/5 sm:p-8">
+          <div className="shadow-pop rounded-3xl border border-white/10 bg-slate-950 p-6 ring-1 ring-slate-900/5 sm:p-8">
             {step === 'credentials' ? (
               <form
                 onSubmit={e => {
@@ -346,10 +346,10 @@ export default function LoginPage() {
                 noValidate
               >
                 <header>
-                  <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
+                  <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-100">
                     Connexion
                   </h1>
-                  <p className="mt-1 text-sm text-slate-500">Accédez à votre espace de travail.</p>
+                  <p className="mt-1 text-sm text-slate-400">Accédez à votre espace de travail.</p>
                 </header>
 
                 {error ? (
@@ -365,7 +365,7 @@ export default function LoginPage() {
                   <div>
                     <label
                       htmlFor="identifier"
-                      className="mb-1.5 block text-sm font-medium text-slate-700"
+                      className="mb-1.5 block text-sm font-medium text-slate-300"
                     >
                       Identifiant
                     </label>
@@ -382,7 +382,7 @@ export default function LoginPage() {
                         value={identifier}
                         onChange={e => setIdentifier(e.target.value)}
                         placeholder="Email ou téléphone"
-                        className="focus:border-primary-500 focus:ring-primary-100 h-11 w-full rounded-xl border border-slate-300 bg-white pr-3 pl-10 text-sm text-slate-900 transition-colors placeholder:text-slate-400 hover:border-slate-400 focus:ring-2 focus:outline-none"
+                        className="focus:border-primary-500 focus:ring-primary-500/20 h-11 w-full rounded-xl border border-slate-700 bg-slate-950 pr-3 pl-10 text-sm text-slate-100 transition-colors placeholder:text-slate-500 hover:border-slate-600 focus:ring-2 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -390,7 +390,7 @@ export default function LoginPage() {
                     <div className="mb-1.5 flex items-center justify-between">
                       <label
                         htmlFor="password"
-                        className="block text-sm font-medium text-slate-700"
+                        className="block text-sm font-medium text-slate-300"
                       >
                         Mot de passe
                       </label>
@@ -401,7 +401,7 @@ export default function LoginPage() {
                           setResetError(null);
                           setResetSent(false);
                         }}
-                        className="text-primary-700 text-xs font-medium hover:underline"
+                        className="text-primary-300 text-xs font-medium hover:underline"
                       >
                         Mot de passe oublié ?
                       </button>
@@ -419,7 +419,7 @@ export default function LoginPage() {
                         value={password}
                         onChange={e => setPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="focus:border-primary-500 focus:ring-primary-100 h-11 w-full rounded-xl border border-slate-300 bg-white pr-11 pl-10 text-sm text-slate-900 transition-colors placeholder:text-slate-400 hover:border-slate-400 focus:ring-2 focus:outline-none"
+                        className="focus:border-primary-500 focus:ring-primary-500/20 h-11 w-full rounded-xl border border-slate-700 bg-slate-950 pr-11 pl-10 text-sm text-slate-100 transition-colors placeholder:text-slate-500 hover:border-slate-600 focus:ring-2 focus:outline-none"
                       />
                       <Button
                         variant="ghost"
@@ -428,7 +428,7 @@ export default function LoginPage() {
                           showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'
                         }
                         onClick={() => setShowPassword(v => !v)}
-                        className="absolute top-1/2 right-2 grid !h-7 !w-7 -translate-y-1/2 place-items-center !p-0 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                        className="absolute top-1/2 right-2 grid !h-7 !w-7 -translate-y-1/2 place-items-center !p-0 text-slate-400 hover:bg-slate-900 hover:text-slate-400"
                       >
                         {showPassword ? (
                           <svg
@@ -488,8 +488,8 @@ export default function LoginPage() {
                 </p>
 
                 {isDev ? (
-                  <div className="border-t border-slate-100 pt-4">
-                    <p className="mb-2 text-center text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                  <div className="border-t border-white/10 pt-4">
+                    <p className="mb-2 text-center text-xs font-semibold tracking-wide text-slate-400 uppercase">
                       Connexion rapide · comptes seedés (dev)
                     </p>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -499,10 +499,10 @@ export default function LoginPage() {
                           variant="secondary"
                           disabled={busy}
                           onClick={() => handleQuickLogin(profile)}
-                          className="group hover:!border-primary-300 hover:!bg-primary-50 flex !h-auto !w-full items-center justify-between gap-2 !border-slate-200 !bg-slate-50 !px-3 !py-2 text-left disabled:cursor-not-allowed"
+                          className="group hover:!border-primary-300 hover:!bg-primary-500/10 flex !h-auto !w-full items-center justify-between gap-2 !border-white/10 !bg-slate-900 !px-3 !py-2 text-left disabled:cursor-not-allowed"
                         >
                           <span className="min-w-0">
-                            <span className="block truncate text-sm font-medium text-slate-800">
+                            <span className="block truncate text-sm font-medium text-slate-200">
                               {profile.role}
                             </span>
                             <span className="block truncate text-xs text-slate-400">
@@ -511,7 +511,7 @@ export default function LoginPage() {
                           </span>
                           <svg
                             aria-hidden
-                            className="group-hover:text-primary-600 size-4 shrink-0 text-slate-300 transition-colors"
+                            className="group-hover:text-primary-300 size-4 shrink-0 text-slate-300 transition-colors"
                             viewBox="0 0 20 20"
                             fill="currentColor"
                           >
@@ -540,13 +540,13 @@ export default function LoginPage() {
                 noValidate
               >
                 <header>
-                  <p className="text-primary-700 text-xs font-semibold tracking-widest uppercase">
+                  <p className="text-primary-300 text-xs font-semibold tracking-widest uppercase">
                     Vérification en deux étapes
                   </p>
-                  <h1 className="font-display mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+                  <h1 className="font-display mt-1 text-2xl font-semibold tracking-tight text-slate-100">
                     Code de confirmation
                   </h1>
-                  <p className="mt-1 text-sm text-slate-500">
+                  <p className="mt-1 text-sm text-slate-400">
                     Un code à 6 chiffres a été envoyé par{' '}
                     {challenge?.delivery === 'sms' ? 'SMS' : 'SMS / email'}.
                   </p>
@@ -562,7 +562,7 @@ export default function LoginPage() {
                 ) : null}
 
                 <div>
-                  <label htmlFor="otp" className="mb-1.5 block text-sm font-medium text-slate-700">
+                  <label htmlFor="otp" className="mb-1.5 block text-sm font-medium text-slate-300">
                     Code à 6 chiffres
                   </label>
                   <div className="relative">
@@ -586,10 +586,10 @@ export default function LoginPage() {
                       value={code}
                       onChange={e => setCode(e.target.value.replace(/\D/g, ''))}
                       placeholder="••••••"
-                      className="tabular focus:border-primary-500 focus:ring-primary-100 h-11 w-full rounded-xl border border-slate-300 bg-white pr-3 pl-10 text-center text-lg tracking-[0.5em] text-slate-900 transition-colors placeholder:text-slate-300 hover:border-slate-400 focus:ring-2 focus:outline-none"
+                      className="tabular focus:border-primary-500 focus:ring-primary-500/20 h-11 w-full rounded-xl border border-slate-700 bg-slate-950 pr-3 pl-10 text-center text-lg tracking-[0.5em] text-slate-100 transition-colors placeholder:text-slate-600 hover:border-slate-600 focus:ring-2 focus:outline-none"
                     />
                   </div>
-                  <p className="mt-1.5 text-xs text-slate-500" aria-live="polite">
+                  <p className="mt-1.5 text-xs text-slate-400" aria-live="polite">
                     {remaining !== null && remaining > 0
                       ? `Code valide pendant ${remaining} s.`
                       : 'Code expiré — revenez en arrière pour en demander un nouveau.'}

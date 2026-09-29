@@ -315,7 +315,7 @@ export default function ClientsPage() {
             <button
               type="button"
               onClick={() => setSelected(null)}
-              className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
+              className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-slate-300 hover:bg-slate-200"
             >
               Fermer
             </button>
@@ -333,24 +333,24 @@ export default function ClientsPage() {
               </p>
             ) : null}
             <p>
-              <span className="text-slate-500">Téléphone :</span> {selected.telephone}
+              <span className="text-slate-400">Téléphone :</span> {selected.telephone}
             </p>
             {selected.email ? (
               <p>
-                <span className="text-slate-500">Email :</span> {selected.email}
+                <span className="text-slate-400">Email :</span> {selected.email}
               </p>
             ) : null}
             <p>
-              <span className="text-slate-500">Agence :</span> {selected.structure}
+              <span className="text-slate-400">Agence :</span> {selected.structure}
             </p>
             <p>
-              <span className="text-slate-500">KYC :</span>{' '}
+              <span className="text-slate-400">KYC :</span>{' '}
               <Badge tone={KYC_META[selected.kyc]?.tone ?? 'neutral'}>
                 {KYC_META[selected.kyc]?.label ?? selected.kyc}
               </Badge>
             </p>
             <p>
-              <span className="text-slate-500">Statut :</span>{' '}
+              <span className="text-slate-400">Statut :</span>{' '}
               <Badge
                 tone={
                   selected.status === 'actif' || selected.status === 'client' ? 'success' : 'danger'
@@ -360,10 +360,10 @@ export default function ClientsPage() {
               </Badge>
             </p>
             <p>
-              <span className="text-slate-500">Enregistré :</span> {selected.date}
+              <span className="text-slate-400">Enregistré :</span> {selected.date}
             </p>
             {canCreer && selected.status === 'prospect_qualifie' && selected.kyc !== 'valide' ? (
-              <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
+              <p className="rounded-xl bg-slate-900 px-3 py-2 text-xs text-slate-400">
                 Conversion en client possible dès que le KYC est validé (US-C-08).
               </p>
             ) : null}
@@ -423,7 +423,7 @@ export default function ClientsPage() {
             }
           />
           {!isDemo && eligible.length === 0 ? (
-            <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
+            <p className="rounded-xl bg-slate-900 px-3 py-2 text-xs text-slate-400">
               Aucun prospect éligible : validez d&apos;abord le KYC d&apos;un prospect depuis la
               file <strong>Prospects</strong>.
             </p>

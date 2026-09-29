@@ -25,7 +25,7 @@ export function ViewAction({ label, onClick }: { label: string; onClick: () => v
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="hover:bg-primary-50 hover:text-primary-600 grid size-8 place-items-center rounded-xl text-slate-400 transition-colors"
+      className="hover:bg-primary-500/10 hover:text-primary-300 grid size-8 place-items-center rounded-xl text-slate-400 transition-colors"
     >
       <svg aria-hidden className="size-4.5" viewBox="0 0 20 20" fill="currentColor">
         <path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
@@ -55,7 +55,7 @@ export function IconAction({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="hover:bg-primary-50 hover:text-primary-600 grid size-8 place-items-center rounded-xl text-slate-400 transition-colors"
+      className="hover:bg-primary-500/10 hover:text-primary-300 grid size-8 place-items-center rounded-xl text-slate-400 transition-colors"
     >
       {children}
     </button>
@@ -64,8 +64,8 @@ export function IconAction({
 
 const rowActionTones = {
   neutral:
-    'border-black/[0.08] bg-white text-slate-600 hover:border-primary-200 hover:bg-primary-50 hover:text-primary-700',
-  danger: 'border-danger/25 bg-white text-danger hover:bg-danger-bg',
+    'border-white/10 bg-slate-900 text-slate-300 hover:border-primary-500/40 hover:bg-primary-500/10 hover:text-primary-300',
+  danger: 'border-danger/25 bg-slate-900 text-danger hover:bg-danger-bg',
 } as const;
 
 /** Action de liste explicite — icône + libellé (jamais l'icône seule). */

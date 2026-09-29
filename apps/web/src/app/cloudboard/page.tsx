@@ -38,7 +38,7 @@ function AvatarStack({ people, extra }: { people: string[]; extra?: string }) {
         </span>
       ))}
       {extra ? (
-        <span className="bg-slate-100 text-slate-600 -ml-2 grid size-8 place-items-center rounded-full text-[10px] font-semibold ring-2 ring-white">
+        <span className="bg-slate-900 text-slate-400 -ml-2 grid size-8 place-items-center rounded-full text-[10px] font-semibold ring-2 ring-white">
           +{extra}
         </span>
       ) : null}
@@ -55,7 +55,7 @@ function StatusBadge({ kind }: { kind: 'shared' | 'restricted' }) {
       Shared
     </span>
   ) : (
-    <span className="bg-slate-100 text-slate-600 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold">
+    <span className="bg-slate-900 text-slate-400 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold">
       <svg aria-hidden className="size-3" viewBox="0 0 20 20" fill="currentColor">
         <path
           fillRule="evenodd"
@@ -76,7 +76,7 @@ function AppIcon({
   kind: 'word' | 'excel' | 'figma' | 'pdf' | 'docs' | 'sheets' | 'slides' | 'image';
   className?: string;
 }) {
-  const base = `shadow-sm grid shrink-0 place-items-center bg-white ring-1 ring-slate-200/70 ${className}`;
+  const base = `shadow-sm grid shrink-0 place-items-center bg-slate-950 ring-1 ring-slate-200/70 ${className}`;
   switch (kind) {
     case 'word':
       return (
@@ -476,8 +476,8 @@ const RECENT_FILES: { name: string; type: 'word' | 'excel' | 'figma' | 'pdf'; me
 
 function RecentFileCard({ file }: { file: (typeof RECENT_FILES)[number] }) {
   return (
-    <article className="group rounded-3xl border border-slate-200/70 bg-white p-3 shadow-sm transition-shadow hover:shadow-lg">
-      <div className="relative mb-3 h-24 overflow-hidden rounded-2xl bg-slate-100">
+    <article className="group rounded-3xl border border-white/10 bg-slate-950 p-3 shadow-sm transition-shadow hover:shadow-lg">
+      <div className="relative mb-3 h-24 overflow-hidden rounded-2xl bg-slate-900">
         <div
           aria-hidden
           className="absolute inset-0 opacity-60 blur-[18px]"
@@ -502,7 +502,7 @@ function RecentFileCard({ file }: { file: (typeof RECENT_FILES)[number] }) {
       <div className="flex items-center gap-2.5">
         <AppIcon kind={file.type} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-semibold text-slate-800">{file.name}</p>
+          <p className="truncate text-[13px] font-semibold text-slate-200">{file.name}</p>
           <p className="text-[11px] text-slate-400">{file.meta}</p>
         </div>
       </div>
@@ -537,7 +537,7 @@ function SharedFolderCard({ folder }: { folder: SharedFolder }) {
       className={`group relative overflow-hidden rounded-3xl p-5 shadow-sm transition-shadow hover:shadow-lg ${
         folder.dark
           ? 'from-[#2D1B3D] to-[#4C2A63] bg-gradient-to-br text-white'
-          : 'border border-slate-200/70 bg-white'
+          : 'border border-white/10 bg-slate-950'
       }`}
     >
       {folder.dark ? (
@@ -552,7 +552,7 @@ function SharedFolderCard({ folder }: { folder: SharedFolder }) {
         <span
           aria-hidden
           className={`grid size-8 place-items-center rounded-xl transition-opacity ${
-            folder.dark ? 'bg-white/10 text-violet-200' : 'bg-slate-100 text-slate-400'
+            folder.dark ? 'bg-white/10 text-violet-200' : 'bg-slate-900 text-slate-400'
           }`}
         >
           <svg className="size-4" viewBox="0 0 20 20" fill="currentColor">
@@ -564,7 +564,7 @@ function SharedFolderCard({ folder }: { folder: SharedFolder }) {
           </svg>
         </span>
       </div>
-      <p className={`relative mt-4 text-[15px] font-semibold ${folder.dark ? 'text-white' : 'text-slate-800'}`}>
+      <p className={`relative mt-4 text-[15px] font-semibold ${folder.dark ? 'text-white' : 'text-slate-200'}`}>
         {folder.name}
       </p>
       <p className={`relative text-xs ${folder.dark ? 'text-violet-200/60' : 'text-slate-400'}`}>{folder.items}</p>
@@ -574,7 +574,7 @@ function SharedFolderCard({ folder }: { folder: SharedFolder }) {
           type="button"
           aria-label={`Ouvrir ${folder.name}`}
           className={`grid size-8 place-items-center rounded-xl transition-colors ${
-            folder.dark ? 'bg-white/10 text-white hover:bg-white/20' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+            folder.dark ? 'bg-white/10 text-white hover:bg-white/20' : 'bg-slate-900 text-slate-400 hover:bg-slate-200'
           }`}
         >
           <svg aria-hidden className="size-4" viewBox="0 0 20 20" fill="currentColor">
@@ -624,16 +624,16 @@ function OpenedTable() {
   };
 
   return (
-    <section className="rounded-3xl border border-slate-200/70 bg-white shadow-sm">
+    <section className="rounded-3xl border border-white/10 bg-slate-950 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
-        <div className="bg-slate-100 flex items-center gap-1 rounded-xl p-1">
+        <div className="bg-slate-900 flex items-center gap-1 rounded-xl p-1">
           {OPENED_TABS.map(t => (
             <button
               key={t}
               type="button"
               onClick={() => setTab(t)}
               className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
-                tab === t ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                tab === t ? 'bg-slate-950 text-slate-100 shadow-sm' : 'text-slate-400 hover:text-slate-300'
               }`}
             >
               {t}
@@ -664,29 +664,29 @@ function OpenedTable() {
               <th className="px-3 py-2 font-semibold">Owner</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-white/10">
             {OPENED_ROWS.map(row => (
-              <tr key={row.name} className={`transition-colors ${checked.has(row.name) ? 'bg-violet-50/60' : 'hover:bg-slate-50'}`}>
+              <tr key={row.name} className={`transition-colors ${checked.has(row.name) ? 'bg-violet-50/60' : 'hover:bg-slate-900'}`}>
                 <td className="px-3 py-2.5">
                   <input
                     type="checkbox"
                     aria-label={`Sélectionner ${row.name}`}
                     checked={checked.has(row.name)}
                     onChange={() => toggle(row.name)}
-                    className="bg-white size-4 rounded border-slate-300 accent-violet-600"
+                    className="bg-slate-950 size-4 rounded border-slate-700 accent-violet-600"
                   />
                 </td>
                 <td className="px-3 py-2.5">
                   <span className="flex items-center gap-3">
                     <AppIcon kind={row.type} className="size-9 rounded-xl" />
-                    <span className="text-[13px] font-medium text-slate-800">{row.name}</span>
+                    <span className="text-[13px] font-medium text-slate-200">{row.name}</span>
                   </span>
                 </td>
                 <td className="px-3 py-2.5">
                   <StatusBadge kind={row.status} />
                 </td>
-                <td className="px-3 py-2.5 text-[13px] text-slate-500">{row.modified}</td>
-                <td className="px-3 py-2.5 text-[13px] text-slate-500">{row.size}</td>
+                <td className="px-3 py-2.5 text-[13px] text-slate-400">{row.modified}</td>
+                <td className="px-3 py-2.5 text-[13px] text-slate-400">{row.size}</td>
                 <td className="px-3 py-2.5">
                   <Avatar initials={row.owner} />
                 </td>
@@ -701,16 +701,16 @@ function OpenedTable() {
 
 export default function CloudboardPage() {
   return (
-    <div className="bg-[#F8F9FB] flex min-h-screen text-slate-900">
+    <div className="bg-[#0a0e17] flex min-h-screen text-slate-100">
       <Sidebar />
 
       {/* Panneau principal */}
       <main className="min-w-0 flex-1">
         {/* Header : breadcrumb + stockage */}
-        <header className="sticky top-0 z-30 border-b border-slate-200/60 bg-[#F8F9FB]/90 backdrop-blur">
+        <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0a0e17]/90 backdrop-blur">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
             <nav aria-label="Fil d'Ariane" className="flex items-center gap-1.5 text-sm">
-              <span className="font-medium text-slate-800">Dashboard</span>
+              <span className="font-medium text-slate-200">Dashboard</span>
               <svg aria-hidden className="size-3.5 text-slate-300" viewBox="0 0 20 20" fill="currentColor">
                 <path
                   fillRule="evenodd"
@@ -737,7 +737,7 @@ export default function CloudboardPage() {
               </span>
               <div className="min-w-44">
                 <div className="flex items-baseline justify-between text-[11px]">
-                  <span className="font-semibold text-slate-700">Basic Storage</span>
+                  <span className="font-semibold text-slate-300">Basic Storage</span>
                   <span className="text-slate-400">50GB/100GB</span>
                 </div>
                 <div
@@ -761,7 +761,7 @@ export default function CloudboardPage() {
           <section>
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <h1 className="text-xl font-semibold tracking-tight text-slate-900">Recent edited</h1>
+                <h1 className="text-xl font-semibold tracking-tight text-slate-100">Recent edited</h1>
                 <p className="mt-0.5 text-[13px] text-slate-400">Files you have edited recently across all projects.</p>
               </div>
               <button type="button" className="text-[13px] font-semibold text-violet-600 hover:text-violet-700">
@@ -779,7 +779,7 @@ export default function CloudboardPage() {
           <section>
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <h2 className="text-xl font-semibold tracking-tight text-slate-900">Shared Folders</h2>
+                <h2 className="text-xl font-semibold tracking-tight text-slate-100">Shared Folders</h2>
                 <p className="mt-0.5 text-[13px] text-slate-400">Folders shared with your team and collaborators.</p>
               </div>
               <button type="button" className="text-[13px] font-semibold text-violet-600 hover:text-violet-700">
@@ -796,7 +796,7 @@ export default function CloudboardPage() {
           {/* Recently opened */}
           <section>
             <div className="mb-4">
-              <h2 className="text-xl font-semibold tracking-tight text-slate-900">Recently Opened</h2>
+              <h2 className="text-xl font-semibold tracking-tight text-slate-100">Recently Opened</h2>
               <p className="mt-0.5 text-[13px] text-slate-400">Your most recent files, documents and folders.</p>
             </div>
             <OpenedTable />

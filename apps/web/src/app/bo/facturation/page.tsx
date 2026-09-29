@@ -120,7 +120,7 @@ export default function FacturationPage() {
             label: 'Consommation',
             content: (
               <Card title="Consommation du mois — démo">
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-slate-400">
                   SMS, transactions et abonnement (rapprochement des coûts) — démonstration.
                 </p>
               </Card>

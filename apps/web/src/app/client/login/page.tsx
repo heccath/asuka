@@ -47,19 +47,19 @@ export default function ClientLoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+    <div className="flex min-h-screen items-center justify-center bg-slate-900 px-4">
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center justify-center gap-2">
           <span className="bg-primary-600 flex h-8 w-8 items-center justify-center rounded-xl text-base font-bold text-white">
             A
           </span>
-          <span className="text-lg font-semibold text-slate-900">Espace client</span>
+          <span className="text-lg font-semibold text-slate-100">Espace client</span>
         </div>
         <Card>
           <div className="space-y-4 p-6">
             <div>
-              <h1 className="text-base font-semibold text-slate-900">Bienvenue</h1>
-              <p className="mt-1 text-sm text-slate-500">
+              <h1 className="text-base font-semibold text-slate-100">Bienvenue</h1>
+              <p className="mt-1 text-sm text-slate-400">
                 {step === 'phone'
                   ? 'Connectez-vous avec votre numéro de téléphone.'
                   : `Un code à 6 chiffres a été envoyé à ${phone} (valide 5 minutes).`}
@@ -115,7 +115,7 @@ export default function ClientLoginPage() {
                 <button
                   type="button"
                   onClick={() => setStep('phone')}
-                  className="w-full text-center text-xs font-medium text-slate-500 hover:underline"
+                  className="w-full text-center text-xs font-medium text-slate-400 hover:underline"
                 >
                   Modifier le numéro
                 </button>
@@ -129,7 +129,7 @@ export default function ClientLoginPage() {
             window.localStorage.setItem('asuka_client_demo', '1');
             router.replace('/client/portefeuille');
           }}
-          className="text-primary-700 mx-auto mt-4 block text-sm font-medium hover:underline"
+          className="text-primary-300 mx-auto mt-4 block text-sm font-medium hover:underline"
         >
           Explorer en démo
         </button>

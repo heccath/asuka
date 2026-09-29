@@ -816,7 +816,7 @@ export default function PfUtilisateursPage() {
                   onChange={e => setConfirmDg(e.target.checked)}
                   className="accent-warning mt-0.5 size-4"
                 />
-                <span className="text-slate-700">
+                <span className="text-slate-300">
                   Il s&apos;agit d&apos;un <strong>directeur général</strong>. Je confirme la
                   désactivation définitive de ce compte (double confirmation requise).
                 </span>

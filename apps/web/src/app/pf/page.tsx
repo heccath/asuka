@@ -29,7 +29,7 @@ const TONE_CLASSES: Record<string, string> = {
   danger: 'bg-danger-bg text-danger',
   warning: 'bg-warning-bg text-warning',
   info: 'bg-info-bg text-info',
-  neutral: 'bg-slate-100 text-slate-600',
+  neutral: 'bg-slate-900 text-slate-400',
 };
 
 const fmtInt = (n: number): string => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(n);
@@ -186,15 +186,15 @@ export default function PfDashboardPage() {
           className="lg:col-span-2"
         >
           {toProcess.length === 0 && !isDemo ? (
-            <p className="px-2.5 py-3 text-sm text-slate-500">Rien à traiter — aucun opérateur.</p>
+            <p className="px-2.5 py-3 text-sm text-slate-400">Rien à traiter — aucun opérateur.</p>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-white/10">
               {toProcess.map(item => (
                 <li
                   key={item.label}
-                  className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-slate-50"
+                  className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-slate-900"
                 >
-                  <span className="text-[13px] text-slate-700">{item.label}</span>
+                  <span className="text-[13px] text-slate-300">{item.label}</span>
                   <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${TONE_CLASSES[item.tone]}`}>
                     {item.count}
                   </span>
@@ -215,9 +215,9 @@ export default function PfDashboardPage() {
               <li key={href}>
                 <Link
                   href={href}
-                  className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] text-slate-700 transition-colors hover:bg-slate-50"
+                  className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] text-slate-300 transition-colors hover:bg-slate-900"
                 >
-                  <span aria-hidden className="bg-primary-100 text-primary-700 size-1.5 rounded-full" />
+                  <span aria-hidden className="bg-primary-500/10 text-primary-300 size-1.5 rounded-full" />
                   {label}
                 </Link>
               </li>
@@ -232,19 +232,19 @@ export default function PfDashboardPage() {
         subtitle={isDemo ? 'Démonstration' : 'Derniers opérateurs actifs'}
       >
         {activity.length === 0 && !isDemo ? (
-          <p className="px-2.5 py-3 text-sm text-slate-500">
+          <p className="px-2.5 py-3 text-sm text-slate-400">
             Aucun opérateur actif pour le moment.
           </p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-white/10">
             {activity.map(item => (
               <li
                 key={`${item.tenant}-${item.action}`}
-                className="flex items-center gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-slate-50"
+                className="flex items-center gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-slate-900"
               >
                 <Badge tone="brand">{item.tenant}</Badge>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] text-slate-800">{item.action}</p>
+                  <p className="truncate text-[13px] text-slate-200">{item.action}</p>
                 </div>
                 <span className="shrink-0 text-xs text-slate-400">{item.time}</span>
               </li>
@@ -267,9 +267,9 @@ export default function PfDashboardPage() {
       >
         <div className="grid grid-cols-2 gap-4 text-center sm:grid-cols-4">
           {healthStats.map(([k, v]) => (
-            <div key={k} className="rounded-2xl bg-slate-50 px-3 py-4">
+            <div key={k} className="rounded-2xl bg-slate-900 px-3 py-4">
               <p className="text-xs text-slate-400 uppercase">{k}</p>
-              <p className="font-display mt-1 text-lg font-semibold text-slate-900">{v}</p>
+              <p className="font-display mt-1 text-lg font-semibold text-slate-100">{v}</p>
             </div>
           ))}
         </div>

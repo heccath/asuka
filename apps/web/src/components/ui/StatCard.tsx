@@ -35,7 +35,7 @@ export function StatCard({ label, value, delta, icon, tone = 'brand', hint }: St
   return (
     <Card className={cls}>
       <div className="flex items-start justify-between gap-3">
-        <p className="text-xs font-medium tracking-wide text-slate-600 uppercase">{label}</p>
+        <p className="text-xs font-medium tracking-wide text-slate-400 uppercase">{label}</p>
         {icon ? (
           <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${t.icon}`}>
             {icon}

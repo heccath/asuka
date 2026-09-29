@@ -390,19 +390,19 @@ export default function GroupesPage() {
           ) : null}
           {detail ? (
             <>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-400">
                 {detail.cycles} cycle(s) · {detail.members.length} membre(s) actif(s)
               </p>
-              <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+              <ul className="divide-y divide-white/10 rounded-xl border border-white/10">
                 {detail.members.map(m => (
                   <li key={m.id} className="flex items-center justify-between px-3 py-2">
                     <div>
-                      <p className="text-sm font-medium text-slate-900">
+                      <p className="text-sm font-medium text-slate-100">
                         {m.lastName} {m.firstName}
                       </p>
-                      <p className="text-xs text-slate-500">{m.phone}</p>
+                      <p className="text-xs text-slate-400">{m.phone}</p>
                     </div>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-slate-400">
                       {m.role === 'president'
                         ? 'Président·e'
                         : m.role === 'tresorier'
@@ -416,7 +416,7 @@ export default function GroupesPage() {
               </ul>
             </>
           ) : (
-            <p className="text-sm text-slate-500">Chargement du détail…</p>
+            <p className="text-sm text-slate-400">Chargement du détail…</p>
           )}
         </div>
       </Modal>

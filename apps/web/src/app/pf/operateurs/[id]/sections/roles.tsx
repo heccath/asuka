@@ -175,7 +175,7 @@ export function RolesSection({ tenant }: RolesSectionProps) {
         subtitle="composez les droits (module + action) de ce profil"
       >
         <div className="flex items-start justify-between gap-4">
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-400">
             En plus des profils provisionnés, créez des profils adaptés à l&apos;organisation de
             l&apos;opérateur (audit interne, chargé de clientèle…).
           </p>
@@ -185,7 +185,7 @@ export function RolesSection({ tenant }: RolesSectionProps) {
         </div>
 
         {formOpen ? (
-          <div className="mt-4 space-y-4 rounded-2xl border border-slate-200 p-4">
+          <div className="mt-4 space-y-4 rounded-2xl border border-white/10 p-4">
             <div className="grid gap-4 md:grid-cols-2">
               <Input
                 label="Code (identifiant unique)"
@@ -202,7 +202,7 @@ export function RolesSection({ tenant }: RolesSectionProps) {
             </div>
 
             <div>
-              <p className="mb-2 text-sm font-medium text-slate-700">
+              <p className="mb-2 text-sm font-medium text-slate-300">
                 Permissions — cochez les actions par module
               </p>
               <div className="grid gap-2 lg:grid-cols-2">
@@ -210,7 +210,7 @@ export function RolesSection({ tenant }: RolesSectionProps) {
                   const allOn = RBAC_ACTIONS.every(a => selected.has(permKey(module, a)));
                   const someOn = RBAC_ACTIONS.some(a => selected.has(permKey(module, a)));
                   return (
-                    <div key={module} className="rounded-xl border border-slate-100 p-3">
+                    <div key={module} className="rounded-xl border border-white/10 p-3">
                       <label className="flex cursor-pointer items-center gap-2">
                         <input
                           type="checkbox"
@@ -221,7 +221,7 @@ export function RolesSection({ tenant }: RolesSectionProps) {
                           onChange={() => toggleModule(module)}
                           className="accent-primary-600"
                         />
-                        <span className="text-sm font-medium text-slate-700">
+                        <span className="text-sm font-medium text-slate-300">
                           {RBAC_MODULE_LABEL[module]}
                         </span>
                       </label>
@@ -236,8 +236,8 @@ export function RolesSection({ tenant }: RolesSectionProps) {
                               onClick={() => togglePerm(key)}
                               className={`rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
                                 on
-                                  ? 'border-primary-300 bg-primary-50 text-primary-700'
-                                  : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300'
+                                  ? 'border-primary-300 bg-primary-500/10 text-primary-300'
+                                  : 'border-white/10 bg-slate-950 text-slate-400 hover:border-slate-700'
                               }`}
                             >
                               {RBAC_ACTION_LABEL[action]}
@@ -276,17 +276,17 @@ export function RolesSection({ tenant }: RolesSectionProps) {
 
       <Card title="Rôles & profils de l'opérateur">
         {roles.length === 0 ? (
-          <p className="px-2.5 py-3 text-sm text-slate-500">
+          <p className="px-2.5 py-3 text-sm text-slate-400">
             {isDemo ? 'Aucun profil — créez vos profils personnalisés.' : 'Chargement…'}
           </p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-white/10">
             {roles.map(role => (
               <li key={role.id} className="py-3">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <p className="truncate text-sm font-medium text-slate-800">
+                      <p className="truncate text-sm font-medium text-slate-200">
                         {role.is_template ? (ROLE_LABEL[role.code] ?? role.name) : role.name}
                       </p>
                       {role.is_template ? (
@@ -301,7 +301,7 @@ export function RolesSection({ tenant }: RolesSectionProps) {
                       {role.permissions.length > 1 ? 's' : ''}
                     </p>
                   </div>
-                  <code className="rounded-lg bg-slate-100 px-2 py-1 font-mono text-xs text-slate-500">
+                  <code className="rounded-lg bg-slate-900 px-2 py-1 font-mono text-xs text-slate-400">
                     {role.code}
                   </code>
                 </div>

@@ -242,7 +242,7 @@ export default function DemandesPage() {
     {
       key: 'id',
       header: 'N° demande',
-      render: row => <span className="font-medium text-slate-800">{row.id}</span>,
+      render: row => <span className="font-medium text-slate-200">{row.id}</span>,
     },
     { key: 'client', header: 'Client', render: row => row.client },
     { key: 'produit', header: 'Produit', render: row => row.produit },
@@ -322,7 +322,7 @@ export default function DemandesPage() {
           <button
             type="button"
             onClick={() => setSelected(null)}
-            className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
+            className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-slate-300 hover:bg-slate-200"
           >
             Fermer
           </button>
@@ -332,19 +332,19 @@ export default function DemandesPage() {
           {selected ? (
             <>
               <div className="grid grid-cols-2 gap-3 text-sm">
-                <div className="rounded-xl bg-slate-50 px-3 py-2">
-                  <p className="text-slate-500">Montant</p>
-                  <p className="font-semibold text-slate-900">
+                <div className="rounded-xl bg-slate-900 px-3 py-2">
+                  <p className="text-slate-400">Montant</p>
+                  <p className="font-semibold text-slate-100">
                     {selected.montant.toLocaleString('fr-FR')} FCFA
                   </p>
                 </div>
-                <div className="rounded-xl bg-slate-50 px-3 py-2">
-                  <p className="text-slate-500">Durée</p>
-                  <p className="font-semibold text-slate-900">{selected.duree} mois</p>
+                <div className="rounded-xl bg-slate-900 px-3 py-2">
+                  <p className="text-slate-400">Durée</p>
+                  <p className="font-semibold text-slate-100">{selected.duree} mois</p>
                 </div>
               </div>
               <div>
-                <p className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                <p className="mb-2 text-xs font-semibold tracking-wide text-slate-400 uppercase">
                   Parcours
                 </p>
                 <ol className="flex items-center gap-1">
@@ -359,7 +359,7 @@ export default function DemandesPage() {
                               : 'bg-slate-200'
                         }`}
                       />
-                      <span className="text-[10px] text-slate-500">{STATUS_LABEL[step]}</span>
+                      <span className="text-[10px] text-slate-400">{STATUS_LABEL[step]}</span>
                     </li>
                   ))}
                 </ol>

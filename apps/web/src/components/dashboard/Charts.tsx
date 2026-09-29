@@ -41,12 +41,12 @@ export function BarChart({ data, seriesA, seriesB, ariaLabel }: BarChartProps) {
   return (
     <figure className="min-w-0">
       <div className="mb-3 flex items-center justify-end gap-4 text-xs">
-        <span className="flex items-center gap-1.5 text-slate-500">
+        <span className="flex items-center gap-1.5 text-slate-400">
           <span aria-hidden className="bg-primary-600 size-2.5 rounded-sm" />
           {seriesA}
         </span>
-        <span className="flex items-center gap-1.5 text-slate-500">
-          <span aria-hidden className="bg-slate-200 size-2.5 rounded-sm ring-1 ring-slate-300" />
+        <span className="flex items-center gap-1.5 text-slate-400">
+          <span aria-hidden className="bg-slate-200 size-2.5 rounded-sm ring-1 ring-slate-700" />
           {seriesB}
         </span>
       </div>
@@ -203,11 +203,11 @@ export function DonutChart({ data, totalLabel, ariaLabel }: DonutChartProps) {
       <ul className="mt-4 space-y-2">
         {segments.map(d => (
           <li key={d.label} className="flex items-center justify-between gap-3 text-sm">
-            <span className="flex items-center gap-2 text-slate-600">
+            <span className="flex items-center gap-2 text-slate-400">
               <span aria-hidden className={`size-2.5 rounded-full ${d.colorClass}`} />
               {d.label}
             </span>
-            <span className="tabular font-medium text-slate-800">
+            <span className="tabular font-medium text-slate-200">
               {fmt(d.value)}
               <span className="ml-2 text-xs text-slate-400">{d.pct.toFixed(0)} %</span>
             </span>

@@ -226,7 +226,7 @@ export function Sidebar({ groups, tenantLabel, onNavigate }: SidebarProps) {
           {/* Pied */}
           <div className="border-t border-white/10 px-5 py-4">
             <p className="text-[11px] text-slate-500">Session sécurisée · RLS multi-tenant</p>
-            <p className="text-[11px] text-slate-600">Asuka · v0.1</p>
+            <p className="text-[11px] text-slate-500">Asuka · v0.1</p>
           </div>
         </div>
       </div>

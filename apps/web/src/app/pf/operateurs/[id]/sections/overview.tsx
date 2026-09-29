@@ -110,9 +110,9 @@ export function OverviewSection({ tenant }: OverviewProps) {
             ['Site web', tenant.website ?? '—'],
             ['Directeur', tenant.directorName ?? '—'],
           ].map(([label, value]) => (
-            <div key={label} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+            <div key={label} className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2">
               <p className="text-xs text-slate-400">{label}</p>
-              <p className="text-sm font-medium text-slate-700">{value}</p>
+              <p className="text-sm font-medium text-slate-300">{value}</p>
             </div>
           ))}
         </div>
@@ -124,7 +124,7 @@ export function OverviewSection({ tenant }: OverviewProps) {
           isDemo ? 'démonstration' : 'suivi en direct — chaque section est accessible ci-dessus'
         }
       >
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-white/10">
           {steps.map(step => (
             <li key={step.key} className="flex items-center gap-3 py-2.5">
               <span
@@ -135,7 +135,7 @@ export function OverviewSection({ tenant }: OverviewProps) {
               >
                 {step.done ? '✓' : '•'}
               </span>
-              <span className="flex-1 text-sm text-slate-700">{step.label}</span>
+              <span className="flex-1 text-sm text-slate-300">{step.label}</span>
               <span className="text-xs text-slate-400">{step.detail}</span>
               <Badge tone={step.done ? 'success' : 'warning'}>
                 {step.done ? 'fait' : 'en cours'}

@@ -1,9 +1,33 @@
 @import 'tailwindcss';
 @import '../styles/tokens.css';
+/* HeroUI v3 : CSS des composants (classes BEM .button--primary…).
+   Requis — sans cet import les composants HeroUI sont sans aucun style. */
+@import '@heroui/styles/css';
 
 /* Base */
 html {
   scroll-behavior: smooth;
+  /* HeroUI expose un thème clair par défaut (color-scheme: light) ; on force
+     le thème sombre + la palette de marque sur toute la racine. */
+  color-scheme: dark;
+}
+
+/* Asuka est dark-only : on aligne les variables HeroUI sur les tokens maison
+   pour que les composants migrés (Button) héritent du blanc-label --brand-*.
+   Les utilitaires --button-* de HeroUI sont eux surchargés variante par
+   variante dans components/ui/Button.tsx. */
+:root {
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --muted: var(--surface);
+  --muted-foreground: var(--muted);
+  --border: var(--hairline);
+  --input: var(--hairline);
+  --ring: var(--brand-500);
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
 }
 
 body {

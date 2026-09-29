@@ -14,7 +14,7 @@ export function ImportsSection() {
   return (
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-4">
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-400">
           Migration initiale des clients (US-P-10) : contrôle qualité ligne à ligne — aucune ligne invalide
           n&apos;est importée, un rapport d&apos;erreurs est fourni pour correction.
         </p>
@@ -44,7 +44,7 @@ export function ImportsSection() {
           <Card title="Rapport d'erreurs — J1 (extrait)">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
+                <tr className="border-b border-white/10 text-xs uppercase tracking-wide text-slate-400">
                   <th className="py-2 pr-3 font-medium">Ligne</th>
                   <th className="py-2 pr-3 font-medium">Colonne</th>
                   <th className="py-2 font-medium">Erreur</th>
@@ -58,11 +58,11 @@ export function ImportsSection() {
                   ['52', 'last_name', 'Colonne requise manquante.'],
                 ].map(([line, column, message]) => (
                   <tr key={`${line}-${column}`} className="border-b border-slate-50">
-                    <td className="py-2 pr-3 text-slate-500">{line}</td>
+                    <td className="py-2 pr-3 text-slate-400">{line}</td>
                     <td className="py-2 pr-3">
                       <Badge tone="neutral">{column}</Badge>
                     </td>
-                    <td className="py-2 text-slate-700">{message}</td>
+                    <td className="py-2 text-slate-300">{message}</td>
                   </tr>
                 ))}
               </tbody>
@@ -71,7 +71,7 @@ export function ImportsSection() {
         </>
       ) : (
         <Card>
-          <p className="px-2.5 py-3 text-sm text-slate-500">
+          <p className="px-2.5 py-3 text-sm text-slate-400">
             Les imports de migration se lancent dans le back-office de chaque opérateur (avec son propre
             plan comptable et ses structures) : la console plateforme n&apos;expose pas les historiques
             d&apos;import individuels.

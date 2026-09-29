@@ -187,7 +187,7 @@ export default function CreditsPage() {
         subtitle={isDemo ? '3 contrats de démonstration' : loaded ? 'Données API' : 'Chargement…'}
       >
         {!isDemo && loaded && contracts.length === 0 ? (
-          <p className="px-2.5 py-3 text-sm text-slate-500">Aucun contrat émis pour le moment.</p>
+          <p className="px-2.5 py-3 text-sm text-slate-400">Aucun contrat émis pour le moment.</p>
         ) : (
           <DataTable
             columns={columns}
@@ -265,19 +265,19 @@ export default function CreditsPage() {
                       ].map(([num, date, principal, interets, total, statut]) => (
                         <div
                           key={num}
-                          className="flex items-center justify-between rounded-xl border border-slate-100 px-3 py-2.5 text-[13px]"
+                          className="flex items-center justify-between rounded-xl border border-white/10 px-3 py-2.5 text-[13px]"
                         >
                           <span className="tabular w-8 text-slate-400">{num}</span>
-                          <span className="w-28 text-slate-700">{date}</span>
-                          <span className="tabular hidden text-slate-500 sm:block">P {principal}</span>
-                          <span className="tabular hidden text-slate-500 sm:block">I {interets}</span>
+                          <span className="w-28 text-slate-300">{date}</span>
+                          <span className="tabular hidden text-slate-400 sm:block">P {principal}</span>
+                          <span className="tabular hidden text-slate-400 sm:block">I {interets}</span>
                           <span className="tabular w-24 text-right font-medium">{total} FCFA</span>
                           <Badge tone={statut === 'Payée' ? 'success' : 'neutral'}>{statut}</Badge>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-sm text-slate-500">
+                    <p className="text-sm text-slate-400">
                       {'status' in selected && selected.status === 'solde'
                         ? 'Contrat soldé — aucun remboursement en cours.'
                         : isDemo

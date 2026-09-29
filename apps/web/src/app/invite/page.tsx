@@ -42,7 +42,7 @@ function InviteForm() {
   if (!token) {
     return (
       <div className="to-primary-900 flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800">
-        <div className="w-full max-w-md rounded-3xl bg-white p-10 text-center shadow-2xl">
+        <div className="w-full max-w-md rounded-3xl bg-slate-950 p-10 text-center shadow-2xl">
           <p
             role="alert"
             className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-4 py-3 text-sm font-medium"
@@ -88,10 +88,10 @@ function InviteForm() {
           </div>
         </div>
         <div className="flex w-full items-center justify-center p-8 lg:w-1/2">
-          <div className="w-full max-w-md space-y-8 rounded-3xl bg-white p-10 text-center shadow-2xl">
+          <div className="w-full max-w-md space-y-8 rounded-3xl bg-slate-950 p-10 text-center shadow-2xl">
             <div className="space-y-2">
-              <h1 className="text-2xl font-semibold text-slate-900">Compte activé</h1>
-              <p className="text-sm text-slate-500">Votre mot de passe a été défini avec succès.</p>
+              <h1 className="text-2xl font-semibold text-slate-100">Compte activé</h1>
+              <p className="text-sm text-slate-400">Votre mot de passe a été défini avec succès.</p>
             </div>
             <Button onClick={() => router.push('/login')}>Se connecter</Button>
           </div>
@@ -121,18 +121,18 @@ function InviteForm() {
       </div>
 
       <div className="flex w-full items-center justify-center p-8 lg:w-1/2">
-        <div className="w-full max-w-md space-y-8 rounded-3xl bg-white p-10 shadow-2xl">
+        <div className="w-full max-w-md space-y-8 rounded-3xl bg-slate-950 p-10 shadow-2xl">
           <div className="space-y-2">
-            <h1 className="text-2xl font-semibold text-slate-900">Définir votre mot de passe</h1>
+            <h1 className="text-2xl font-semibold text-slate-100">Définir votre mot de passe</h1>
             {info?.email ? (
-              <p className="text-sm text-slate-500">
-                Invitation pour <span className="font-medium text-slate-700">{info.email}</span>
+              <p className="text-sm text-slate-400">
+                Invitation pour <span className="font-medium text-slate-300">{info.email}</span>
               </p>
             ) : null}
           </div>
 
           {loading ? (
-            <p className="text-sm text-slate-500">Vérification du lien…</p>
+            <p className="text-sm text-slate-400">Vérification du lien…</p>
           ) : error ? (
             <div className="space-y-4">
               <p
@@ -194,7 +194,7 @@ export default function InvitePage() {
   return (
     <Suspense
       fallback={
-        <div className="grid min-h-screen place-items-center bg-slate-50 px-6">
+        <div className="grid min-h-screen place-items-center bg-slate-900 px-6">
           <LoadingPanel
             tall={false}
             className="w-full max-w-sm"

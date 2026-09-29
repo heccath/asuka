@@ -108,7 +108,7 @@ export function SupportSection({ tenant }: SupportSectionProps) {
   return (
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-4">
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-400">
           Assistance tracée (US-P-26) : chaque session est temporaire, limitée et journalisée dans
           l&apos;audit — jamais d&apos;accès silencieux.
         </p>

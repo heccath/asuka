@@ -184,22 +184,22 @@ export default function ComptabilitePage() {
               <Card title={isDemo ? 'Clôtures de fin de période — démo' : 'Clôtures de fin de période'}>
                 {isDemo ? (
                   <>
-                    <p className="text-sm text-slate-500">
+                    <p className="text-sm text-slate-400">
                       Clôture du mois d&apos;août 2026 — arrêté des comptes, provisions et report à nouveau (démonstration).
                     </p>
                     <div className="mt-4 space-y-3 text-sm">
-                      <div className="flex justify-between rounded-xl bg-slate-50 px-4 py-3">
-                        <span className="text-slate-600">Dernière clôture</span>
-                        <span className="font-medium text-slate-800">31/07/2026 · approuvée</span>
+                      <div className="flex justify-between rounded-xl bg-slate-900 px-4 py-3">
+                        <span className="text-slate-400">Dernière clôture</span>
+                        <span className="font-medium text-slate-200">31/07/2026 · approuvée</span>
                       </div>
-                      <div className="flex justify-between rounded-xl bg-slate-50 px-4 py-3">
-                        <span className="text-slate-600">Période ouverte</span>
-                        <span className="font-medium text-slate-800">août 2026</span>
+                      <div className="flex justify-between rounded-xl bg-slate-900 px-4 py-3">
+                        <span className="text-slate-400">Période ouverte</span>
+                        <span className="font-medium text-slate-200">août 2026</span>
                       </div>
                     </div>
                   </>
                 ) : (
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-slate-400">
                     Les clôtures de fin de période ne sont pas exposées par l&apos;API du back-office.
                   </p>
                 )}

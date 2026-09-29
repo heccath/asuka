@@ -375,7 +375,7 @@ export default function ProspectsPage() {
             <button
               type="button"
               onClick={() => setSelected(null)}
-              className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
+              className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-slate-300 hover:bg-slate-200"
             >
               Fermer
             </button>
@@ -393,18 +393,18 @@ export default function ProspectsPage() {
               </p>
             ) : null}
             <p>
-              <span className="text-slate-500">Téléphone :</span> {selected.phone}
+              <span className="text-slate-400">Téléphone :</span> {selected.phone}
             </p>
             {selected.email ? (
               <p>
-                <span className="text-slate-500">Email :</span> {selected.email}
+                <span className="text-slate-400">Email :</span> {selected.email}
               </p>
             ) : null}
             <p>
-              <span className="text-slate-500">Structure :</span> {selected.structure}
+              <span className="text-slate-400">Structure :</span> {selected.structure}
             </p>
             <p>
-              <span className="text-slate-500">Statut :</span>{' '}
+              <span className="text-slate-400">Statut :</span>{' '}
               <Badge
                 tone={
                   selected.statut === 'prospect_qualifie'
@@ -418,16 +418,16 @@ export default function ProspectsPage() {
               </Badge>
             </p>
             <p>
-              <span className="text-slate-500">KYC :</span>{' '}
+              <span className="text-slate-400">KYC :</span>{' '}
               <Badge tone={KYC_LABEL[selected.kyc]?.tone ?? 'neutral'}>
                 {KYC_LABEL[selected.kyc]?.label ?? selected.kyc}
               </Badge>
             </p>
             <p>
-              <span className="text-slate-500">Inscrit le :</span> {selected.date}
+              <span className="text-slate-400">Inscrit le :</span> {selected.date}
             </p>
             {canCreer && selected.statut === 'prospect_qualifie' && selected.kyc !== 'valide' ? (
-              <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
+              <p className="rounded-xl bg-slate-900 px-3 py-2 text-xs text-slate-400">
                 Conversion en client possible dès que le KYC est validé (US-C-08).
               </p>
             ) : null}

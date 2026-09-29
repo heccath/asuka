@@ -46,7 +46,7 @@ export function BillingSection({ tenantCode }: BillingSectionProps) {
       {isDemo ? (
         <table className="w-full text-left text-sm">
           <thead>
-            <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
+            <tr className="border-b border-white/10 text-xs uppercase tracking-wide text-slate-400">
               <th className="py-2 pr-3 font-medium">Période</th>
               <th className="py-2 pr-3 font-medium">Montant</th>
               <th className="py-2 font-medium">Statut</th>
@@ -59,8 +59,8 @@ export function BillingSection({ tenantCode }: BillingSectionProps) {
               ['juin 2026', '780 000 FCFA', 'payee'],
             ].map(([period, amount, status]) => (
               <tr key={period} className="border-b border-slate-50">
-                <td className="py-2 pr-3 text-slate-500">{period}</td>
-                <td className="py-2 pr-3 text-slate-700">{amount}</td>
+                <td className="py-2 pr-3 text-slate-400">{period}</td>
+                <td className="py-2 pr-3 text-slate-300">{amount}</td>
                 <td className="py-2">
                   <Badge tone={status === 'payee' ? 'success' : 'warning'}>{status}</Badge>
                 </td>
@@ -69,11 +69,11 @@ export function BillingSection({ tenantCode }: BillingSectionProps) {
           </tbody>
         </table>
       ) : invoices.length === 0 ? (
-        <p className="px-2.5 py-3 text-sm text-slate-500">Aucune facture émise pour le moment.</p>
+        <p className="px-2.5 py-3 text-sm text-slate-400">Aucune facture émise pour le moment.</p>
       ) : (
         <table className="w-full text-left text-sm">
           <thead>
-            <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
+            <tr className="border-b border-white/10 text-xs uppercase tracking-wide text-slate-400">
               <th className="py-2 pr-3 font-medium">Période</th>
               <th className="py-2 pr-3 font-medium">Montant</th>
               <th className="py-2 font-medium">Statut</th>
@@ -82,8 +82,8 @@ export function BillingSection({ tenantCode }: BillingSectionProps) {
           <tbody>
             {invoices.map(inv => (
               <tr key={inv.id} className="border-b border-slate-50">
-                <td className="py-2 pr-3 text-slate-500">{inv.period}</td>
-                <td className="py-2 pr-3 text-slate-700">{inv.amount.toLocaleString('fr-FR')} FCFA</td>
+                <td className="py-2 pr-3 text-slate-400">{inv.period}</td>
+                <td className="py-2 pr-3 text-slate-300">{inv.amount.toLocaleString('fr-FR')} FCFA</td>
                 <td className="py-2">
                   <Badge tone={inv.status === 'payee' ? 'success' : 'warning'}>{inv.status}</Badge>
                 </td>

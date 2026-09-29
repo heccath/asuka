@@ -689,12 +689,12 @@ export default function UtilisateursPage() {
             options={structureOptions}
           />
           <div>
-            <p className="mb-1.5 text-sm font-medium text-slate-700">Rôles</p>
+            <p className="mb-1.5 text-sm font-medium text-slate-300">Rôles</p>
             <div className="flex flex-wrap gap-2">
               {roleOptions.map(o => (
                 <label
                   key={o.value}
-                  className="has-checked:border-primary-400 has-checked:bg-primary-50 flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-700"
+                  className="has-checked:border-primary-400 has-checked:bg-primary-500/10 flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-sm text-slate-300"
                 >
                   <input
                     type="checkbox"
@@ -851,8 +851,8 @@ export default function UtilisateursPage() {
               }
             />
           </div>
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
-            <p className="text-slate-600">
+          <div className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-sm">
+            <p className="text-slate-400">
               Statut :{' '}
               <Badge tone={STATUS_META[selected?.statut ?? 'actif'].tone}>
                 {STATUS_META[selected?.statut ?? 'actif'].label}
@@ -860,12 +860,12 @@ export default function UtilisateursPage() {
             </p>
           </div>
           <div>
-            <p className="mb-1.5 text-sm font-medium text-slate-700">Rôles</p>
+            <p className="mb-1.5 text-sm font-medium text-slate-300">Rôles</p>
             <div className="flex flex-wrap gap-2">
               {roleOptions.map(o => (
                 <label
                   key={o.value}
-                  className="has-checked:border-primary-400 has-checked:bg-primary-50 flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-700"
+                  className="has-checked:border-primary-400 has-checked:bg-primary-500/10 flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-sm text-slate-300"
                 >
                   <input
                     type="checkbox"
@@ -935,7 +935,7 @@ export default function UtilisateursPage() {
         title={selected ? `Journal d'audit — ${selected.identifiant}` : "Journal d'audit"}
       >
         {auditBusy ? (
-          <p className="text-sm text-slate-500">Chargement du journal…</p>
+          <p className="text-sm text-slate-400">Chargement du journal…</p>
         ) : auditError ? (
           <p
             role="alert"
@@ -944,7 +944,7 @@ export default function UtilisateursPage() {
             {auditError}
           </p>
         ) : auditEntries.length === 0 ? (
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-400">
             Aucune activité enregistrée pour cet utilisateur.
           </p>
         ) : (
@@ -952,15 +952,15 @@ export default function UtilisateursPage() {
             {auditEntries.map(entry => (
               <div
                 key={entry.id}
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2"
+                className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-slate-700">{entry.action}</span>
+                  <span className="text-xs font-medium text-slate-300">{entry.action}</span>
                   <span className="shrink-0 text-xs text-slate-400">
                     {new Date(entry.createdAt).toLocaleString('fr-SN')}
                   </span>
                 </div>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-slate-400">
                   {entry.entityType}
                   {entry.entityId ? ` · ${entry.entityId.slice(0, 8)}…` : ''}
                   {entry.terminal ? ` · ${entry.terminal}` : ''}
