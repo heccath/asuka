@@ -390,3 +390,11 @@ E2E_WEB=1 yarn e2e
 >   pendant ce rechargement, il obtient un menu vide et une dizaine de tests
 >   échouent sans raison apparente. C'est aussi pour cela que
 >   `apps/api/vitest.config.ts` impose `fileParallelism: false`.
+> - **Le compte `admin@asuka.test` survit désormais à `yarn test`**
+>   (`resetBusinessData` le recrée via `ensureDevAdmin`). Avant ce correctif, toute
+>   suite de tests vidait `users` et la page /login proposait des identifiants
+>   morts (« Identifiants invalides ») alors que le seed venait d'être rejoué.
+> - **Le limiteur d'auth est à 10 tentatives/minute par IP.** Cliquer plusieurs fois
+>   sur « Administrateur » échoue ensuite sur un `429` affiché comme « Identifiants
+>   invalides » si l'UI n'expose pas le message 429. C'est une protection
+>   volontaire, pas un bug : attendre une minute.

@@ -463,7 +463,10 @@ export default function UtilisateursPage() {
     setImpBusy(true);
     setImpError(null);
     try {
-      const result = await startImpersonation(selected.id, impMotif.trim());
+      // `startImpersonation` écrit le jeton impersoné ET sauvegarde le jeton
+      // admin (`stashOriginalToken`). La redirection recharge la page : sans
+      // cette sauvegarde, l'admin resterait connecté avec ses propres droits.
+      await startImpersonation(selected.id, impMotif.trim());
       window.location.href = '/bo';
     } catch (err) {
       setImpError(
@@ -511,6 +514,30 @@ export default function UtilisateursPage() {
       render: row => (
         <Badge tone={STATUS_META[row.statut].tone}>{STATUS_META[row.statut].label}</Badge>
       ),
+    },
+    // Accès direct à l'impersonation depuis la liste : sans cette colonne,
+    // l'admin devait ouvrir le détail de chaque compte pour y trouver le
+    // bouton — l'impersonation paraissait absente alors qu'elle existe.
+    {
+      key: 'actions',
+      header: '',
+      align: 'right',
+      render: row =>
+        isDemo || canConfigure ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={row.id === selected?.id}
+            onClick={() => {
+              setSelected(row);
+              setImpMotif('');
+              setImpError(null);
+              setImpOpen(true);
+            }}
+          >
+            Se connecter
+          </Button>
+        ) : null,
     },
   ];
 

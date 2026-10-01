@@ -4,6 +4,7 @@
 // $queryRaw/$executeRaw pour les SQL functions SECURITY DEFINER.
 import { pool } from '../db/client.js';
 import { getPrisma } from '../db/context.js';
+import { pgErrorCode, pgErrorMessage } from '../db/pg-errors.js';
 
 import { AuthError } from './errors.js';
 import {
@@ -288,7 +289,33 @@ export async function startImpersonation(
   const prisma = getPrisma();
   const rows = await prisma.$queryRaw<
     ImpersonationTarget[]
-  >`SELECT user_id, email, first_name, last_name, level, structure_id, structure_name, role_codes FROM app_auth_start_impersonation(${operatorId}::uuid, ${targetId}::uuid, ${motif.trim()})`;
+  >`SELECT user_id, email, first_name, last_name, level, structure_id, structure_name, role_codes FROM app_auth_start_impersonation(${operatorId}::uuid, ${targetId}::uuid, ${motif.trim()})`.catch(
+    (err: unknown) => {
+      // La fonction SQL lève des `RAISE EXCEPTION … ERRCODE='22023'` pour les
+      // refus métier (motif vide, auto-impersonation, cible inactive,
+      // compte introuvable) et `42501` pour un acteur non administrateur.
+      //
+      // Sans cette traduction, Prisma renvoie une `P2010` brute que le filtre
+      // d'exceptions transforme en 500 « Erreur interne. » : l'admin cliquait
+      // sur « Se connecter » et obtenait un 500 au lieu du motif du refus.
+      const sqlstate = pgErrorCode(err);
+      if (sqlstate === '42501') {
+        throw new AuthError(
+          'impersonation_forbidden',
+          "Seul un administrateur de l'opérateur peut ouvrir une session d'impersonation.",
+          403
+        );
+      }
+      if (sqlstate === '22023') {
+        throw new AuthError(
+          'impersonation_failed',
+          pgErrorMessage(err) ?? "Impossible d'ouvrir la session d'impersonation.",
+          400
+        );
+      }
+      throw err;
+    }
+  );
   const target = rows[0];
   if (!target) {
     throw new AuthError(

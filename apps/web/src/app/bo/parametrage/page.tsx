@@ -21,6 +21,7 @@ import {
   type Column,
 } from '../../../components/ui';
 import { DetailGrid, RowAction } from '../../../components/ui/DetailGrid';
+import { COUNTRIES } from '../../../components/ui/PhoneInput';
 import { ApiError } from '../../../lib/api';
 import {
   createProductApi,
@@ -71,6 +72,16 @@ const TYPE_OPTIONS = [
   { value: 'epargne', label: 'Épargne' },
   { value: 'tontine', label: 'Tontine' },
   { value: 'compose', label: 'Composé' },
+];
+
+/** Devises proposées pour l'opérateur — le franc CFA est le défaut régional. */
+const CURRENCIES = [
+  { value: 'XOF', label: 'Franc CFA (XOF)' },
+  { value: 'XAF', label: 'Franc CFA (XAF)' },
+  { value: 'EUR', label: 'Euro (EUR)' },
+  { value: 'USD', label: 'Dollar (USD)' },
+  { value: 'GNF', label: 'Franc guinéen (GNF)' },
+  { value: 'MAD', label: 'Dirham (MAD)' },
 ];
 
 const STRUCTURE_TYPE_LABEL: Record<string, string> = {
@@ -204,6 +215,13 @@ export default function ParametragePage() {
   const [prefBusy, setPrefBusy] = useState(false);
   const [prefError, setPrefError] = useState<string | null>(null);
 
+  // Pays et devise de l'opérateur — colonnes réelles `operator.country` /
+  // `operator.base_currency` (migrées par l'API /api/v1/tenant, PAS le JSONB
+  // `config`). Elles pilotent le formatage des montants dans toute l'app :
+  // les laisser en dur sur « Sénégal / XOF » rendrait le paramétrage faux.
+  const [tCountry, setTCountry] = useState('SN');
+  const [tCurrency, setTCurrency] = useState('XOF');
+
   const [productModal, setProductModal] = useState<ProductModal>(null);
   const [productBusy, setProductBusy] = useState(false);
   const [productSent, setProductSent] = useState(false);
@@ -287,7 +305,12 @@ export default function ParametragePage() {
         setPrefSeuil(seuil);
         setPreferences([
           ['Devise', devise === 'XOF' ? 'FCFA (XOF)' : devise],
-          ['Pays', typeof settings.pays === 'string' && settings.pays ? settings.pays : 'Sénégal'],
+          [
+            'Pays',
+            typeof settings.pays === 'string' && settings.pays
+              ? settings.pays
+              : (COUNTRIES.find(c => c.code === (t?.country ?? 'SN'))?.name ?? 'Sénégal'),
+          ],
           ['Fuseau horaire', fuseau],
           ['Format de date', 'JJ/MM/AAAA'],
           ['Seuil double validation', `${seuil} FCFA`],
@@ -295,6 +318,8 @@ export default function ParametragePage() {
         if (t) {
           const td = t;
           setTenant(td);
+          setTCountry(td.country ?? 'SN');
+          setTCurrency(td.baseCurrency ?? 'XOF');
           setTLegalName(td.legalName ?? td.name ?? '');
           setTSigle(td.sigle ?? '');
           setTCity(td.city ?? '');
@@ -330,7 +355,7 @@ export default function ParametragePage() {
         });
         setPreferences([
           ['Devise', prefDevise === 'XOF' ? 'FCFA (XOF)' : prefDevise],
-          ['Pays', 'Sénégal'],
+          ['Pays', COUNTRIES.find(c => c.code === tCountry)?.name ?? tCountry],
           ['Fuseau horaire', prefFuseau],
           ['Format de date', 'JJ/MM/AAAA'],
           ['Seuil double validation', `${prefSeuil} FCFA`],
@@ -353,6 +378,9 @@ export default function ParametragePage() {
     try {
       if (!isDemo) {
         const updated = await updateTenant({
+          // Pays et devise : colonnes operator.country / base_currency.
+          country: tCountry,
+          baseCurrency: tCurrency,
           legalName: tLegalName || undefined,
           sigle: tSigle || undefined,
           city: tCity || undefined,
@@ -1213,6 +1241,20 @@ export default function ParametragePage() {
               placeholder="RC"
               value={tSigle}
               onChange={e => setTSigle(e.target.value)}
+            />
+            <Select
+              label="Pays"
+              options={COUNTRIES.map(c => ({ value: c.code, label: `${c.name} (${c.code})` }))}
+              value={tCountry}
+              onChange={e => setTCountry(e.target.value)}
+              hint="Le pays d'implantation de l'opérateur. Détermine l'indicatif et la devise proposée."
+            />
+            <Select
+              label="Devise de référence"
+              options={CURRENCIES}
+              value={tCurrency}
+              onChange={e => setTCurrency(e.target.value)}
+              hint="Utilisée pour l'affichage des montants dans tout le back-office."
             />
             <Input
               label="Ville"

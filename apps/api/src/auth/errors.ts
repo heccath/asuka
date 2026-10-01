@@ -16,6 +16,7 @@ export type AuthErrorCode =
   | 'impersonation_motif_required'
   | 'impersonation_target_required'
   | 'impersonation_failed'
+  | 'impersonation_forbidden'
   | 'impersonation_not_active';
 
 export class AuthError extends Error {

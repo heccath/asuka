@@ -48,6 +48,15 @@ SELECT r.id, p.module, p.action
     -- Équipe
     ('utilisateurs',    'lire'), ('utilisateurs',    'creer'),
     ('utilisateurs',    'modifier'), ('utilisateurs', 'supprimer'),
+    -- `configurer` conditionne l'affichage du bouton « Nouvel utilisateur »
+    -- dans /bo/utilisateurs (utilisateurs/page.tsx → `canConfigure`). Sans
+    -- elle, le super_admin est administrateur *en base* mais ne peut recruter
+    -- personne depuis l'UI : incohérence constatée sur la page.
+    ('utilisateurs',    'configurer'),
+    -- Double validation d'un compte (BUG-3-002) : sans cette action,
+    -- l'invitation envoyée reste bloquée en `en_attente` et personne ne peut
+    -- la valider depuis /bo/utilisateurs.
+    ('utilisateurs',    'approuver'),
     ('roles',           'lire'), ('roles',           'creer'),
     ('roles',           'modifier'), ('roles',        'supprimer'),
     -- Clients
@@ -62,6 +71,12 @@ SELECT r.id, p.module, p.action
     ('credits',         'lire'), ('credits',         'creer'),
     ('credits',         'modifier'), ('credits',      'approuver'),
     ('credits',         'executer'),
+    -- Cycle de décision d'un crédit : trois gates serveur distincts
+    -- (`credits.evaluer`, `.decider`, `.octroyer`) que `approuver` ne couvre pas.
+    ('credits',         'evaluer'), ('credits',      'decider'),
+    ('credits',         'octroyer'),
+    -- Décision KYC d'un dossier client.
+    ('clients',         'approuver'),
     ('remboursements',  'lire'), ('remboursements',  'creer'),
     ('remboursements',  'executer'),
     ('groupes',         'lire'), ('groupes',         'creer'),
@@ -74,18 +89,25 @@ SELECT r.id, p.module, p.action
     -- Caisse
     ('caisse',          'lire'), ('caisse',          'creer'),
     ('caisse',          'modifier'), ('caisse',       'executer'),
+    -- Actions exigées par les gates serveur (`gatePermission`) et absentes de
+    -- cette matrice : sans elles le super_admin ne peut ni ouvrir une journée,
+    -- ni encaisser, ni clôturer, ni transférer entre caisses.
+    ('caisse',          'ouvrir'), ('caisse',        'encaisser'),
+    ('caisse',          'cloturer'), ('caisse',       'transferer'),
     ('recouvrement',    'lire'), ('recouvrement',    'creer'),
     ('recouvrement',    'modifier'), ('recouvrement', 'executer'),
     -- Finances
     ('comptabilite',    'lire'), ('comptabilite',    'creer'),
     ('comptabilite',    'executer'), ('comptabilite', 'configurer'),
+    ('comptabilite',    'modifier'), ('comptabilite', 'exporter'),
     ('reporting',       'lire'), ('reporting',       'creer'),
     ('reporting',       'executer'), ('reporting',    'exporter'),
+    ('reporting',       'configurer'),
     ('facturation',     'lire'), ('facturation',     'creer'),
     ('facturation',     'executer'),
     -- Suivi
     ('notifications',   'lire'), ('notifications',   'creer'),
-    ('notifications',   'executer')
+    ('notifications',   'executer'), ('notifications', 'envoyer')
   ) AS p(module, action)
  WHERE r.code = 'super_admin'
 ON CONFLICT (role_id, module, action) DO NOTHING;
@@ -97,7 +119,23 @@ UPDATE roles SET parent_id = (SELECT id FROM roles WHERE code = 'super_admin')
  WHERE code = 'system' AND parent_id IS NULL;
 
 -- ---------------------------------------------------------------------------
--- 3. Compte administrateur de l'opérateur
+-- 3. Siège de l'opérateur (structure racine)
+--
+--    AVANT ce seed, une base neuve n'avait AUCUNE structure : or
+--    `POST /api/v1/portal/users` exige `structureId`, et le sélecteur « Agence
+--    de rattachement » du formulaire de création est alimenté par
+--    `GET /api/v1/structures`. Résultat : impossible de créer le moindre
+--    utilisateur, alors que l'administrateur est censé être opérationnel.
+--
+--    Le siège est le point de rattachement naturel de l'opérateur (l'admin y
+--    est d'ailleurs rattaché avec `structure_id IS NULL` = périmètre global).
+-- ---------------------------------------------------------------------------
+INSERT INTO structures (type, name, zone)
+VALUES ('siege', 'Siège', 'Dakar')
+ON CONFLICT DO NOTHING;
+
+-- ---------------------------------------------------------------------------
+-- 4. Compte administrateur de l'opérateur
 --    `structure_id IS NULL` = périmètre global (l'administrateur voit tout
 --    l'opérateur). C'est cohérent avec la policy RLS 0057 : une session sans
 --    structure n'est pas restreinte.

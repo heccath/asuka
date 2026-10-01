@@ -255,6 +255,51 @@ export async function resetBusinessData(admin: Client): Promise<void> {
     [KEEP_TABLES]
   );
   const tables = r.rows.map(row => `"${row.tablename}"`).join(', ');
-  if (!tables) return;
-  await admin.query(`TRUNCATE TABLE ${tables} RESTART IDENTITY CASCADE`);
+  if (tables) {
+    await admin.query(`TRUNCATE TABLE ${tables} RESTART IDENTITY CASCADE`);
+  }
+  // `users` est volontairement purgée : 30 tables la référencent en FK, et
+  // l'exclure du TRUNCATE + CASCADE laisserait les comptes des runs précédents
+  // en base (état partagé, identifiants d'e-mail uniques → collisions).
+  //
+  // Conséquence observée : le compte de développement `admin@asuka.test`
+  // (seed 0007) disparaissait à chaque suite de tests, et la page /login
+  // proposait des identifiants qui ne fonctionnaient plus — « Identifiants
+  // invalides » alors que le seed venait d'être rejoué. On le recrée donc ici,
+  // ce qui rend le fixture autonome vis-à-vis du seed.
+  await ensureDevAdmin(admin);
+}
+
+/**
+ * (Re)crée le compte administrateur de développement `admin@asuka.test`.
+ *
+ * `users` n'a AUCUNE contrainte d'unicité sur `email` (seuls `id` et
+ * `invite_token` sont uniques) : `ON CONFLICT (email)` échouerait avec
+ * « there is no unique or exclusion constraint matching ». On supprime donc
+ * explicitement le compte avant de le recréer, ce qui rend l'opération
+ * déterministe quel que soit l'état laissé par le run précédent.
+ *
+ * ⚠️ MOT DE PASSE DE DÉVELOPPEMENT, cf. packages/database/seeds/
+ * 0007_rbac_operateur.sql. Ne jamais déployer ce compte.
+ */
+export async function ensureDevAdmin(admin: Client): Promise<void> {
+  const superAdmin = await admin.query<{ id: string }>(
+    `SELECT id FROM roles WHERE code = 'super_admin'`
+  );
+  const roleId = superAdmin.rows[0]?.id;
+  if (!roleId) return;
+
+  await admin.query(`DELETE FROM users WHERE email = 'admin@asuka.test'`);
+
+  const created = await admin.query<{ id: string }>(
+    `INSERT INTO users (structure_id, level, email, phone, password_hash, status, first_name, last_name)
+     VALUES (NULL, 'operateur', 'admin@asuka.test', '+221700000001',
+             '$2b$12$x5uf4iXIl./BN7XwvKmM8OH1eWFycKJ3VTDdw48zMeM3F10fUGPNa',
+             'actif', 'Admin', 'Asuka')
+     RETURNING id`
+  );
+  await admin.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1::uuid, $2::uuid)`, [
+    created.rows[0].id,
+    roleId,
+  ]);
 }
