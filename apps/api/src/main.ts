@@ -27,8 +27,13 @@ import {
   timeoutMiddleware,
 } from './middleware/hardening.js';
 import { tenantMiddleware } from './middleware/tenant.js';
+import { buildNotificationSender, setNotificationSender } from './notifications/service.js';
 
 async function bootstrap(): Promise<void> {
+  // Transport des notifications : SMTP si `SMTP_*` / `MAIL_FROM` sont
+  // renseignés, console sinon (l'app démarre dans les deux cas).
+  setNotificationSender(buildNotificationSender());
+
   const nestApp = await NestFactory.create<NestExpressApplication>(AppModule, {
     // Les parsers de corps sont montés ci-dessous (express.json limit 1 Mo —
     // security.md §6) ; on désactive celui de Nest pour éviter le doublon.

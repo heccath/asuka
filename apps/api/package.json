@@ -33,6 +33,7 @@
     "express-rate-limit": "^8.6.2",
     "helmet": "^8.3.0",
     "jose": "^6.2.8",
+    "nodemailer": "^10.0.13",
     "pg": "^8.23.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
@@ -42,6 +43,7 @@
     "@repo/config": "workspace:*",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.21.0",
     "@typescript-eslint/eslint-plugin": "^7.0.0",
     "@typescript-eslint/parser": "^7.0.0",

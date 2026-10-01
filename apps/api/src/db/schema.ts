@@ -288,6 +288,8 @@ export const notificationTemplates = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     code: varchar('code', { length: 40 }).notNull(),
     channel: varchar('channel', { length: 20 }).notNull(),
+    // Objet de l'email (migration 0063). NULL : le canal SMS n'en a pas besoin.
+    subject: varchar('subject', { length: 160 }),
     body: text('body').notNull(),
     variables: text('variables').array().notNull().default([]),
   }

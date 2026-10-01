@@ -685,8 +685,9 @@ model ProductFee {
 
 model NotificationTemplate {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code       String   @db.VarChar(40)
+  code       String   @unique @db.VarChar(40)
   channel    String   @db.VarChar(20)
+  subject    String?  @map("subject") @db.VarChar(160)
   body       String
   variables  String[] @default([])
 

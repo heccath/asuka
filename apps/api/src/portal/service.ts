@@ -10,6 +10,7 @@ import { auditWrite } from '../db/audit.js';
 import { getDb } from '../db/context.js';
 import { operator, roles, structures, userRoles, users } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
+import { inviteUrl, loginUrl } from '../notifications/links.js';
 import { sendNotification } from '../notifications/service.js';
 
 export interface TenantConfig {
@@ -227,6 +228,28 @@ export interface CreateUserInput {
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const DUMMY_HASH = '$2a$12$invalidplaceholder0000000000000000000000000000000';
 
+/**
+ * `true` si l'acteur porte un rôle d'administration de l'opérateur.
+ *
+ * Opérateur unique (ADR-007) : « administrateur » désigne `super_admin` (et
+ * `system`, racine technique), pas une hiérarchie à plusieurs étages. Ces rôles
+ * sont exemptés de la double validation des comptes (voir `createUser` et
+ * `decideUser`) : dans une installation à opérateur unique, c'est la seule
+ * façon pour l'administrateur de créer puis valider un compte — personne
+ * d'autre n'a le droit de le faire à sa place.
+ */
+export async function isOperatorAdmin(actorId: string): Promise<boolean> {
+  const db = getDb();
+  const rows = await db.execute<{ n: number }>(
+    sql`SELECT count(*)::int AS n
+          FROM user_roles ur
+          JOIN roles r ON r.id = ur.role_id
+         WHERE ur.user_id = ${actorId}::uuid
+           AND r.code IN ('super_admin', 'system')`
+  );
+  return (rows.rows[0]?.n ?? 0) > 0;
+}
+
 export async function createUser(_actor: string, input: CreateUserInput): Promise<UserView> {
   const db = getDb();
   if (!input.phone && !input.email)
@@ -257,9 +280,17 @@ export async function createUser(_actor: string, input: CreateUserInput): Promis
   } else {
     passwordHash = await hashPassword(input.password!);
   }
-  // BUG-3-002 : toute création démarre en attente d'approbation (double
-  // validation) — le compte ne devient actif qu'après décision d'un porteur
-  // de `utilisateurs.approuver` distinct du créateur.
+  // Statut initial. La double validation (BUG-3-002 / DG-06) s'applique aux
+  // créateurs non-administrateurs : le compte attend alors une décision.
+  //
+  // L'administrateur de l'opérateur, lui, est exempté. Raison : opérateur
+  // unique — aucun autre acteur n'a `utilisateurs.approuver`, donc un compte
+  // qu'il crée resterait bloqué en `en_attente` indéfiniment (le garde-fou
+  // « le créateur ne peut pas approuver son propre compte » s'appliquant à
+  // lui aussi). Il est Root : il crée directement un compte actif, la
+  // suppression physique restant interdite partout.
+  const adminActor = await isOperatorAdmin(_actor);
+  const initialStatus = adminActor ? 'actif' : 'en_attente';
   const inserted = await db
     .insert(users)
     .values({
@@ -272,7 +303,7 @@ export async function createUser(_actor: string, input: CreateUserInput): Promis
       passwordHash,
       inviteToken,
       inviteExpiresAt,
-      status: 'en_attente',
+      status: initialStatus,
       createdBy: _actor,
     })
     .returning({ id: users.id });
@@ -288,9 +319,28 @@ export async function createUser(_actor: string, input: CreateUserInput): Promis
       phone: input.phone,
       roles: input.roleCodes,
       invited: isInvite,
-      status: 'en_attente',
+      status: initialStatus,
     },
   });
+
+  // Notification au nouvel utilisateur (migration 0063) : c'est le seul moyen
+  // qu'il a de connaître ses identifiants de connexion.
+  //
+  // N'ÉCHOUE PAS : un SMTP injoignable ne doit pas annuler un compte déjà
+  // créé. L'erreur est journalisée et l'appelant reçoit quand même son 201.
+  await notifyNewUser({
+    userId: inserted[0].id,
+    email: input.email ?? null,
+    firstName: input.firstName,
+    password: isInvite ? null : (input.password ?? null),
+    inviteToken,
+  }).catch((err: unknown) => {
+    console.error(
+      '[portal] email de création non envoyé :',
+      err instanceof Error ? err.message : err
+    );
+  });
+
   return {
     id: inserted[0].id,
     email: input.email ?? null,
@@ -299,11 +349,49 @@ export async function createUser(_actor: string, input: CreateUserInput): Promis
     lastName: input.lastName,
     structure: null,
     roles: input.roleCodes,
-    status: 'en_attente',
+    status: initialStatus,
   };
 }
 
 export type UserLifecycleStatus = 'actif' | 'desactive';
+
+/**
+ * Envoie l'email de prise de contact au nouvel utilisateur (migration 0063).
+ *
+ * Deux variantes selon la façon dont le compte a été créé :
+ *   - avec mot de passe → `compte_cree` : le compte est actif, on transmet
+ *     l'identifiant et le mot de passe provisoire ;
+ *   - sans mot de passe → `invitation` : on transmet le lien de définition
+ *     (`/invite?token=…`, valable 7 jours — cf. `invite_expires_at`).
+ *
+ * Sans adresse email, rien n'est envoyé : le canal de repli du back-office est
+ * le téléphone (l'admin le communique).
+ */
+async function notifyNewUser(input: {
+  userId: string;
+  email: string | null;
+  firstName: string;
+  password: string | null;
+  inviteToken: string | null;
+}): Promise<void> {
+  if (!input.email) return;
+  const isInvite = !input.password;
+  if (isInvite && !input.inviteToken) return;
+
+  await sendNotification({
+    templateCode: isInvite ? 'invitation' : 'compte_cree',
+    recipientType: 'user',
+    recipientId: input.userId,
+    contact: input.email,
+    channel: 'email',
+    context: {
+      prenom: input.firstName,
+      email: input.email,
+      ...(input.password ? { mot_de_passe: input.password } : {}),
+      lien: isInvite ? inviteUrl(input.inviteToken as string) : loginUrl(),
+    },
+  });
+}
 
 export async function setUserRoles(
   _actor: string,
@@ -473,9 +561,15 @@ export async function decideUser(
   // Invariants de séparation des duties : on ne décide jamais de son propre
   // compte, et le créateur d'un compte ne peut pas l'approuver lui-même
   // (double validation DG-06 — le contrôle précède le test de statut).
+  //
+  // L'administrateur de l'opérateur est exempté du second garde-fou. Opérateur
+  // unique : il est le seul porteur de `utilisateurs.approuver`, donc exiger
+  // « quelqu'un d'autre » rendrait toute approbation impossible. Le premier
+  // garde-fou reste : personne ne valide son propre compte.
+  const adminActor = await isOperatorAdmin(actor);
   if (row[0].id === actor)
     throw new HttpError("Impossible d'approuver son propre compte.", 400, 'bad_request');
-  if (row[0].createdBy === actor)
+  if (row[0].createdBy === actor && !adminActor)
     throw new HttpError(
       'Le créateur du compte ne peut pas lui-même approuver ou refuser (double validation).',
       403,

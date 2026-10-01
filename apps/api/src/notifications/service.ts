@@ -5,6 +5,8 @@ import { sql } from 'drizzle-orm';
 import { auditWrite } from '../db/audit.js';
 import { getDb, getPrisma } from '../db/context.js';
 
+import { EmailSender, isEmailConfigured, readEmailConfig } from './email-sender.js';
+
 export type NotificationChannel = 'sms' | 'email' | 'in_app' | 'whatsapp';
 export interface NotificationMessage {
   channel: NotificationChannel;
@@ -32,6 +34,25 @@ export function setNotificationSender(s: NotificationSender): void {
 }
 export function getNotificationSender(): NotificationSender {
   return sender;
+}
+
+/**
+ * Choisit le transport au démarrage : SMTP si les variables `SMTP_*` /
+ * `MAIL_FROM` sont présentes, console sinon.
+ *
+ * L'application démarre donc dans les deux cas — en développement sans
+ * identifiants, on veut voir le message dans la console plutôt que voir
+ * l'envoi échouer. `console.warn` le signale pour que le silence ne passe
+ * pas pour un envoi effectif.
+ */
+export function buildNotificationSender(): NotificationSender {
+  if (isEmailConfigured()) {
+    return new EmailSender(readEmailConfig());
+  }
+  console.warn(
+    '[notif] SMTP non configuré (SMTP_HOST / SMTP_USER / SMTP_PASSWORD / MAIL_FROM) — les emails ne sont PAS envoyés, seulement journalisés.'
+  );
+  return new ConsoleNotificationSender();
 }
 
 export interface SendNotificationInput {
@@ -83,7 +104,15 @@ export async function sendNotification(
         ? (tpl.variables as unknown[]).map(v => String(v))
         : [];
       body = renderTemplate(tpl.body, variables, input.context ?? {});
-      if (channel === 'email') subject = String(input.context?.objet ?? 'Notification Asuka');
+      if (channel === 'email') {
+        // Migration 0063 : l'objet vient du template. Avant, il était
+        // surchargé par `context.objet` — un email sans objet finit en spam.
+        subject = tpl.subject
+          ? renderTemplate(tpl.subject, variables, input.context ?? {})
+          : input.context?.objet
+            ? String(input.context.objet)
+            : 'Notification Asuka';
+      }
     } else {
       throw new Error(`template '${input.templateCode}' introuvable pour ce tenant`);
     }

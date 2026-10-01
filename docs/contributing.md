@@ -350,6 +350,55 @@ yarn dev      # API 4004 + web 3004
 > }
 > ```
 
+## Envoi d'emails (SMTP)
+
+L'API envoie des emails via `nodemailer`. Le canal est sélectionné au
+démarrage (`buildNotificationSender()` dans `main.ts`) :
+
+| Configuration                                                     | Comportement                                                                                  |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` renseignés | Envoi réel                                                                                    |
+| Variables vides                                                   | Les messages sont **journalisés dans la console** et un avertissement le signale au démarrage |
+
+L'application démarre dans les deux cas : en développement sans identifiants,
+on préfère voir le contenu du message plutôt que voir l'envoi échouer.
+
+### Gmail
+
+Gmail refuse le mot de passe du compte et exige un **mot de passe
+d'application** :
+
+1. Compte Google → **Sécurité** → **Validation en 2 étapes** : activer.
+2. Compte Google → **Sécurité** → **Mots de passe d'application** → Créer.
+3. Renseigner les variables dans `apps/api/.env` (gitignoré) :
+
+```bash
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465          # 465 = SSL/TLS, 587 = STARTTLS
+SMTP_USER=vous@gmail.com
+SMTP_PASSWORD=le-mot-de-passe-application-16-caracteres
+MAIL_FROM="Asuka <vous@gmail.com>"
+```
+
+> ⚠️ Le mot de passe d'application **n'est jamais versionné**. En production,
+> le fournir via le gestionnaire de secrets de la plateforme.
+
+### Ce qui est envoyé aujourd'hui
+
+| Événement                            | Template                    | Contenu                                                   |
+| ------------------------------------ | --------------------------- | --------------------------------------------------------- |
+| Création de compte avec mot de passe | `compte_cree`               | identifiant + mot de passe provisoire + lien de connexion |
+| Création de compte sans mot de passe | `invitation`                | lien `/invite?token=…` (valable 7 jours)                  |
+| Mot de passe modifié                 | `mot_de_passe_reinitialise` | alerte sécurité                                           |
+
+`WEB_URL` détermine le destinataire des liens : il doit pointer vers le **front**
+Next, pas vers l'API.
+
+L'envoi n'annule jamais l'opération métier : si le SMTP est injoignable,
+l'erreur est journalisée et le compte reste créé.
+
+---
+
 ## Tests E2E (`yarn e2e`)
 
 Le projet Playwright `web-shell` (22 tests) exige **trois** conditions, facile à
