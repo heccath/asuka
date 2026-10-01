@@ -37,7 +37,10 @@ export class StructuresController {
 
   // Création d'une agence / point de service.
   @Post()
-  async create(@Req() req: Request, @Body() body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  async create(
+    @Req() req: Request,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
     await gate(req, 'configurer');
     const name = str(body.name);
     const type = str(body.type);

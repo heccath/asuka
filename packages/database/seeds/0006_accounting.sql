@@ -1,14 +1,12 @@
--- =============================================================================
--- Seed 0006 : plan comptable SYSCOHADA — provisionné pour TOUS les tenants
--- (SP10-T1). Le seed 0001 ne couvrait que « DEMO » ; le postage automatique
--- (Sprint 10-11) exige le plan sur chaque tenant, dont le pilote PILOT1.
--- Idempotent : ON CONFLICT DO NOTHING par (tenant_id, code).
+-- Seed 0006 : plan comptable SYSCOHADA de l'opérateur UNIQUE (ADR-007).
+-- Depuis la migration 0052, `chart_accounts` et `bank_accounts` n'ont plus de
+-- colonne `tenant_id` : les lignes appartiennent à l'opérateur, point.
+-- Idempotent : ON CONFLICT (code) DO NOTHING.
 -- =============================================================================
 
-INSERT INTO chart_accounts (tenant_id, code, label, class, type, is_system, is_hidden)
-SELECT t.id, c.code, c.label, c.class, c.type::account_class_type, true, false
-FROM tenants t
-CROSS JOIN (VALUES
+INSERT INTO chart_accounts (code, label, class, type, is_system, is_hidden)
+SELECT c.code, c.label, c.class, c.type::account_class_type, true, false
+FROM (VALUES
   -- Classe 1 — Ressources durables (passif)
   ('101000','Capital social',1,'passif'),
   ('102000','Capital individuel',1,'passif'),
@@ -106,14 +104,15 @@ CROSS JOIN (VALUES
   ('931000','Contreparties des engagements donnés',9,'hors_bilan'),
   ('941000','Contreparties des engagements reçus',9,'hors_bilan')
 ) AS c(code, label, class, type)
-ON CONFLICT (tenant_id, code) DO NOTHING;
+ON CONFLICT (code) DO NOTHING;
 
--- Compte bancaire par défaut : un compte « Banque principale » par tenant,
--- rattaché au compte SYSCOHADA 521000 (US-O-18 — import de relevés).
-INSERT INTO bank_accounts (tenant_id, account_no, bank_name, label, currency, chart_account_id)
-SELECT t.id, 'BQ-PRINCIPALE', 'Banque principale', 'Banque — compte principal', t.base_currency, ca.id
-FROM tenants t
-JOIN chart_accounts ca ON ca.tenant_id = t.id AND ca.code = '521000'
+-- Compte bancaire par défaut : « Banque principale », rattaché au compte
+-- SYSCOHADA 521000 (US-O-18 — import de relevés).
+INSERT INTO bank_accounts (account_no, bank_name, label, currency, chart_account_id)
+SELECT 'BQ-PRINCIPALE', 'Banque principale', 'Banque — compte principal',
+       o.base_currency, ca.id
+FROM operator o
+JOIN chart_accounts ca ON ca.code = '521000'
 WHERE NOT EXISTS (
-  SELECT 1 FROM bank_accounts ba WHERE ba.tenant_id = t.id AND ba.account_no = 'BQ-PRINCIPALE'
+  SELECT 1 FROM bank_accounts ba WHERE ba.account_no = 'BQ-PRINCIPALE'
 );

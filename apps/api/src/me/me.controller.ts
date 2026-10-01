@@ -22,9 +22,6 @@ interface MeRow {
   structureId: string | null;
   structureName: string | null;
   structureType: string | null;
-  tenantId: string | null;
-  tenantName: string | null;
-  tenantCode: string | null;
 }
 interface MenuEntry {
   module: string;
@@ -82,12 +79,12 @@ export class MeController {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     const db = getDb();
 
-    // app_me_get est SECURITY DEFINER : contourne RLS — nécessaire car
-    // le pool applicatif asuka_app est soumis à RLS (FORCE) et les requêtes
-    // Prisma hors transaction ne voient pas le tenant (401 "Utilisateur
-    // introuvable" sur impersonation — bug corrigé ici).
+    // app_me_get est SECURITY DEFINER : contourne la RLS structure — nécessaire
+    // car une requête exécutée hors transaction de requête (impersonation)
+    // n'a pas de structure courante, et le profil doit rester lisible.
+    // Depuis 0058, la fonction ne renvoie plus de colonnes tenant_* (ADR-007).
     const result = await db.execute<Record<string, unknown>>(
-      sql`SELECT id, email, phone, first_name AS "firstName", last_name AS "lastName", level, status, mfa_enabled, structure_id AS "structureId", structure_name AS "structureName", structure_type AS "structureType", tenant_id AS "tenantId", tenant_name AS "tenantName", tenant_code AS "tenantCode" FROM app_me_get(${req.auth.sub}::uuid)`
+      sql`SELECT id, email, phone, first_name AS "firstName", last_name AS "lastName", level, status, mfa_enabled, structure_id AS "structureId", structure_name AS "structureName", structure_type AS "structureType" FROM app_me_get(${req.auth.sub}::uuid)`
     );
     const row = result.rows[0];
     if (!row) throw new AuthError('unauthorized', 'Utilisateur introuvable.');
@@ -103,9 +100,6 @@ export class MeController {
       structureId: row.structureId == null ? null : String(row.structureId),
       structureName: row.structureName == null ? null : String(row.structureName),
       structureType: row.structureType == null ? null : String(row.structureType),
-      tenantId: row.tenantId == null ? null : String(row.tenantId),
-      tenantName: row.tenantName == null ? null : String(row.tenantName),
-      tenantCode: row.tenantCode == null ? null : String(row.tenantCode),
     };
 
     const permissions = await getPermissions(req.auth.sub);
@@ -136,9 +130,12 @@ export class MeController {
       structure: userRow.structureId
         ? { id: userRow.structureId, name: userRow.structureName, type: userRow.structureType }
         : null,
-      tenant: userRow.tenantId
-        ? { id: userRow.tenantId, name: userRow.tenantName, code: userRow.tenantCode }
-        : null,
+      // Opérateur unique (ADR-007) : le singleton `operator`. Renvoyé pour
+      // que le front affiche l'entité sans passer par `tenant`.
+      operator: await operatorInfo(db),
+      // `tenant` reste dans le contrat HTTP pour compatibilité : toujours
+      // null depuis 0052. À retirer quand plus aucun client ne le lit.
+      tenant: null,
       permissions,
       menu,
     };
@@ -154,4 +151,33 @@ async function impersonatorInfo(
     sql`SELECT email FROM app_me_get(${auth.imp}::uuid)`
   );
   return { id: auth.imp, email: rows.rows[0]?.email ?? null };
+}
+
+/** Singleton `operator` (ADR-007) — l'entité exploitée, plus le `tenant`. */
+async function operatorInfo(db: ReturnType<typeof getDb>): Promise<{
+  id: string;
+  code: string;
+  name: string;
+  country: string;
+  baseCurrency: string;
+} | null> {
+  const rows = await db.execute<{
+    id: string;
+    code: string;
+    name: string;
+    country: string;
+    baseCurrency: string;
+  }>(
+    sql`SELECT id, code, name, country, base_currency AS "baseCurrency"
+          FROM operator LIMIT 1`
+  );
+  const row = rows.rows[0];
+  if (!row) return null;
+  return {
+    id: String(row.id),
+    code: String(row.code),
+    name: String(row.name),
+    country: String(row.country),
+    baseCurrency: String(row.baseCurrency),
+  };
 }

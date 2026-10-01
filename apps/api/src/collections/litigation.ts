@@ -33,15 +33,6 @@ function roundMoney(v: number): number {
   return Math.round((v + Number.EPSILON) * 100) / 100;
 }
 
-async function currentTenantId(): Promise<string> {
-  const db = getDb();
-  const rows = await db
-    .execute<{ id: string }>(sql`SELECT app_current_tenant()::text AS id`)
-    .then(r => r.rows[0]);
-  if (!rows?.id) throw new Error('Tenant requis (app_require_tenant).');
-  return rows.id;
-}
-
 async function currentStructureId(): Promise<string | null> {
   const db = getDb();
   const rows = await db
@@ -179,7 +170,12 @@ export async function addLitigationEvent(
     .update(litigationCases)
     .set({ updatedAt: new Date() })
     .where(eq(litigationCases.id, caseId));
-  await auditWrite({ entityType: 'litigation_events', entityId: rows[0].id, action: 'added', after: { caseId } });
+  await auditWrite({
+    entityType: 'litigation_events',
+    entityId: rows[0].id,
+    action: 'added',
+    after: { caseId },
+  });
   return { id: rows[0].id };
 }
 
@@ -190,7 +186,8 @@ export async function addLitigationCost(
   _userId: string
 ): Promise<{ id: string }> {
   const db = getDb();
-  if (!Number.isFinite(input.amount) || input.amount < 0) throw new Error('Montant de frais invalide.');
+  if (!Number.isFinite(input.amount) || input.amount < 0)
+    throw new Error('Montant de frais invalide.');
   const rows = await db
     .insert(litigationCosts)
     .values({
@@ -208,7 +205,12 @@ export async function addLitigationCost(
     .update(litigationCases)
     .set({ totalCosts: totals[0].sum, updatedAt: new Date() })
     .where(eq(litigationCases.id, caseId));
-  await auditWrite({ entityType: 'litigation_costs', entityId: rows[0].id, action: 'added', after: { caseId } });
+  await auditWrite({
+    entityType: 'litigation_costs',
+    entityId: rows[0].id,
+    action: 'added',
+    after: { caseId },
+  });
   return { id: rows[0].id };
 }
 
@@ -292,7 +294,11 @@ async function generateRescheduledSchedule(
 
   const balance = await contractBalance(contractId);
   const remainingInst = await db
-    .select({ total: installments.total, paid: installments.paidAmount, dueDate: installments.dueDate })
+    .select({
+      total: installments.total,
+      paid: installments.paidAmount,
+      dueDate: installments.dueDate,
+    })
     .from(installments)
     .innerJoin(loanSchedules, eq(loanSchedules.id, installments.scheduleId))
     .where(eq(loanSchedules.contractId, contractId));
@@ -308,7 +314,6 @@ async function generateRescheduledSchedule(
     const principal = n === duration ? roundMoney(remaining) : principalShare;
     remaining = roundMoney(remaining - principal);
     await db.insert(installments).values({
-      tenantId: await currentTenantId(),
       scheduleId: schedule[0].id,
       dueDate: new Date(due),
       principal: String(principal),
@@ -321,14 +326,24 @@ async function generateRescheduledSchedule(
   await db
     .update(installments)
     .set({ status: 'suspendue' })
-    .where(sql`schedule_id IN (SELECT id FROM loan_schedules WHERE contract_id = ${contractId} AND type != 'reechelonne')`);
+    .where(
+      sql`schedule_id IN (SELECT id FROM loan_schedules WHERE contract_id = ${contractId} AND type != 'reechelonne')`
+    );
   return { scheduleId: schedule[0].id };
 }
 
 /** Approbation du rééchelonnement (US-O-27) : nouvel échéancier + compteur. */
-export async function approveRescheduling(id: string, approvedBy: string): Promise<{ status: string }> {
+export async function approveRescheduling(
+  id: string,
+  approvedBy: string
+): Promise<{ status: string }> {
   const db = getDb();
-  const req = await db.select().from(reschedulings).where(eq(reschedulings.id, id)).limit(1).then(r => r[0]);
+  const req = await db
+    .select()
+    .from(reschedulings)
+    .where(eq(reschedulings.id, id))
+    .limit(1)
+    .then(r => r[0]);
   if (!req) throw new Error('Demande de rééchelonnement inconnue.');
   if (req.status !== 'demandee') throw new Error(`Demande déjà ${req.status}.`);
 
@@ -361,7 +376,12 @@ export async function realizeGuarantee(
   input: { disposalValue: number; soldTo?: string; realizedBy: string }
 ): Promise<{ id: string; status: string }> {
   const db = getDb();
-  const g = await db.select().from(guarantees).where(eq(guarantees.id, guaranteeId)).limit(1).then(r => r[0]);
+  const g = await db
+    .select()
+    .from(guarantees)
+    .where(eq(guarantees.id, guaranteeId))
+    .limit(1)
+    .then(r => r[0]);
   if (!g) throw new Error('Garantie inconnue.');
   if (g.status !== 'constituee' && g.status !== 'en_mise_en_demeure' && g.status !== 'evaluee') {
     throw new Error(`Garantie ${g.status} : réalisation impossible.`);
@@ -464,13 +484,15 @@ export async function proposeWriteOff(
   input: { amount: number; reason: string; proposedBy: string }
 ): Promise<{ id: string; status: string }> {
   const db = getDb();
-  if (!Number.isFinite(input.amount) || input.amount <= 0) throw new Error('Montant de radiation invalide.');
+  if (!Number.isFinite(input.amount) || input.amount <= 0)
+    throw new Error('Montant de radiation invalide.');
   if (!input.reason || input.reason.trim().length < 3) {
     throw new Error('Motif de radiation obligatoire (min. 3 caractères) — US-O-31.');
   }
   const balance = await contractBalance(contractId);
   if (balance <= 0) throw new Error('Radiation impossible : contrat soldé.');
-  if (input.amount > balance + 0.001) throw new Error('Montant de radiation supérieur au solde dû.');
+  if (input.amount > balance + 0.001)
+    throw new Error('Montant de radiation supérieur au solde dû.');
   const rows = await db
     .insert(writeOffs)
     .values({
@@ -503,7 +525,12 @@ export async function approveWriteOff(
   if (input.approvedBy === input.secondApprover) {
     throw new Error('Double validation impossible : approbateurs identiques (US-O-31).');
   }
-  const wo = await db.select().from(writeOffs).where(eq(writeOffs.id, id)).limit(1).then(r => r[0]);
+  const wo = await db
+    .select()
+    .from(writeOffs)
+    .where(eq(writeOffs.id, id))
+    .limit(1)
+    .then(r => r[0]);
   if (!wo) throw new Error('Proposition de radiation inconnue.');
   if (wo.status !== 'proposee') throw new Error(`Radiation déjà ${wo.status}.`);
   if (!input.otpCode || input.otpCode.trim().length < 4) {
@@ -547,12 +574,20 @@ export async function approveWriteOff(
     entityType: 'write_offs',
     entityId: id,
     action: 'approved',
-    after: { contractId: wo.contractId, amount: Number(wo.amount), secondApprover: input.secondApprover },
+    after: {
+      contractId: wo.contractId,
+      amount: Number(wo.amount),
+      secondApprover: input.secondApprover,
+    },
   });
   return { id: rows[0].id, status: rows[0].status };
 }
 
-export async function rejectWriteOff(id: string, rejectedBy: string, reason: string): Promise<{ status: string }> {
+export async function rejectWriteOff(
+  id: string,
+  rejectedBy: string,
+  reason: string
+): Promise<{ status: string }> {
   const db = getDb();
   const rows = await db
     .update(writeOffs)
@@ -560,7 +595,12 @@ export async function rejectWriteOff(id: string, rejectedBy: string, reason: str
     .where(eq(writeOffs.id, id))
     .returning({ status: writeOffs.status });
   if (!rows[0]) throw new Error('Proposition de radiation inconnue.');
-  await auditWrite({ entityType: 'write_offs', entityId: id, action: 'rejected', after: { reason } });
+  await auditWrite({
+    entityType: 'write_offs',
+    entityId: id,
+    action: 'rejected',
+    after: { reason },
+  });
   return { status: rows[0].status };
 }
 
@@ -592,10 +632,17 @@ export async function recordPostWriteoffRecovery(
   input: { amount: number; receivedBy: string }
 ): Promise<{ status: string; totalRecovered: number }> {
   const db = getDb();
-  if (!Number.isFinite(input.amount) || input.amount <= 0) throw new Error('Montant encaissé invalide.');
-  const wo = await db.select().from(writeOffs).where(eq(writeOffs.id, id)).limit(1).then(r => r[0]);
+  if (!Number.isFinite(input.amount) || input.amount <= 0)
+    throw new Error('Montant encaissé invalide.');
+  const wo = await db
+    .select()
+    .from(writeOffs)
+    .where(eq(writeOffs.id, id))
+    .limit(1)
+    .then(r => r[0]);
   if (!wo) throw new Error('Radiation inconnue.');
-  if (wo.status !== 'validee') throw new Error('Recouvrement post-radiation : radiation non validée.');
+  if (wo.status !== 'validee')
+    throw new Error('Recouvrement post-radiation : radiation non validée.');
 
   const { postEntry } = await import('../accounting/service.js');
   const structureId = await currentStructureId();
@@ -631,7 +678,10 @@ export async function recordPostWriteoffRecovery(
 // ---------------------------------------------------------------------------
 
 /** Clôture du crédit (US-C-43) : solde = 0 exigé, garanties libérées. */
-export async function closeContract(contractId: string, closedBy: string): Promise<{ status: string }> {
+export async function closeContract(
+  contractId: string,
+  closedBy: string
+): Promise<{ status: string }> {
   const db = getDb();
   const balance = await contractBalance(contractId);
   if (balance > 0.001) {
@@ -652,17 +702,27 @@ export async function closeContract(contractId: string, closedBy: string): Promi
         sql`${guarantees.status} IN ('constituee', 'en_mise_en_demeure', 'evaluee')`
       )
     );
-  await auditWrite({ entityType: 'contracts', entityId: contractId, action: 'closed', after: { by: closedBy } });
+  await auditWrite({
+    entityType: 'contracts',
+    entityId: contractId,
+    action: 'closed',
+    after: { by: closedBy },
+  });
   return { status: rows[0].status };
 }
 
 /** Clôture de la relation (US-C-44) : purge KYC programmée à 5 ans. */
-export async function closeClientRelation(clientId: string, closedBy: string): Promise<{ status: string }> {
+export async function closeClientRelation(
+  clientId: string,
+  closedBy: string
+): Promise<{ status: string }> {
   const db = getDb();
   const active = await db
     .select({ id: contracts.id })
     .from(contracts)
-    .where(and(eq(contracts.clientId, clientId), sql`${contracts.status} NOT IN ('cloture', 'radie')`))
+    .where(
+      and(eq(contracts.clientId, clientId), sql`${contracts.status} NOT IN ('cloture', 'radie')`)
+    )
     .limit(1);
   if (active[0]) throw new Error('Clôture de relation impossible : contrat en cours (US-C-44).');
   const rows = await db
@@ -682,7 +742,12 @@ export async function closeClientRelation(clientId: string, closedBy: string): P
 /** Historique complet d'un client (US-C-45) : contrats, échéances, actions. */
 export async function getClientHistory(clientId: string) {
   const db = getDb();
-  const client = await db.select().from(clients).where(eq(clients.id, clientId)).limit(1).then(r => r[0]);
+  const client = await db
+    .select()
+    .from(clients)
+    .where(eq(clients.id, clientId))
+    .limit(1)
+    .then(r => r[0]);
   if (!client) throw new Error('Client inconnu.');
   const contracts_ = await db
     .select({
@@ -729,7 +794,9 @@ export async function getClientHistory(clientId: string) {
 /** Encours en capital restant dû, par catégorie d'ancienneté (PAR). */
 export async function collectionKpis() {
   const db = getDb();
-  const tenantId = await currentTenantId();
+  // Plus de filtre tenant (ADR-007) : le scopage est assuré par la RLS
+  // structure sur `contracts` / `installments` (migration 0057). `c.tenant_id`
+  // n'existe plus — le filtrer ferait échouer la requête.
   const rows = await db.execute<{ bucket: string; amount: string }>(sql`
     SELECT CASE
         WHEN i.due_date < CURRENT_DATE - 90 THEN 'par_90'
@@ -741,31 +808,31 @@ export async function collectionKpis() {
     FROM installments i
     JOIN loan_schedules ls ON ls.id = i.schedule_id
     JOIN contracts c ON c.id = ls.contract_id
-    WHERE c.tenant_id = ${tenantId}
-      AND c.status NOT IN ('cloture', 'radie')
+    WHERE c.status NOT IN ('cloture', 'radie')
       AND (i.total - i.paid_amount) > 0
     GROUP BY 1
   `);
   const byBucket: Record<string, number> = { par_90: 0, par_30: 0, retard: 0, sain: 0 };
   for (const r of rows.rows) byBucket[r.bucket] = Number(r.amount);
   const encours = Object.values(byBucket).reduce((s, v) => s + v, 0);
-  const par30 = encours > 0 ? roundMoney((byBucket.par_30 + byBucket.par_90) / encours * 100) : 0;
+  const par30 = encours > 0 ? roundMoney(((byBucket.par_30 + byBucket.par_90) / encours) * 100) : 0;
   const par90 = encours > 0 ? roundMoney((byBucket.par_90 / encours) * 100) : 0;
 
   // Âge moyen de l'impayé.
-  const ageRows = await db
-    .execute<{ avg: string | null }>(sql`
-      SELECT AVG(days_overdue)::text AS avg FROM arrears WHERE tenant_id = ${tenantId}
+  const ageRows = await db.execute<{ avg: string | null }>(sql`
+      SELECT AVG(days_overdue)::text AS avg FROM arrears
     `);
   const avgAge = ageRows.rows[0]?.avg ? Math.round(Number(ageRows.rows[0].avg)) : 0;
 
   // Taux de recouvrement : remboursements du mois / dû du mois (échéances).
+  // `installments` n'a pas de colonne tenant (ADR-007) : le RLS structure
+  // filtre les lignes visibles.
   const rec = await db.execute<{ paid: string; due: string }>(sql`
     SELECT
       COALESCE((SELECT SUM(paid_amount)::text FROM installments
-        WHERE tenant_id = ${tenantId} AND date_trunc('month', COALESCE(paid_at, now())) = date_trunc('month', now())), '0') AS paid,
+        WHERE date_trunc('month', COALESCE(paid_at, now())) = date_trunc('month', now())), '0') AS paid,
       COALESCE((SELECT SUM(total)::text FROM installments
-        WHERE tenant_id = ${tenantId} AND date_trunc('month', due_date) = date_trunc('month', now())), '0') AS due
+        WHERE date_trunc('month', due_date) = date_trunc('month', now())), '0') AS due
   `);
   const dueMonth = Number(rec.rows[0].due);
   const recoveryRate = dueMonth > 0 ? roundMoney((Number(rec.rows[0].paid) / dueMonth) * 100) : 0;

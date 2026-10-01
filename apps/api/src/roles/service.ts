@@ -1,7 +1,7 @@
 // Service rôles & permissions (P4) — éditeur RBAC.
 // Drizzle via getDb() pour toutes les opérations — Prisma hors transaction RLS
 // bloque les INSERT/UPDATE sur les tables scopées tenant (42501).
-import { count, eq, sql } from 'drizzle-orm';
+import { count, eq } from 'drizzle-orm';
 
 import { auditWrite } from '../db/audit.js';
 import { getDb } from '../db/context.js';
@@ -20,12 +20,7 @@ export interface RoleView {
 
 export async function listRoles(): Promise<RoleView[]> {
   const db = getDb();
-  const tenantId = (await db.execute<{ id: string }>(sql`SELECT app_current_tenant()::text AS id`))
-    .rows[0]?.id;
-  const rows = await db
-    .select()
-    .from(roles)
-    .where(tenantId ? eq(roles.tenantId, tenantId) : undefined);
+  const rows = await db.select().from(roles);
   const result: RoleView[] = [];
   for (const r of rows) {
     const perms = await db.select().from(rolePermissions).where(eq(rolePermissions.roleId, r.id));
@@ -50,10 +45,6 @@ export async function createRole(input: {
   const db = getDb();
   const code = input.code.trim().toLowerCase();
   const name = input.name.trim();
-  const tenantId = (await db.execute<{ id: string }>(sql`SELECT app_current_tenant()::text AS id`))
-    .rows[0]?.id;
-  if (!tenantId)
-    throw new HttpError('Tenant non résolu (requête hors contexte tenant).', 400, 'bad_request');
   const existing = await db
     .select({ id: roles.id })
     .from(roles)
@@ -62,7 +53,7 @@ export async function createRole(input: {
   if (existing[0]) throw new HttpError(`Code rôle déjà utilisé : ${code}`, 409, 'conflict');
   const created = await db
     .insert(roles)
-    .values({ tenantId, code, name, isTemplate: false })
+    .values({ code, name, isTemplate: false })
     .returning({ id: roles.id });
   await auditWrite({
     action: 'roles.created',

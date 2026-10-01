@@ -26,15 +26,7 @@ function str(v: unknown): string | undefined {
 }
 
 const VALID_TYPES = ['encaissement', 'decaissement', 'depot_banque', 'retrait_banque'];
-const VALID_CATEGORIES = [
-  'echeance',
-  'epargne',
-  'tontine',
-  'caution',
-  'frais',
-  'credit',
-  'autre',
-];
+const VALID_CATEGORIES = ['echeance', 'epargne', 'tontine', 'caution', 'frais', 'credit', 'autre'];
 
 @Controller('api/v1/cash')
 export class CashController {

@@ -1,13 +1,15 @@
 // Singleton PrismaClient via @prisma/adapter-pg (pool pg partagé avec Drizzle).
 //
-// PrismaPg utilise le MÊME pool que Drizzle. Cependant, PrismaPg obtient
-// ses propres PoolClients via pool.connect(), donc les requêtes Prisma ne
-// voient PAS le RLS du middleware tenant (SET LOCAL est transaction-local).
+// PrismaPg utilise le MÊME pool que Drizzle — donc le MÊME rôle applicatif
+// `asuka_app`. En revanche PrismaPg obtient ses propres PoolClients via
+// pool.connect(), donc les requêtes Prisma ne voient PAS le contexte posé par
+// le middleware (`SET LOCAL` est transaction-local et ne se propage pas).
 //
-// Pour les opérations tenant-scopées, utilisez getDb() (Drizzle) — il utilise
-// le PoolClient du middleware avec le RLS activé.
-// getPrisma() est utile pour les opérations hors scope RLS (scripts, tests,
-// opérations plateforme non tenant-scopées).
+// Conséquence : une requête Prisma n'est PAS scopée par la structure
+// courante. Pour toute lecture tenant-scopée, utilisez getDb() (Drizzle), qui
+// réutilise le PoolClient du middleware et applique donc le RLS.
+// getPrisma() est réservé aux opérations hors scopage (scripts, tests,
+// données de référence comme le plan comptable).
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 

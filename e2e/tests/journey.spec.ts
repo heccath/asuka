@@ -2,25 +2,27 @@
 //   KYC → crédit → caisse → clôture, sur le serveur HTTP (4004) + base PG
 //   locale asuka, avec auth JWT, RBAC par rôle et OTP injectés en base.
 //
-// Tenant de test TESTE2E créé/nettoyé par setupTenant/cleanupTenant
-// (support.ts). Les étapes sont SÉRIELLES (état partagé) — workers 1.
+// Fixture de test créé/nettoyé par setupOperator/cleanupOperator (support.ts).
+// Opérateur unique (ADR-007) : plus de tenant de test, l'isolation passe par
+// le domaine d'e-mail @e2e.test et les marqueurs de nom.
+// Les étapes sont SÉRIELLES (état partagé) — workers 1.
 import { expect, test } from '@playwright/test';
 
 import {
-  cleanupTenant,
+  cleanupOperator,
   loginHttp,
   seedOtp,
-  setupTenant,
+  setupOperator,
   E2E_OTP,
-  TENANT_CODE,
-  type TenantFixture,
+  E2E_MARKER,
+  type OperatorFixture,
 } from './support.js';
 
 test.describe.configure({ mode: 'serial' });
 
 const API_URL = process.env.API_URL ?? 'http://localhost:4004';
 
-let fx: TenantFixture;
+let fx: OperatorFixture;
 let tokens: { agent: string; caissier1: string; caissier2: string; dg: string };
 
 // État partagé entre les étapes du parcours.
@@ -30,7 +32,7 @@ let contractId = '';
 let closureId = '';
 
 test.beforeAll(async () => {
-  fx = await setupTenant();
+  fx = await setupOperator();
   tokens = {
     agent: await loginHttp(API_URL, fx.emails.agent),
     caissier1: await loginHttp(API_URL, fx.emails.caissier1),
@@ -42,7 +44,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   if (fx) {
     try {
-      await cleanupTenant(fx.admin, fx.tenantId);
+      await cleanupOperator(fx.admin);
     } finally {
       await fx.admin.end();
     }
@@ -51,8 +53,9 @@ test.afterAll(async () => {
 
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 
-test('le tenant de test est prêt (base + migrations)', () => {
-  expect(fx.tenantId).toBeTruthy();
+test("le fixture de l'opérateur est prêt (base + migrations)", () => {
+  expect(fx.operatorId).toBeTruthy();
+  expect(fx.structureId).toBeTruthy();
 });
 
 // ---------------------------------------------------------------------------
@@ -63,10 +66,9 @@ test('KYC : inscription en ligne → pièce CNI → validation agent (US-C-01→
 }) => {
   const phone = `+22176${String(Date.now()).slice(-8)}`;
 
-  // Inscription publique — le tenant passe par le header X-Tenant-Id (repli
-  // dev du middleware tenant, pas encore de JWT pour un prospect).
+  // Inscription publique — pas encore de JWT pour un prospect : l'opérateur
+  // singleton est résolu côté serveur (migration 0052).
   const reg = await request.post('/api/v1/prospects', {
-    headers: { 'X-Tenant-Id': fx.tenantId },
     data: {
       firstName: 'E2E',
       lastName: 'Journey',
@@ -126,10 +128,8 @@ test('KYC : inscription en ligne → pièce CNI → validation agent (US-C-01→
 test('crédit : simulation → demande → évaluation → vote → décision OTP → octroi → décaissement', async ({
   request,
 }) => {
-  // Simulation (publique, US-C-12) — sans JWT, le tenant passe par le
-  // header X-Tenant-Id (repli dev du middleware tenant, comme l'inscription).
+  // Simulation (publique, US-C-12) — sans JWT, comme l'inscription.
   const sim = await request.post('/api/v1/credits/simulate', {
-    headers: { 'X-Tenant-Id': fx.tenantId },
     data: { productId: fx.productId, amount: 500_000, duration: 6 },
   });
   expect(sim.status()).toBe(200);
@@ -226,9 +226,8 @@ test('crédit : simulation → demande → évaluation → vote → décision OT
   );
   expect(inst.rows[0].n).toBe(6);
   const ops = await fx.admin.query<{ type: string; amount: string }>(
-    `SELECT type, amount FROM cash_operations
-     WHERE contract_id = $1::uuid AND tenant_id = $2::uuid`,
-    [contractId, fx.tenantId]
+    `SELECT type, amount FROM cash_operations WHERE contract_id = $1::uuid`,
+    [contractId]
   );
   expect(ops.rows[0].type).toBe('decaissement');
   // net = 500 000 − 3 % (dossier 2 % + assurance 1 %)
@@ -339,7 +338,7 @@ test('clôture : comptage → écart → procédure → validation superviseur +
   expect(proc.rows[0].n).toBe(1);
 });
 
-test('le tenant de test est purgé à la fin (cleanup)', () => {
+test('le fixture de test est purgé à la fin (cleanup)', () => {
   // Le nettoyage réel se fait dans afterAll — ce test documente l'état.
-  expect(TENANT_CODE).toBe('TESTE2E');
+  expect(E2E_MARKER).toBe('E2E');
 });

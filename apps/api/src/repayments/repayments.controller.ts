@@ -143,7 +143,11 @@ export class RepaymentsController {
       num(body.amount) === undefined ||
       num(body.fee) === undefined
     ) {
-      throw new HttpError('fromAccountId, toAccountId, amount et fee sont requis.', 400, 'bad_request');
+      throw new HttpError(
+        'fromAccountId, toAccountId, amount et fee sont requis.',
+        400,
+        'bad_request'
+      );
     }
     const result = await internalTransfer({
       fromAccountId: body.fromAccountId as string,

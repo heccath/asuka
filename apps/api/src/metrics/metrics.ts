@@ -117,7 +117,8 @@ class Histogram {
     const out = [`# HELP ${name} ${help}`, `# TYPE ${name} histogram`];
     for (const [key, perBucket] of this.bucketCounts) {
       const suffix = labelString(JSON.parse(key) as Labels);
-      const base = suffix.length > 0 ? `${name}_bucket${suffix.slice(0, -1)},le=` : `${name}_bucket{le=`;
+      const base =
+        suffix.length > 0 ? `${name}_bucket${suffix.slice(0, -1)},le=` : `${name}_bucket{le=`;
       for (const b of this.buckets) {
         out.push(`${base}"${b}"} ${perBucket.get(b) ?? 0}`);
       }
@@ -145,7 +146,12 @@ function routeLabel(req: Request): string {
 }
 
 /** Enregistre une requête (utilisé par le middleware ET par les tests). */
-export function recordRequest(method: string, route: string, status: number, durationMs: number): void {
+export function recordRequest(
+  method: string,
+  route: string,
+  status: number,
+  durationMs: number
+): void {
   const labels = { method, route, status };
   httpRequests.inc(labels, 1);
   httpDuration.observe({ method, route }, durationMs / 1000);
@@ -199,15 +205,14 @@ function poolStats(): { total: number; idle: number; waiting: number } {
 export function renderMetrics(): string {
   const mem = process.memoryUsage();
   const cpu = process.cpuUsage();
-  const cpuSeconds =
-    ((cpu.user - cpuStart.user) + (cpu.system - cpuStart.system)) / 1e6;
+  const cpuSeconds = (cpu.user - cpuStart.user + (cpu.system - cpuStart.system)) / 1e6;
   const p = poolStats();
 
   const lines: string[] = [
     '# HELP asuka_build_info Informations de version du service',
     '# TYPE asuka_build_info gauge',
     `asuka_build_info{version="${String(process.env.NPM_PACKAGE_VERSION ?? 'v1-pilote')}"} 1`,
-    '# HELP process_uptime_seconds Durée d\'exécution du processus',
+    "# HELP process_uptime_seconds Durée d'exécution du processus",
     '# TYPE process_uptime_seconds gauge',
     `process_uptime_seconds ${process.uptime()}`,
     '# HELP process_cpu_seconds_total Secondes CPU consommées (user+system)',
@@ -222,7 +227,7 @@ export function renderMetrics(): string {
     '# HELP process_node_info Version de Node.js',
     '# TYPE process_node_info gauge',
     `process_node_info{version="${String(process.version).replace(/"/g, '')}"} 1`,
-    '# HELP event_loop_lag_seconds Retard de la boucle d\'événements (s)',
+    "# HELP event_loop_lag_seconds Retard de la boucle d'événements (s)",
     '# TYPE event_loop_lag_seconds gauge',
     `event_loop_lag_seconds ${eventLoopLagSeconds}`,
     '# HELP db_pool_total Connexions PostgreSQL totales',
@@ -231,12 +236,14 @@ export function renderMetrics(): string {
     '# HELP db_pool_idle Connexions PostgreSQL inactives',
     '# TYPE db_pool_idle gauge',
     `db_pool_idle ${p.idle}`,
-    '# HELP db_pool_waiting Requêtes en attente d\'une connexion',
+    "# HELP db_pool_waiting Requêtes en attente d'une connexion",
     '# TYPE db_pool_waiting gauge',
     `db_pool_waiting ${p.waiting}`,
   ];
   lines.push(...httpInflight.collect('http_requests_inflight', 'Requêtes HTTP en cours'));
-  lines.push(...httpRequests.collect('http_requests_total', 'Requêtes HTTP par méthode, route et statut'));
+  lines.push(
+    ...httpRequests.collect('http_requests_total', 'Requêtes HTTP par méthode, route et statut')
+  );
   lines.push(...httpDuration.collect('http_request_duration_seconds', 'Latence HTTP (secondes)'));
   return `${lines.join('\n')}\n`;
 }

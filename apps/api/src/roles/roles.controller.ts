@@ -8,13 +8,7 @@ import { AuthError } from '../auth/errors.js';
 import { gatePermission } from '../common/auth/permissions.js';
 import { HttpError } from '../http-errors.js';
 
-import {
-  createRole,
-  listRoles,
-  removeRole,
-  renameRole,
-  setPermissions,
-} from './service.js';
+import { createRole, listRoles, removeRole, renameRole, setPermissions } from './service.js';
 
 async function gate(req: Request, action: string): Promise<string> {
   if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
@@ -31,7 +25,10 @@ export class RolesController {
   }
 
   @Post()
-  async create(@Req() req: Request, @Body() body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  async create(
+    @Req() req: Request,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
     await gate(req, 'modifier');
     const code = typeof body.code === 'string' ? body.code : '';
     const name = typeof body.name === 'string' ? body.name : '';

@@ -23,10 +23,12 @@ export class ScopedPool extends Pool {
   override connect(): Promise<PoolClient> {
     if (scopedClient) return Promise.resolve(scopedClient);
     // Ne jamais appeler super.connect() — on n'a pas de connexion propre
-    return Promise.reject(new Error(
-      'ScopedPool.connect() called without a bound client. ' +
-      'The middleware must call bindClient() before any Prisma query.'
-    ));
+    return Promise.reject(
+      new Error(
+        'ScopedPool.connect() called without a bound client. ' +
+          'The middleware must call bindClient() before any Prisma query.'
+      )
+    );
   }
 
   // release() n'est pas overridé car le middleware gère la libération

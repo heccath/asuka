@@ -34,7 +34,7 @@ export interface Session {
   status: 'loading' | 'ready' | 'anonymous';
   user: SessionUser | null;
   groups: MenuGroup[];
-  tenant: { id: string; name: string; code: string } | null;
+  operator: { id: string; name: string; code: string } | null;
   structure: { id: string; name: string; type: string } | null;
   permissions: { module: string; action: string }[];
   isDemo: boolean;
@@ -51,7 +51,7 @@ const EMPTY_SESSION: Session = {
   status: 'loading',
   user: null,
   groups: [],
-  tenant: null,
+  operator: null,
   structure: null,
   permissions: [],
   isDemo: false,
@@ -109,7 +109,7 @@ interface MePayload {
   };
   impersonatedBy: { id: string; email: string | null } | null;
   structure: { id: string; name: string; type: string } | null;
-  tenant: { id: string; name: string; code: string } | null;
+  operator: { id: string; name: string; code: string } | null;
   permissions: { module: string; action: string }[];
   menu: { module: string; label: string; route: string; group: string }[];
 }
@@ -133,9 +133,10 @@ function roleLabel(level: string): string {
   switch (level) {
     case 'superadmin':
     case 'plateforme':
-      return 'Super admin plateforme';
     case 'admin':
-      return 'Admin opérateur';
+      // Opérateur unique : le rôle `super_admin` est l'administrateur de
+      // l'opérateur (il n'y a plus de niveau « plateforme », ADR-007).
+      return 'Administrateur';
     case 'caissier':
       return 'Caissier';
     case 'agent':
@@ -155,7 +156,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Session['status']>('loading');
   const [user, setUser] = useState<SessionUser | null>(null);
   const [groups, setGroups] = useState<MenuGroup[]>([]);
-  const [tenant, setTenant] = useState<Session['tenant']>(null);
+  const [operator, setOperator] = useState<Session['operator']>(null);
   const [structure, setStructure] = useState<Session['structure']>(null);
   const [permissions, setPermissions] = useState<Session['permissions']>([]);
   const [isDemo, setIsDemo] = useState(false);
@@ -170,7 +171,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         setIsDemo(true);
         setUser(DEMO_USER);
         setGroups(filterMenu(DEMO_PERMISSIONS));
-        setTenant({ id: 'demo', name: 'IMF Dakar', code: 'DEMO' });
+        setOperator({ id: 'demo', name: 'IMF Dakar', code: 'DEMO' });
         setStructure({ id: 'demo-siege', name: 'Siège — IMF Dakar', type: 'siege' });
         setPermissions(DEMO_PERMISSIONS);
         setImpersonatedBy(null);
@@ -187,7 +188,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
       try {
         const me = await apiFetch<MePayload>('/api/v1/me');
         if (cancelled) return;
-        // Super admin plateforme (sans tenant) : sa place est la console /pf.
+        // Opérateur unique (ADR-007) : pas de cas particulier selon le niveau,
+        // la console plateforme a disparu.
         // On pose la session AVANT de rediriger — sinon le statut reste
         // 'loading' et l'écran de chargement (logo centré) reste affiché.
         setUser({
@@ -197,8 +199,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
           roles: me.user.roles ?? [],
         });
         setGroups(me.menu.length > 0 ? groupServerMenu(me.menu) : filterMenu(me.permissions));
-        setTenant(
-          me.tenant ? { id: me.tenant.id, name: me.tenant.name, code: me.tenant.code } : null
+        setOperator(
+          me.operator
+            ? { id: me.operator.id, name: me.operator.name, code: me.operator.code }
+            : null
         );
         setStructure(
           me.structure
@@ -208,11 +212,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
         setPermissions(me.permissions);
         setImpersonatedBy(me.impersonatedBy ?? null);
         setStatus('ready');
-        // Super admin plateforme → console /pf ; opérateur → back-office /bo.
-        // Redirige uniquement si l'utilisateur n'est pas déjà sur la bonne section.
-        if (me.user.level === 'plateforme' && !window.location.pathname.startsWith('/pf')) {
-          router.replace('/pf');
-        } else if (me.user.level !== 'plateforme' && window.location.pathname.startsWith('/pf')) {
+        // Opérateur unique (ADR-007) : tout le monde atterrit au back-office.
+        // La console plateforme /pf n'existe plus.
+        if (window.location.pathname.startsWith('/pf')) {
           router.replace('/bo');
         }
         return;
@@ -228,7 +230,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         setDemoNotice('Mode démo — API injoignable : les données affichées sont fictives.');
         setUser(DEMO_USER);
         setGroups(filterMenu(DEMO_PERMISSIONS));
-        setTenant({ id: 'demo', name: 'IMF Dakar', code: 'DEMO' });
+        setOperator({ id: 'demo', name: 'IMF Dakar', code: 'DEMO' });
         setStructure({ id: 'demo-siege', name: 'Siège — IMF Dakar', type: 'siege' });
         setPermissions(DEMO_PERMISSIONS);
         setImpersonatedBy(null);
@@ -263,7 +265,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       status,
       user,
       groups,
-      tenant,
+      operator,
       structure,
       permissions,
       isDemo,
@@ -276,7 +278,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       status,
       user,
       groups,
-      tenant,
+      operator,
       structure,
       permissions,
       isDemo,

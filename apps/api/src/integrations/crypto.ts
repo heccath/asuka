@@ -5,9 +5,14 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 
 const KEY_HEX = process.env.INTEGRATION_SECRET_KEY ?? 'dev-integration-secret-key-0123456789abcdef';
-if (KEY_HEX === 'dev-integration-secret-key-0123456789abcdef' && process.env.NODE_ENV === 'production') {
+if (
+  KEY_HEX === 'dev-integration-secret-key-0123456789abcdef' &&
+  process.env.NODE_ENV === 'production'
+) {
   // eslint-disable-next-line no-console
-  console.error('[crypto] ⚠️ INTEGRATION_SECRET_KEY non défini en production — secrets non protégés.');
+  console.error(
+    '[crypto] ⚠️ INTEGRATION_SECRET_KEY non défini en production — secrets non protégés.'
+  );
 }
 
 /** Dérive une clé de 32 octets (SHA-256) depuis la variable d'environnement. */
@@ -39,7 +44,15 @@ export function decryptSecret(payload: string): string {
  * (ex. { apiKey, apiSecret, username, password }) — les champs non sensibles
  * (merchantCode, endpoint) restent en clair.
  */
-const SECRET_KEYS = new Set(['apikey', 'apisecret', 'secret', 'password', 'token', 'clientsecret', 'username']);
+const SECRET_KEYS = new Set([
+  'apikey',
+  'apisecret',
+  'secret',
+  'password',
+  'token',
+  'clientsecret',
+  'username',
+]);
 
 export function encryptCredentials(credentials: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};

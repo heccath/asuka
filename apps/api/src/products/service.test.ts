@@ -11,6 +11,12 @@ import { Client, Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { requestContext } from '../db/context.js';
+import {
+  createStructureRow,
+  createUser,
+  operatorId,
+  resetBusinessData,
+} from '../db/operator-fixtures.js';
 
 import { createProduct, listProducts, setProductStatus, updateProduct } from './service.js';
 
@@ -22,17 +28,16 @@ let admin: Client;
 let appPool: Pool;
 let reachable = true;
 
-let tenantId: string;
 let structureId: string;
 let userId: string;
 
+/** Contexte applicatif : structure + utilisateur (plus de tenant — ADR-007). */
 async function asRequest(
-  ctx: { tenantId: string; structureId: string; userId: string },
+  ctx: { structureId: string; userId: string },
   fn: () => Promise<void>
 ): Promise<void> {
   const client = await appPool.connect();
   await client.query('BEGIN');
-  await client.query('SELECT app_set_current_tenant($1)', [ctx.tenantId]);
   await client.query('SELECT app_set_current_structure($1)', [ctx.structureId]);
   await client.query('SELECT app_set_current_user($1)', [ctx.userId]);
   try {
@@ -46,23 +51,6 @@ async function asRequest(
   }
 }
 
-async function cleanupTenant(id: string): Promise<void> {
-  await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
-  await admin.query(`DELETE FROM audit_log WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(
-    `DELETE FROM product_fees WHERE product_id IN (SELECT id FROM products WHERE tenant_id = $1::uuid)`,
-    [id]
-  );
-  await admin.query(
-    `DELETE FROM product_parameters WHERE product_id IN (SELECT id FROM products WHERE tenant_id = $1::uuid)`,
-    [id]
-  );
-  await admin.query(`DELETE FROM products WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM users WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM structures WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM tenants WHERE id = $1::uuid`, [id]);
-}
-
 beforeAll(async () => {
   try {
     admin = new Client({ connectionString: ADMIN_URL });
@@ -73,34 +61,28 @@ beforeAll(async () => {
   }
   appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' }); // UTC : même référence de dates que le pool applicatif (BUG-1-002)
 
-  const stale = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTPR'");
-  if (stale.rows[0]) {
-    await cleanupTenant(stale.rows[0].id);
-  }
+  // Opérateur unique : purge globale (produits est un référentiel préservé,
+  // on purge donc explicitement les produits de test dont le code est unique).
+  await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
+  await operatorId(admin);
+  await resetBusinessData(admin);
+  await admin.query(
+    `DELETE FROM product_fees WHERE product_id IN (SELECT id FROM products WHERE code LIKE 'PR-%')`
+  );
+  await admin.query(
+    `DELETE FROM product_parameters WHERE product_id IN (SELECT id FROM products WHERE code LIKE 'PR-%')`
+  );
+  await admin.query(`DELETE FROM products WHERE code LIKE 'PR-%'`);
 
-  const t = await admin.query<{ id: string }>(
-    `INSERT INTO tenants (code, name, country, base_currency, status)
-     VALUES ('TESTPR', 'Tenant Produits', 'SN', 'XOF', 'essai') RETURNING id`
-  );
-  tenantId = t.rows[0].id;
-  const s = await admin.query<{ id: string }>(
-    `INSERT INTO structures (tenant_id, type, name, zone)
-     VALUES ($1, 'siege', 'Siège Produits', 'Dakar') RETURNING id`,
-    [tenantId]
-  );
-  structureId = s.rows[0].id;
-  const u = await admin.query<{ id: string }>(
-    `INSERT INTO users (tenant_id, structure_id, level, email, password_hash, status)
-     VALUES ($1, $2, 'operateur', 'produits@test.test', 'hash', 'actif') RETURNING id`,
-    [tenantId, structureId]
-  );
-  userId = u.rows[0].id;
+  structureId = await createStructureRow(admin, 'Siège Produits', 'siege', undefined, 'Dakar');
+  userId = await createUser(admin, 'produits@test.test', 'hash', structureId);
 });
 
 afterAll(async () => {
   if (!reachable) return;
   try {
-    await cleanupTenant(tenantId);
+    await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
+    await resetBusinessData(admin);
   } finally {
     await admin.end();
     await appPool.end();
@@ -110,7 +92,7 @@ afterAll(async () => {
 describe('produits du portail (SP18-T2)', () => {
   it.skipIf(!reachable)('crée un produit complet version 1 (US-P-15)', async () => {
     let product!: Awaited<ReturnType<typeof createProduct>>;
-    await asRequest({ tenantId, structureId, userId }, async () => {
+    await asRequest({ structureId, userId }, async () => {
       product = await createProduct(userId, {
         code: 'PR-CREDIT',
         name: 'Crédit Portail',
@@ -129,7 +111,7 @@ describe('produits du portail (SP18-T2)', () => {
 
   it.skipIf(!reachable)('refuse un code produit dupliqué (US-P-15)', async () => {
     await expect(
-      asRequest({ tenantId, structureId, userId }, async () => {
+      asRequest({ structureId, userId }, async () => {
         await createProduct(userId, {
           code: 'PR-CREDIT',
           name: 'Doublon',
@@ -141,7 +123,7 @@ describe('produits du portail (SP18-T2)', () => {
 
   it.skipIf(!reachable)('modifie et incrémente la version (versionnage)', async () => {
     let product!: Awaited<ReturnType<typeof updateProduct>>;
-    await asRequest({ tenantId, structureId, userId }, async () => {
+    await asRequest({ structureId, userId }, async () => {
       const list = await listProducts();
       const existing = list.find(p => p.code === 'PR-CREDIT')!;
       product = await updateProduct(userId, existing.id, {
@@ -158,13 +140,13 @@ describe('produits du portail (SP18-T2)', () => {
 
   it.skipIf(!reachable)('un produit suspendu n’est plus modifiable (US-P-15)', async () => {
     let productId!: string;
-    await asRequest({ tenantId, structureId, userId }, async () => {
+    await asRequest({ structureId, userId }, async () => {
       const list = await listProducts();
       productId = list.find(p => p.code === 'PR-CREDIT')!.id;
       await setProductStatus(userId, productId, 'suspendu');
     });
     await expect(
-      asRequest({ tenantId, structureId, userId }, async () => {
+      asRequest({ structureId, userId }, async () => {
         await updateProduct(userId, productId, { name: 'Interdit' });
       })
     ).rejects.toThrow(/suspendu/);
@@ -172,7 +154,7 @@ describe('produits du portail (SP18-T2)', () => {
 
   it.skipIf(!reachable)('liste le catalogue (US-P-15)', async () => {
     let list!: Awaited<ReturnType<typeof listProducts>>;
-    await asRequest({ tenantId, structureId, userId }, async () => {
+    await asRequest({ structureId, userId }, async () => {
       list = await listProducts();
     });
     expect(list.length).toBeGreaterThanOrEqual(1);

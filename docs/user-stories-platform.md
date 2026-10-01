@@ -1,4 +1,29 @@
-# User stories — Plateforme
+# User stories — Plateforme (⚠️ historique, plus applicables)
+
+> ## ⛔ Document archivé — 29/09/2026
+>
+> Les user stories `US-P-*` décrivaient le **niveau multi-opérateurs** :
+> onboarding d'un opérateur, console `/pf`, supervision entrepairs, facturation
+> inter-opérateurs. Ces fonctionnalités ont été **supprimées** par
+> [ADR-007](adr/ADR-007.md) (opérateur unique) :
+>
+> - `POST /api/v1/platform/*` et la console `/pf` **n'existent plus** ;
+> - le rôle « plateforme » (`tenant_id IS NULL`) et les 26 fonctions SQL
+>   `app_platform_*` ont été supprimés ;
+> - l'administrateur restant se configure lui-même via `/bo/parametrage`
+>   et `/bo/utilisateurs` (stories `US-P-12` → `US-P-17` conservées et
+>   implémentées dans le back-office).
+>
+> Ce document est conservé comme **trace historique** du produit (les
+> identifiants `US-P-*` y sont encore référencés par `backlog.md` et
+> `screens.md`). **Ne pas s'en servir comme spécification.**
+>
+> Ce qui fait référence aujourd'hui :
+> [multi-tenant.md](multi-tenant.md) (isolation par structure),
+> [user-stories-backoffice.md](user-stories-backoffice.md) (`US-O-*`),
+> [actors.md](actors.md).
+
+---
 
 ## 1. Comment lire ce document
 

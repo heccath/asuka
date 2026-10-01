@@ -6,6 +6,8 @@
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { ensureRootRoles, operatorId, resetBusinessData } from '../db/operator-fixtures.js';
+
 import { setOtpSender, type OtpSender } from './otp.js';
 import { hashPassword, validatePassword } from './password.js';
 import {
@@ -18,6 +20,9 @@ import {
 } from './service.js';
 import { sessionIsValid, verifyAccessToken } from './tokens.js';
 
+// Convention du dépôt : DATABASE_URL = rôle admin (création des fixtures).
+// Le rôle applicatif asuka_app n'est utilisé que par le code de production
+// (src/db/client.ts) — les services testés s'y connectent eux-mêmes.
 const ADMIN_URL = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/asuka';
 
 class CapturingOtpSender implements OtpSender {
@@ -38,7 +43,6 @@ const sender = new CapturingOtpSender();
 let admin: Client;
 let reachable = true;
 
-let tenantId: string;
 let structureId: string;
 let plainUser: { id: string; email: string; password: string };
 let mfaUser: { id: string; email: string; password: string };
@@ -53,9 +57,9 @@ async function createUser(
 ): Promise<{ id: string; email: string; password: string }> {
   const hash = await hashPassword(password);
   const res = await admin.query<{ id: string }>(
-    `INSERT INTO users (tenant_id, structure_id, level, email, phone, password_hash, status, mfa_enabled)
-     VALUES ($1, $2, 'operateur', $3, NULL, $4, 'actif', $5) RETURNING id`,
-    [tenantId, structureId, email, hash, opts.mfa ?? false]
+    `INSERT INTO users (structure_id, level, email, phone, password_hash, status, mfa_enabled)
+     VALUES ($1, 'operateur', $2, NULL, $3, 'actif', $4) RETURNING id`,
+    [structureId, email, hash, opts.mfa ?? false]
   );
   return { id: res.rows[0].id, email, password };
 }
@@ -72,42 +76,12 @@ beforeAll(async () => {
 
   // Purge idempotente des restes d'un run interrompu (audit en écriture seule).
   await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
-  const stale = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTA'");
-  for (const row of stale.rows) {
-    await admin.query('DELETE FROM audit_log WHERE tenant_id = $1', [row.id]);
-    await admin.query(
-      'DELETE FROM user_sessions WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1)',
-      [row.id]
-    );
-    await admin.query(
-      'DELETE FROM user_sessions WHERE impersonator_id IN (SELECT id FROM users WHERE tenant_id = $1)',
-      [row.id]
-    );
-    await admin.query(
-      'DELETE FROM otp_codes WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1)',
-      [row.id]
-    );
-    await admin.query(
-      'DELETE FROM user_roles WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1)',
-      [row.id]
-    );
-    await admin.query('DELETE FROM users WHERE tenant_id = $1', [row.id]);
-    await admin.query('DELETE FROM roles WHERE tenant_id = $1', [row.id]);
-    await admin.query('DELETE FROM structures WHERE tenant_id = $1', [row.id]);
-    await admin.query('DELETE FROM tenants WHERE id = $1', [row.id]);
-  }
-  await admin.query(
-    "DELETE FROM users WHERE email IN ('sys@asuka.test', 'tenantadmin@asuka.test')"
-  );
+  await operatorId(admin);
+  const rootRoles = await ensureRootRoles(admin);
+  await resetBusinessData(admin);
 
-  const t = await admin.query<{ id: string }>(
-    `INSERT INTO tenants (code, name, country, base_currency, status)
-     VALUES ('TESTA', 'Tenant auth', 'SN', 'XOF', 'essai') RETURNING id`
-  );
-  tenantId = t.rows[0].id;
   const s = await admin.query<{ id: string }>(
-    `INSERT INTO structures (tenant_id, type, name) VALUES ($1, 'siege', 'Siège auth') RETURNING id`,
-    [tenantId]
+    `INSERT INTO structures (type, name) VALUES ('siege', 'Siège auth') RETURNING id`
   );
   structureId = s.rows[0].id;
 
@@ -115,37 +89,31 @@ beforeAll(async () => {
   mfaUser = await createUser('mfa@asuka.test', 'MotDePasse1!', { mfa: true });
   lockedUser = await createUser('locked@asuka.test', 'MotDePasse1!');
 
-  // Compte system (0035) : racine plateforme, seedé en prod — le seul à pouvoir
+  // Compte system (0035) : rôle racine `system`, le seul à pouvoir
   // impersonner n'importe quel compte (0036).
   const sys = await admin.query<{ id: string }>(
-    `INSERT INTO users (tenant_id, structure_id, level, email, phone, password_hash, status)
-     VALUES (NULL, NULL, 'plateforme', 'sys@asuka.test', NULL, $1, 'actif') RETURNING id`,
+    `INSERT INTO users (structure_id, level, email, phone, password_hash, status)
+     VALUES (NULL, 'plateforme', 'sys@asuka.test', NULL, $1, 'actif') RETURNING id`,
     [await hashPassword('MotDePasse1!')]
   );
   systemAdmin = { id: sys.rows[0].id, email: 'sys@asuka.test', password: 'MotDePasse1!' };
-  await admin.query(
-    `INSERT INTO user_roles (user_id, role_id)
-     SELECT $1, id FROM roles WHERE tenant_id IS NULL AND code = 'system'`,
-    [systemAdmin.id]
-  );
+  await admin.query('INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)', [
+    systemAdmin.id,
+    rootRoles.system,
+  ]);
 
-  // Super admin opérateur (rôle super_admin du tenant TESTA) — peut impersonner
-  // les comptes de SON tenant uniquement (0036).
+  // Administrateur de l'opérateur (rôle super_admin) — peut impersonner
+  // les comptes de l'opérateur (0036).
   const ta = await admin.query<{ id: string }>(
-    `INSERT INTO users (tenant_id, structure_id, level, email, phone, password_hash, status)
-     VALUES ($1, $2, 'operateur', 'tenantadmin@asuka.test', NULL, $3, 'actif') RETURNING id`,
-    [tenantId, structureId, await hashPassword('MotDePasse1!')]
+    `INSERT INTO users (structure_id, level, email, phone, password_hash, status)
+     VALUES ($1, 'operateur', 'tenantadmin@asuka.test', NULL, $2, 'actif') RETURNING id`,
+    [structureId, await hashPassword('MotDePasse1!')]
   );
   tenantAdmin = { id: ta.rows[0].id, email: 'tenantadmin@asuka.test', password: 'MotDePasse1!' };
-  await admin.query(
-    `INSERT INTO roles (tenant_id, code, name) VALUES ($1, 'super_admin', 'Super admin') ON CONFLICT (tenant_id, code) DO NOTHING`,
-    [tenantId]
-  );
-  await admin.query(
-    `INSERT INTO user_roles (user_id, role_id)
-     SELECT $1, id FROM roles WHERE tenant_id = $2 AND code = 'super_admin'`,
-    [tenantAdmin.id, tenantId]
-  );
+  await admin.query('INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)', [
+    tenantAdmin.id,
+    rootRoles.superAdmin,
+  ]);
 });
 
 afterAll(async () => {
@@ -162,9 +130,7 @@ afterAll(async () => {
       [ids]
     );
     await admin.query(`DELETE FROM users WHERE id = ANY($1::uuid[])`, [ids]);
-    await admin.query(`DELETE FROM roles WHERE tenant_id = $1`, [tenantId]);
     await admin.query(`DELETE FROM structures WHERE id = $1`, [structureId]);
-    await admin.query(`DELETE FROM tenants WHERE id = $1`, [tenantId]);
   } finally {
     await admin.end();
   }
@@ -204,7 +170,6 @@ describe('Login (identifiant + mot de passe)', () => {
     if ('token' in result) {
       const payload = await verifyAccessToken(result.token);
       expect(payload?.sub).toBe(plainUser.id);
-      expect(payload?.tid).toBe(tenantId);
       await expect(sessionIsValid(payload?.jti ?? '')).resolves.toBe(true);
     }
     const row = await admin.query<{ failed_attempts: number; last_login_at: Date | null }>(
@@ -299,7 +264,6 @@ describe("Impersonation (0036) — agir en tant qu'un autre compte", () => {
     const payload = await verifyAccessToken(result.token);
     expect(payload?.sub).toBe(plainUser.id);
     expect(payload?.imp).toBe(systemAdmin.id);
-    expect(payload?.tid).toBe(tenantId);
     // La session d'impersonation est active.
     await expect(sessionIsValid(payload?.jti ?? '')).resolves.toBe(true);
     await stopImpersonation(systemAdmin.id, plainUser.id, payload?.jti ?? '');
@@ -313,14 +277,14 @@ describe("Impersonation (0036) — agir en tant qu'un autre compte", () => {
     );
   });
 
-  it('refuse un utilisateur non autorisé (pas super admin)', async () => {
+  it('refuse un utilisateur non autorisé (ni system ni super_admin)', async () => {
     if (!reachable) return;
     await expect(
       startImpersonation(plainUser.id, mfaUser.id, 'Tentative non autorisée', 'test')
-    ).rejects.toThrow(/super admin/);
+    ).rejects.toThrow(/administrateur/);
   });
 
-  it('le super admin opérateur impersonne un compte de son tenant', async () => {
+  it('le super admin opérateur impersonne un compte', async () => {
     if (!reachable) return;
     const result = await startImpersonation(tenantAdmin.id, plainUser.id, 'Support équipe', 'test');
     if (!('token' in result)) throw new Error('jeton attendu');
@@ -330,10 +294,13 @@ describe("Impersonation (0036) — agir en tant qu'un autre compte", () => {
     await stopImpersonation(tenantAdmin.id, plainUser.id, payload?.jti ?? '');
   });
 
-  it('le super admin opérateur ne peut pas impersonner hors de son tenant', async () => {
+  it("le super admin ne peut pas s'impersonner lui-même", async () => {
     if (!reachable) return;
+    // Avant 0052 ce test vérifiait « pas de compte hors de son tenant ».
+    // Il n'y a plus qu'un opérateur : l'unique limite restante est
+    // l'auto-impersonation, interdite par la fonction SQL.
     await expect(
-      startImpersonation(tenantAdmin.id, systemAdmin.id, 'Tentative hors tenant', 'test')
-    ).rejects.toThrow(/hors de votre opérateur/);
+      startImpersonation(tenantAdmin.id, tenantAdmin.id, 'Auto', 'test')
+    ).rejects.toThrow(/soi-même/);
   });
 });

@@ -36,20 +36,22 @@ export function getPrisma(): PrismaClient {
 }
 
 /**
- * Résout le tenantId courant via la fonction SQL (RLS).
- * Nécessaire quand on utilise Prisma (qui n'a pas le RLS) pour filtrer
- * manuellement les données du tenant.
+ * Résout l'id de l'opérateur UNIQUE (migration 0052, ADR-007).
  *
- * Utilisation :
- *   const tenantId = await getTenantId();
- *   const rows = await getPrisma().someModel.findMany({ where: { tenantId } });
+ * La table `operator` ne contient qu'une ligne (index `operator_singleton_idx`),
+ * il n'y a donc plus de « tenant courant » à résoudre : on lit simplement
+ * l'opérateur. La fonction est conservée car elle reste appelée par les
+ * services pour des besoins de cohérence (et les filtres `tenantId` qui
+ * restent dans les requêtes SQL brutes sont en train d'être retirés).
  */
 export async function getTenantId(): Promise<string> {
   const db = getDb();
-  const rows = await db.execute<{ id: string }>(
-    sql`SELECT app_current_tenant()::text AS id`
-  );
+  const rows = await db.execute<{ id: string }>(sql`SELECT id::text FROM operator LIMIT 1`);
   const id = rows.rows[0]?.id;
-  if (!id) throw new Error('Tenant non résolu (requête hors contexte tenant).');
+  if (!id) {
+    throw new Error(
+      'Opérateur absent : la table `operator` est vide (lancez le seed ou `yarn workspace @repo/database seed`).'
+    );
+  }
   return id;
 }

@@ -2,7 +2,7 @@
 // le portail self-service.
 // Drizzle via getDb() pour toutes les opérations — Prisma hors transaction RLS
 // bloque les INSERT/UPDATE sur les tables scopées tenant (42501).
-import { eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 import { auditWrite } from '../db/audit.js';
 import { getDb } from '../db/context.js';
@@ -108,10 +108,6 @@ export async function createProduct(_actor: string, input: ProductInput): Promis
   if (!VALID_TYPES.has(input.type)) {
     throw new HttpError(`Type de produit invalide : ${input.type}`, 400, 'bad_request');
   }
-  const tenantId = (await db.execute<{ id: string }>(sql`SELECT app_current_tenant()::text AS id`))
-    .rows[0]?.id;
-  if (!tenantId)
-    throw new HttpError('Tenant non résolu (requête hors contexte tenant).', 400, 'bad_request');
 
   const codeUpper = input.code.toUpperCase();
   const existing = await db
@@ -124,7 +120,6 @@ export async function createProduct(_actor: string, input: ProductInput): Promis
   const inserted = await db
     .insert(products)
     .values({
-      tenantId,
       code: codeUpper,
       name: input.name,
       type: input.type as
@@ -142,15 +137,13 @@ export async function createProduct(_actor: string, input: ProductInput): Promis
   const productId = inserted[0].id;
 
   if (input.parameters && Object.keys(input.parameters).length > 0) {
-    await db
-      .insert(productParameters)
-      .values(
-        Object.entries(input.parameters).map(([key, value]) => ({
-          productId,
-          key,
-          value: value as never,
-        }))
-      );
+    await db.insert(productParameters).values(
+      Object.entries(input.parameters).map(([key, value]) => ({
+        productId,
+        key,
+        value: value as never,
+      }))
+    );
   }
   if (input.fees && input.fees.length > 0) {
     await db.insert(productFees).values(
@@ -221,14 +214,32 @@ export async function updateProduct(
   }
   if (input.fees) {
     for (const f of input.fees) {
-      await db
+      // ⚠️ Le `WHERE` doit porter `feeType` ET `productId`.
+      // Sans `feeType`, chaque itération réécrivait TOUS les frais du produit
+      // avec les valeurs du frais courant : sur un produit à 2 frais, les deux
+      // finissaient avec les mêmes mode/value/imputation, et le frais
+      // demandé qui n'existait pas encore n'était jamais inséré.
+      // (product_fees a une contrainte UNIQUE (product_id, fee_type).)
+      const updated = await db
         .update(productFees)
         .set({
           mode: f.mode ?? 'forfait',
           value: String(f.value),
           imputation: f.imputation ?? 'client',
         })
-        .where(eq(productFees.productId, productId));
+        .where(and(eq(productFees.productId, productId), eq(productFees.feeType, f.feeType)))
+        .returning({ id: productFees.id });
+
+      if (updated.length === 0) {
+        // Le type de frais est nouveau pour ce produit : on l'ajoute.
+        await db.insert(productFees).values({
+          productId,
+          feeType: f.feeType,
+          mode: f.mode ?? 'forfait',
+          value: String(f.value),
+          imputation: f.imputation ?? 'client',
+        });
+      }
     }
   }
 

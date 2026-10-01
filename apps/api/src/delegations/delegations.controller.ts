@@ -6,7 +6,7 @@ import type { Request } from 'express';
 import { AuthError } from '../auth/errors.js';
 import { gatePermission } from '../common/auth/permissions.js';
 import { auditWrite } from '../db/audit.js';
-import { getPrisma, getTenantId } from '../db/context.js';
+import { getPrisma } from '../db/context.js';
 import { HttpError } from '../http-errors.js';
 
 export const DELEGATION_ACTIONS = [
@@ -29,9 +29,8 @@ export class DelegationsController {
   async list(@Req() req: Request): Promise<Record<string, unknown>> {
     await gate(req, 'lire');
     const prisma = getPrisma();
-    const tenantId = await getTenantId();
     const rows = await prisma.roleDelegation.findMany({
-      where: { tenantId },
+      where: {},
       select: { id: true, roleId: true, action: true, maxAmount: true },
     });
     return { delegations: rows };
@@ -39,14 +38,18 @@ export class DelegationsController {
 
   // Enregistre une délégation (upsert) ou la retire (maxAmount = null).
   @Put()
-  async upsert(@Req() req: Request, @Body() body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  async upsert(
+    @Req() req: Request,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
     await gate(req, 'modifier');
     const prisma = getPrisma();
-    const tenantId = await getTenantId();
     const roleId = typeof body.roleId === 'string' ? body.roleId : '';
     const action = typeof body.action === 'string' ? body.action : '';
-    const maxAmount = body.maxAmount === null || body.maxAmount === undefined ? null : Number(body.maxAmount);
-    if (!roleId || !action) throw new HttpError('roleId et action sont requis.', 400, 'bad_request');
+    const maxAmount =
+      body.maxAmount === null || body.maxAmount === undefined ? null : Number(body.maxAmount);
+    if (!roleId || !action)
+      throw new HttpError('roleId et action sont requis.', 400, 'bad_request');
     if (maxAmount !== null && (!Number.isFinite(maxAmount) || maxAmount <= 0)) {
       throw new HttpError('maxAmount doit être un montant positif.', 400, 'bad_request');
     }
@@ -65,7 +68,7 @@ export class DelegationsController {
 
     await prisma.roleDelegation.upsert({
       where: { roleId_action: { roleId, action } },
-      create: { tenantId, roleId, action, maxAmount: String(maxAmount) },
+      create: { roleId, action, maxAmount: String(maxAmount) },
       update: { maxAmount: String(maxAmount) },
     });
     await auditWrite({

@@ -14,6 +14,13 @@ import {
 } from '../notifications/service.js';
 
 import { getDb, requestContext } from './context.js';
+import {
+  createTestRole,
+  createUser,
+  operatorId,
+  purgeTestRoles,
+  resetBusinessData,
+} from './operator-fixtures.js';
 
 const ADMIN_URL = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/asuka';
 const APP_URL =
@@ -23,7 +30,6 @@ let admin: Client;
 let appPool: Pool;
 let reachable = true;
 
-let tenantId: string;
 let siegeId: string;
 let userAId: string;
 
@@ -39,12 +45,11 @@ class CapturingNotificationSender implements NotificationSender {
 const sender = new CapturingNotificationSender();
 
 async function asRequest(
-  ctx: { tenantId: string; structureId?: string; userId?: string },
+  ctx: { structureId?: string; userId?: string },
   fn: () => Promise<void>
 ): Promise<void> {
   const client = await appPool.connect();
   await client.query('BEGIN');
-  await client.query('SELECT app_set_current_tenant($1)', [ctx.tenantId]);
   if (ctx.structureId) {
     await client.query('SELECT app_set_current_structure($1)', [ctx.structureId]);
   }
@@ -73,69 +78,55 @@ beforeAll(async () => {
   appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' }); // UTC : même référence de dates que le pool applicatif (BUG-1-002)
   setNotificationSender(sender);
 
-  const t = await admin.query<{ id: string }>(
-    `INSERT INTO tenants (code, name, country, base_currency, status)
-     VALUES ('TESTJ', 'Tenant accès 2', 'SN', 'XOF', 'essai') RETURNING id`
-  );
-  tenantId = t.rows[0].id;
+  // Opérateur unique (ADR-007).
+  await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
+  await operatorId(admin);
+  await resetBusinessData(admin);
+  await purgeTestRoles(admin, ['jrole_notifs', 'jrole_enfant_notifs']);
+
   const s = await admin.query<{ id: string }>(
-    `INSERT INTO structures (tenant_id, type, name) VALUES ($1, 'siege', 'Siège J') RETURNING id`,
-    [tenantId]
+    `INSERT INTO structures (type, name) VALUES ('siege', 'Siège J') RETURNING id`
   );
   siegeId = s.rows[0].id;
-  const u = await admin.query<{ id: string }>(
-    `INSERT INTO users (tenant_id, structure_id, level, email, password_hash, status)
-     VALUES ($1, $2, 'operateur', 'j@testj.test', 'hash', 'actif') RETURNING id`,
-    [tenantId, siegeId]
-  );
-  userAId = u.rows[0].id;
+  userAId = await createUser(admin, 'j@testj.test', 'hash', siegeId);
 
-  // Rôles + permissions de test (calqués sur le seed 0003)
-  const r = await admin.query<{ id: string }>(
-    `INSERT INTO roles (tenant_id, code, name, is_template)
-     VALUES ($1, 'jrole', 'Rôle J', true) RETURNING id`,
-    [tenantId]
-  );
-  const roleId = r.rows[0].id;
-  await admin.query(
-    `INSERT INTO role_permissions (role_id, module, action) VALUES
-       ($1, 'clients', 'lire'), ($1, 'clients', 'creer'), ($1, 'caisse', 'lire'),
-       ($1, 'notifications', 'envoyer')`,
-    [roleId]
-  );
-  const roleB = await admin.query<{ id: string }>(
-    `INSERT INTO roles (tenant_id, code, name, is_template, parent_id)
-     VALUES ($1, 'jrole_enfant', 'Rôle enfant J', true, $2) RETURNING id`,
-    [tenantId, roleId]
-  );
-  await admin.query(
-    `INSERT INTO role_permissions (role_id, module, action) VALUES ($1, 'reporting', 'lire')`,
-    [roleB.rows[0].id]
-  );
+  // Rôle + permissions de test (le catalogue RBAC du seed 0007 est préservé
+  // par le reset ; ce rôle-ci est propre au fichier).
+  //
+  // ⚠️ Le rattachement user→rôle est fait par le TEST « rattacher un rôle »,
+  // pas ici : le premier test vérifie justement qu'un utilisateur SANS rôle
+  // n'a aucune permission. Attacher le rôle dès le beforeAll le ferait
+  // échouer.
+  await createTestRole(admin, 'jrole_notifs', 'Rôle J', {
+    isTemplate: true,
+    permissions: [
+      { module: 'clients', action: 'lire' },
+      { module: 'clients', action: 'creer' },
+      { module: 'caisse', action: 'lire' },
+      { module: 'notifications', action: 'envoyer' },
+    ],
+  });
+  // Rôle enfant : hérite des permissions de son parent (app_user_permissions
+  // suit la hiérarchie role.parent_id).
+  const roleB = await createTestRole(admin, 'jrole_enfant_notifs', 'Rôle enfant J', {
+    isTemplate: true,
+    permissions: [{ module: 'reporting', action: 'lire' }],
+  });
+  await admin.query('UPDATE roles SET parent_id = $1::uuid WHERE id = $2::uuid', [
+    (await admin.query<{ id: string }>(`SELECT id FROM roles WHERE code = 'jrole_notifs'`)).rows[0]
+      .id,
+    roleB,
+  ]);
 });
 
 afterAll(async () => {
   if (!reachable) return;
   try {
     await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
-    await admin.query(`DELETE FROM audit_log WHERE tenant_id = $1::uuid`, [tenantId]);
-    await admin.query(
-      `DELETE FROM notification_deliveries
-       WHERE notification_id IN (SELECT id FROM notifications WHERE tenant_id = $1::uuid)`,
-      [tenantId]
-    );
-    await admin.query(`DELETE FROM notifications WHERE tenant_id = $1::uuid`, [tenantId]);
-    await admin.query(`DELETE FROM notification_templates WHERE tenant_id = $1::uuid`, [tenantId]);
-    await admin.query(`DELETE FROM user_roles WHERE user_id = $1::uuid`, [userAId]);
-    await admin.query(
-      `DELETE FROM role_permissions WHERE role_id IN
-       (SELECT id FROM roles WHERE tenant_id = $1::uuid)`,
-      [tenantId]
-    );
-    await admin.query(`DELETE FROM roles WHERE tenant_id = $1::uuid`, [tenantId]);
-    await admin.query(`DELETE FROM users WHERE id = $1::uuid`, [userAId]);
-    await admin.query(`DELETE FROM structures WHERE tenant_id = $1::uuid`, [tenantId]);
-    await admin.query(`DELETE FROM tenants WHERE id = $1::uuid`, [tenantId]);
+    await resetBusinessData(admin);
+    // Les rôles de test sont un référentiel préservé par le reset : on les
+    // purge explicitement (createTestRole les recrée au prochain run).
+    await purgeTestRoles(admin, ['jrole_notifs', 'jrole_enfant_notifs']);
   } finally {
     await admin.end();
     await appPool.end();
@@ -160,8 +151,8 @@ describe('RBAC user_roles (SP2-T3 — migration 0007)', () => {
     if (!reachable) return;
     await admin.query(
       `INSERT INTO user_roles (user_id, role_id)
-       SELECT $1::uuid, id FROM roles WHERE tenant_id = $2::uuid AND code = 'jrole_enfant'`,
-      [userAId, tenantId]
+       SELECT $1::uuid, id FROM roles WHERE code = 'jrole_enfant_notifs'`,
+      [userAId]
     );
     const db = getDb();
     const rows = await db.execute<Record<string, unknown>>(
@@ -178,7 +169,7 @@ describe('RBAC user_roles (SP2-T3 — migration 0007)', () => {
 
   it('user_roles est scopé RLS (visible dans le tenant, invisible ailleurs)', async () => {
     if (!reachable) return;
-    await asRequest({ tenantId, structureId: siegeId, userId: userAId }, async () => {
+    await asRequest({ structureId: siegeId, userId: userAId }, async () => {
       const db = getDb();
       const rows = await db.execute<Record<string, unknown>>(
         sql`SELECT count(*)::int AS n FROM user_roles`
@@ -194,12 +185,11 @@ describe('Moteur de notifications (SP2-T4 — seeds 0004)', () => {
     if (!reachable) return;
     // Template de test créé en admin (comme le seed 0004)
     await admin.query(
-      `INSERT INTO notification_templates (tenant_id, code, channel, body, variables)
-       VALUES ($1, 'test_relance', 'sms', 'Bonjour {nom}, echeance {montant} FCFA le {date}.', ARRAY['nom','montant','date'])`,
-      [tenantId]
+      `INSERT INTO notification_templates (code, channel, body, variables)
+       VALUES ('test_relance', 'sms', 'Bonjour {nom}, echeance {montant} FCFA le {date}.', ARRAY['nom','montant','date'])`
     );
     // Lecture scopée RLS (même patron que la route GET /notifications)
-    await asRequest({ tenantId, structureId: siegeId, userId: userAId }, async () => {
+    await asRequest({ structureId: siegeId, userId: userAId }, async () => {
       const db = getDb();
       const rows = await db.execute<Record<string, unknown>>(
         sql`SELECT body, variables FROM notification_templates WHERE code = 'test_relance'`
@@ -210,7 +200,7 @@ describe('Moteur de notifications (SP2-T4 — seeds 0004)', () => {
 
   it('envoie via template, trace notifications + deliveries + audit', async () => {
     if (!reachable) return;
-    await asRequest({ tenantId, structureId: siegeId, userId: userAId }, async () => {
+    await asRequest({ structureId: siegeId, userId: userAId }, async () => {
       const result = await sendNotification({
         templateCode: 'test_relance',
         recipientType: 'client',
@@ -225,30 +215,26 @@ describe('Moteur de notifications (SP2-T4 — seeds 0004)', () => {
     expect(last.body).toBe('Bonjour Awa, echeance 25000 FCFA le 2026-08-15.');
 
     const notif = await admin.query<{ status: string }>(
-      `SELECT status FROM notifications WHERE tenant_id = $1::uuid AND recipient_type = 'client'`,
-      [tenantId]
+      `SELECT status FROM notifications WHERE recipient_type = 'client'`
     );
     expect(notif.rows[0]?.status).toBe('envoyee');
 
     const delivery = await admin.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM notification_deliveries d
        JOIN notifications n ON n.id = d.notification_id
-       WHERE n.tenant_id = $1::uuid AND d.channel = 'sms'`,
-      [tenantId]
+       WHERE d.channel = 'sms'`
     );
     expect(delivery.rows[0].n).toBeGreaterThan(0);
 
     const audit = await admin.query<{ n: number }>(
-      `SELECT count(*)::int AS n FROM audit_log
-       WHERE tenant_id = $1::uuid AND action = 'notifications.send'`,
-      [tenantId]
+      `SELECT count(*)::int AS n FROM audit_log WHERE action = 'notifications.send'`
     );
     expect(audit.rows[0].n).toBeGreaterThan(0);
   });
 
   it('template inconnu → erreur explicite', async () => {
     if (!reachable) return;
-    await asRequest({ tenantId, structureId: siegeId, userId: userAId }, async () => {
+    await asRequest({ structureId: siegeId, userId: userAId }, async () => {
       await expect(
         sendNotification({
           templateCode: 'n_existe_pas',

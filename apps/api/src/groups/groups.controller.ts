@@ -8,7 +8,8 @@ import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
 import { gatePermission } from '../common/auth/permissions.js';
-import { getDb, getTenantId } from '../db/context.js';
+import { getDb } from '../db/context.js';
+import { isUniqueViolation } from '../db/pg-errors.js';
 import { groupCycles, groupMembers, solidaryGroups } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
 
@@ -27,11 +28,8 @@ export class GroupsController {
   async list(@Req() req: Request): Promise<Record<string, unknown>> {
     await gate(req, 'lire');
     const db = getDb();
-    const tenantId = await getTenantId();
-    const rows = await db
-      .select()
-      .from(solidaryGroups)
-      .where(eq(solidaryGroups.tenantId, tenantId));
+
+    const rows = await db.select().from(solidaryGroups);
     const result = [];
     for (const g of rows) {
       const mem = await db
@@ -49,9 +47,47 @@ export class GroupsController {
     const db = getDb();
     const group = await db.select().from(solidaryGroups).where(eq(solidaryGroups.id, id)).limit(1);
     if (!group[0]) throw new HttpError('Groupe introuvable.', 404, 'not_found');
-    const members = await db.select().from(groupMembers).where(eq(groupMembers.groupId, id));
     const cycles = await db.select().from(groupCycles).where(eq(groupCycles.groupId, id));
-    return { group: { ...group[0], members: members.length, memberRows: members, cycles } };
+    // Les membres sont joints à `clients` : la table pivot ne porte que
+    // (group_id, client_id, role). Le front (apps/web/src/lib/groups.ts)
+    // affiche lastName / firstName / phone — sans ce JOIN, l'écran de détail
+    // affichait des membres sans nom.
+    const memberRows = await db.execute<{
+      id: string;
+      client_id: string;
+      role: string | null;
+      joined_at: string;
+      status: string;
+      last_name: string;
+      first_name: string;
+      phone: string;
+    }>(sql`
+      SELECT m.id, m.client_id, m.role, m.joined_at, m.status,
+             COALESCE(c.last_name, '')  AS last_name,
+             COALESCE(c.first_name, '') AS first_name,
+             COALESCE(c.phone, '')      AS phone
+        FROM group_members m
+        LEFT JOIN clients c ON c.id = m.client_id
+       WHERE m.group_id = ${id}::uuid
+       ORDER BY m.joined_at
+    `);
+    return {
+      group: {
+        ...group[0],
+        members: memberRows.rows.length,
+        memberRows: memberRows.rows.map(m => ({
+          id: m.id,
+          clientId: m.client_id,
+          role: m.role,
+          joinedAt: m.joined_at,
+          status: m.status,
+          lastName: m.last_name,
+          firstName: m.first_name,
+          phone: m.phone,
+        })),
+        cycles,
+      },
+    };
   }
 
   @Post()
@@ -61,7 +97,7 @@ export class GroupsController {
   ): Promise<Record<string, unknown>> {
     await gate(req, 'creer');
     const db = getDb();
-    const tenantId = await getTenantId();
+
     const name = typeof body.name === 'string' ? body.name.trim() : '';
     const productId = typeof body.productId === 'string' ? body.productId : '';
     const rawMembers = Array.isArray(body.members) ? body.members : [];
@@ -94,8 +130,8 @@ export class GroupsController {
         taille_max: MAX_MEMBERS,
         caution_solidaire: true,
       });
-      const created = await db.execute<{ id: string }>(
-        sql`INSERT INTO solidary_groups (tenant_id, name, product_id, rules) VALUES (${tenantId}::uuid, ${name}, ${productId}::uuid, ${rules}::jsonb) RETURNING id`
+      const created = await db.execute<{ id: string; name: string }>(
+        sql`INSERT INTO solidary_groups (name, product_id, rules) VALUES (${name}, ${productId}::uuid, ${rules}::jsonb) RETURNING id, name`
       );
       const groupId = created.rows[0].id;
       for (const m of rawMembers) {
@@ -103,7 +139,10 @@ export class GroupsController {
           sql`INSERT INTO group_members (group_id, client_id, role) VALUES (${groupId}::uuid, ${(m as { clientId: string }).clientId}::uuid, ${typeof (m as { role?: unknown }).role === 'string' ? (m as { role: string }).role : null}::varchar)`
         );
       }
-      return { group: { id: groupId, members: rawMembers.length } };
+      // `name` est renvoyé avec l'id : le front affiche la confirmation sans
+      // re-GET. On retourne la valeur réellement stockée (la base peut
+      // normaliser via trim).
+      return { group: { id: groupId, name: created.rows[0].name, members: rawMembers.length } };
     } catch (err: unknown) {
       if (err instanceof HttpError) throw err;
       throw err;
@@ -135,7 +174,11 @@ export class GroupsController {
         .returning();
       return { member: member[0] };
     } catch (err: unknown) {
-      if (err instanceof Error && 'code' in err && (err as { code: string }).code === 'P2002') {
+      // Contrainte d'unicité sur (group_id, client_id) : le client est déjà
+      // membre. La détection portait sur P2002 (code Prisma) alors que
+      // l'insertion passe par Drizzle et que Drizzle masque le SQLSTATE dans
+      // `err.cause` — le doublon remontait donc en 500 au lieu de 409.
+      if (isUniqueViolation(err)) {
         throw new HttpError('Ce client est déjà membre du groupe.', 409, 'conflict');
       }
       throw err;

@@ -2,10 +2,10 @@
 // Écrit dans audit_log via app_audit (SECURITY DEFINER — l'INSERT reste
 // possible malgré la REVOKE ; le trigger 0006 interdit UPDATE/DELETE).
 //
-// L'acteur, le tenant et la structure sont DÉRIVÉS du contexte de la requête
-// (posés par le middleware tenant : app.tenant_id / app.structure_id /
-// app.user_id) : un appel dans une route scopée trace la bonne structure sans
-// que le service ait à connaître req.
+// L'acteur est DÉRIVÉ du contexte de la requête (posé par le middleware :
+// app.user_id) : un appel dans une route authentifiée trace le bon acteur sans
+// que le service ait à connaître req. Depuis 0053, `app_audit()` ne prend plus
+// de tenant ; `audit_log` n'a plus ni `tenant_id` ni `structure_id`.
 //
 // HYBRIDE Drizzle/Prisma : utilise getDb() (Drizzle) pour appeler les fonctions
 // SQL SECURITY DEFINER. Prisma peut aussi être utilisé via getPrisma() pour les
@@ -36,23 +36,22 @@ function toJsonb(value: unknown): string | null {
 
 /**
  * Écrit une entrée d'audit dans la transaction courante (getDb()).
- * Le tenant / la structure / l'acteur proviennent du contexte de la requête :
- *  - app_current_tenant() / app_current_structure() / app_current_user().
- * Hors requête HTTP (scripts, tests sans contexte), ces valeurs sont NULL :
- *  - l'acteur doit alors être passé en clair — voir auth/service.ts (login
- *    pré-tenant, qui écrit hors transaction avec des paramètres explicites).
+ * L'acteur provient du contexte de la requête (`app_current_user()`).
+ * Hors requête HTTP (scripts, tests sans contexte), il vaut NULL : l'appelant
+ * doit alors écrire via auth/service.ts, qui passe l'acteur en clair.
+ *
+ * La structure et l'impersonateur sont dérivés du contexte par `app_audit()`
+ * lui-même (migration 0060) : inutile de les passer ici.
  */
 export async function auditWrite(input: AuditInput): Promise<void> {
   const db = getDb();
   await db.execute(sql`
     SELECT app_audit(
-      app_current_tenant(),
       app_current_user(),
       ${input.action},
       ${input.entityType},
       ${input.entityId ?? null},
       ${input.terminal ?? null},
-      app_current_structure(),
       CAST(${toJsonb(input.before)} AS jsonb),
       CAST(${toJsonb(input.after)} AS jsonb)
     )

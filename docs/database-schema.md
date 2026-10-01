@@ -12,23 +12,31 @@ clés, index, contraintes) qui implémente les 112 user stories
 > ⚠️ Ce schéma est une **cible de conception v1** : il sera raffiné au sprint 0
 > (migrations Prisma/Drizzle, index de performance, jeux de test). Les types SQL
 > sont **PostgreSQL 16** (voir [architecture.md](architecture.md) §7).
+>
+> ⚠️ **Opérateur unique depuis la migration `0052`** ([ADR-007](adr/ADR-007.md)).
+> Les sections ci-dessous décrivent le schéma tel qu'il a été **conçu** ; les
+> passages devenus caducs (colonne `tenant_id`, table `tenants`, fonctions
+> `app_platform_*`, RLS tenant) sont signalés par la mention
+> _« supprimé en 0052 »_ plutôt que supprimés, pour que l'historique reste
+> lisible. **La référence actuelle est
+> [Opérateur unique & isolation par structure](multi-tenant.md).**
 
 ## 2. Principes de conception
 
-| #   | Principe                         | Application                                                                                                                                                                                                                                                                             |
-| --- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | **Multi-tenant : base partagée** | Une seule base ; **toutes les tables racines** portent `tenant_id` (les tables enfants l'héritent par chaîne FK ; dénormalisation recommandée pour le RLS — §13). Isolation logique stricte — [multi-tenant.md](multi-tenant.md) §7.1. Bascule possible vers base dédiée (US-P-27, v2). |
-| 2   | **Scopage par structure**        | Les entités clients/contrats/caisses portent `structure_id` (siège / agence / point de service) — scopage par entité ([actors.md](actors.md) §2).                                                                                                                                       |
-| 3   | **Montants en NUMERIC**          | Tous les montants : `NUMERIC(19,2)` — jamais de `FLOAT` (argent). Devise stockée par opération (`currency`).                                                                                                                                                                            |
-| 4   | **Identifiants UUID**            | Clés primaires `UUID` (v4). Les identifiants métier (n° contrat, n° reçu, n° compte) sont des **séquences distinctes** par tenant.                                                                                                                                                      |
-| 5   | **Audit trail inmodifiable**     | Table `audit_log` en écriture seule ([security.md](security.md) §3). Aucune suppression physique sur les données financières (soft delete).                                                                                                                                             |
-| 6   | **Champs système**               | `created_at`, `updated_at` (`timestamptz`), `created_by`, `updated_by` (FK `users`), `deleted_at` (soft delete) sur toutes les tables métier.                                                                                                                                           |
-| 7   | **Contraintes métier en base**   | CHECK pour les invariants (montants ≥ 0, équilibre des écritures), UNIQUE pour les numérotations, FK avec `ON DELETE RESTRICT`.                                                                                                                                                         |
-| 8   | **États par statut**             | Les cycles de vie (contrat, dossier, caisse, écriture) sont modélisés par un champ `status` + `status_history` (traçabilité des transitions).                                                                                                                                           |
-| 9   | **Enums PostgreSQL**             | Types `ENUM` pour les valeurs stables (type d'opération, statut…) ; `TEXT` + CHECK pour les valeurs configurables par opérateur.                                                                                                                                                        |
-| 10  | **Hors-ligne (mobile agent)**    | Les opérations hors-ligne sont identifiées par un `client_uuid` (idempotence) et passent par `sync_queue` ([integrations.md](integrations.md) §2.3).                                                                                                                                    |
-| 11  | **Versionnage des produits**     | Les contrats conservent une **copie des paramètres** du produit au moment de la souscription ([products.md](products.md) §7).                                                                                                                                                           |
-| 12  | **Horodatage / traçabilité**     | Chaque opération sensible enregistre `approved_by` (2ᵉ personne) et `otp_verified_at` (décision [security.md](security.md) §8.1).                                                                                                                                                       |
+| #   | Principe                       | Application                                                                                                                                                                                                                                 |
+| --- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Opérateur unique**           | Une seule base, **un seul opérateur** (table `operator`, ligne unique). `tenant_id` a été supprimé des 46 tables concernées (0052). L'isolation est assurée par le **scopage structure** (principe 2) — [multi-tenant.md](multi-tenant.md). |
+| 2   | **Scopage par structure**      | Les entités clients/contrats/caisses portent `structure_id` (siège / agence / point de service) — scopage par entité ([actors.md](actors.md) §2).                                                                                           |
+| 3   | **Montants en NUMERIC**        | Tous les montants : `NUMERIC(19,2)` — jamais de `FLOAT` (argent). Devise stockée par opération (`currency`).                                                                                                                                |
+| 4   | **Identifiants UUID**          | Clés primaires `UUID` (v4). Les identifiants métier (n° contrat, n° reçu, n° compte) sont des **séquences distinctes** par tenant.                                                                                                          |
+| 5   | **Audit trail inmodifiable**   | Table `audit_log` en écriture seule ([security.md](security.md) §3). Aucune suppression physique sur les données financières (soft delete).                                                                                                 |
+| 6   | **Champs système**             | `created_at`, `updated_at` (`timestamptz`), `created_by`, `updated_by` (FK `users`), `deleted_at` (soft delete) sur toutes les tables métier.                                                                                               |
+| 7   | **Contraintes métier en base** | CHECK pour les invariants (montants ≥ 0, équilibre des écritures), UNIQUE pour les numérotations, FK avec `ON DELETE RESTRICT`.                                                                                                             |
+| 8   | **États par statut**           | Les cycles de vie (contrat, dossier, caisse, écriture) sont modélisés par un champ `status` + `status_history` (traçabilité des transitions).                                                                                               |
+| 9   | **Enums PostgreSQL**           | Types `ENUM` pour les valeurs stables (type d'opération, statut…) ; `TEXT` + CHECK pour les valeurs configurables par opérateur.                                                                                                            |
+| 10  | **Hors-ligne (mobile agent)**  | Les opérations hors-ligne sont identifiées par un `client_uuid` (idempotence) et passent par `sync_queue` ([integrations.md](integrations.md) §2.3).                                                                                        |
+| 11  | **Versionnage des produits**   | Les contrats conservent une **copie des paramètres** du produit au moment de la souscription ([products.md](products.md) §7).                                                                                                               |
+| 12  | **Horodatage / traçabilité**   | Chaque opération sensible enregistre `approved_by` (2ᵉ personne) et `otp_verified_at` (décision [security.md](security.md) §8.1).                                                                                                           |
 
 ### 2.1 Conventions de nommage
 
@@ -556,12 +564,12 @@ tenants ──┬── structures ──────┬── cash_registers �
 
 ### 9.3 bis Rapprochement bancaire — `bank_accounts`, `bank_statements`, `bank_statement_lines`, `reconciliation_items` (migration 0011, US-O-18)
 
-| Table                   | Colonnes clés                                                                                                                            | RLS                                          |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `bank_accounts`         | `account_no` (UNIQUE tenant), `bank_name`, `label`, `chart_account_id` FK → classe 5 (521000), `is_active`                                 | tenant                                       |
-| `bank_statements`       | `bank_account_id` FK, `period_start/end`, `opening_balance`, `closing_balance`, `status` (`importe`/`en_rapprochement`/`valide`), `imported_by`, `validated_by` | tenant                     |
-| `bank_statement_lines`  | `statement_id` FK (CASCADE), `line_date`, `label`, `amount` (± sens), `ref`, `balance_after` ; index unique `(statement_id, line_date, amount, COALESCE(ref,''))` | enfant scopé par le parent (statement) |
-| `reconciliation_items` | `statement_line_id` (UNIQUE), `entry_id` FK → `journal_entries` (NULL = écart), `status` (`lettre`/`en_attente`/`ecart`/`justifie`), `justification` (obligatoire pour écart), `matched_by/at` | tenant |
+| Table                  | Colonnes clés                                                                                                                                                                                  | RLS                                    |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `bank_accounts`        | `account_no` (UNIQUE tenant), `bank_name`, `label`, `chart_account_id` FK → classe 5 (521000), `is_active`                                                                                     | tenant                                 |
+| `bank_statements`      | `bank_account_id` FK, `period_start/end`, `opening_balance`, `closing_balance`, `status` (`importe`/`en_rapprochement`/`valide`), `imported_by`, `validated_by`                                | tenant                                 |
+| `bank_statement_lines` | `statement_id` FK (CASCADE), `line_date`, `label`, `amount` (± sens), `ref`, `balance_after` ; index unique `(statement_id, line_date, amount, COALESCE(ref,''))`                              | enfant scopé par le parent (statement) |
+| `reconciliation_items` | `statement_line_id` (UNIQUE), `entry_id` FK → `journal_entries` (NULL = écart), `status` (`lettre`/`en_attente`/`ecart`/`justifie`), `justification` (obligatoire pour écart), `matched_by/at` | tenant                                 |
 
 > Import CSV `date;libellé;montant;réf` → auto-lettrage (montant + fenêtre J±7)
 > → écarts justifiés → validation du relevé (tous écarts traités).
@@ -583,22 +591,22 @@ tenants ──┬── structures ──────┬── cash_registers �
 
 ### 9.4 `fixed_assets` (immobilisations)
 
-| Colonne                   | Type          | Notes                                                                                 |
-| ------------------------- | ------------- | ------------------------------------------------------------------------------------- |
-| `id`                      | UUID          | PK                                                                                    |
-| `tenant_id`               | UUID          | FK → `tenants`                                                                        |
-| `name`                    | VARCHAR(120)  |                                                                                       |
-| `acquisition_value`       | NUMERIC(19,2) |                                                                                       |
-| `acquisition_date`        | DATE          | Migration 0012 (US-O-22)                                                              |
-| `depreciation_mode`       | ENUM          | `linéaire` / `dégressif` (UEMOA : ×1,5 ≤ 4 ans · ×2 5-6 ans · ×2,5 > 6 ans)          |
-| `useful_life`             | SMALLINT      | Durée (mois)                                                                          |
-| `net_book_value`          | NUMERIC(19,2) | Valeur nette comptable (mise à jour à chaque dotation)                                |
-| `chart_account_id`        | UUID          | FK → `chart_accounts` — compte 2xxx (migration 0012)                                  |
-| `depreciation_account_id` | UUID          | FK → `chart_accounts` — compte 281/283 (migration 0012)                               |
-| `status`                  | ENUM          | `en_service` / `cede` / `sorti`                                                       |
-| `disposal_date`           | DATE          | Cession (migration 0012)                                                              |
-| `disposal_value`          | NUMERIC(19,2) | Produit de cession                                                                    |
-| `sold_to`                 | VARCHAR(120)  | Acquéreur                                                                            |
+| Colonne                   | Type          | Notes                                                                       |
+| ------------------------- | ------------- | --------------------------------------------------------------------------- |
+| `id`                      | UUID          | PK                                                                          |
+| `tenant_id`               | UUID          | FK → `tenants`                                                              |
+| `name`                    | VARCHAR(120)  |                                                                             |
+| `acquisition_value`       | NUMERIC(19,2) |                                                                             |
+| `acquisition_date`        | DATE          | Migration 0012 (US-O-22)                                                    |
+| `depreciation_mode`       | ENUM          | `linéaire` / `dégressif` (UEMOA : ×1,5 ≤ 4 ans · ×2 5-6 ans · ×2,5 > 6 ans) |
+| `useful_life`             | SMALLINT      | Durée (mois)                                                                |
+| `net_book_value`          | NUMERIC(19,2) | Valeur nette comptable (mise à jour à chaque dotation)                      |
+| `chart_account_id`        | UUID          | FK → `chart_accounts` — compte 2xxx (migration 0012)                        |
+| `depreciation_account_id` | UUID          | FK → `chart_accounts` — compte 281/283 (migration 0012)                     |
+| `status`                  | ENUM          | `en_service` / `cede` / `sorti`                                             |
+| `disposal_date`           | DATE          | Cession (migration 0012)                                                    |
+| `disposal_value`          | NUMERIC(19,2) | Produit de cession                                                          |
+| `sold_to`                 | VARCHAR(120)  | Acquéreur                                                                   |
 
 > **Stories** : US-O-22 (amortissement automatique). Journal mensuel :
 > `asset_depreciations` (idempotent par `(asset_id, period)` — migration 0012),
@@ -606,14 +614,14 @@ tenants ──┬── structures ──────┬── cash_registers �
 
 ### 9.4 bis `asset_depreciations` (journal des amortissements — migration 0012)
 
-| Colonne      | Type          | Notes                                        |
-| ------------ | ------------- | -------------------------------------------- |
-| `id`         | UUID          | PK                                           |
-| `tenant_id`  | UUID          | FK → `tenants` (RLS tenant)                  |
-| `asset_id`   | UUID          | FK → `fixed_assets` (CASCADE)                |
+| Colonne      | Type          | Notes                                          |
+| ------------ | ------------- | ---------------------------------------------- |
+| `id`         | UUID          | PK                                             |
+| `tenant_id`  | UUID          | FK → `tenants` (RLS tenant)                    |
+| `asset_id`   | UUID          | FK → `fixed_assets` (CASCADE)                  |
 | `period`     | DATE          | 1er du mois doté — UNIQUE `(asset_id, period)` |
-| `amount`     | NUMERIC(19,2) | Dotation du mois                              |
-| `cumulative` | NUMERIC(19,2) | Cumul des amortissements                     |
+| `amount`     | NUMERIC(19,2) | Dotation du mois                               |
+| `cumulative` | NUMERIC(19,2) | Cumul des amortissements                       |
 
 ### 9.5 `provisions` (dépréciation des créances)
 
@@ -700,9 +708,9 @@ tenants ──┬── structures ──────┬── cash_registers �
 | `approved_by` / `approved_by_2` | UUID          | **Double validation** ([collections.md](collections.md) §7)      |
 | `otp_verified_at`               | timestamptz   |                                                                  |
 | `amount`                        | NUMERIC(19,2) | Montant radié                                                    |
-| `status`                        | ENUM          | `proposee` / `validee` / `rejetee` (migration 0013)               |
+| `status`                        | ENUM          | `proposee` / `validee` / `rejetee` (migration 0013)              |
 | `reason`                        | TEXT          | Motif obligatoire (min. 3 caractères) — US-O-31                  |
-| `rejected_by` / `rejected_at`   | UUID / ts     | Traçabilité du rejet                                              |
+| `rejected_by` / `rejected_at`   | UUID / ts     | Traçabilité du rejet                                             |
 | `off_balance_since`             | DATE          | Suivi **hors bilan** (engagements hors bilan)                    |
 | `post_writeoff_recovered`       | NUMERIC(19,2) | Recouvrements après radiation (produits exceptionnels) — US-O-31 |
 
@@ -715,10 +723,10 @@ tenants ──┬── structures ──────┬── cash_registers �
 
 ### 11.1 `report_definitions` & `report_runs`
 
-| Table                | Colonnes clés                                                                                                                                                                                                                                                                         |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `report_definitions` | `id`, `tenant_id`, `name`, `type` (KPI, consolidé, réglementaire, social), `config` JSONB (filtres, périodicité), `recipients` TEXT[], `periodicity` ENUM (quotidien/hebdomadaire/mensuel/a_la_demande), `next_run_at`, `enabled`, `format` (csv) — migration 0013, US-O-38             |
-| `report_runs`        | `definition_id` FK, `run_at`, `params` JSONB, `file_ref`, `created_by` — chaque génération **archivée** (US-O-38) ; la génération exécute le rapport et archive le run (`POST /reporting/definitions/:id/run`)            |
+| Table                | Colonnes clés                                                                                                                                                                                                                                                               |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `report_definitions` | `id`, `tenant_id`, `name`, `type` (KPI, consolidé, réglementaire, social), `config` JSONB (filtres, périodicité), `recipients` TEXT[], `periodicity` ENUM (quotidien/hebdomadaire/mensuel/a_la_demande), `next_run_at`, `enabled`, `format` (csv) — migration 0013, US-O-38 |
+| `report_runs`        | `definition_id` FK, `run_at`, `params` JSONB, `file_ref`, `created_by` — chaque génération **archivée** (US-O-38) ; la génération exécute le rapport et archive le run (`POST /reporting/definitions/:id/run`)                                                              |
 
 ### 11.2 `notifications`, `notification_templates`, `notification_deliveries`
 
@@ -789,16 +797,16 @@ Index : `(tenant_id, created_at DESC)` et `(structure_id, created_at DESC)`.
 
 `tenant_wizard_steps` (progression du wizard 10 étapes, sauvegardable) :
 
-| Colonne        | Type        | Notes                                                    |
-| -------------- | ----------- | -------------------------------------------------------- |
-| id             | uuid PK     |                                                          |
-| tenant_id      | uuid FK     | tenants(id), ON DELETE CASCADE, RLS tenant              |
-| step_key       | varchar(40) | une des 10 étapes (multi-tenant.md §3.2)                 |
-| status         | varchar(12) | a_faire / en_cours / fait                                |
-| data           | jsonb       | contenu de l'étape (devises, structures, produits…)      |
-| completed_at   | timestamptz | posé quand status = fait                                 |
-| updated_at     | timestamptz |                                                          |
-| UNIQUE         | (tenant_id, step_key) | idempotence des upserts                          |
+| Colonne      | Type                  | Notes                                               |
+| ------------ | --------------------- | --------------------------------------------------- |
+| id           | uuid PK               |                                                     |
+| tenant_id    | uuid FK               | tenants(id), ON DELETE CASCADE, RLS tenant          |
+| step_key     | varchar(40)           | une des 10 étapes (multi-tenant.md §3.2)            |
+| status       | varchar(12)           | a_faire / en_cours / fait                           |
+| data         | jsonb                 | contenu de l'étape (devises, structures, produits…) |
+| completed_at | timestamptz           | posé quand status = fait                            |
+| updated_at   | timestamptz           |                                                     |
+| UNIQUE       | (tenant_id, step_key) | idempotence des upserts                             |
 
 Rôles templates plateforme (`roles.tenant_id IS NULL, is_template = true`) :
 référentiel des 8 profils pré-configurés (US-P-05) — cloné dans chaque tenant
@@ -807,16 +815,16 @@ par la création, avec la matrice de permissions du seed 0003.
 Fonctions SQL `SECURITY DEFINER` (le super admin plateforme n'a pas de tenant —
 la RLS FORCE rend les tables invisibles, pattern `app_audit`/`app_user_permissions`) :
 
-| Fonction                          | Rôle                                                    |
-| --------------------------------- | ------------------------------------------------------- |
-| `app_platform_is_superadmin`      | compte plateforme + rôle plateforme super_admin         |
-| `app_platform_has_permission`     | permission (module, action) via `app_user_permissions`  |
-| `app_platform_create_tenant`      | tenant essai + siège + rôles clonés + produits + admin  |
-| `app_platform_list_tenants`       | liste des tenants (console plateforme)                  |
-| `app_platform_get_tenant`         | détail tenant (structures, wizard, produits)            |
-| `app_platform_update_tenant_status` | essai → actif/suspendu/sortie                         |
-| `app_platform_wizard_list`        | étapes du wizard (admin plateforme ou opérateur)        |
-| `app_platform_wizard_upsert`      | progression d'une étape (upsert, reprenable)             |
+| Fonction                            | Rôle                                                   |
+| ----------------------------------- | ------------------------------------------------------ |
+| `app_platform_is_superadmin`        | compte plateforme + rôle plateforme super_admin        |
+| `app_platform_has_permission`       | permission (module, action) via `app_user_permissions` |
+| `app_platform_create_tenant`        | tenant essai + siège + rôles clonés + produits + admin |
+| `app_platform_list_tenants`         | liste des tenants (console plateforme)                 |
+| `app_platform_get_tenant`           | détail tenant (structures, wizard, produits)           |
+| `app_platform_update_tenant_status` | essai → actif/suspendu/sortie                          |
+| `app_platform_wizard_list`          | étapes du wizard (admin plateforme ou opérateur)       |
+| `app_platform_wizard_upsert`        | progression d'une étape (upsert, reprenable)           |
 
 > **✅ Sprint 17** (US-P-07 → 10, migration 0015) : `app_platform_update_tenant_status`
 > refuse la mise en production tant que les 10 étapes du wizard ne sont pas
@@ -828,35 +836,35 @@ la RLS FORCE rend les tables invisibles, pattern `app_audit`/`app_user_permissio
 
 `integration_providers` (catalogue partagé, lecture seule via RLS) :
 
-| Colonne        | Type        | Notes                                                    |
-| -------------- | ----------- | ------------------------------------------------------- |
-| id             | uuid PK     |                                                          |
-| code           | varchar(40) | WAVE, ORANGE_MONEY, MTN_MOMO, AGGREGATOR, BANK_WS, SMS_GW, EMAIL_SMTP |
-| name           | varchar(120)|                                                          |
-| category       | varchar(20) | mobile_money / banque / sms / email                      |
-| is_aggregator  | bool        | agrégateur multi-opérateurs (décision actée §8.1)       |
+| Colonne       | Type         | Notes                                                                 |
+| ------------- | ------------ | --------------------------------------------------------------------- |
+| id            | uuid PK      |                                                                       |
+| code          | varchar(40)  | WAVE, ORANGE_MONEY, MTN_MOMO, AGGREGATOR, BANK_WS, SMS_GW, EMAIL_SMTP |
+| name          | varchar(120) |                                                                       |
+| category      | varchar(20)  | mobile_money / banque / sms / email                                   |
+| is_aggregator | bool         | agrégateur multi-opérateurs (décision actée §8.1)                     |
 
 `integration_configs` (configuration par opérateur — **secrets chiffrés** app-side) :
 
-| Colonne             | Type        | Notes                                                    |
-| ------------------- | ----------- | ------------------------------------------------------- |
-| id                  | uuid PK     |                                                          |
-| tenant_id           | uuid FK     | tenants(id) CASCADE, RLS tenant, UNIQUE (tenant, provider, env) |
-| provider_id         | uuid FK     | integration_providers(id)                                |
-| environment         | varchar(12) | sandbox / production (sandbox par défaut)                |
-| status              | varchar(12) | configured → tested → active / suspended                 |
-| credentials         | jsonb       | secrets AES-256-GCM `iv:tag:cipher` — jamais exposés     |
-| merchant_code       | varchar(60) | numéro marchand / compte technique (clair)               |
-| thresholds / fees   | jsonb       | seuils d'opération, frais de transaction                 |
-| sandbox_validated_at | timestamptz | test sandbox validé — prérequis à l'activation (§7)     |
+| Colonne              | Type        | Notes                                                           |
+| -------------------- | ----------- | --------------------------------------------------------------- |
+| id                   | uuid PK     |                                                                 |
+| tenant_id            | uuid FK     | tenants(id) CASCADE, RLS tenant, UNIQUE (tenant, provider, env) |
+| provider_id          | uuid FK     | integration_providers(id)                                       |
+| environment          | varchar(12) | sandbox / production (sandbox par défaut)                       |
+| status               | varchar(12) | configured → tested → active / suspended                        |
+| credentials          | jsonb       | secrets AES-256-GCM `iv:tag:cipher` — jamais exposés            |
+| merchant_code        | varchar(60) | numéro marchand / compte technique (clair)                      |
+| thresholds / fees    | jsonb       | seuils d'opération, frais de transaction                        |
+| sandbox_validated_at | timestamptz | test sandbox validé — prérequis à l'activation (§7)             |
 
 `import_jobs` / `import_errors` (imports de migration initiale, US-P-10) :
 
-| Colonne      | Type        | Notes                                                    |
-| ------------ | ----------- | ------------------------------------------------------- |
-| import_jobs  | —           | traçabilité : qui/quand, fichier, compteurs, rapport jsonb |
-| status       | varchar(12) | en_cours / termine / partiel / echec                     |
-| import_errors | —          | ligne/colonne/message/raw_row — **aucune ligne invalide importée** |
+| Colonne       | Type        | Notes                                                              |
+| ------------- | ----------- | ------------------------------------------------------------------ |
+| import_jobs   | —           | traçabilité : qui/quand, fichier, compteurs, rapport jsonb         |
+| status        | varchar(12) | en_cours / termine / partiel / echec                               |
+| import_errors | —           | ligne/colonne/message/raw_row — **aucune ligne invalide importée** |
 
 API : `/api/v1/integrations/*` (providers, configs, test, activate, suspend —
 gate `parametrage.configurer`) et `/api/v1/imports/*` (clients CSV, historique,
@@ -868,16 +876,16 @@ rapport — gate `clients.creer`/`clients.lire`).
 
 `billing_payments` (règlements de facture, US-P-21) :
 
-| Colonne     | Type        | Notes                                                    |
-| ----------- | ----------- | ------------------------------------------------------- |
-| id          | uuid PK     |                                                          |
-| invoice_id  | uuid FK     | billing_invoices(id) ON DELETE CASCADE                   |
-| tenant_id   | uuid FK     | tenants(id) — dénormalisé pour la RLS                    |
-| amount      | numeric(19,2) | > 0 — sur-paiement refusé                                |
-| method      | varchar(30) | mobile_money / virement / especes / carte                |
-| reference   | varchar(120) | référence de rapprochement                               |
-| paid_at     | timestamptz |                                                          |
-| received_by | uuid FK     | users(id) — qui a enregistré le règlement                |
+| Colonne     | Type          | Notes                                     |
+| ----------- | ------------- | ----------------------------------------- |
+| id          | uuid PK       |                                           |
+| invoice_id  | uuid FK       | billing_invoices(id) ON DELETE CASCADE    |
+| tenant_id   | uuid FK       | tenants(id) — dénormalisé pour la RLS     |
+| amount      | numeric(19,2) | > 0 — sur-paiement refusé                 |
+| method      | varchar(30)   | mobile_money / virement / especes / carte |
+| reference   | varchar(120)  | référence de rapprochement                |
+| paid_at     | timestamptz   |                                           |
+| received_by | uuid FK       | users(id) — qui a enregistré le règlement |
 
 - `billing_invoices` : **1 facture par tenant × période** (idempotence US-P-19),
   statut `emise → partielle → payee` ; lignes dans `billing_line_items`
@@ -899,17 +907,17 @@ rapport — gate `clients.creer`/`clients.lire`).
 
 `support_sessions` (accès d'assistance temporaire et tracé — US-P-26) :
 
-| Colonne    | Type        | Notes                                                      |
-| ---------- | ----------- | --------------------------------------------------------- |
-| id         | uuid PK     |                                                           |
-| tenant_id  | uuid FK     | tenants(id) ON DELETE CASCADE                             |
-| opened_by  | uuid FK     | users(id) — agent support                                 |
-| reason     | varchar(240)| motif / n° de ticket                                      |
-| opened_at  | timestamptz |                                                           |
-| expires_at | timestamptz | accès limité dans le temps (5 à 240 min)                  |
-| closed_at  | timestamptz |                                                           |
-| closed_by  | uuid FK     | users(id)                                                  |
-| status     | varchar(12) | active / cloturee / expiree                               |
+| Colonne    | Type         | Notes                                    |
+| ---------- | ------------ | ---------------------------------------- |
+| id         | uuid PK      |                                          |
+| tenant_id  | uuid FK      | tenants(id) ON DELETE CASCADE            |
+| opened_by  | uuid FK      | users(id) — agent support                |
+| reason     | varchar(240) | motif / n° de ticket                     |
+| opened_at  | timestamptz  |                                          |
+| expires_at | timestamptz  | accès limité dans le temps (5 à 240 min) |
+| closed_at  | timestamptz  |                                          |
+| closed_by  | uuid FK      | users(id)                                |
+| status     | varchar(12)  | active / cloturee / expiree              |
 
 - **Aucun GRANT direct à asuka_app** : la table n'est accessible que via les
   fonctions SECURITY DEFINER (super admin ou rôle « support ») qui re-vérifient

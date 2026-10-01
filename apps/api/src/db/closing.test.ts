@@ -26,6 +26,12 @@ import {
 import { listJournal } from '../accounting/service.js';
 
 import { requestContext } from './context.js';
+import {
+  createStructureRow,
+  createUser,
+  operatorId,
+  resetBusinessData,
+} from './operator-fixtures.js';
 
 const ADMIN_URL = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/asuka';
 const APP_URL =
@@ -35,7 +41,6 @@ let admin: Client;
 let appPool: Pool;
 let reachable = true;
 
-let tenantId: string;
 let agenceId: string;
 let comptableId: string;
 let clientId: string;
@@ -43,33 +48,13 @@ let productId: string;
 let contractId: string;
 let scheduleId: string;
 
-/** Comptes SYSCOHADA nécessaires (sous-ensemble du plan du seed 0006). */
-const CHART = [
-  ['107000', 'Report à nouveau', 1, 'passif'],
-  ['108000', 'Résultat net', 1, 'passif'],
-  ['231000', 'Bâtiments', 2, 'actif'],
-  ['281000', 'Amortissements des immobilisations incorporelles', 2, 'actif'],
-  ['283000', 'Amortissements des immobilisations corporelles', 2, 'actif'],
-  ['411000', 'Clients — crédits en cours', 4, 'actif'],
-  ['471000', "Comptes d'attente / transitoires", 4, 'actif'],
-  ['491000', 'Dépréciation des comptes clients', 4, 'actif'],
-  ['531000', 'Caisse — siège', 5, 'actif'],
-  ['671000', 'Charges exceptionnelles', 6, 'charge'],
-  ['681000', 'Dotations aux amortissements', 6, 'charge'],
-  ['691000', 'Dotations aux provisions (créances)', 6, 'charge'],
-  ['761000', 'Intérêts et produits assimilés — crédits', 7, 'produit'],
-  ['771000', 'Produits exceptionnels', 7, 'produit'],
-  ['781000', 'Reprises sur amortissements', 7, 'produit'],
-  ['791000', 'Reprises sur provisions', 7, 'produit'],
-] as const;
-
+/** Contexte applicatif : structure + utilisateur (plus de tenant — ADR-007). */
 async function asRequest(
-  ctx: { tenantId: string; structureId?: string; userId?: string },
+  ctx: { structureId?: string; userId?: string },
   fn: () => Promise<void>
 ): Promise<void> {
   const client = await appPool.connect();
   await client.query('BEGIN');
-  await client.query('SELECT app_set_current_tenant($1)', [ctx.tenantId]);
   if (ctx.structureId) {
     await client.query('SELECT app_set_current_structure($1)', [ctx.structureId]);
   }
@@ -97,52 +82,38 @@ beforeAll(async () => {
   }
   appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' }); // UTC : même référence de dates que le pool applicatif (BUG-1-002)
 
-  const stale = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTCL'");
-  if (stale.rows[0]) {
-    await cleanupTenant(stale.rows[0].id);
-  }
+  // Opérateur unique (ADR-007) : purge globale, pas de tenant de test.
+  // Le plan comptable est seedé (0006, 87 comptes SYSCOHADA) — la constante
+  // CHART locale n'est plus nécessaire.
+  await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
+  await operatorId(admin);
+  await resetBusinessData(admin);
+  await admin.query(
+    `DELETE FROM product_fees WHERE product_id IN (SELECT id FROM products WHERE code = 'TESTCL-CREDIT')`
+  );
+  await admin.query(
+    `DELETE FROM product_parameters WHERE product_id IN (SELECT id FROM products WHERE code = 'TESTCL-CREDIT')`
+  );
+  await admin.query(`DELETE FROM products WHERE code = 'TESTCL-CREDIT'`);
 
-  const t = await admin.query<{ id: string }>(
-    `INSERT INTO tenants (code, name, country, base_currency, status)
-     VALUES ('TESTCL', 'Tenant Clôtures', 'SN', 'XOF', 'essai') RETURNING id`
-  );
-  tenantId = t.rows[0].id;
-  const s = await admin.query<{ id: string }>(
-    `INSERT INTO structures (tenant_id, type, name, zone) VALUES ($1, 'agence', 'Agence A', 'Dakar') RETURNING id`,
-    [tenantId]
-  );
-  agenceId = s.rows[0].id;
-  const u = await admin.query<{ id: string }>(
-    `INSERT INTO users (tenant_id, structure_id, level, email, password_hash, status)
-     VALUES ($1, $2, 'operateur', 'comptable@test.test', 'hash', 'actif') RETURNING id`,
-    [tenantId, agenceId]
-  );
-  comptableId = u.rows[0].id;
-
-  for (const [code, label, klass, type] of CHART) {
-    await admin.query(
-      `INSERT INTO chart_accounts (tenant_id, code, label, class, type, is_system)
-       VALUES ($1, $2, $3, $4, $5::account_class_type, true)`,
-      [tenantId, code, label, klass, type]
-    );
-  }
+  agenceId = await createStructureRow(admin, 'Agence A', 'agence', undefined, 'Dakar');
+  comptableId = await createUser(admin, 'comptable@test.test', 'hash', agenceId);
 
   const p = await admin.query<{ id: string }>(
-    `INSERT INTO products (tenant_id, code, name, type, status)
-     VALUES ($1, 'TESTCL-CREDIT', 'Credit A', 'credit_individuel', 'actif') RETURNING id`,
-    [tenantId]
+    `INSERT INTO products (code, name, type, status)
+     VALUES ('TESTCL-CREDIT', 'Credit A', 'credit_individuel', 'actif') RETURNING id`
   );
   productId = p.rows[0].id;
   const c = await admin.query<{ id: string }>(
-    `INSERT INTO clients (tenant_id, structure_id, first_name, last_name, phone, kyc_status, status)
-     VALUES ($1, $2, 'Ibrahima', 'Ndiaye', '771234599', 'valide', 'client') RETURNING id`,
-    [tenantId, agenceId]
+    `INSERT INTO clients (structure_id, first_name, last_name, phone, kyc_status, status)
+     VALUES ($1, 'Ibrahima', 'Ndiaye', '771234599', 'valide', 'client') RETURNING id`,
+    [agenceId]
   );
   clientId = c.rows[0].id;
   const ct = await admin.query<{ id: string }>(
-    `INSERT INTO contracts (tenant_id, client_id, product_id, structure_id, contract_no, type, status, amount, interest_rate, params_snapshot, issued_at, approved_by)
-     VALUES ($1, $2, $3, $4, 'TESTCL-0001', 'credit', 'actif', 300000, 0.24, '{"taux":{"valeur":24}}', now(), $5) RETURNING id`,
-    [tenantId, clientId, productId, agenceId, comptableId]
+    `INSERT INTO contracts (client_id, product_id, structure_id, contract_no, type, status, amount, interest_rate, params_snapshot, issued_at, approved_by)
+     VALUES ($1, $2, $3, 'TESTCL-0001', 'credit', 'actif', 300000, 0.24, '{"taux":{"valeur":24}}', now(), $4) RETURNING id`,
+    [clientId, productId, agenceId, comptableId]
   );
   contractId = ct.rows[0].id;
   const sch = await admin.query<{ id: string }>(
@@ -157,53 +128,23 @@ beforeAll(async () => {
     new Date(Date.now() + 50 * 86400000),
   ];
   await admin.query(
-    `INSERT INTO installments (tenant_id, schedule_id, due_date, principal, interest, fees, total, status) VALUES
-     ($1, $2, $3, 100000, 6000, 0, 106000, 'impayee'),
-     ($1, $2, $4, 100000, 4000, 0, 104000, 'a_venir'),
-     ($1, $2, $5, 100000, 2000, 0, 102000, 'a_venir')`,
-    [tenantId, scheduleId, dates[0], dates[1], dates[2]]
+    `INSERT INTO installments (schedule_id, due_date, principal, interest, fees, total, status) VALUES
+     ($1, $2, 100000, 6000, 0, 106000, 'impayee'),
+     ($1, $3, 100000, 4000, 0, 104000, 'a_venir'),
+     ($1, $4, 100000, 2000, 0, 102000, 'a_venir')`,
+    [scheduleId, dates[0], dates[1], dates[2]]
   );
 });
 
 afterAll(async () => {
   if (!reachable) return;
   try {
-    await cleanupTenant(tenantId);
+    await resetBusinessData(admin);
   } finally {
     await admin.end();
     await appPool.end();
   }
 });
-
-async function cleanupTenant(id: string): Promise<void> {
-  await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
-  await admin.query(`DELETE FROM audit_log WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM asset_depreciations WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM fixed_assets WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM provisions WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM accounting_periods WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM journal_lines WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM journal_entries WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM chart_accounts WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM installments WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(
-    `DELETE FROM loan_schedules WHERE contract_id IN
-    (SELECT id FROM contracts WHERE tenant_id = $1::uuid)`,
-    [id]
-  );
-  await admin.query(`DELETE FROM contracts WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM clients WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(
-    `DELETE FROM product_parameters WHERE product_id IN
-    (SELECT id FROM products WHERE tenant_id = $1::uuid)`,
-    [id]
-  );
-  await admin.query(`DELETE FROM products WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM users WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM structures WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM tenants WHERE id = $1::uuid`, [id]);
-}
-
 describe('Clôtures & Provisions (SP12–13)', () => {
   it('la base de test est disponible', () => {
     expect(reachable).toBe(true);
@@ -211,7 +152,7 @@ describe('Clôtures & Provisions (SP12–13)', () => {
 
   it('provisions : calcul mensuel par catégorie (US-O-23)', async () => {
     if (!reachable) return;
-    await asRequest({ tenantId, structureId: agenceId, userId: comptableId }, async () => {
+    await asRequest({ structureId: agenceId, userId: comptableId }, async () => {
       const res = await computeProvisions('2026-01-01', comptableId);
       const cats = new Map(res.provisions.map(p => [p.category, p]));
       expect(cats.has('saine')).toBe(true);
@@ -230,7 +171,7 @@ describe('Clôtures & Provisions (SP12–13)', () => {
 
   it('provisions : validation avec dotation comptabilisée (US-O-23)', async () => {
     if (!reachable) return;
-    await asRequest({ tenantId, structureId: agenceId, userId: comptableId }, async () => {
+    await asRequest({ structureId: agenceId, userId: comptableId }, async () => {
       await computeProvisions('2026-01-01', comptableId);
       const res = await validateProvisions('2026-01-01', comptableId);
       expect(res.validated).toBe(4);
@@ -251,7 +192,7 @@ describe('Clôtures & Provisions (SP12–13)', () => {
   it('provisions : ajustement justifié (US-O-23)', async () => {
     if (!reachable) return;
     let provisionId = '';
-    await asRequest({ tenantId, structureId: agenceId, userId: comptableId }, async () => {
+    await asRequest({ structureId: agenceId, userId: comptableId }, async () => {
       const res = await computeProvisions('2026-01-01', comptableId);
       provisionId = res.provisions.find(p => p.category === 'sous_surveillance')?.id ?? '';
       expect(provisionId).not.toBe('');
@@ -281,7 +222,7 @@ describe('Clôtures & Provisions (SP12–13)', () => {
 
   it('clôture mensuelle : refus si provisions non validées (US-O-19)', async () => {
     if (!reachable) return;
-    await asRequest({ tenantId, structureId: agenceId, userId: comptableId }, async () => {
+    await asRequest({ structureId: agenceId, userId: comptableId }, async () => {
       // Janvier doit être clôturé avant février (clôture séquentielle, §6).
       await computeProvisions('2026-01-01', comptableId);
       await validateProvisions('2026-01-01', comptableId);
@@ -311,7 +252,7 @@ describe('Clôtures & Provisions (SP12–13)', () => {
   it('immobilisations : création + amortissement automatique (US-O-22)', async () => {
     if (!reachable) return;
     let assetId = '';
-    await asRequest({ tenantId, structureId: agenceId, userId: comptableId }, async () => {
+    await asRequest({ structureId: agenceId, userId: comptableId }, async () => {
       const asset = await createFixedAsset({
         name: 'Camion livraison',
         acquisitionValue: 1200000,
@@ -344,7 +285,7 @@ describe('Clôtures & Provisions (SP12–13)', () => {
 
   it('immobilisations : cession avec écritures équilibrées (US-O-22)', async () => {
     if (!reachable) return;
-    await asRequest({ tenantId, structureId: agenceId, userId: comptableId }, async () => {
+    await asRequest({ structureId: agenceId, userId: comptableId }, async () => {
       const asset = await createFixedAsset({
         name: 'Ordinateur portable',
         acquisitionValue: 600000,
@@ -375,7 +316,7 @@ describe('Clôtures & Provisions (SP12–13)', () => {
 
   it('clôture annuelle : à-nouveaux + exercice verrouillé (US-O-20)', async () => {
     if (!reachable) return;
-    await asRequest({ tenantId, structureId: agenceId, userId: comptableId }, async () => {
+    await asRequest({ structureId: agenceId, userId: comptableId }, async () => {
       // Provisions validées pour tous les mois, puis clôture mensuelle 1 → 12.
       for (let m = 1; m <= 12; m++) {
         const period = `2026-${String(m).padStart(2, '0')}-01`;
@@ -395,8 +336,7 @@ describe('Clôtures & Provisions (SP12–13)', () => {
     });
     // Vérification hors transaction : exercice suivant ouvert.
     const next = await admin.query<{ status: string }>(
-      `SELECT status FROM accounting_periods WHERE tenant_id = $1::uuid AND year = 2027 AND month = 1`,
-      [tenantId]
+      `SELECT status FROM accounting_periods WHERE year = 2027 AND month = 1`
     );
     expect(next.rows[0]?.status).toBe('ouverte');
   });

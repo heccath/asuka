@@ -81,9 +81,6 @@ export async function createStructure(input: StructureInput): Promise<StructureV
   if (!input.name.trim()) throw new HttpError('name est requis.', 400, 'bad_request');
   if (!VALID_TYPES.has(input.type))
     throw new HttpError(`Type invalide : ${input.type}`, 400, 'bad_request');
-  const tenantId = (await db.execute<{ id: string }>(sql`SELECT app_current_tenant()::text AS id`))
-    .rows[0]?.id;
-  if (!tenantId) throw new HttpError('Tenant non résolu.', 400, 'bad_request');
   const parentId =
     input.parentId ??
     (await db.execute<{ id: string | null }>(sql`SELECT app_current_structure()::text AS id`))
@@ -93,7 +90,6 @@ export async function createStructure(input: StructureInput): Promise<StructureV
   const rows = await db
     .insert(structures)
     .values({
-      tenantId,
       parentId: parentId ?? null,
       type: input.type as 'siege' | 'agence' | 'point_de_service',
       name: input.name.trim(),

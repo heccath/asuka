@@ -113,7 +113,6 @@ export async function postEntry(
   input: PostEntryInput
 ): Promise<{ id: string; entryNo: string; status: string }> {
   const db = getDb();
-  const tenantId = await currentTenantId();
 
   // Idempotence — utiliser Drizzle pour rester sur la même connexion que l'insert
   const existingRows = await db
@@ -169,7 +168,6 @@ export async function postEntry(
   const [entry] = await db
     .insert(journalEntries)
     .values({
-      tenantId,
       journal: input.journal,
       entryNo,
       entryDate: input.entryDate,
@@ -191,7 +189,6 @@ export async function postEntry(
     const credit = roundMoney(line.credit ?? 0);
     if (debit <= 0 && credit <= 0) continue;
     await db.insert(journalLines).values({
-      tenantId,
       entryId: entry.id,
       accountId: accountIds.get(line.accountCode) ?? '',
       debit: String(debit),
@@ -985,12 +982,10 @@ export interface BankAccountInput {
 
 export async function createBankAccount(input: BankAccountInput): Promise<{ id: string }> {
   const prisma = getPrisma();
-  const tenantId = await currentTenantId();
   const chartAccountId = await resolveAccountId(input.chartAccountCode);
   try {
     const row = await prisma.bankAccount.create({
       data: {
-        tenantId,
         accountNo: input.accountNo,
         bankName: input.bankName,
         label: input.label,
@@ -1024,10 +1019,8 @@ export async function importBankStatement(
   input: ImportStatementInput
 ): Promise<{ id: string; lines: number }> {
   const prisma = getPrisma();
-  const tenantId = await currentTenantId();
   const stmt = await prisma.bankStatement.create({
     data: {
-      tenantId,
       bankAccountId: input.bankAccountId,
       periodStart: new Date(input.periodStart),
       periodEnd: new Date(input.periodEnd),
@@ -1131,7 +1124,6 @@ export async function reconcileStatement(
     if (best) {
       await prisma.reconciliationItem.create({
         data: {
-          tenantId: stmt.tenantId,
           statementLineId: line.id,
           entryId: best.id,
           status: 'lettre',
@@ -1143,7 +1135,6 @@ export async function reconcileStatement(
     } else {
       await prisma.reconciliationItem.create({
         data: {
-          tenantId: stmt.tenantId,
           statementLineId: line.id,
           status: 'ecart',
         },

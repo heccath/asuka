@@ -5,7 +5,6 @@ import { Module } from '@nestjs/common';
 import { AccountingModule } from './accounting/accounting.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
-import { BillingModule } from './billing/billing.module.js';
 import { CashModule } from './cash/cash.module.js';
 import { ClientPortalController } from './client-portal/client-portal.controller.js';
 import { CollectionsModule } from './collections/collections.module.js';
@@ -19,7 +18,6 @@ import { IntegrationsModule } from './integrations/integrations.module.js';
 import { KycModule } from './kyc/kyc.module.js';
 import { MeModule } from './me/me.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
-import { PlatformModule } from './platform/platform.module.js';
 import { PortalModule } from './portal/portal.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { RepaymentsModule } from './repayments/repayments.module.js';
@@ -45,9 +43,7 @@ import { TontinesModule } from './tontines/tontines.module.js';
     LitigationModule,
     ReportingModule,
     AccountingModule,
-    PlatformModule,
     PortalModule,
-    BillingModule,
     ProductsModule,
     IntegrationsModule,
     ImportsModule,

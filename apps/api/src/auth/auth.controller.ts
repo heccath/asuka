@@ -58,7 +58,11 @@ interface InviteBody {
 @Controller('api/v1/auth')
 export class AuthController {
   @Post('login')
-  async loginHandler(@Req() req: Request, @Body() body: LoginBody, @Res() res: Response): Promise<void> {
+  async loginHandler(
+    @Req() req: Request,
+    @Body() body: LoginBody,
+    @Res() res: Response
+  ): Promise<void> {
     const { identifier, password } = body;
     if (!stringParam(identifier) || !stringParam(password)) {
       res.status(400).json({ error: 'identifier et password sont requis.' });
@@ -74,7 +78,11 @@ export class AuthController {
   }
 
   @Post('otp/verify')
-  async verifyHandler(@Req() req: Request, @Body() body: OtpBody, @Res() res: Response): Promise<void> {
+  async verifyHandler(
+    @Req() req: Request,
+    @Body() body: OtpBody,
+    @Res() res: Response
+  ): Promise<void> {
     const { identifier, purpose, code } = body;
     if (!stringParam(purpose) || !stringParam(code)) {
       res.status(400).json({ error: 'purpose et code sont requis.' });
@@ -109,7 +117,10 @@ export class AuthController {
   // Le jeton renvoyé porte les claims de la cible (sub/tid/sid/lvl) + imp
   // (acteur réel) — chaque action est tracée dans audit_log.impersonated_by.
   @Post('impersonate')
-  async impersonateHandler(@Req() req: Request, @Body() body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  async impersonateHandler(
+    @Req() req: Request,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
     if (!req.auth) {
       throw new AuthError('unauthorized', 'Jeton manquant.');
     }
@@ -136,14 +147,22 @@ export class AuthController {
       throw new AuthError('unauthorized', 'Jeton manquant.');
     }
     if (!req.auth.imp) {
-      throw new AuthError('impersonation_not_active', 'Aucune session d\'impersonation active.', 400);
+      throw new AuthError(
+        'impersonation_not_active',
+        "Aucune session d'impersonation active.",
+        400
+      );
     }
     await stopImpersonation(req.auth.imp, req.auth.sub, req.auth.jti);
     return { stopped: true };
   }
 
   @Post('otp/request')
-  async requestHandler(@Req() req: Request, @Body() body: OtpBody, @Res() res: Response): Promise<void> {
+  async requestHandler(
+    @Req() req: Request,
+    @Body() body: OtpBody,
+    @Res() res: Response
+  ): Promise<void> {
     const { purpose } = body;
     if (!stringParam(purpose)) {
       res.status(400).json({ error: 'purpose est requis.' });
@@ -161,13 +180,17 @@ export class AuthController {
       .where(eq(users.id, req.auth.sub))
       .limit(1);
     const recipient = rows[0]?.phone ?? rows[0]?.email ?? 'utilisateur';
-    const result = await requestOtp(req.auth.sub, purpose, recipient, req.auth.tid);
+    const result = await requestOtp(req.auth.sub, purpose, recipient);
     res.json(result);
   }
 
   // « Mot de passe oublié » (public) — émet un OTP de réinitialisation.
   @Post('forgot-password')
-  async forgotHandler(@Req() req: Request, @Body() body: LoginBody, @Res() res: Response): Promise<void> {
+  async forgotHandler(
+    @Req() req: Request,
+    @Body() body: LoginBody,
+    @Res() res: Response
+  ): Promise<void> {
     void req;
     const { identifier } = body;
     if (!stringParam(identifier)) {
@@ -180,7 +203,11 @@ export class AuthController {
 
   // Réinitialisation du mot de passe (public) — OTP + nouveau mot de passe.
   @Post('reset-password')
-  async resetHandler(@Req() req: Request, @Body() body: ResetBody, @Res() res: Response): Promise<void> {
+  async resetHandler(
+    @Req() req: Request,
+    @Body() body: ResetBody,
+    @Res() res: Response
+  ): Promise<void> {
     void req;
     const { identifier, otpCode, newPassword } = body;
     if (!stringParam(identifier) || !stringParam(otpCode) || !stringParam(newPassword)) {
@@ -206,7 +233,11 @@ export class AuthController {
 
   // Acceptation d'une invitation : token + nouveau mot de passe (public).
   @Post('invite/accept')
-  async inviteAcceptHandler(@Req() req: Request, @Body() body: InviteBody, @Res() res: Response): Promise<void> {
+  async inviteAcceptHandler(
+    @Req() req: Request,
+    @Body() body: InviteBody,
+    @Res() res: Response
+  ): Promise<void> {
     void req;
     const { token, password } = body;
     if (!stringParam(token) || !stringParam(password)) {

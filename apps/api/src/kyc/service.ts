@@ -4,7 +4,7 @@
 import { eq, inArray, sql } from 'drizzle-orm';
 
 import { auditWrite } from '../db/audit.js';
-import { getDb, getTenantId } from '../db/context.js';
+import { getDb } from '../db/context.js';
 import { clients, kycRefusals, structures } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
 
@@ -36,7 +36,7 @@ export interface RegisterProspectInput {
 
 export async function registerProspect(input: RegisterProspectInput): Promise<{ id: string }> {
   const db = getDb();
-  const tenantId = await getTenantId();
+
   const fullName = `${input.firstName} ${input.lastName}`.trim();
   const aml = await checkAml(fullName);
 
@@ -55,7 +55,6 @@ export async function registerProspect(input: RegisterProspectInput): Promise<{ 
   const inserted = await db
     .insert(clients)
     .values({
-      tenantId,
       structureId,
       type: 'personne_physique',
       firstName: input.firstName,
@@ -266,10 +265,8 @@ export async function decideKyc(input: DecideKycInput): Promise<{ id: string }> 
   if (input.decision === 'refuse') {
     if (!motif)
       throw new HttpError('Le motif du refus est obligatoire (opposable).', 400, 'bad_request');
-    const tenantId = await getTenantId();
-    await db
-      .insert(kycRefusals)
-      .values({ tenantId, clientId: input.clientId, refusedBy: actor, motif });
+
+    await db.insert(kycRefusals).values({ clientId: input.clientId, refusedBy: actor, motif });
   }
 
   await db

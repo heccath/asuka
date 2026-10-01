@@ -57,14 +57,14 @@ async function probe(attempt = 1): Promise<Probe> {
     const durationMs = performance.now() - start;
     // Une sonde peut échouer sur timeout réseau : 1 tentative supplémentaire.
     if (attempt < 2) {
-      await new Promise((r) => setTimeout(r, 300));
+      await new Promise(r => setTimeout(r, 300));
       return probe(attempt + 1);
     }
     return { ok: false, status: null, durationMs, at, error: (err as Error).message };
   }
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 async function main(): Promise<void> {
   const { probes, intervalMs, report } = parseArgs(process.argv.slice(2));
@@ -89,14 +89,19 @@ async function main(): Promise<void> {
       consecutiveFailures++;
       maxConsecutiveFailures = Math.max(maxConsecutiveFailures, consecutiveFailures);
       outageStart ??= p.at;
-      console.log(`  ${i + 1}/${probes} — ÉCHEC (${p.status ?? 'connexion'}${p.error ? ` : ${p.error}` : ''})`);
+      console.log(
+        `  ${i + 1}/${probes} — ÉCHEC (${p.status ?? 'connexion'}${p.error ? ` : ${p.error}` : ''})`
+      );
     }
     if (i < probes - 1) await sleep(intervalMs);
   }
 
-  const okCount = results.filter((p) => p.ok).length;
+  const okCount = results.filter(p => p.ok).length;
   const availability = (okCount / results.length) * 100;
-  const durations = results.filter((p) => p.ok).map((p) => p.durationMs).sort((a, b) => a - b);
+  const durations = results
+    .filter(p => p.ok)
+    .map(p => p.durationMs)
+    .sort((a, b) => a - b);
   const p50 = pct(durations, 0.5);
   const p95 = pct(durations, 0.95);
   const p99 = pct(durations, 0.99);
@@ -134,11 +139,12 @@ async function main(): Promise<void> {
     '',
   ];
 
-  if (results.some((p) => !p.ok)) {
+  if (results.some(p => !p.ok)) {
     lines.push('## Détail des échecs', '');
     lines.push('| # | Heure | Statut | Erreur |', '| --- | --- | --- | --- |');
     results.forEach((p, i) => {
-      if (!p.ok) lines.push(`| ${i + 1} | ${p.at} | ${p.status ?? 'connexion'} | ${p.error ?? ''} |`);
+      if (!p.ok)
+        lines.push(`| ${i + 1} | ${p.at} | ${p.status ?? 'connexion'} | ${p.error ?? ''} |`);
     });
     lines.push('');
   }
@@ -154,7 +160,7 @@ async function main(): Promise<void> {
   process.exit(okCount === results.length && availability >= 99.5 && p95 <= 1000 ? 0 : 1);
 }
 
-main().catch((err) => {
+main().catch(err => {
   console.error('Erreur :', err);
   process.exit(2);
 });

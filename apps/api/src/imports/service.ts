@@ -4,10 +4,9 @@
 //  - types supportés en v1 : clients.
 //
 // HYBRIDE Drizzle/Prisma : Prisma pour le CRUD, Drizzle pour les SQL functions RLS.
-import { sql } from 'drizzle-orm';
 
 import { auditWrite } from '../db/audit.js';
-import { getDb, getPrisma } from '../db/context.js';
+import { getPrisma } from '../db/context.js';
 import { HttpError } from '../http-errors.js';
 
 export type ImportType = 'clients';
@@ -31,7 +30,12 @@ const REQUIRED_CLIENT_COLUMNS = ['first_name', 'last_name', 'phone'];
 /** Parse un CSV simple (délimiteur ; ou ,) avec en-têtes. Gère les guillemets. */
 export function parseCsv(text: string): ParsedRow[] {
   const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
-  if (lines.length < 2) throw new HttpError('Fichier vide : en-têtes + au moins une ligne attendus.', 400, 'bad_request');
+  if (lines.length < 2)
+    throw new HttpError(
+      'Fichier vide : en-têtes + au moins une ligne attendus.',
+      400,
+      'bad_request'
+    );
   const delimiter = lines[0].includes(';') ? ';' : ',';
   const header = splitCsvLine(lines[0], delimiter);
   return lines.slice(1).map((line, i) => {
@@ -98,18 +102,12 @@ export async function importClients(input: {
   actor: string;
 }): Promise<ImportResult> {
   const prisma = getPrisma();
-  const db = getDb();
 
-  // SQL function RLS — doit passer par Drizzle
-  const tenantId = (await db.execute<{ id: string }>(sql`SELECT app_current_tenant()::text AS id`)).rows[0]
-    ?.id;
-  if (!tenantId) throw new HttpError('Tenant non résolu (requête hors contexte tenant).', 400, 'bad_request');
-
+  // Opérateur unique : plus de résolution de tenant (migration 0052).
   const rows = parseCsv(input.content);
 
   const job = await prisma.importJob.create({
     data: {
-      tenantId,
       importType: 'clients',
       filename: input.filename,
       status: 'en_cours',
@@ -119,13 +117,25 @@ export async function importClients(input: {
     select: { id: true },
   });
 
-  const errors: { rowNumber: number; column?: string; message: string; rawRow: ParsedRow['data'] }[] = [];
+  const errors: {
+    rowNumber: number;
+    column?: string;
+    message: string;
+    rawRow: ParsedRow['data'];
+  }[] = [];
   const valid: ParsedRow[] = [];
 
   for (const row of rows) {
     const rowErrors = validateClientRow(row);
     if (rowErrors.length > 0) {
-      errors.push(...rowErrors.map(e => ({ rowNumber: row.rowNumber, column: e.column, message: e.message, rawRow: row.data })));
+      errors.push(
+        ...rowErrors.map(e => ({
+          rowNumber: row.rowNumber,
+          column: e.column,
+          message: e.message,
+          rawRow: row.data,
+        }))
+      );
     } else {
       valid.push(row);
     }
@@ -136,7 +146,6 @@ export async function importClients(input: {
     try {
       await prisma.client.createMany({
         data: valid.map(row => ({
-          tenantId,
           structureId: input.structureId,
           type: row.data.type === 'personne_morale' ? 'personne_morale' : 'personne_physique',
           firstName: row.data.first_name || null,
@@ -199,7 +208,9 @@ export async function importClients(input: {
               ? `Import partiel : ${imported} lignes importées, ${errors.length} en erreur (rapport fourni).`
               : `Import refusé : aucune ligne valide (${errors.length} erreurs).`,
         errorsCount: errors.length,
-        sampleErrors: errors.slice(0, 5).map(e => ({ row: e.rowNumber, column: e.column, message: e.message })),
+        sampleErrors: errors
+          .slice(0, 5)
+          .map(e => ({ row: e.rowNumber, column: e.column, message: e.message })),
       },
       finishedAt: new Date(),
     },

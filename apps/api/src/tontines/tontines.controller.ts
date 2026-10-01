@@ -9,7 +9,7 @@ import type { Request } from 'express';
 import { AuthError } from '../auth/errors.js';
 import { gatePermission } from '../common/auth/permissions.js';
 import { auditWrite } from '../db/audit.js';
-import { getDb, getTenantId } from '../db/context.js';
+import { getDb } from '../db/context.js';
 import { tontineContributions, tontineMembers, tontineSessions, tontines } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
 
@@ -32,8 +32,8 @@ export class TontinesController {
   async list(@Req() req: Request): Promise<Record<string, unknown>> {
     await gate(req, 'lire');
     const db = getDb();
-    const tenantId = await getTenantId();
-    const rows = await db.select().from(tontines).where(eq(tontines.tenantId, tenantId));
+
+    const rows = await db.select().from(tontines);
     const result = [];
     for (const t of rows) {
       const mem = await db
@@ -56,7 +56,7 @@ export class TontinesController {
   ): Promise<Record<string, unknown>> {
     await gate(req, 'creer');
     const db = getDb();
-    const tenantId = await getTenantId();
+
     const name = typeof body.name === 'string' ? body.name.trim() : '';
     const contribution = Number(body.contribution);
     const cycleLength = Number(body.cycleLength) || 12;
@@ -68,7 +68,6 @@ export class TontinesController {
     const created = await db
       .insert(tontines)
       .values({
-        tenantId,
         name,
         type: typeof body.type === 'string' ? body.type : 'rotative',
         periodicity: typeof body.periodicity === 'string' ? body.periodicity : 'mensuelle',

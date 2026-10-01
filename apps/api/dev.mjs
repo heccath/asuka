@@ -14,12 +14,54 @@
 //
 // Usage : `yarn dev` (via apps/api/package.json). Arrêt : Ctrl+C.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const distMain = join(root, 'dist', 'main.js');
+
+/**
+ * Charge `apps/api/.env` et l'applique au process.
+ *
+ * ⚠️ Pourquoi ce parseur existe : l'API ne charge AUCUN fichier .env (ni
+ * dotenv, ni `--env-file`). Les variables viennent de l'environnement du shell,
+ * qui hérite du `.env` racine — où `NODE_ENV=production` est impératoire (le
+ * build Next 16 échoue au prerender avec `development`, cf. .env racine et
+ * docs/contributing.md).
+ *
+ * Conséquence observée sans ce correctif : `yarn dev` démarre l'API en
+ * production, qui refuse de tourner sans `JWT_SECRET` :
+ *   « Error: JWT_SECRET est obligatoire en production. »
+ *
+ * `apps/api/.env` existe justement pour casser ce décalage (il déclare
+ * `NODE_ENV=development`). On l'applique donc ici, SANS écraser les variables
+ * déjà présentes dans le shell : une surcharge explicite
+ * (`$env:NODE_ENV=...; yarn dev`) reste prioritaire.
+ */
+function applyDotEnv(file) {
+  if (!existsSync(file)) return;
+  for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq === -1) continue;
+    const key = trimmed.slice(0, eq).trim();
+    const value = trimmed.slice(eq + 1).trim();
+    if (key && process.env[key] === undefined) {
+      process.env[key] = value;
+    }
+  }
+}
+
+applyDotEnv(join(root, '.env'));
+
+// `tokens.ts` refuse de démarrer en production sans JWT_SECRET. En dev on
+// fournit une valeur de développement par défaut pour que `yarn dev` fonctionne
+// sans configuration préalable (la vraie valeur reste dans apps/api/.env).
+if (process.env.NODE_ENV !== 'production' && !process.env.JWT_SECRET) {
+  process.env.JWT_SECRET = 'dev-local-only-not-for-production-asuka';
+}
 
 // Commandes yarn en chaîne unique + shell:true (sans tableau d'args) :
 //  - compatible Windows (.cmd Yarn 4 — nécessite cmd.exe) et POSIX ;

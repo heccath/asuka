@@ -9,7 +9,7 @@ import {
   postGenericCashOpEntry,
 } from '../accounting/service.js';
 import { auditWrite } from '../db/audit.js';
-import { getDb, getTenantId } from '../db/context.js';
+import { getDb } from '../db/context.js';
 import {
   cashClosures,
   cashCounts,
@@ -46,7 +46,6 @@ export async function openRegister(
     const fundOp = await db
       .insert(cashOperations)
       .values({
-        tenantId: reg[0].tenantId,
         registerId,
         type: 'retrait_banque',
         category: 'autre',
@@ -115,7 +114,6 @@ export async function recordCashOperation(input: CashOpInput): Promise<CashOpRes
     const pending = await db
       .insert(cashOperations)
       .values({
-        tenantId: reg[0].tenantId,
         registerId: input.registerId,
         type: input.type,
         category: input.category,
@@ -155,7 +153,6 @@ export async function recordCashOperation(input: CashOpInput): Promise<CashOpRes
   const rows = await db
     .insert(cashOperations)
     .values({
-      tenantId: reg[0].tenantId,
       registerId: input.registerId,
       type: input.type,
       category: input.category,
@@ -599,12 +596,10 @@ export interface CreateRegisterInput {
 
 export async function createRegister(input: CreateRegisterInput): Promise<unknown> {
   const db = getDb();
-  const tenantId = await getTenantId();
 
   const created = await db
     .insert(cashRegisters)
     .values({
-      tenantId,
       structureId: input.structureId,
       type: (input.type ?? 'agence') as never,
       name: input.name.trim(),

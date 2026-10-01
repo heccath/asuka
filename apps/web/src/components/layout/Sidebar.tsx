@@ -8,7 +8,7 @@ import type { MenuGroup } from '../../lib/menu';
 
 export interface SidebarProps {
   groups: MenuGroup[];
-  tenantLabel?: string;
+  operatorLabel?: string;
   onNavigate?: () => void;
 }
 
@@ -131,7 +131,7 @@ const RAIL_LINKS: { label: string; route: string; d: string }[] = [
 ];
 
 /** Barre latérale — dégradé sombre, entrée active en primary. */
-export function Sidebar({ groups, tenantLabel, onNavigate }: SidebarProps) {
+export function Sidebar({ groups, operatorLabel, onNavigate }: SidebarProps) {
   const pathname = usePathname();
 
   return (
@@ -179,7 +179,7 @@ export function Sidebar({ groups, tenantLabel, onNavigate }: SidebarProps) {
                 Asuka
               </p>
               <p className="text-muted truncate text-xs leading-tight">
-                {tenantLabel ?? 'Back-office'}
+                {operatorLabel ?? 'Back-office'}
               </p>
             </div>
           </div>

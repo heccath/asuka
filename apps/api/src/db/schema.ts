@@ -15,14 +15,15 @@ import {
   text,
   timestamp,
   unique,
-  uniqueIndex,
   uuid,
   varchar,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
 // --- Enums PostgreSQL (noms alignés sur le DDL) ------------------------------
-export const tenantStatus = pgEnum('tenant_status', ['essai', 'actif', 'suspendu', 'sortie']);
+// Renommé en 0062 : l'enum s'appelait `tenant_status` avant l'abandon du
+// multi-tenant, mais il est porté par `operator.status` (opérateur unique).
+export const operatorStatus = pgEnum('operator_status', ['essai', 'actif', 'suspendu', 'sortie']);
 export const structureType = pgEnum('structure_type', ['siege', 'agence', 'point_de_service']);
 export const userLevel = pgEnum('user_level', [
   'plateforme',
@@ -62,14 +63,17 @@ export const productType = pgEnum('product_type', [
 ]);
 export const productStatus = pgEnum('product_status', ['actif', 'suspendu', 'archive']);
 
-// --- Domaine 1 — Plateforme --------------------------------------------------
-export const tenants = pgTable('tenants', {
+// --- Domaine 1 — Opérateur ---------------------------------------------------
+// Opérateur UNIQUE de la plateforme (migration 0052, ADR-007). La table ne
+// contient qu'une ligne : elle porte l'identité, la devise, le branding et la
+// configuration. L'index `operator_singleton_idx` interdit une seconde ligne.
+export const operator = pgTable('operator', {
   id: uuid('id').primaryKey().defaultRandom(),
   code: varchar('code', { length: 20 }).notNull().unique(),
   name: varchar('name', { length: 120 }).notNull(),
   country: char('country', { length: 2 }).notNull(),
   baseCurrency: char('base_currency', { length: 3 }).notNull(),
-  status: tenantStatus('status').notNull().default('essai'),
+  status: operatorStatus('status').notNull().default('essai'),
   // Identité & légal (0046)
   legalName: varchar('legal_name', { length: 160 }),
   sigle: varchar('sigle', { length: 40 }),
@@ -102,52 +106,40 @@ export const tenants = pgTable('tenants', {
 });
 
 // --- Domaine 2 — Organisation & accès ---------------------------------------
-export const structures = pgTable(
-  'structures',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
-    parentId: uuid('parent_id').references((): AnyPgColumn => structures.id),
-    type: structureType('type').notNull(),
-    name: varchar('name', { length: 120 }).notNull(),
-    zone: varchar('zone', { length: 80 }),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-    deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
-  },
-  table => [index('idx_structures_tenant').on(table.tenantId)]
-);
+export const structures = pgTable('structures', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  parentId: uuid('parent_id').references((): AnyPgColumn => structures.id),
+  type: structureType('type').notNull(),
+  name: varchar('name', { length: 120 }).notNull(),
+  zone: varchar('zone', { length: 80 }),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
+});
 
-export const users = pgTable(
-  'users',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id').references(() => tenants.id), // NULL = super admin plateforme
-    structureId: uuid('structure_id').references(() => structures.id),
-    level: userLevel('level').notNull(),
-    email: varchar('email', { length: 160 }),
-    phone: varchar('phone', { length: 20 }),
-    firstName: varchar('first_name', { length: 80 }),
-    lastName: varchar('last_name', { length: 80 }),
-    passwordHash: varchar('password_hash', { length: 255 }).notNull(),
-    inviteToken: varchar('invite_token', { length: 64 }),
-    inviteExpiresAt: timestamp('invite_expires_at', { withTimezone: true, mode: 'date' }),
-    status: userStatus('status').notNull().default('actif'),
-    statusMotif: text('status_motif'),
-    mfaEnabled: boolean('mfa_enabled').notNull().default(false),
-    failedAttempts: smallint('failed_attempts').notNull().default(0),
-    lockedUntil: timestamp('locked_until', { withTimezone: true, mode: 'date' }),
-    lastLoginAt: timestamp('last_login_at', { withTimezone: true, mode: 'date' }),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-    createdBy: uuid('created_by'),
-    updatedBy: uuid('updated_by'),
-    deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
-  },
-  table => [index('idx_users_tenant').on(table.tenantId)]
-);
+export const users = pgTable('users', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  structureId: uuid('structure_id').references(() => structures.id),
+  level: userLevel('level').notNull(),
+  email: varchar('email', { length: 160 }),
+  phone: varchar('phone', { length: 20 }),
+  firstName: varchar('first_name', { length: 80 }),
+  lastName: varchar('last_name', { length: 80 }),
+  passwordHash: varchar('password_hash', { length: 255 }).notNull(),
+  inviteToken: varchar('invite_token', { length: 64 }),
+  inviteExpiresAt: timestamp('invite_expires_at', { withTimezone: true, mode: 'date' }),
+  status: userStatus('status').notNull().default('actif'),
+  statusMotif: text('status_motif'),
+  mfaEnabled: boolean('mfa_enabled').notNull().default(false),
+  failedAttempts: smallint('failed_attempts').notNull().default(0),
+  lockedUntil: timestamp('locked_until', { withTimezone: true, mode: 'date' }),
+  lastLoginAt: timestamp('last_login_at', { withTimezone: true, mode: 'date' }),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  createdBy: uuid('created_by'),
+  updatedBy: uuid('updated_by'),
+  deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
+});
 
 export const userSessions = pgTable(
   'user_sessions',
@@ -166,19 +158,14 @@ export const userSessions = pgTable(
   table => [index('idx_user_sessions_user').on(table.userId)]
 );
 
-export const roles = pgTable(
-  'roles',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id').references(() => tenants.id), // NULL = rôles plateforme (templates)
-    code: varchar('code', { length: 40 }).notNull(),
-    name: varchar('name', { length: 120 }).notNull(),
-    isTemplate: boolean('is_template').notNull().default(false),
-    parentId: uuid('parent_id').references((): AnyPgColumn => roles.id),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-  },
-  table => [uniqueIndex('uq_roles_tenant_code').on(table.tenantId, table.code)]
-);
+export const roles = pgTable('roles', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  code: varchar('code', { length: 40 }).notNull(),
+  name: varchar('name', { length: 120 }).notNull(),
+  isTemplate: boolean('is_template').notNull().default(false),
+  parentId: uuid('parent_id').references((): AnyPgColumn => roles.id),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
 
 export const rolePermissions = pgTable(
   'role_permissions',
@@ -195,7 +182,6 @@ export const rolePermissions = pgTable(
 
 export const permissionGroups = pgTable('permission_groups', {
   id: uuid('id').primaryKey().defaultRandom(),
-  tenantId: uuid('tenant_id').references(() => tenants.id),
   name: varchar('name', { length: 120 }).notNull(),
 });
 
@@ -217,9 +203,6 @@ export const clients = pgTable(
   'clients',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
     // Optionnel — affectation d'agence différée (0038, zone déclarative).
     structureId: uuid('structure_id').references(() => structures.id),
     type: varchar('type', { length: 20 }).notNull().default('personne_physique'),
@@ -243,7 +226,6 @@ export const clients = pgTable(
     deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
   },
   table => [
-    index('idx_clients_tenant').on(table.tenantId),
     index('idx_clients_structure').on(table.structureId),
     index('idx_clients_phone').on(table.phone),
     index('idx_clients_kyc_status').on(table.kycStatus),
@@ -254,9 +236,6 @@ export const kycRefusals = pgTable(
   'kyc_refusals',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
     clientId: uuid('client_id')
       .notNull()
       .references(() => clients.id, { onDelete: 'cascade' }),
@@ -270,24 +249,17 @@ export const kycRefusals = pgTable(
 );
 
 // --- Domaine 4 — Produits (cœur, complété en Phase 1) ------------------------
-export const products = pgTable(
-  'products',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
-    code: varchar('code', { length: 40 }).notNull(),
-    name: varchar('name', { length: 120 }).notNull(),
-    type: productType('type').notNull(),
-    currencies: text('currencies').array().notNull().default(['XOF']),
-    status: productStatus('status').notNull().default('actif'),
-    version: integer('version').notNull().default(1),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-  },
-  table => [index('idx_products_tenant_code').on(table.tenantId, table.code)]
-);
+export const products = pgTable('products', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  code: varchar('code', { length: 40 }).notNull(),
+  name: varchar('name', { length: 120 }).notNull(),
+  type: productType('type').notNull(),
+  currencies: text('currencies').array().notNull().default(['XOF']),
+  status: productStatus('status').notNull().default('actif'),
+  version: integer('version').notNull().default(1),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
 
 // --- Domaine 2 bis — RBAC : liaison user ↔ rôle (migration 0007) ------------
 export const userRoles = pgTable(
@@ -314,26 +286,19 @@ export const notificationTemplates = pgTable(
   'notification_templates',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
     code: varchar('code', { length: 40 }).notNull(),
     channel: varchar('channel', { length: 20 }).notNull(),
     body: text('body').notNull(),
     variables: text('variables').array().notNull().default([]),
-  },
+  }
   // NB : pas de created_at dans le DDL 0001 — UNIQUE(tenant_id, code) garantit
   // un seul template par code ; l'ordre de sélection n'est pas un problème.
-  table => [uniqueIndex('uq_notification_templates_tenant_code').on(table.tenantId, table.code)]
 );
 
 export const notifications = pgTable(
   'notifications',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
     templateId: uuid('template_id').references(() => notificationTemplates.id),
     recipientType: varchar('recipient_type', { length: 20 }).notNull(),
     recipientId: uuid('recipient_id').notNull(),
@@ -342,10 +307,7 @@ export const notifications = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   },
-  table => [
-    index('idx_notifications_recipient').on(table.recipientId, table.createdAt),
-    index('idx_notifications_tenant').on(table.tenantId),
-  ]
+  table => [index('idx_notifications_recipient').on(table.recipientId, table.createdAt)]
 );
 
 export const notificationDeliveries = pgTable(
@@ -513,41 +475,34 @@ export const productFees = pgTable(
   table => [unique('uq_product_fees_type').on(table.productId, table.feeType)]
 );
 
-export const contracts = pgTable(
-  'contracts',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
-    clientId: uuid('client_id')
-      .notNull()
-      .references(() => clients.id),
-    productId: uuid('product_id')
-      .notNull()
-      .references(() => products.id),
-    structureId: uuid('structure_id')
-      .notNull()
-      .references(() => structures.id),
-    contractNo: varchar('contract_no', { length: 40 }).notNull(),
-    type: contractType('type').notNull(),
-    status: contractStatus('status').notNull().default('actif'),
-    amount: numeric('amount', { precision: 19, scale: 2 }),
-    currency: char('currency', { length: 3 }).notNull().default('XOF'),
-    interestRate: numeric('interest_rate', { precision: 7, scale: 4 }),
-    paramsSnapshot: jsonb('params_snapshot').notNull().default({}),
-    issuedAt: date('issued_at', { mode: 'date' }),
-    maturityDate: date('maturity_date', { mode: 'date' }),
-    approvedBy: uuid('approved_by').references(() => users.id),
-    otpVerifiedAt: timestamp('otp_verified_at', { withTimezone: true, mode: 'date' }),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-    createdBy: uuid('created_by').references(() => users.id),
-    updatedBy: uuid('updated_by').references(() => users.id),
-    deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
-  },
-  table => [unique('uq_contracts_tenant_no').on(table.tenantId, table.contractNo)]
-);
+export const contracts = pgTable('contracts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  clientId: uuid('client_id')
+    .notNull()
+    .references(() => clients.id),
+  productId: uuid('product_id')
+    .notNull()
+    .references(() => products.id),
+  structureId: uuid('structure_id')
+    .notNull()
+    .references(() => structures.id),
+  contractNo: varchar('contract_no', { length: 40 }).notNull(),
+  type: contractType('type').notNull(),
+  status: contractStatus('status').notNull().default('actif'),
+  amount: numeric('amount', { precision: 19, scale: 2 }),
+  currency: char('currency', { length: 3 }).notNull().default('XOF'),
+  interestRate: numeric('interest_rate', { precision: 7, scale: 4 }),
+  paramsSnapshot: jsonb('params_snapshot').notNull().default({}),
+  issuedAt: date('issued_at', { mode: 'date' }),
+  maturityDate: date('maturity_date', { mode: 'date' }),
+  approvedBy: uuid('approved_by').references(() => users.id),
+  otpVerifiedAt: timestamp('otp_verified_at', { withTimezone: true, mode: 'date' }),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  createdBy: uuid('created_by').references(() => users.id),
+  updatedBy: uuid('updated_by').references(() => users.id),
+  deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
+});
 
 export const loanSchedules = pgTable(
   'loan_schedules',
@@ -569,9 +524,6 @@ export const installments = pgTable(
   'installments',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
     scheduleId: uuid('schedule_id')
       .notNull()
       .references(() => loanSchedules.id, { onDelete: 'cascade' }),
@@ -661,9 +613,6 @@ export const disbursements = pgTable(
   'disbursements',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
     contractId: uuid('contract_id')
       .notNull()
       .references(() => contracts.id),
@@ -687,10 +636,7 @@ export const disbursements = pgTable(
     createdBy: uuid('created_by').references(() => users.id),
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   },
-  table => [
-    unique('uq_disbursements_contract_status').on(table.tenantId, table.contractId, table.status),
-    index('idx_disbursements_contract').on(table.contractId),
-  ]
+  table => [index('idx_disbursements_contract').on(table.contractId)]
 );
 
 // --- Domaine 5 — Caisse & trésorerie (Sprint 5-6) ----------------------------
@@ -732,37 +678,27 @@ export const transferStatus = pgEnum('transfer_status', [
 ]);
 export const closureStatus = pgEnum('closure_status', ['brouillon', 'soumise', 'validee']);
 
-export const savingsAccounts = pgTable(
-  'savings_accounts',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
-    clientId: uuid('client_id')
-      .notNull()
-      .references(() => clients.id),
-    productId: uuid('product_id')
-      .notNull()
-      .references(() => products.id),
-    accountNo: varchar('account_no', { length: 40 }).notNull(),
-    balance: numeric('balance', { precision: 19, scale: 2 }).notNull().default('0'),
-    blockedAmount: numeric('blocked_amount', { precision: 19, scale: 2 }).notNull().default('0'),
-    interestRate: numeric('interest_rate', { precision: 7, scale: 4 }),
-    status: varchar('status', { length: 20 }).notNull().default('actif'),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-  },
-  table => [unique('uq_savings_accounts_tenant_no').on(table.tenantId, table.accountNo)]
-);
+export const savingsAccounts = pgTable('savings_accounts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  clientId: uuid('client_id')
+    .notNull()
+    .references(() => clients.id),
+  productId: uuid('product_id')
+    .notNull()
+    .references(() => products.id),
+  accountNo: varchar('account_no', { length: 40 }).notNull(),
+  balance: numeric('balance', { precision: 19, scale: 2 }).notNull().default('0'),
+  blockedAmount: numeric('blocked_amount', { precision: 19, scale: 2 }).notNull().default('0'),
+  interestRate: numeric('interest_rate', { precision: 7, scale: 4 }),
+  status: varchar('status', { length: 20 }).notNull().default('actif'),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
 
 export const cashRegisters = pgTable(
   'cash_registers',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
     structureId: uuid('structure_id')
       .notNull()
       .references(() => structures.id),
@@ -784,9 +720,6 @@ export const cashOperations = pgTable(
   'cash_operations',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
     registerId: uuid('register_id')
       .notNull()
       .references(() => cashRegisters.id),
@@ -941,9 +874,6 @@ export const arrears = pgTable(
   'arrears',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
     contractId: uuid('contract_id')
       .notNull()
       .references(() => contracts.id),
@@ -1006,20 +936,13 @@ export const reschedulings = pgTable(
 
 export const transitStatus = pgEnum('transit_status', ['en_attente', 'solde', 'anormal']);
 
-export const transitAccounts = pgTable(
-  'transit_accounts',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
-    name: varchar('name', { length: 80 }).notNull(),
-    balance: numeric('balance', { precision: 19, scale: 2 }).notNull().default('0'),
-    status: transitStatus('status').notNull().default('en_attente'),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-  },
-  table => [index('idx_transit_accounts_tenant').on(table.tenantId)]
-);
+export const transitAccounts = pgTable('transit_accounts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: varchar('name', { length: 80 }).notNull(),
+  balance: numeric('balance', { precision: 19, scale: 2 }).notNull().default('0'),
+  status: transitStatus('status').notNull().default('en_attente'),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
 
 // --- Domaine 7bis — Contentieux, radiation & fin de cycle (Sprint 14-15) -----
 export const litigationCases = pgTable(
@@ -1104,9 +1027,6 @@ export const writeOffs = pgTable(
 
 export const reportDefinitions = pgTable('report_definitions', {
   id: uuid('id').primaryKey().defaultRandom(),
-  tenantId: uuid('tenant_id')
-    .notNull()
-    .references(() => tenants.id),
   name: varchar('name', { length: 120 }).notNull(),
   type: varchar('type', { length: 20 }).notNull(),
   config: jsonb('config').notNull().default({}),
@@ -1160,32 +1080,25 @@ export const savingsTransactions = pgTable(
   table => [index('idx_savings_txn_account').on(table.accountId)]
 );
 
-export const internalTransfers = pgTable(
-  'internal_transfers',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
-    fromAccountId: uuid('from_account_id')
-      .notNull()
-      .references(() => savingsAccounts.id),
-    toAccountId: uuid('to_account_id')
-      .notNull()
-      .references(() => savingsAccounts.id),
-    amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
-    fee: numeric('fee', { precision: 19, scale: 2 }).notNull().default('0'),
-    status: internalTransferStatus('status').notNull().default('initie'),
-    debitTxnId: uuid('debit_txn_id').references(() => savingsTransactions.id),
-    creditTxnId: uuid('credit_txn_id').references(() => savingsTransactions.id),
-    clientUuid: uuid('client_uuid'),
-    syncStatus: syncStatus('sync_status').notNull().default('confirme'),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-    createdBy: uuid('created_by').references(() => users.id),
-    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-  },
-  table => [index('idx_internal_transfers_tenant').on(table.tenantId)]
-);
+export const internalTransfers = pgTable('internal_transfers', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  fromAccountId: uuid('from_account_id')
+    .notNull()
+    .references(() => savingsAccounts.id),
+  toAccountId: uuid('to_account_id')
+    .notNull()
+    .references(() => savingsAccounts.id),
+  amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
+  fee: numeric('fee', { precision: 19, scale: 2 }).notNull().default('0'),
+  status: internalTransferStatus('status').notNull().default('initie'),
+  debitTxnId: uuid('debit_txn_id').references(() => savingsTransactions.id),
+  creditTxnId: uuid('credit_txn_id').references(() => savingsTransactions.id),
+  clientUuid: uuid('client_uuid'),
+  syncStatus: syncStatus('sync_status').notNull().default('confirme'),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  createdBy: uuid('created_by').references(() => users.id),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
 
 // --- Domaine 10 — Comptabilité (Sprint 10-11, migrations 0001 + 0011) --------
 export const accountClassType = pgEnum('account_class_type', [
@@ -1223,53 +1136,36 @@ export const reconciliationStatus = pgEnum('reconciliation_status', [
   'justifie',
 ]);
 
-export const chartAccounts = pgTable(
-  'chart_accounts',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
-    code: varchar('code', { length: 20 }).notNull(),
-    label: varchar('label', { length: 160 }).notNull(),
-    class: smallint('class').notNull(),
-    type: accountClassType('type').notNull(),
-    isSystem: boolean('is_system').notNull().default(false),
-    isHidden: boolean('is_hidden').notNull().default(false),
-    analytics: jsonb('analytics').notNull().default({}),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-  },
-  table => [unique('uq_chart_accounts_tenant_code').on(table.tenantId, table.code)]
-);
+export const chartAccounts = pgTable('chart_accounts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  code: varchar('code', { length: 20 }).notNull(),
+  label: varchar('label', { length: 160 }).notNull(),
+  class: smallint('class').notNull(),
+  type: accountClassType('type').notNull(),
+  isSystem: boolean('is_system').notNull().default(false),
+  isHidden: boolean('is_hidden').notNull().default(false),
+  analytics: jsonb('analytics').notNull().default({}),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
 
-export const journalEntries = pgTable(
-  'journal_entries',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
-    journal: varchar('journal', { length: 40 }).notNull(),
-    entryNo: varchar('entry_no', { length: 40 }).notNull(),
-    entryDate: date('entry_date', { mode: 'date' }).notNull().defaultNow(),
-    sourceType: varchar('source_type', { length: 40 }),
-    sourceId: uuid('source_id'),
-    status: journalStatus('status').notNull().default('brouillon'),
-    createdBy: uuid('created_by').references(() => users.id),
-    validatedBy: uuid('validated_by').references(() => users.id),
-    validatedAt: timestamp('validated_at', { withTimezone: true, mode: 'date' }),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-  },
-  table => [unique('uq_journal_entries_tenant_no').on(table.tenantId, table.journal, table.entryNo)]
-);
+export const journalEntries = pgTable('journal_entries', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  journal: varchar('journal', { length: 40 }).notNull(),
+  entryNo: varchar('entry_no', { length: 40 }).notNull(),
+  entryDate: date('entry_date', { mode: 'date' }).notNull().defaultNow(),
+  sourceType: varchar('source_type', { length: 40 }),
+  sourceId: uuid('source_id'),
+  status: journalStatus('status').notNull().default('brouillon'),
+  createdBy: uuid('created_by').references(() => users.id),
+  validatedBy: uuid('validated_by').references(() => users.id),
+  validatedAt: timestamp('validated_at', { withTimezone: true, mode: 'date' }),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
 
 export const journalLines = pgTable(
   'journal_lines',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
     entryId: uuid('entry_id')
       .notNull()
       .references(() => journalEntries.id, { onDelete: 'cascade' }),
@@ -1285,52 +1181,35 @@ export const journalLines = pgTable(
   table => [index('idx_journal_lines_entry').on(table.entryId)]
 );
 
-export const accountingPeriods = pgTable(
-  'accounting_periods',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
-    year: smallint('year').notNull(),
-    month: smallint('month'),
-    status: periodStatus('status').notNull().default('ouverte'),
-    reopenedBy: uuid('reopened_by').references(() => users.id),
-    reopenReason: text('reopen_reason'),
-    closedBy: uuid('closed_by').references(() => users.id),
-    closedAt: timestamp('closed_at', { withTimezone: true, mode: 'date' }),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-  },
-  table => [unique('uq_accounting_periods_tenant').on(table.tenantId, table.year, table.month)]
-);
+export const accountingPeriods = pgTable('accounting_periods', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  year: smallint('year').notNull(),
+  month: smallint('month'),
+  status: periodStatus('status').notNull().default('ouverte'),
+  reopenedBy: uuid('reopened_by').references(() => users.id),
+  reopenReason: text('reopen_reason'),
+  closedBy: uuid('closed_by').references(() => users.id),
+  closedAt: timestamp('closed_at', { withTimezone: true, mode: 'date' }),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
 
-export const bankAccounts = pgTable(
-  'bank_accounts',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
-    accountNo: varchar('account_no', { length: 40 }).notNull(),
-    bankName: varchar('bank_name', { length: 120 }).notNull(),
-    label: varchar('label', { length: 120 }).notNull(),
-    currency: char('currency', { length: 3 }).notNull().default('XOF'),
-    chartAccountId: uuid('chart_account_id')
-      .notNull()
-      .references(() => chartAccounts.id),
-    isActive: boolean('is_active').notNull().default(true),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-  },
-  table => [unique('uq_bank_accounts_tenant_no').on(table.tenantId, table.accountNo)]
-);
+export const bankAccounts = pgTable('bank_accounts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  accountNo: varchar('account_no', { length: 40 }).notNull(),
+  bankName: varchar('bank_name', { length: 120 }).notNull(),
+  label: varchar('label', { length: 120 }).notNull(),
+  currency: char('currency', { length: 3 }).notNull().default('XOF'),
+  chartAccountId: uuid('chart_account_id')
+    .notNull()
+    .references(() => chartAccounts.id),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
 
 export const bankStatements = pgTable(
   'bank_statements',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
     bankAccountId: uuid('bank_account_id')
       .notNull()
       .references(() => bankAccounts.id),
@@ -1370,9 +1249,6 @@ export const reconciliationItems = pgTable(
   'reconciliation_items',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
     statementLineId: uuid('statement_line_id')
       .notNull()
       .references(() => bankStatementLines.id, { onDelete: 'cascade' }),
@@ -1386,37 +1262,27 @@ export const reconciliationItems = pgTable(
 );
 
 // --- Domaine 10bis — Immobilisations & provisions (Sprint 12-13, migration 0012) --
-export const fixedAssets = pgTable(
-  'fixed_assets',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
-    name: varchar('name', { length: 120 }).notNull(),
-    acquisitionValue: numeric('acquisition_value', { precision: 19, scale: 2 }).notNull(),
-    acquisitionDate: date('acquisition_date', { mode: 'string' }),
-    depreciationMode: depreciationMode('depreciation_mode').notNull().default('lineaire'),
-    usefulLife: smallint('useful_life').notNull(),
-    netBookValue: numeric('net_book_value', { precision: 19, scale: 2 }).notNull(),
-    chartAccountId: uuid('chart_account_id').references(() => chartAccounts.id),
-    depreciationAccountId: uuid('depreciation_account_id').references(() => chartAccounts.id),
-    status: assetStatus('status').notNull().default('en_service'),
-    disposalDate: date('disposal_date', { mode: 'string' }),
-    disposalValue: numeric('disposal_value', { precision: 19, scale: 2 }),
-    soldTo: varchar('sold_to', { length: 120 }),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-  },
-  table => [index('idx_fixed_assets_tenant').on(table.tenantId)]
-);
+export const fixedAssets = pgTable('fixed_assets', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: varchar('name', { length: 120 }).notNull(),
+  acquisitionValue: numeric('acquisition_value', { precision: 19, scale: 2 }).notNull(),
+  acquisitionDate: date('acquisition_date', { mode: 'string' }),
+  depreciationMode: depreciationMode('depreciation_mode').notNull().default('lineaire'),
+  usefulLife: smallint('useful_life').notNull(),
+  netBookValue: numeric('net_book_value', { precision: 19, scale: 2 }).notNull(),
+  chartAccountId: uuid('chart_account_id').references(() => chartAccounts.id),
+  depreciationAccountId: uuid('depreciation_account_id').references(() => chartAccounts.id),
+  status: assetStatus('status').notNull().default('en_service'),
+  disposalDate: date('disposal_date', { mode: 'string' }),
+  disposalValue: numeric('disposal_value', { precision: 19, scale: 2 }),
+  soldTo: varchar('sold_to', { length: 120 }),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
 
 export const assetDepreciations = pgTable(
   'asset_depreciations',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
     assetId: uuid('asset_id')
       .notNull()
       .references(() => fixedAssets.id, { onDelete: 'cascade' }),
@@ -1425,55 +1291,32 @@ export const assetDepreciations = pgTable(
     cumulative: numeric('cumulative', { precision: 19, scale: 2 }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   },
-  table => [
-    unique('uq_asset_depreciations_period').on(table.assetId, table.period),
-    index('idx_asset_depreciations_tenant').on(table.tenantId, table.period),
-  ]
+  table => [unique('uq_asset_depreciations_period').on(table.assetId, table.period)]
 );
 
-export const provisions = pgTable(
-  'provisions',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
-    period: date('period', { mode: 'string' }).notNull(),
-    category: provisionCategory('category').notNull(),
-    rate: numeric('rate', { precision: 7, scale: 4 }).notNull(),
-    baseAmount: numeric('base_amount', { precision: 19, scale: 2 }).notNull().default('0'),
-    provisionAmount: numeric('provision_amount', { precision: 19, scale: 2 })
-      .notNull()
-      .default('0'),
-    status: provisionStatus('status').notNull().default('calculee'),
-    justification: text('justification'),
-    validatedBy: uuid('validated_by').references(() => users.id),
-    adjustedBy: uuid('adjusted_by').references(() => users.id),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-  },
-  table => [
-    unique('uq_provisions_period_cat').on(table.tenantId, table.period, table.category),
-    index('idx_provisions_period').on(table.tenantId, table.period),
-  ]
-);
+export const provisions = pgTable('provisions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  period: date('period', { mode: 'string' }).notNull(),
+  category: provisionCategory('category').notNull(),
+  rate: numeric('rate', { precision: 7, scale: 4 }).notNull(),
+  baseAmount: numeric('base_amount', { precision: 19, scale: 2 }).notNull().default('0'),
+  provisionAmount: numeric('provision_amount', { precision: 19, scale: 2 }).notNull().default('0'),
+  status: provisionStatus('status').notNull().default('calculee'),
+  justification: text('justification'),
+  validatedBy: uuid('validated_by').references(() => users.id),
+  adjustedBy: uuid('adjusted_by').references(() => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
 
 // --- Domaine 9 — Plateforme & onboarding (SP16, US-P-01 → 06) ---------------
 // (statut d'étape : VARCHAR en base — a_faire / en_cours / fait, migration 0014)
-export const tenantWizardSteps = pgTable(
-  'tenant_wizard_steps',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id, { onDelete: 'cascade' }),
-    stepKey: varchar('step_key', { length: 40 }).notNull(),
-    status: varchar('status', { length: 12 }).notNull().default('a_faire'),
-    data: jsonb('data').notNull().default({}),
-    completedAt: timestamp('completed_at', { withTimezone: true, mode: 'date' }),
-    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-  },
-  table => [unique('uq_tenant_wizard_step').on(table.tenantId, table.stepKey)]
-);
+export const tenantWizardSteps = pgTable('tenant_wizard_steps', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  status: varchar('status', { length: 12 }).notNull().default('a_faire'),
+  data: jsonb('data').notNull().default({}),
+  completedAt: timestamp('completed_at', { withTimezone: true, mode: 'date' }),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
 
 // --- Domaine 10 — Intégrations & imports (SP17, US-P-07 → 10) -------------
 export const integrationProviders = pgTable('integration_providers', {
@@ -1486,55 +1329,40 @@ export const integrationProviders = pgTable('integration_providers', {
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 });
 
-export const integrationConfigs = pgTable(
-  'integration_configs',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id, { onDelete: 'cascade' }),
-    providerId: uuid('provider_id')
-      .notNull()
-      .references(() => integrationProviders.id),
-    environment: varchar('environment', { length: 12 }).notNull().default('sandbox'),
-    status: varchar('status', { length: 12 }).notNull().default('configured'),
-    credentials: jsonb('credentials').notNull().default({}),
-    merchantCode: varchar('merchant_code', { length: 60 }),
-    thresholds: jsonb('thresholds').notNull().default({}),
-    fees: jsonb('fees').notNull().default({}),
-    sandboxValidatedAt: timestamp('sandbox_validated_at', { withTimezone: true, mode: 'date' }),
-    activatedAt: timestamp('activated_at', { withTimezone: true, mode: 'date' }),
-    createdBy: uuid('created_by').references(() => users.id),
-    updatedBy: uuid('updated_by').references(() => users.id),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-  },
-  table => [unique('uq_integration_cfg').on(table.tenantId, table.providerId, table.environment)]
-);
+export const integrationConfigs = pgTable('integration_configs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  providerId: uuid('provider_id')
+    .notNull()
+    .references(() => integrationProviders.id),
+  environment: varchar('environment', { length: 12 }).notNull().default('sandbox'),
+  status: varchar('status', { length: 12 }).notNull().default('configured'),
+  credentials: jsonb('credentials').notNull().default({}),
+  merchantCode: varchar('merchant_code', { length: 60 }),
+  thresholds: jsonb('thresholds').notNull().default({}),
+  fees: jsonb('fees').notNull().default({}),
+  sandboxValidatedAt: timestamp('sandbox_validated_at', { withTimezone: true, mode: 'date' }),
+  activatedAt: timestamp('activated_at', { withTimezone: true, mode: 'date' }),
+  createdBy: uuid('created_by').references(() => users.id),
+  updatedBy: uuid('updated_by').references(() => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
 
-export const importJobs = pgTable(
-  'import_jobs',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id, { onDelete: 'cascade' }),
-    importType: varchar('import_type', { length: 30 }).notNull(),
-    filename: varchar('filename', { length: 255 }).notNull(),
-    status: varchar('status', { length: 12 }).notNull().default('en_attente'),
-    totalRows: integer('total_rows').notNull().default(0),
-    validRows: integer('valid_rows').notNull().default(0),
-    errorRows: integer('error_rows').notNull().default(0),
-    importedRows: integer('imported_rows').notNull().default(0),
-    report: jsonb('report').notNull().default({}),
-    createdBy: uuid('created_by')
-      .notNull()
-      .references(() => users.id),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-    finishedAt: timestamp('finished_at', { withTimezone: true, mode: 'date' }),
-  },
-  table => [index('idx_import_jobs_tenant').on(table.tenantId)]
-);
+export const importJobs = pgTable('import_jobs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  filename: varchar('filename', { length: 255 }).notNull(),
+  status: varchar('status', { length: 12 }).notNull().default('en_attente'),
+  totalRows: integer('total_rows').notNull().default(0),
+  validRows: integer('valid_rows').notNull().default(0),
+  errorRows: integer('error_rows').notNull().default(0),
+  importedRows: integer('imported_rows').notNull().default(0),
+  report: jsonb('report').notNull().default({}),
+  createdBy: uuid('created_by')
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  finishedAt: timestamp('finished_at', { withTimezone: true, mode: 'date' }),
+});
 
 export const importErrors = pgTable(
   'import_errors',
@@ -1554,26 +1382,15 @@ export const importErrors = pgTable(
 // --- Domaine 11 — Portail self-service & facturation (SP18-19, US-P-12 → 21)
 export const billingStatus = pgEnum('billing_status', ['emise', 'payee', 'partielle']);
 
-export const tenantFeatureFlags = pgTable(
-  'tenant_feature_flags',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id, { onDelete: 'cascade' }),
-    flagKey: varchar('flag_key', { length: 80 }).notNull(),
-    enabled: boolean('enabled').notNull().default(false),
-    updatedBy: uuid('updated_by').references(() => users.id),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-  },
-  table => [unique('uq_feature_flag').on(table.tenantId, table.flagKey)]
-);
+export const tenantFeatureFlags = pgTable('tenant_feature_flags', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  enabled: boolean('enabled').notNull().default(false),
+  updatedBy: uuid('updated_by').references(() => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
 
 export const billingInvoices = pgTable('billing_invoices', {
   id: uuid('id').primaryKey().defaultRandom(),
-  tenantId: uuid('tenant_id')
-    .notNull()
-    .references(() => tenants.id),
   period: date('period', { mode: 'date' }).notNull(),
   status: billingStatus('status').notNull().default('emise'),
   amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
@@ -1605,10 +1422,6 @@ export const billingPayments = pgTable(
     invoiceId: uuid('invoice_id')
       .notNull()
       .references(() => billingInvoices.id, { onDelete: 'cascade' }),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id, { onDelete: 'cascade' }),
-    amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
     method: varchar('method', { length: 30 }).notNull(),
     reference: varchar('reference', { length: 120 }),
     paidAt: timestamp('paid_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
@@ -1621,24 +1434,17 @@ export const billingPayments = pgTable(
 );
 
 // --- Domaine 12 — Tontines (migration 0001, plan P2) ------------------------
-export const tontines = pgTable(
-  'tontines',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
-    name: varchar('name', { length: 120 }).notNull(),
-    type: varchar('type', { length: 20 }).notNull().default('rotative'),
-    periodicity: varchar('periodicity', { length: 20 }).notNull().default('mensuelle'),
-    contribution: numeric('contribution', { precision: 19, scale: 2 }).notNull(),
-    cycleLength: smallint('cycle_length').notNull().default(12),
-    management: varchar('management', { length: 20 }).notNull().default('imf'),
-    status: varchar('status', { length: 20 }).notNull().default('actif'),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-  },
-  table => [index('idx_tontines_tenant').on(table.tenantId)]
-);
+export const tontines = pgTable('tontines', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: varchar('name', { length: 120 }).notNull(),
+  type: varchar('type', { length: 20 }).notNull().default('rotative'),
+  periodicity: varchar('periodicity', { length: 20 }).notNull().default('mensuelle'),
+  contribution: numeric('contribution', { precision: 19, scale: 2 }).notNull(),
+  cycleLength: smallint('cycle_length').notNull().default(12),
+  management: varchar('management', { length: 20 }).notNull().default('imf'),
+  status: varchar('status', { length: 20 }).notNull().default('actif'),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
 
 export const tontineMembers = pgTable(
   'tontine_members',
@@ -1694,23 +1500,16 @@ export const tontineContributions = pgTable(
 );
 
 // --- Groupes solidaires (E2, migration 0001) ---------------------------------
-export const solidaryGroups = pgTable(
-  'solidary_groups',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
-    name: varchar('name', { length: 120 }).notNull(),
-    productId: uuid('product_id')
-      .notNull()
-      .references(() => products.id),
-    status: varchar('status', { length: 20 }).notNull().default('actif'),
-    rules: jsonb('rules').notNull().default({}),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-  },
-  table => [index('idx_solidary_groups_tenant').on(table.tenantId)]
-);
+export const solidaryGroups = pgTable('solidary_groups', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: varchar('name', { length: 120 }).notNull(),
+  productId: uuid('product_id')
+    .notNull()
+    .references(() => products.id),
+  status: varchar('status', { length: 20 }).notNull().default('actif'),
+  rules: jsonb('rules').notNull().default({}),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
 
 export const groupMembers = pgTable(
   'group_members',
@@ -1751,9 +1550,6 @@ export const roleDelegations = pgTable(
   'role_delegations',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: uuid('tenant_id')
-      .notNull()
-      .references(() => tenants.id),
     roleId: uuid('role_id')
       .notNull()
       .references(() => roles.id),

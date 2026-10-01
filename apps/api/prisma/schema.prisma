@@ -16,7 +16,11 @@ datasource db {
 // ENUMS
 // =============================================================================
 
-enum tenant_status {
+// Renommé en 0062 (TENANT_STATUS → OPERATOR_STATUS) : l'enum était porté par
+// la table `tenants`, il l'est désormais par `operator` (opérateur unique).
+// ⚠️ Si vous régénérez le client avec --create-only/-Rename, puncotez
+// l'attribut @map pour conserver le nom physique `operator_status`.
+enum operator_status {
   essai
   actif
   suspendu
@@ -367,13 +371,13 @@ enum billing_status {
 // MODELS — PascalCase singulier, @@map vers tables DB existantes
 // =============================================================================
 
-model Tenant {
+model Operator {
   id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   code         String        @unique @db.VarChar(20)
   name         String        @db.VarChar(120)
   country      String        @db.Char(2)
   baseCurrency String        @map("base_currency") @db.Char(3)
-  status       tenant_status @default(essai)
+  status       operator_status @default(essai)
   config       Json          @default("{}")
   legalName          String?   @map("legal_name") @db.VarChar(160)
   sigle              String?   @db.VarChar(40)
@@ -401,51 +405,12 @@ model Tenant {
   updatedAt    DateTime      @default(now()) @map("updated_at") @db.Timestamptz
   deletedAt    DateTime?     @map("deleted_at") @db.Timestamptz
 
-  structures            Structure[]
-  users                 User[]
-  products              Product[]
-  clients               Client[]
-  contracts             Contract[]
-  installments          Installment[]
-  cashRegisters         CashRegister[]
-  cashOperations        CashOperation[]
-  internalTransfers     InternalTransfer[]
-  arrears               Arrear[]
-  transitAccounts       TransitAccount[]
-  chartAccounts         ChartAccount[]
-  journalEntries        JournalEntry[]
-  journalLines          JournalLine[]
-  accountingPeriods     AccountingPeriod[]
-  bankAccounts          BankAccount[]
-  bankStatements        BankStatement[]
-  reconciliationItems   ReconciliationItem[]
-  fixedAssets           FixedAsset[]
-  assetDepreciations    AssetDepreciation[]
-  provisions            Provision[]
-  tenantWizardSteps     TenantWizardStep[]
-  integrationConfigs    IntegrationConfig[]
-  importJobs            ImportJob[]
-  tenantFeatureFlags    TenantFeatureFlag[]
-  billingInvoices       BillingInvoice[]
-  billingPayments       BillingPayment[]
-  notificationTemplates NotificationTemplate[]
-  notifications         Notification[]
-  tontines              Tontine[]
-  solidaryGroups        SolidaryGroup[]
-  disbursements         Disbursement[]
-  reportDefinitions     ReportDefinition[]
-  roles                 Role[]
-  permissionGroups      PermissionGroup[]
-  roleDelegations       RoleDelegation[]
-  kycRefusals           KycRefusal[]
-  savingsAccounts       SavingsAccount[]
 
-  @@map("tenants")
+  @@map("operator")
 }
 
 model Structure {
   id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId  String         @map("tenant_id") @db.Uuid
   parentId  String?        @map("parent_id") @db.Uuid
   type      structure_type
   name      String         @db.VarChar(120)
@@ -454,7 +419,6 @@ model Structure {
   updatedAt DateTime       @default(now()) @map("updated_at") @db.Timestamptz
   deletedAt DateTime?      @map("deleted_at") @db.Timestamptz
 
-  tenant          Tenant      @relation(fields: [tenantId], references: [id])
   parent          Structure?  @relation("StructureParent", fields: [parentId], references: [id])
   children        Structure[] @relation("StructureParent")
   users           User[]
@@ -463,14 +427,11 @@ model Structure {
   cashRegisters   CashRegister[]
   journalLines    JournalLine[]
   billingLineItems BillingLineItem[]
-
-  @@index([tenantId])
   @@map("structures")
 }
 
 model User {
   id              String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId        String?     @map("tenant_id") @db.Uuid
   structureId     String?     @map("structure_id") @db.Uuid
   level           user_level
   email           String?     @db.VarChar(160)
@@ -492,7 +453,6 @@ model User {
   updatedBy       String?     @map("updated_by") @db.Uuid
   deletedAt       DateTime?   @map("deleted_at") @db.Timestamptz
 
-  tenant                    Tenant?              @relation(fields: [tenantId], references: [id])
   structure                 Structure?           @relation(fields: [structureId], references: [id])
   sessions                  UserSession[]
   userRoles                 UserRole[]
@@ -534,7 +494,6 @@ model User {
   importJobs                ImportJob[]
   integrationConfigsCreated IntegrationConfig[]  @relation("IntConfigCreatedBy")
   integrationConfigsUpdated IntegrationConfig[]  @relation("IntConfigUpdatedBy")
-  tenantFeatureFlagsUpdated TenantFeatureFlag[]
   billingPaymentsReceived   BillingPayment[]
   clientsKycDecided         Client[]             @relation("ClientKycDecidedBy")
   kycRefusals               KycRefusal[]
@@ -542,8 +501,6 @@ model User {
   repaymentsCreated         Repayment[]          @relation("RepaymentCreatedBy")
   disbursementsCreated      Disbursement[]       @relation("DisbursementCreatedBy")
   litigationCasesOpened     LitigationCase[]     @relation("LitigationCaseOpenedBy")
-
-  @@index([tenantId])
   @@map("users")
 }
 
@@ -565,21 +522,17 @@ model UserSession {
 
 model Role {
   id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId   String?   @map("tenant_id") @db.Uuid
   code       String    @db.VarChar(40)
   name       String    @db.VarChar(120)
   isTemplate Boolean   @default(false) @map("is_template")
   parentId   String?   @map("parent_id") @db.Uuid
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
-  tenant      Tenant?           @relation(fields: [tenantId], references: [id])
   parent      Role?             @relation("RoleParent", fields: [parentId], references: [id])
   children    Role[]            @relation("RoleParent")
   permissions RolePermission[]
   userRoles   UserRole[]
   delegations RoleDelegation[]
-
-  @@unique([tenantId, code])
   @@map("roles")
 }
 
@@ -597,10 +550,8 @@ model RolePermission {
 
 model PermissionGroup {
   id       String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId String?   @map("tenant_id") @db.Uuid
   name     String    @db.VarChar(120)
 
-  tenant    Tenant?      @relation(fields: [tenantId], references: [id])
   userGroups UserGroup[]
 
   @@map("permission_groups")
@@ -632,7 +583,6 @@ model UserRole {
 
 model Client {
   id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId          String        @map("tenant_id") @db.Uuid
   structureId       String?       @map("structure_id") @db.Uuid
   type              String        @default("personne_physique") @db.VarChar(20)
   firstName         String?       @map("first_name") @db.VarChar(80)
@@ -654,7 +604,6 @@ model Client {
   updatedAt         DateTime      @default(now()) @map("updated_at") @db.Timestamptz
   deletedAt         DateTime?     @map("deleted_at") @db.Timestamptz
 
-  tenant            Tenant              @relation(fields: [tenantId], references: [id])
   structure         Structure?          @relation(fields: [structureId], references: [id])
   kycDecidedByUser  User?               @relation("ClientKycDecidedBy", fields: [kycDecidedBy], references: [id])
   createdBy         String?         @map("created_by") @db.Uuid
@@ -664,8 +613,6 @@ model Client {
   savingsAccounts   SavingsAccount[]
   tontineMembers    TontineMember[]
   groupMembers      GroupMember[]
-
-  @@index([tenantId])
   @@index([structureId])
   @@index([phone])
   @@index([kycStatus])
@@ -674,13 +621,11 @@ model Client {
 
 model KycRefusal {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId  String   @map("tenant_id") @db.Uuid
   clientId  String   @map("client_id") @db.Uuid
   refusedBy String   @map("refused_by") @db.Uuid
   motif     String
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
   client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
   refuser User   @relation(fields: [refusedBy], references: [id])
 
@@ -692,7 +637,6 @@ model KycRefusal {
 
 model Product {
   id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId   String         @map("tenant_id") @db.Uuid
   code       String         @db.VarChar(40)
   name       String         @db.VarChar(120)
   type       product_type
@@ -702,15 +646,12 @@ model Product {
   createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt  DateTime       @default(now()) @map("updated_at") @db.Timestamptz
 
-  tenant           Tenant             @relation(fields: [tenantId], references: [id])
   parameters       ProductParameter[]
   fees             ProductFee[]
   loanApplications LoanApplication[]
   contracts        Contract[]
   savingsAccounts  SavingsAccount[]
   solidaryGroups   SolidaryGroup[]
-
-  @@index([tenantId, code])
   @@map("products")
 }
 
@@ -744,22 +685,17 @@ model ProductFee {
 
 model NotificationTemplate {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId   String   @map("tenant_id") @db.Uuid
   code       String   @db.VarChar(40)
   channel    String   @db.VarChar(20)
   body       String
   variables  String[] @default([])
 
-  tenant        Tenant         @relation(fields: [tenantId], references: [id])
   notifications Notification[]
-
-  @@unique([tenantId, code])
   @@map("notification_templates")
 }
 
 model Notification {
   id            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId      String              @map("tenant_id") @db.Uuid
   templateId    String?             @map("template_id") @db.Uuid
   recipientType String              @map("recipient_type") @db.VarChar(20)
   recipientId   String              @map("recipient_id") @db.Uuid
@@ -768,12 +704,10 @@ model Notification {
   createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime            @default(now()) @map("updated_at") @db.Timestamptz
 
-  tenant    Tenant               @relation(fields: [tenantId], references: [id])
   template  NotificationTemplate? @relation(fields: [templateId], references: [id])
   deliveries NotificationDelivery[]
 
   @@index([recipientId, createdAt])
-  @@index([tenantId])
   @@map("notifications")
 }
 
@@ -879,7 +813,6 @@ model LoanEvaluation {
 
 model Contract {
   id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId       String         @map("tenant_id") @db.Uuid
   clientId       String         @map("client_id") @db.Uuid
   productId      String         @map("product_id") @db.Uuid
   structureId    String         @map("structure_id") @db.Uuid
@@ -900,7 +833,6 @@ model Contract {
   updatedBy      String?        @map("updated_by") @db.Uuid
   deletedAt      DateTime?      @map("deleted_at") @db.Timestamptz
 
-  tenant       Tenant          @relation(fields: [tenantId], references: [id])
   client       Client          @relation(fields: [clientId], references: [id])
   product      Product         @relation(fields: [productId], references: [id])
   structure    Structure       @relation(fields: [structureId], references: [id])
@@ -915,8 +847,6 @@ model Contract {
   reschedulings Rescheduling[]
   litigationCases LitigationCase[]
   writeOffs    WriteOff[]
-
-  @@unique([tenantId, contractNo])
   @@map("contracts")
 }
 
@@ -938,7 +868,6 @@ model LoanSchedule {
 
 model Installment {
   id         String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId   String            @map("tenant_id") @db.Uuid
   scheduleId String            @map("schedule_id") @db.Uuid
   dueDate    DateTime          @map("due_date") @db.Date
   principal  Decimal           @default(0) @db.Decimal(19, 2)
@@ -951,7 +880,6 @@ model Installment {
   graceUntil DateTime?         @map("grace_until") @db.Date
   createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz
 
-  tenant    Tenant       @relation(fields: [tenantId], references: [id])
   schedule  LoanSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
   arrears   Arrear[]
   repayments Repayment[]
@@ -1003,7 +931,6 @@ model Guarantee {
 
 model Disbursement {
   id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId          String              @map("tenant_id") @db.Uuid
   contractId        String              @map("contract_id") @db.Uuid
   applicationId     String?             @map("application_id") @db.Uuid
   registerId        String?             @map("register_id") @db.Uuid
@@ -1023,13 +950,10 @@ model Disbursement {
   createdBy         String?             @map("created_by") @db.Uuid
   updatedAt         DateTime            @default(now()) @map("updated_at") @db.Timestamptz
 
-  tenant      Tenant           @relation(fields: [tenantId], references: [id])
   contract    Contract         @relation(fields: [contractId], references: [id])
   application LoanApplication? @relation("DisbursementApplication", fields: [applicationId], references: [id])
   register    CashRegister?    @relation(fields: [registerId], references: [id])
   creator     User?            @relation("DisbursementCreatedBy", fields: [createdBy], references: [id])
-
-  @@unique([tenantId, contractId, status])
   @@index([contractId])
   @@map("disbursements")
 }
@@ -1038,7 +962,6 @@ model Disbursement {
 
 model SavingsAccount {
   id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId      String    @map("tenant_id") @db.Uuid
   clientId      String    @map("client_id") @db.Uuid
   productId     String    @map("product_id") @db.Uuid
   accountNo     String    @map("account_no") @db.VarChar(40)
@@ -1049,20 +972,16 @@ model SavingsAccount {
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime  @default(now()) @map("updated_at") @db.Timestamptz
 
-  tenant      Tenant               @relation(fields: [tenantId], references: [id])
   client      Client               @relation(fields: [clientId], references: [id])
   product     Product              @relation(fields: [productId], references: [id])
   transactions SavingsTransaction[]
   internalTransfersFrom InternalTransfer[] @relation("IntTransferFrom")
   internalTransfersTo   InternalTransfer[] @relation("IntTransferTo")
-
-  @@unique([tenantId, accountNo])
   @@map("savings_accounts")
 }
 
 model CashRegister {
   id            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId      String              @map("tenant_id") @db.Uuid
   structureId   String              @map("structure_id") @db.Uuid
   type          cash_register_type
   name          String              @db.VarChar(80)
@@ -1075,7 +994,6 @@ model CashRegister {
   createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime            @default(now()) @map("updated_at") @db.Timestamptz
 
-  tenant    Tenant          @relation(fields: [tenantId], references: [id])
   structure Structure       @relation(fields: [structureId], references: [id])
   responsible User?         @relation("CashRegResponsible", fields: [responsibleId], references: [id])
   operations  CashOperation[]
@@ -1090,7 +1008,6 @@ model CashRegister {
 
 model CashOperation {
   id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId        String          @map("tenant_id") @db.Uuid
   registerId      String          @map("register_id") @db.Uuid
   operationDate   DateTime        @default(now()) @map("operation_date") @db.Date
   type            cash_op_type
@@ -1112,7 +1029,6 @@ model CashOperation {
   createdBy       String?         @map("created_by") @db.Uuid
   updatedAt       DateTime        @default(now()) @map("updated_at") @db.Timestamptz
 
-  tenant     Tenant       @relation(fields: [tenantId], references: [id])
   register   CashRegister @relation(fields: [registerId], references: [id])
   counterpart User?       @relation("CashOpCounterpart", fields: [counterpartUser], references: [id])
   creator    User?        @relation("CashOpCreatedBy", fields: [createdBy], references: [id])
@@ -1202,7 +1118,6 @@ model DiscrepancyProcedure {
 
 model Arrear {
   id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId       String        @map("tenant_id") @db.Uuid
   contractId     String        @map("contract_id") @db.Uuid
   installmentId  String        @map("installment_id") @db.Uuid
   dueDate        DateTime      @map("due_date") @db.Date
@@ -1215,7 +1130,6 @@ model Arrear {
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt      DateTime      @default(now()) @map("updated_at") @db.Timestamptz
 
-  tenant      Tenant            @relation(fields: [tenantId], references: [id])
   contract    Contract          @relation(fields: [contractId], references: [id])
   installment Installment       @relation(fields: [installmentId], references: [id])
   actions     CollectionAction[]
@@ -1263,15 +1177,10 @@ model Rescheduling {
 
 model TransitAccount {
   id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId  String         @map("tenant_id") @db.Uuid
   name      String         @db.VarChar(80)
   balance   Decimal        @default(0) @db.Decimal(19, 2)
   status    transit_status @default(en_attente)
   createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz
-
-  tenant Tenant @relation(fields: [tenantId], references: [id])
-
-  @@index([tenantId])
   @@map("transit_accounts")
 }
 
@@ -1354,7 +1263,6 @@ model WriteOff {
 
 model ReportDefinition {
   id          String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId    String              @map("tenant_id") @db.Uuid
   name        String              @db.VarChar(120)
   type        String              @db.VarChar(20)
   config      Json                @default("{}")
@@ -1365,7 +1273,6 @@ model ReportDefinition {
   format      String              @default("csv") @db.VarChar(10)
   createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz
 
-  tenant Tenant     @relation(fields: [tenantId], references: [id])
   runs   ReportRun[]
 
   @@map("report_definitions")
@@ -1408,7 +1315,6 @@ model SavingsTransaction {
 
 model InternalTransfer {
   id            String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId      String                   @map("tenant_id") @db.Uuid
   fromAccountId String                   @map("from_account_id") @db.Uuid
   toAccountId   String                   @map("to_account_id") @db.Uuid
   amount        Decimal                  @db.Decimal(19, 2)
@@ -1422,12 +1328,9 @@ model InternalTransfer {
   createdBy     String?                  @map("created_by") @db.Uuid
   updatedAt     DateTime                 @default(now()) @map("updated_at") @db.Timestamptz
 
-  tenant      Tenant          @relation(fields: [tenantId], references: [id])
   fromAccount SavingsAccount  @relation("IntTransferFrom", fields: [fromAccountId], references: [id])
   toAccount   SavingsAccount  @relation("IntTransferTo", fields: [toAccountId], references: [id])
   creator     User?           @relation(fields: [createdBy], references: [id])
-
-  @@index([tenantId])
   @@map("internal_transfers")
 }
 
@@ -1435,7 +1338,6 @@ model InternalTransfer {
 
 model ChartAccount {
   id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId    String            @map("tenant_id") @db.Uuid
   code        String            @db.VarChar(20)
   label       String            @db.VarChar(160)
   class       Int               @db.SmallInt
@@ -1445,19 +1347,15 @@ model ChartAccount {
   analytics   Json              @default("{}")
   createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz
 
-  tenant       Tenant            @relation(fields: [tenantId], references: [id])
   journalLines JournalLine[]
   bankAccounts BankAccount[]
   fixedAssetsChart       FixedAsset[] @relation("FixedAssetChartAcc")
   fixedAssetsDepreciation FixedAsset[] @relation("FixedAssetDeprecAcc")
-
-  @@unique([tenantId, code])
   @@map("chart_accounts")
 }
 
 model JournalEntry {
   id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId    String        @map("tenant_id") @db.Uuid
   journal     String        @db.VarChar(40)
   entryNo     String        @map("entry_no") @db.VarChar(40)
   entryDate   DateTime      @default(now()) @map("entry_date") @db.Date
@@ -1469,19 +1367,15 @@ model JournalEntry {
   validatedAt DateTime?     @map("validated_at") @db.Timestamptz
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
 
-  tenant   Tenant    @relation(fields: [tenantId], references: [id])
   creator  User?     @relation("JournalEntryCreatedBy", fields: [createdBy], references: [id])
   validator User?    @relation("JournalEntryValidated", fields: [validatedBy], references: [id])
   lines    JournalLine[]
   reconciliationItems ReconciliationItem[]
-
-  @@unique([tenantId, journal, entryNo])
   @@map("journal_entries")
 }
 
 model JournalLine {
   id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId       String   @map("tenant_id") @db.Uuid
   entryId        String   @map("entry_id") @db.Uuid
   accountId      String   @map("account_id") @db.Uuid
   debit          Decimal  @default(0) @db.Decimal(19, 2)
@@ -1490,7 +1384,6 @@ model JournalLine {
   structureId    String?  @map("structure_id") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  tenant    Tenant       @relation(fields: [tenantId], references: [id])
   entry     JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
   account   ChartAccount @relation(fields: [accountId], references: [id])
   structure Structure?   @relation(fields: [structureId], references: [id])
@@ -1501,7 +1394,6 @@ model JournalLine {
 
 model AccountingPeriod {
   id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId     String        @map("tenant_id") @db.Uuid
   year         Int           @db.SmallInt
   month        Int?          @db.SmallInt
   status       period_status @default(ouverte)
@@ -1511,17 +1403,13 @@ model AccountingPeriod {
   closedAt     DateTime?     @map("closed_at") @db.Timestamptz
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz
 
-  tenant   Tenant @relation(fields: [tenantId], references: [id])
   reopener User?  @relation("AccPeriodReopenedBy", fields: [reopenedBy], references: [id])
   closer   User?  @relation("AccPeriodClosedBy", fields: [closedBy], references: [id])
-
-  @@unique([tenantId, year, month])
   @@map("accounting_periods")
 }
 
 model BankAccount {
   id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId      String    @map("tenant_id") @db.Uuid
   accountNo     String    @map("account_no") @db.VarChar(40)
   bankName      String    @map("bank_name") @db.VarChar(120)
   label         String    @db.VarChar(120)
@@ -1530,17 +1418,13 @@ model BankAccount {
   isActive      Boolean   @default(true) @map("is_active")
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
-  tenant      Tenant          @relation(fields: [tenantId], references: [id])
   chartAccount ChartAccount   @relation(fields: [chartAccountId], references: [id])
   statements  BankStatement[]
-
-  @@unique([tenantId, accountNo])
   @@map("bank_accounts")
 }
 
 model BankStatement {
   id             String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId       String               @map("tenant_id") @db.Uuid
   bankAccountId  String               @map("bank_account_id") @db.Uuid
   periodStart    DateTime             @map("period_start") @db.Date
   periodEnd      DateTime             @map("period_end") @db.Date
@@ -1553,7 +1437,6 @@ model BankStatement {
   validatedBy    String?              @map("validated_by") @db.Uuid
   validatedAt    DateTime?            @map("validated_at") @db.Timestamptz
 
-  tenant     Tenant             @relation(fields: [tenantId], references: [id])
   bankAccount BankAccount       @relation(fields: [bankAccountId], references: [id])
   importer   User?              @relation("BankStmtImportedBy", fields: [importedBy], references: [id])
   validator  User?              @relation("BankStmtValidatedBy", fields: [validatedBy], references: [id])
@@ -1581,7 +1464,6 @@ model BankStatementLine {
 
 model ReconciliationItem {
   id              String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId        String              @map("tenant_id") @db.Uuid
   statementLineId String              @map("statement_line_id") @db.Uuid
   entryId         String?             @map("entry_id") @db.Uuid
   status          reconciliation_status @default(en_attente)
@@ -1589,7 +1471,6 @@ model ReconciliationItem {
   matchedBy       String?             @map("matched_by") @db.Uuid
   matchedAt       DateTime?           @map("matched_at") @db.Timestamptz
 
-  tenant        Tenant            @relation(fields: [tenantId], references: [id])
   statementLine BankStatementLine @relation(fields: [statementLineId], references: [id], onDelete: Cascade)
   entry         JournalEntry?     @relation(fields: [entryId], references: [id])
   matcher       User?             @relation(fields: [matchedBy], references: [id])
@@ -1602,7 +1483,6 @@ model ReconciliationItem {
 
 model FixedAsset {
   id                    String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId              String           @map("tenant_id") @db.Uuid
   name                  String           @db.VarChar(120)
   acquisitionValue      Decimal          @map("acquisition_value") @db.Decimal(19, 2)
   acquisitionDate       DateTime?        @map("acquisition_date") @db.Date
@@ -1617,35 +1497,28 @@ model FixedAsset {
   soldTo                String?          @map("sold_to") @db.VarChar(120)
   createdAt             DateTime         @default(now()) @map("created_at") @db.Timestamptz
 
-  tenant       Tenant          @relation(fields: [tenantId], references: [id])
   chartAccount  ChartAccount?  @relation("FixedAssetChartAcc", fields: [chartAccountId], references: [id])
   depreciationAccount ChartAccount? @relation("FixedAssetDeprecAcc", fields: [depreciationAccountId], references: [id])
   depreciations AssetDepreciation[]
-
-  @@index([tenantId])
   @@map("fixed_assets")
 }
 
 model AssetDepreciation {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId   String   @map("tenant_id") @db.Uuid
   assetId    String   @map("asset_id") @db.Uuid
   period     DateTime @db.Date
   amount     Decimal  @db.Decimal(19, 2)
   cumulative Decimal  @db.Decimal(19, 2)
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  tenant Tenant     @relation(fields: [tenantId], references: [id])
   asset  FixedAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
 
   @@unique([assetId, period])
-  @@index([tenantId, period])
   @@map("asset_depreciations")
 }
 
 model Provision {
   id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId        String             @map("tenant_id") @db.Uuid
   period          DateTime           @db.Date
   category        provision_category
   rate            Decimal            @db.Decimal(7, 4)
@@ -1656,30 +1529,11 @@ model Provision {
   validatedBy     String?            @map("validated_by") @db.Uuid
   adjustedBy      String?            @map("adjusted_by") @db.Uuid
   createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz
-
-  tenant Tenant @relation(fields: [tenantId], references: [id])
-
-  @@unique([tenantId, period, category])
-  @@index([tenantId, period])
   @@map("provisions")
 }
 
 // --- Domaine 9 — Plateforme & onboarding --------------------------------------
 
-model TenantWizardStep {
-  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId    String    @map("tenant_id") @db.Uuid
-  stepKey     String    @map("step_key") @db.VarChar(40)
-  status      String    @default("a_faire") @db.VarChar(12)
-  data        Json      @default("{}")
-  completedAt DateTime? @map("completed_at") @db.Timestamptz
-  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz
-
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-
-  @@unique([tenantId, stepKey])
-  @@map("tenant_wizard_steps")
-}
 
 // --- Domaine 10 — Intégrations & imports --------------------------------------
 
@@ -1699,7 +1553,6 @@ model IntegrationProvider {
 
 model IntegrationConfig {
   id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId           String    @map("tenant_id") @db.Uuid
   providerId         String    @map("provider_id") @db.Uuid
   environment        String    @default("sandbox") @db.VarChar(12)
   status             String    @default("configured") @db.VarChar(12)
@@ -1714,18 +1567,14 @@ model IntegrationConfig {
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime  @default(now()) @map("updated_at") @db.Timestamptz
 
-  tenant   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   provider IntegrationProvider @relation(fields: [providerId], references: [id])
   creator  User?              @relation("IntConfigCreatedBy", fields: [createdBy], references: [id])
   updater  User?              @relation("IntConfigUpdatedBy", fields: [updatedBy], references: [id])
-
-  @@unique([tenantId, providerId, environment])
   @@map("integration_configs")
 }
 
 model ImportJob {
   id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId     String   @map("tenant_id") @db.Uuid
   importType   String   @map("import_type") @db.VarChar(30)
   filename     String   @db.VarChar(255)
   status       String   @default("en_attente") @db.VarChar(12)
@@ -1738,11 +1587,8 @@ model ImportJob {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
   finishedAt   DateTime? @map("finished_at") @db.Timestamptz
 
-  tenant Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   creator User          @relation(fields: [createdBy], references: [id])
   errors ImportError[]
-
-  @@index([tenantId])
   @@map("import_jobs")
 }
 
@@ -1762,24 +1608,9 @@ model ImportError {
 
 // --- Domaine 11 — Portail self-service & facturation -------------------------
 
-model TenantFeatureFlag {
-  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId  String    @map("tenant_id") @db.Uuid
-  flagKey   String    @map("flag_key") @db.VarChar(80)
-  enabled   Boolean   @default(false)
-  updatedBy String?   @map("updated_by") @db.Uuid
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
-
-  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  updater User?  @relation(fields: [updatedBy], references: [id])
-
-  @@unique([tenantId, flagKey])
-  @@map("tenant_feature_flags")
-}
 
 model BillingInvoice {
   id         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId   String        @map("tenant_id") @db.Uuid
   period     DateTime      @db.Date
   status     billing_status @default(emise)
   amount     Decimal       @db.Decimal(19, 2)
@@ -1787,7 +1618,6 @@ model BillingInvoice {
   createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt  DateTime      @default(now()) @map("updated_at") @db.Timestamptz
 
-  tenant    Tenant            @relation(fields: [tenantId], references: [id])
   lineItems BillingLineItem[]
   payments  BillingPayment[]
 
@@ -1813,7 +1643,6 @@ model BillingLineItem {
 model BillingPayment {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   invoiceId  String   @map("invoice_id") @db.Uuid
-  tenantId   String   @map("tenant_id") @db.Uuid
   amount     Decimal  @db.Decimal(19, 2)
   method     String   @db.VarChar(30)
   reference  String?  @db.VarChar(120)
@@ -1822,7 +1651,6 @@ model BillingPayment {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   invoice  BillingInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   receiver User           @relation(fields: [receivedBy], references: [id])
 
   @@index([invoiceId])
@@ -1833,7 +1661,6 @@ model BillingPayment {
 
 model Tontine {
   id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId     String   @map("tenant_id") @db.Uuid
   name         String   @db.VarChar(120)
   type         String   @default("rotative") @db.VarChar(20)
   periodicity  String   @default("mensuelle") @db.VarChar(20)
@@ -1843,11 +1670,8 @@ model Tontine {
   status       String   @default("actif") @db.VarChar(20)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  tenant   Tenant          @relation(fields: [tenantId], references: [id])
   members  TontineMember[]
   sessions TontineSession[]
-
-  @@index([tenantId])
   @@map("tontines")
 }
 
@@ -1905,19 +1729,15 @@ model TontineContribution {
 
 model SolidaryGroup {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId  String   @map("tenant_id") @db.Uuid
   name      String   @db.VarChar(120)
   productId String   @map("product_id") @db.Uuid
   status    String   @default("actif") @db.VarChar(20)
   rules     Json     @default("{}")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  tenant  Tenant        @relation(fields: [tenantId], references: [id])
   product Product       @relation(fields: [productId], references: [id])
   members GroupMember[]
   cycles  GroupCycle[]
-
-  @@index([tenantId])
   @@map("solidary_groups")
 }
 
@@ -1956,14 +1776,12 @@ model GroupCycle {
 
 model RoleDelegation {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId  String   @map("tenant_id") @db.Uuid
   roleId    String   @map("role_id") @db.Uuid
   action    String   @db.VarChar(40)
   maxAmount Decimal  @map("max_amount") @db.Decimal(19, 2)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
   role   Role   @relation(fields: [roleId], references: [id])
 
   @@unique([roleId, action])

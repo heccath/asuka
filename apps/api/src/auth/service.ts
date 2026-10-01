@@ -27,7 +27,7 @@ export const MAX_FAILED_ATTEMPTS = 5;
 
 export interface AuthUser {
   id: string;
-  tenantId: string | null;
+
   structureId: string | null;
   level: string;
   email: string | null;
@@ -41,7 +41,6 @@ export interface AuthUser {
 
 interface UserRow {
   id: string;
-  tenant_id: string | null;
   structure_id: string | null;
   level: string;
   email: string | null;
@@ -59,7 +58,6 @@ async function findUser(identifier: string): Promise<AuthUser | null> {
   if (!r) return null;
   return {
     id: r.id,
-    tenantId: r.tenant_id,
     structureId: r.structure_id,
     level: r.level,
     email: r.email,
@@ -73,16 +71,16 @@ async function findUser(identifier: string): Promise<AuthUser | null> {
 }
 
 async function audit(
-  tenantId: string | null,
   userId: string | null,
   action: string,
   entityType: string,
   entityId: string | null,
-  terminal: string | null,
-  structureId: string | null = null
+  terminal: string | null
 ): Promise<void> {
   const prisma = getPrisma();
-  await prisma.$executeRaw`SELECT app_audit(${tenantId}::uuid, ${userId}::uuid, ${action}::varchar, ${entityType}::varchar, ${entityId}::uuid, ${terminal}::text, ${structureId}::uuid)`;
+  // Migration 0053 : app_audit() n'a plus de paramètre tenant (audit_log
+  // n'a plus de tenant_id). La structure n'y est pas journalisée.
+  await prisma.$executeRaw`SELECT app_audit(${userId}::uuid, ${action}::varchar, ${entityType}::varchar, ${entityId}::uuid, ${terminal}::text)`;
 }
 
 async function recordFailure(userId: string): Promise<Date | null> {
@@ -93,17 +91,12 @@ async function recordFailure(userId: string): Promise<Date | null> {
   return rows[0]?.locked_until ?? null;
 }
 
-async function issueOtp(
-  userId: string,
-  recipient: string,
-  purpose: string,
-  tenantId: string | null
-): Promise<void> {
+async function issueOtp(userId: string, recipient: string, purpose: string): Promise<void> {
   const prisma = getPrisma();
   const code = generateOtpCode();
   await prisma.$executeRaw`INSERT INTO otp_codes (user_id, purpose, code_hash, expires_at) VALUES (${userId}::uuid, ${purpose}, ${hashOtpCode(code)}, now() + make_interval(secs => ${OTP_TTL_SECONDS}))`;
   await getOtpSender().send({ recipient, purpose, code });
-  await audit(tenantId, userId, `otp.issued.${purpose}`, 'user', userId, null);
+  await audit(userId, `otp.issued.${purpose}`, 'user', userId, null);
 }
 
 export type LoginResult =
@@ -112,7 +105,7 @@ export type LoginResult =
       expiresIn: number;
       user: {
         id: string;
-        tenantId: string | null;
+
         structureId: string | null;
         email: string | null;
         phone: string | null;
@@ -133,20 +126,18 @@ async function issueTokens(
   const session = await createSession(user.id, terminal, userAgent);
   const token = await signAccessToken({
     userId: user.id,
-    tenantId: user.tenantId,
     structureId: user.structureId,
     level: user.level,
     jti: session.jti,
   });
   const prisma = getPrisma();
   await prisma.$executeRaw`SELECT app_auth_record_success(${user.id}::uuid)`;
-  await audit(user.tenantId, user.id, 'auth.login_ok', 'user', user.id, terminal, user.structureId);
+  await audit(user.id, 'auth.login_ok', 'user', user.id, terminal);
   return {
     token,
     expiresIn: ACCESS_TOKEN_TTL_SECONDS,
     user: {
       id: user.id,
-      tenantId: user.tenantId,
       structureId: user.structureId,
       email: user.email,
       phone: user.phone,
@@ -167,20 +158,12 @@ export async function login(
   const user = await findUser(identifier);
   if (!user) {
     await verifyPassword(password, await getDummyHash());
-    await audit(null, null, 'auth.login_failed', 'user', null, terminal);
+    await audit(null, 'auth.login_failed', 'user', null, terminal);
     throw new AuthError('invalid_credentials', 'Identifiants invalides.');
   }
   if (user.status === 'en_attente') {
     // BUG-3-002 : compte créé mais pas encore approuvé — message dédié.
-    await audit(
-      user.tenantId,
-      user.id,
-      'auth.login_failed',
-      'user',
-      user.id,
-      terminal,
-      user.structureId
-    );
+    await audit(user.id, 'auth.login_failed', 'user', user.id, terminal);
     throw new AuthError(
       'account_pending_approval',
       "Compte en attente d'approbation par un administrateur.",
@@ -188,42 +171,18 @@ export async function login(
     );
   }
   if (user.status !== 'actif') {
-    await audit(
-      user.tenantId,
-      user.id,
-      'auth.login_failed',
-      'user',
-      user.id,
-      terminal,
-      user.structureId
-    );
+    await audit(user.id, 'auth.login_failed', 'user', user.id, terminal);
     throw new AuthError('account_inactive', 'Compte inactif. Contactez votre administrateur.');
   }
   if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
-    await audit(
-      user.tenantId,
-      user.id,
-      'auth.login_locked',
-      'user',
-      user.id,
-      terminal,
-      user.structureId
-    );
+    await audit(user.id, 'auth.login_locked', 'user', user.id, terminal);
     throw new AuthError('account_locked', 'Compte verrouillé. Réessayez plus tard.', 423);
   }
 
   const passwordOk = await verifyPassword(password, user.passwordHash);
   if (!passwordOk) {
     const lockedUntil = await recordFailure(user.id);
-    await audit(
-      user.tenantId,
-      user.id,
-      'auth.login_failed',
-      'user',
-      user.id,
-      terminal,
-      user.structureId
-    );
+    await audit(user.id, 'auth.login_failed', 'user', user.id, terminal);
     if (lockedUntil) {
       throw new AuthError('account_locked', 'Compte verrouillé. Réessayez plus tard.', 423);
     }
@@ -231,7 +190,7 @@ export async function login(
   }
 
   if (user.mfaEnabled) {
-    await issueOtp(user.id, user.phone ?? user.email ?? 'utilisateur', 'login', user.tenantId);
+    await issueOtp(user.id, user.phone ?? user.email ?? 'utilisateur', 'login');
     return { requiresOtp: true, expiresIn: OTP_TTL_SECONDS, delivery: 'sms' };
   }
   return issueTokens(user, terminal, userAgent);
@@ -267,10 +226,9 @@ export async function completeLoginWithOtp(
 export async function requestOtp(
   userId: string,
   purpose: string,
-  recipient: string,
-  tenantId: string | null
+  recipient: string
 ): Promise<{ expiresIn: number }> {
-  await issueOtp(userId, recipient, purpose, tenantId);
+  await issueOtp(userId, recipient, purpose);
   return { expiresIn: OTP_TTL_SECONDS };
 }
 
@@ -311,8 +269,6 @@ export interface ImpersonationTarget {
   first_name: string | null;
   last_name: string | null;
   level: string;
-  tenant_id: string | null;
-  tenant_code: string | null;
   structure_id: string | null;
   structure_name: string | null;
   role_codes: string[];
@@ -332,7 +288,7 @@ export async function startImpersonation(
   const prisma = getPrisma();
   const rows = await prisma.$queryRaw<
     ImpersonationTarget[]
-  >`SELECT user_id, email, first_name, last_name, level, tenant_id, tenant_code, structure_id, structure_name, role_codes FROM app_platform_start_impersonation(${operatorId}::uuid, ${targetId}::uuid, ${motif.trim()})`;
+  >`SELECT user_id, email, first_name, last_name, level, structure_id, structure_name, role_codes FROM app_auth_start_impersonation(${operatorId}::uuid, ${targetId}::uuid, ${motif.trim()})`;
   const target = rows[0];
   if (!target) {
     throw new AuthError(
@@ -345,7 +301,6 @@ export async function startImpersonation(
   const session = await createSession(target.user_id, terminal, userAgent, operatorId);
   const token = await signAccessToken({
     userId: target.user_id,
-    tenantId: target.tenant_id,
     structureId: target.structure_id,
     level: target.level,
     jti: session.jti,
@@ -357,7 +312,6 @@ export async function startImpersonation(
     expiresIn: ACCESS_TOKEN_TTL_SECONDS,
     user: {
       id: target.user_id,
-      tenantId: target.tenant_id,
       structureId: target.structure_id,
       email: target.email,
       phone: null,
@@ -377,7 +331,7 @@ export async function stopImpersonation(
   jti: string
 ): Promise<void> {
   const prisma = getPrisma();
-  await prisma.$executeRaw`SELECT app_platform_stop_impersonation(${operatorId}::uuid, ${targetId}::uuid, ${jti})`;
+  await prisma.$executeRaw`SELECT app_auth_stop_impersonation(${operatorId}::uuid, ${targetId}::uuid, ${jti})`;
 }
 
 /**
@@ -387,7 +341,7 @@ export async function forgotPassword(identifier: string): Promise<{ expiresIn: n
   const user = await findUser(identifier);
   if (user && user.status === 'actif') {
     const recipient = user.email ?? user.phone ?? identifier;
-    return requestOtp(user.id, 'reset_password', recipient, user.tenantId);
+    return requestOtp(user.id, 'reset_password', recipient);
   }
   return { expiresIn: OTP_TTL_SECONDS };
 }
@@ -474,5 +428,5 @@ export async function acceptInvite(token: string, newPassword: string): Promise<
   const hash = await hashPassword(newPassword);
   await prisma.$executeRaw`UPDATE users SET password_hash = ${hash}, invite_token = NULL, invite_expires_at = NULL, updated_at = now() WHERE id = ${user.id}`;
   await prisma.$executeRaw`DELETE FROM user_sessions WHERE user_id = ${user.id}::uuid`;
-  await prisma.$executeRaw`SELECT app_audit(NULL::uuid, 'user.invite_accepted', 'users', ${user.id}::uuid, NULL, NULL, NULL)`;
+  await prisma.$executeRaw`SELECT app_audit(${user.id}::uuid, 'user.invite_accepted', 'users', ${user.id}::uuid, NULL)`;
 }

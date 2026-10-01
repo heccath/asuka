@@ -1,12 +1,16 @@
 // Tests d'intégration du parcours Clients & KYC (SP3–4 — migration 0008).
 // S'exécutent sur la base locale asuka (comme access.test.ts / access2.test.ts).
-// Scénario : tenant TESTK, agence (zone), agent KYC, prospects.
+// Scénario : agence (zone), agent KYC, prospects.
 // Vérifie :
 //  1. registerProspect : création prospect + aml_status (gel si sanctioned_persons) ;
 //  2. addClientDocument : pièce attachée (OCR conservé) ;
 //  3. decideKyc 'valide' → prospect_qualifie, kyc_checks tracé ;
 //  4. decideKyc 'refuse' → motif obligatoire, kyc_refusals tracé, audit ;
 //  5. pièce expirée → blocage de la validation (US-C-06).
+//
+// ⚠️ Opérateur UNIQUE (ADR-007) : plus de tenant. `audit_log` n'a plus de
+// `tenant_id` (migration 0053) — les vérifications d'audit se font sur
+// `action` + `entity_id`.
 //
 // NB : le client `admin` (postgres) est une connexion séparée — il ne voit que
 // les données COMMITées. Les vérifications admin sont donc faites APRÈS la
@@ -17,6 +21,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addClientDocument, convertToClient, decideKyc, registerProspect } from '../kyc/service.js';
 
 import { requestContext } from './context.js';
+import {
+  createStructureRow,
+  createUser,
+  operatorId,
+  resetBusinessData,
+} from './operator-fixtures.js';
 
 const ADMIN_URL = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/asuka';
 const APP_URL =
@@ -26,17 +36,16 @@ let admin: Client;
 let appPool: Pool;
 let reachable = true;
 
-let tenantId: string;
 let agenceId: string;
 let agentId: string;
 
+/** Contexte applicatif : transaction + structure + utilisateur (plus de tenant). */
 async function asRequest(
-  ctx: { tenantId: string; structureId?: string; userId?: string },
+  ctx: { structureId?: string; userId?: string },
   fn: () => Promise<void>
 ): Promise<void> {
   const client = await appPool.connect();
   await client.query('BEGIN');
-  await client.query('SELECT app_set_current_tenant($1)', [ctx.tenantId]);
   if (ctx.structureId) {
     await client.query('SELECT app_set_current_structure($1)', [ctx.structureId]);
   }
@@ -64,44 +73,19 @@ beforeAll(async () => {
   }
   appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' }); // UTC : même référence de dates que le pool applicatif (BUG-1-002)
 
-  const t = await admin.query<{ id: string }>(
-    `INSERT INTO tenants (code, name, country, base_currency, status)
-     VALUES ('TESTK', 'Tenant KYC', 'SN', 'XOF', 'essai') RETURNING id`
-  );
-  tenantId = t.rows[0].id;
-  const s = await admin.query<{ id: string }>(
-    `INSERT INTO structures (tenant_id, type, name, zone) VALUES ($1, 'agence', 'Agence K', 'Dakar') RETURNING id`,
-    [tenantId]
-  );
-  agenceId = s.rows[0].id;
-  const u = await admin.query<{ id: string }>(
-    `INSERT INTO users (tenant_id, structure_id, level, email, password_hash, status)
-     VALUES ($1, $2, 'operateur', 'agentk@test.test', 'hash', 'actif') RETURNING id`,
-    [tenantId, agenceId]
-  );
-  agentId = u.rows[0].id;
+  await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
+  await operatorId(admin);
+  await resetBusinessData(admin);
+
+  agenceId = await createStructureRow(admin, 'Agence KYC', 'agence', undefined, 'Dakar');
+  agentId = await createUser(admin, 'agentk@test.test', 'hash', agenceId);
 });
 
 afterAll(async () => {
   if (!reachable) return;
   try {
     await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
-    await admin.query(`DELETE FROM audit_log WHERE tenant_id = $1::uuid`, [tenantId]);
-    await admin.query(`DELETE FROM kyc_refusals WHERE tenant_id = $1::uuid`, [tenantId]);
-    await admin.query(
-      `DELETE FROM kyc_checks WHERE client_id IN
-       (SELECT id FROM clients WHERE tenant_id = $1::uuid)`,
-      [tenantId]
-    );
-    await admin.query(
-      `DELETE FROM client_documents WHERE client_id IN
-       (SELECT id FROM clients WHERE tenant_id = $1::uuid)`,
-      [tenantId]
-    );
-    await admin.query(`DELETE FROM clients WHERE tenant_id = $1::uuid`, [tenantId]);
-    await admin.query(`DELETE FROM users WHERE id = $1::uuid`, [agentId]);
-    await admin.query(`DELETE FROM structures WHERE tenant_id = $1::uuid`, [tenantId]);
-    await admin.query(`DELETE FROM tenants WHERE id = $1::uuid`, [tenantId]);
+    await resetBusinessData(admin);
   } finally {
     await admin.end();
     await appPool.end();
@@ -126,7 +110,7 @@ describe('Parcours KYC (SP3–4 — US-C-01 → 07)', () => {
   it('inscription en ligne → prospect créé + agence par zone + aml ok', async () => {
     if (!reachable) return;
     let prospectId = '';
-    await asRequest({ tenantId, structureId: agenceId, userId: agentId }, async () => {
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
       const result = await registerProspect({
         firstName: 'Awa',
         lastName: 'Diallo',
@@ -152,7 +136,7 @@ describe('Parcours KYC (SP3–4 — US-C-01 → 07)', () => {
        VALUES ('manuel', 'MALI SAMBA', 'CNI-999')`
     );
     let prospectId = '';
-    await asRequest({ tenantId, structureId: agenceId, userId: agentId }, async () => {
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
       const result = await registerProspect({
         firstName: 'Mali',
         lastName: 'Samba',
@@ -168,7 +152,7 @@ describe('Parcours KYC (SP3–4 — US-C-01 → 07)', () => {
   it('ajout de pièce avec OCR + décision valide → prospect_qualifie (US-C-02/05)', async () => {
     if (!reachable) return;
     let prospectId = '';
-    await asRequest({ tenantId, structureId: agenceId, userId: agentId }, async () => {
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
       const prospect = await registerProspect({
         firstName: 'Fatou',
         lastName: 'Ndiaye',
@@ -206,7 +190,7 @@ describe('Parcours KYC (SP3–4 — US-C-01 → 07)', () => {
   it("pièce d'identité expirée → validation bloquée (US-C-06)", async () => {
     if (!reachable) return;
     let prospectId = '';
-    await asRequest({ tenantId, structureId: agenceId, userId: agentId }, async () => {
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
       const prospect = await registerProspect({
         firstName: 'Ibra',
         lastName: 'Fall',
@@ -231,7 +215,7 @@ describe('Parcours KYC (SP3–4 — US-C-01 → 07)', () => {
   it('refus motivé → kyc_refusals tracé + audit (US-C-07)', async () => {
     if (!reachable) return;
     let prospectId = '';
-    await asRequest({ tenantId, structureId: agenceId, userId: agentId }, async () => {
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
       const prospect = await registerProspect({
         firstName: 'Ousmane',
         lastName: 'Ba',
@@ -259,8 +243,8 @@ describe('Parcours KYC (SP3–4 — US-C-01 → 07)', () => {
     expect(refus.rows[0].n).toBe(1);
     const audit = await admin.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM audit_log
-       WHERE tenant_id = $1::uuid AND action = 'kyc.refuse'`,
-      [tenantId]
+       WHERE action = 'kyc.refuse' AND entity_id = $1::uuid`,
+      [prospectId]
     );
     expect(audit.rows[0].n).toBeGreaterThan(0);
   });
@@ -270,7 +254,7 @@ describe('Parcours KYC (SP3–4 — US-C-01 → 07)', () => {
 
     // 1. Un prospect non qualifié ne peut PAS être converti.
     let brutId = '';
-    await asRequest({ tenantId, structureId: agenceId, userId: agentId }, async () => {
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
       const p = await registerProspect({
         firstName: 'Modou',
         lastName: 'Gueye',
@@ -284,7 +268,7 @@ describe('Parcours KYC (SP3–4 — US-C-01 → 07)', () => {
 
     // 2. Un prospect_qualifié (KYC validé) est converti → statut client.
     let qualifieId = '';
-    await asRequest({ tenantId, structureId: agenceId, userId: agentId }, async () => {
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
       const p = await registerProspect({
         firstName: 'Sokhna',
         lastName: 'Faye',
@@ -308,8 +292,8 @@ describe('Parcours KYC (SP3–4 — US-C-01 → 07)', () => {
     expect(row.kyc).toBe('valide');
     const audit = await admin.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM audit_log
-       WHERE tenant_id = $1::uuid AND action = 'clients.converted' AND entity_id = $2::uuid`,
-      [tenantId, qualifieId]
+       WHERE action = 'clients.converted' AND entity_id = $1::uuid`,
+      [qualifieId]
     );
     expect(audit.rows[0].n).toBe(1);
   });

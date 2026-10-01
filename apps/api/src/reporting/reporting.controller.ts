@@ -112,10 +112,7 @@ export class ReportingController {
 
   // Supprimer une définition — reporting.configurer.
   @Delete('definitions/:id')
-  async deleteDefinition(
-    @Req() req: Request,
-    @Param('id') definitionId: string
-  ): Promise<unknown> {
+  async deleteDefinition(@Req() req: Request, @Param('id') definitionId: string): Promise<unknown> {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     await gatePermission(req.auth.sub, 'reporting', 'configurer');
     return deleteReportDefinition(definitionId);

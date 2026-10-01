@@ -1,10 +1,12 @@
 // Support E2E (parcours API réel) :
-//   - setupTenant : crée un tenant de test TESTE2E (structure, utilisateurs
-//     agent/caissier×2/dg avec hash bcrypt, rôles RBAC copiés du template
-//     DEMO, produit de crédit, plan comptable minimal, caisse) ;
+//   - setupOperator : crée le fixture de test autour de l'opérateur UNIQUE
+//     (migration 0052, ADR-007) : structure de rattachement, utilisateurs
+//     agent/caissier×2/dg avec hash bcrypt, rôles RBAC, produit de crédit,
+//     caisse. Il n'y a plus de tenant : le fixture est isolé par un code
+//     d'e-mail et un préfixe de nom, pas par une frontière de données ;
 //   - seedOtp : insère un code OTP connu (000000) pour un user + purpose
 //     (même pattern que les tests Vitest — les codes sont hachés en base) ;
-//   - cleanupTenant : suppression complète (ordre FK descendant), idempotente.
+//   - cleanupOperator : suppression complète (ordre FK descendant), idempotente.
 import { createHash } from 'node:crypto';
 
 import bcrypt from 'bcryptjs';
@@ -18,11 +20,16 @@ export const E2E_PASSWORD = process.env.E2E_PASSWORD ?? 'E2ePass2026!';
 /** Code OTP injecté en base pour les actions sensibles (haché en clair). */
 export const E2E_OTP = process.env.E2E_OTP ?? '000000';
 
-export const TENANT_CODE = 'TESTE2E';
+/**
+ * Préfixe commun à tous les objets créés par le fixture. Opérateur unique :
+ * il n'y a plus d'identifiant de tenant à distinguer les données de test,
+ * c'est donc ce marqueur qui identifie ce qu'il faut purger.
+ */
+export const E2E_MARKER = 'E2E';
 
-export interface TenantFixture {
+export interface OperatorFixture {
   admin: Client;
-  tenantId: string;
+  operatorId: string;
   structureId: string;
   productId: string;
   registerId: string;
@@ -73,97 +80,92 @@ export async function loginHttp(apiUrl: string, identifier: string): Promise<str
 }
 
 /**
- * Crée le tenant de test (idempotent : purge d'un éventuel résidu TESTE2E
- * d'un run interrompu). Retourne le fixture prêt à l'emploi.
+ * Crée le fixture de test (idempotent : purge d'un éventuel résidu E2E d'un
+ * run interrompu). Retourne le fixture prêt à l'emploi.
+ *
+ * Opérateur unique (ADR-007) : il n'y a plus de `tenants` à créer ni à purger.
+ * Deux conséquences sur ce qui se faisait avant :
+ *   - les rôles ne sont plus DUPLIQUÉS depuis des templates (tenant_id IS NULL) :
+ *     `roles.code` est unique depuis la migration 0056. On lit donc la matrice
+ *     globale seedée par 0007_rbac_operateur.sql, et on rattache les comptes
+ *     aux rôles `agent_portail` / `dg` qui y existent.
+ *   - le plan comptable n'est plus inséré par tenant : les seeds 0001/0006
+ *     fournissent déjà les 87 comptes SYSCOHADA (dont tous ceux du parcours).
+ *     On ne recrée rien — c'est aussi ce que fait le guide de contributions.
+ *
+ * L'isolation repose donc sur des MARQUEURS (code produit `E2E-CREDIT`, nom de
+ * caisse `Caisse E2E`, domaine d'e-mail `@e2e.test`), plus sur une frontière
+ * de données.
  */
-export async function setupTenant(): Promise<TenantFixture> {
+export async function setupOperator(): Promise<OperatorFixture> {
   const admin = new Client({ connectionString: ADMIN_URL, options: '-c timezone=UTC' });
   await admin.connect();
 
   const stale = await admin.query<{ id: string }>(
-    `SELECT id FROM tenants WHERE code = '${TENANT_CODE}'`
+    `SELECT id FROM users WHERE email LIKE '%@e2e.test' LIMIT 1`
   );
   if (stale.rows[0]) {
-    await cleanupTenant(admin, stale.rows[0].id);
+    await cleanupOperator(admin);
   }
+
+  const op = await admin.query<{ id: string }>(`SELECT id FROM operator LIMIT 1`);
+  const operatorId = op.rows[0].id;
 
   const passHash = await bcrypt.hash(E2E_PASSWORD, 12);
 
-  const t = await admin.query<{ id: string }>(
-    `INSERT INTO tenants (code, name, country, base_currency, status)
-     VALUES ('${TENANT_CODE}', 'Tenant E2E', 'SN', 'XOF', 'essai') RETURNING id`
-  );
-  const tenantId = t.rows[0].id;
-
   const s = await admin.query<{ id: string }>(
-    `INSERT INTO structures (tenant_id, type, name, zone)
-     VALUES ($1, 'agence', 'Agence E2E', 'Dakar') RETURNING id`,
-    [tenantId]
+    `INSERT INTO structures (type, name, zone)
+     VALUES ('agence', 'Agence E2E', 'Dakar') RETURNING id`
   );
   const structureId = s.rows[0].id;
 
   // Utilisateurs (sans MFA — le login E2E passe en une étape ; les OTP des
   // actions sensibles sont injectés en base, cf. seedOtp).
-  const users: { key: keyof TenantFixture['userIds']; email: string }[] = [
-    { key: 'agent', email: 'agent@e2e.test' },
-    { key: 'caissier1', email: 'caissier1@e2e.test' },
-    { key: 'caissier2', email: 'caissier2@e2e.test' },
-    { key: 'dg', email: 'dg@e2e.test' },
+  const users: {
+    key: keyof OperatorFixture['userIds'];
+    email: string;
+    level: string;
+    role: string;
+  }[] = [
+    { key: 'agent', email: 'agent@e2e.test', level: 'organisation', role: 'agent_portail' },
+    { key: 'caissier1', email: 'caissier1@e2e.test', level: 'organisation', role: 'agent_portail' },
+    { key: 'caissier2', email: 'caissier2@e2e.test', level: 'organisation', role: 'agent_portail' },
+    { key: 'dg', email: 'dg@e2e.test', level: 'operateur', role: 'dg' },
   ];
-  const userIds = {} as TenantFixture['userIds'];
-  const emails = {} as TenantFixture['emails'];
+  const userIds = {} as OperatorFixture['userIds'];
+  const emails = {} as OperatorFixture['emails'];
   for (const u of users) {
     const r = await admin.query<{ id: string }>(
-      `INSERT INTO users (tenant_id, structure_id, level, email, password_hash, status, mfa_enabled)
-       VALUES ($1, $2, 'operateur', $3, $4, 'actif', false) RETURNING id`,
-      [tenantId, structureId, u.email, passHash]
+      `INSERT INTO users (structure_id, level, email, password_hash, status, mfa_enabled)
+       VALUES ($1, $2, $3, $4, 'actif', false) RETURNING id`,
+      [structureId, u.level, u.email, passHash]
     );
     userIds[u.key] = r.rows[0].id;
     emails[u.key] = u.email;
   }
 
-  // Rôles agent / caissier / dg / chef_agence + permissions copiées des
-  // templates plateforme (tenant_id IS NULL — migrations 0014/0028/0029).
-  await admin.query(
-    `INSERT INTO roles (tenant_id, code, name, is_template)
-     SELECT $1::uuid, r.code, r.name, false
-     FROM (VALUES
-       ('agent', 'Agent de terrain'),
-       ('caissier', 'Caissier'),
-       ('chef_agence', 'Chef d’agence'),
-       ('dg', 'Directeur général')
-     ) AS r(code, name)
-     ON CONFLICT (tenant_id, code) DO NOTHING`,
-    [tenantId]
-  );
-  await admin.query(
-    `INSERT INTO role_permissions (role_id, module, action)
-     SELECT p.id, rp.module, rp.action
-     FROM roles p
-     JOIN roles d ON d.tenant_id IS NULL AND d.code = p.code
-     JOIN role_permissions rp ON rp.role_id = d.id
-     WHERE p.tenant_id = $1::uuid
-     ON CONFLICT (role_id, module, action) DO NOTHING`,
-    [tenantId]
-  );
-  await admin.query(
-    `INSERT INTO user_roles (user_id, role_id)
-     SELECT u.id, r.id
-     FROM users u
-     JOIN roles r ON r.tenant_id = u.tenant_id
-     WHERE u.tenant_id = $1::uuid
-       AND ((u.email = 'agent@e2e.test' AND r.code = 'agent')
-         OR (u.email IN ('caissier1@e2e.test', 'caissier2@e2e.test') AND r.code = 'caissier')
-         OR (u.email = 'dg@e2e.test' AND r.code = 'dg'))
-     ON CONFLICT DO NOTHING`,
-    [tenantId]
-  );
+  // Rattachement aux rôles de la matrice globale (seed 0007).
+  const roleRows = await admin.query<{ code: string; id: string }>(`SELECT code, id FROM roles`);
+  const roleId = (code: string): string => {
+    const hit = roleRows.rows.find(r => r.code === code);
+    if (!hit) {
+      throw new Error(
+        `Rôle « ${code} » absent — lancez \`yarn workspace @repo/database seed\` avant l'E2E.`
+      );
+    }
+    return hit.id;
+  };
+  for (const u of users) {
+    await admin.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [
+      userIds[u.key],
+      roleId(u.role),
+    ]);
+  }
 
   // Produit de crédit (paramètres + frais — cf. crédits.test.ts).
   const p = await admin.query<{ id: string }>(
-    `INSERT INTO products (tenant_id, code, name, type, status)
-     VALUES ($1, 'E2E-CREDIT', 'Credit E2E', 'credit_individuel', 'actif') RETURNING id`,
-    [tenantId]
+    `INSERT INTO products (code, name, type, status)
+     VALUES ('E2E-CREDIT', 'Credit E2E', 'credit_individuel', 'actif') RETURNING id`
   );
   const productId = p.rows[0].id;
   await admin.query(
@@ -185,39 +187,18 @@ export async function setupTenant(): Promise<TenantFixture> {
 
   // Caisse (plafond opération 250 000 — au-delà : double validation US-O-03).
   const r = await admin.query<{ id: string }>(
-    `INSERT INTO cash_registers (tenant_id, structure_id, type, name, op_cap)
-     VALUES ($1, $2, 'agence', 'Caisse E2E', 250000) RETURNING id`,
-    [tenantId, structureId]
+    `INSERT INTO cash_registers (structure_id, type, name, op_cap)
+     VALUES ($1, 'agence', 'Caisse E2E', 250000) RETURNING id`,
+    [structureId]
   );
   const registerId = r.rows[0].id;
 
-  // Plan comptable minimal — le postage automatique résout les comptes par
-  // code SYSCOHADA (SP10-T1, même liste que crédits.test.ts).
-  const CHART: [string, string, number, string][] = [
-    ['411000', 'Clients — crédits en cours', 4, 'actif'],
-    ['416000', 'Clients créditeurs — épargne (dépôts)', 4, 'passif'],
-    ['471000', "Comptes d'attente / transitoires", 4, 'actif'],
-    ['521000', 'Banques — comptes à vue', 5, 'actif'],
-    ['531000', 'Caisse — siège', 5, 'actif'],
-    ['532000', 'Caisse — agences', 5, 'actif'],
-    ['533000', 'Caisse — points de service', 5, 'actif'],
-    ['534000', 'Caisse — mobile (agents)', 5, 'actif'],
-    ['661000', 'Intérêts servis sur épargne', 6, 'charge'],
-    ['761000', 'Intérêts et produits assimilés — crédits', 7, 'produit'],
-    ['762000', 'Commissions et courtages', 7, 'produit'],
-    ['763000', 'Frais de dossier et pénalités', 7, 'produit'],
-  ];
-  for (const [code, label, klass, type] of CHART) {
-    await admin.query(
-      `INSERT INTO chart_accounts (tenant_id, code, label, class, type, is_system)
-       VALUES ($1, $2, $3, $4, $5::account_class_type, true)`,
-      [tenantId, code, label, klass, type]
-    );
-  }
+  // Plan comptable : fourni par les seeds 0001 (SYSCOHADA) et 0006. Les codes
+  // utilisés par le parcours (411000, 521000, 531000, 761000…) y figurent.
 
   return {
     admin,
-    tenantId,
+    operatorId,
     structureId,
     productId,
     registerId,
@@ -226,125 +207,104 @@ export async function setupTenant(): Promise<TenantFixture> {
   };
 }
 
-/** Supprime toutes les données du tenant de test (ordre FK descendant). */
-export async function cleanupTenant(admin: Client, tenantId: string): Promise<void> {
+/** Supprime toutes les données du fixture E2E (ordre FK descendant). */
+/**
+ * Supprime toutes les données du fixture E2E (ordre FK descendant).
+ * Idempotente.
+ *
+ * Opérateur unique (ADR-007) : plus de `tenant_id` permettant de purger en
+ * une passe. On passe par deux marqueurs stables :
+ *   - le rattachement `structure_id` des comptes `@e2e.test`, qui permet
+ *     d'atteindre tout ce qui est rattaché (caisse, contrats, clients…) ;
+ *   - le code produit `E2E-CREDIT` pour les lignes sans rattachement direct.
+ */
+export async function cleanupOperator(admin: Client): Promise<void> {
   await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
-  await admin.query(`DELETE FROM audit_log WHERE tenant_id = $1::uuid`, [tenantId]);
-  await admin.query(
-    `DELETE FROM user_sessions WHERE user_id IN
-     (SELECT id FROM users WHERE tenant_id = $1::uuid)`,
-    [tenantId]
-  );
-  await admin.query(
-    `DELETE FROM otp_codes WHERE user_id IN
-     (SELECT id FROM users WHERE tenant_id = $1::uuid)`,
-    [tenantId]
-  );
-  await admin.query(
-    `DELETE FROM user_roles WHERE user_id IN
-     (SELECT id FROM users WHERE tenant_id = $1::uuid)`,
-    [tenantId]
-  );
-  await admin.query(`DELETE FROM journal_lines WHERE tenant_id = $1::uuid`, [tenantId]);
-  await admin.query(`DELETE FROM journal_entries WHERE tenant_id = $1::uuid`, [tenantId]);
-  await admin.query(`DELETE FROM chart_accounts WHERE tenant_id = $1::uuid`, [tenantId]);
-  await admin.query(`DELETE FROM cash_operations WHERE tenant_id = $1::uuid`, [tenantId]);
-  await admin.query(
-    `DELETE FROM cash_transfers WHERE from_register IN
-     (SELECT id FROM cash_registers WHERE tenant_id = $1::uuid)`,
-    [tenantId]
-  );
-  await admin.query(
-    `DELETE FROM discrepancy_procedures WHERE closure_id IN
-     (SELECT id FROM cash_closures WHERE register_id IN
-      (SELECT id FROM cash_registers WHERE tenant_id = $1::uuid))`,
-    [tenantId]
-  );
-  await admin.query(
+
+  const del = async (sql: string) => {
+    await admin.query(sql);
+  };
+
+  // Sous-requête de base : les caisses rattachées à la structure E2E.
+  // Aucune table n'est aliée dans ces requêtes — `scope()` ne prend donc pas
+  // de paramètre d'alias (PostgreSQL refuserait `cr.structure_id` ici, faute
+  // d'alias dans le FROM).
+  // Ces sous-requêtes sont déjà des `SELECT` complets : on les injecte donc
+  // SANS paire de parenthèses supplémentaire (sinon « erreur de syntaxe »).
+  const registers = `SELECT id FROM cash_registers
+     WHERE structure_id IN (SELECT structure_id FROM users WHERE email LIKE '%@e2e.test')`;
+  const contracts = `SELECT id FROM contracts
+     WHERE structure_id IN (SELECT structure_id FROM users WHERE email LIKE '%@e2e.test')`;
+  const clients = `SELECT id FROM clients
+     WHERE structure_id IN (SELECT structure_id FROM users WHERE email LIKE '%@e2e.test')`;
+  const applications = `SELECT id FROM loan_applications WHERE client_id IN (${clients})`;
+  const schedules = `SELECT id FROM loan_schedules WHERE contract_id IN (${contracts})`;
+  const s = `structure_id IN (SELECT structure_id FROM users WHERE email LIKE '%@e2e.test')`;
+
+  // --- Caisse : compteurs, clôtures, opérations, caisses, décaissements ---
+  // `cash_counts` ne se rattache qu'à sa clôture (`closure_id`, ON DELETE
+  // CASCADE) : cette table n'a pas de `register_id`.
+  await del(
     `DELETE FROM cash_counts WHERE closure_id IN
-     (SELECT id FROM cash_closures WHERE register_id IN
-      (SELECT id FROM cash_registers WHERE tenant_id = $1::uuid))`,
-    [tenantId]
+       (SELECT id FROM cash_closures WHERE register_id IN (${registers}))`
   );
-  await admin.query(
-    `DELETE FROM cash_closures WHERE register_id IN
-     (SELECT id FROM cash_registers WHERE tenant_id = $1::uuid)`,
-    [tenantId]
+  await del(`DELETE FROM cash_closures WHERE register_id IN (${registers})`);
+  await del(`DELETE FROM cash_operations WHERE register_id IN (${registers})`);
+  await del(`DELETE FROM disbursements WHERE register_id IN (${registers})`);
+  await del(`DELETE FROM cash_registers WHERE ${s}`);
+
+  // --- Crédits : échéances, garanties, arriérés, décisions ----------------
+  await del(`DELETE FROM installments WHERE schedule_id IN (${schedules})`);
+  await del(`DELETE FROM loan_schedules WHERE contract_id IN (${contracts})`);
+  await del(`DELETE FROM guarantees WHERE contract_id IN (${contracts})`);
+  await del(`DELETE FROM arrears WHERE contract_id IN (${contracts})`);
+  await del(`DELETE FROM loan_evaluations WHERE application_id IN (${applications})`);
+  await del(`DELETE FROM committee_votes WHERE application_id IN (${applications})`);
+  await del(`DELETE FROM application_decisions WHERE application_id IN (${applications})`);
+  await del(`DELETE FROM loan_applications WHERE client_id IN (${clients})`);
+  await del(`DELETE FROM contracts WHERE ${s}`);
+
+  // --- Clients : documents, KYC, groupes solidaires ------------------------
+  await del(`DELETE FROM client_documents WHERE client_id IN (${clients})`);
+  await del(`DELETE FROM kyc_refusals WHERE client_id IN (${clients})`);
+  await del(`DELETE FROM kyc_checks WHERE client_id IN (${clients})`);
+  // `solidary_groups` est rattachée au PRODUIT (`product_id`), pas à une
+  // structure ni à un auteur : on la purge donc via les produits E2E.
+  await del(
+    `DELETE FROM solidary_groups WHERE product_id IN
+       (SELECT id FROM products WHERE code IN ('E2E-CREDIT', 'E2E-GROUPE'))`
   );
-  await admin.query(`DELETE FROM disbursements WHERE tenant_id = $1::uuid`, [tenantId]);
-  await admin.query(`DELETE FROM cash_registers WHERE tenant_id = $1::uuid`, [tenantId]);
-  await admin.query(`DELETE FROM installments WHERE tenant_id = $1::uuid`, [tenantId]);
-  await admin.query(
-    `DELETE FROM loan_schedules WHERE contract_id IN
-     (SELECT id FROM contracts WHERE tenant_id = $1::uuid)`,
-    [tenantId]
+  await del(`DELETE FROM clients WHERE ${s}`);
+
+  // --- Produits E2E : frais et paramètres avant le produit ----------------
+  // `E2E-NEW` est créé par le test « paramétrage » via l'UI : son code produit
+  // étant GLOBAL (plus de tenant), il doit être purgé explicitement, sinon le
+  // run suivant échoue sur « Code produit déjà utilisé ».
+  const e2eProducts = `SELECT id FROM products
+     WHERE code IN ('E2E-CREDIT', 'E2E-GROUPE', 'E2E-NEW')`;
+  await del(`DELETE FROM product_fees WHERE product_id IN (${e2eProducts})`);
+  await del(`DELETE FROM product_parameters WHERE product_id IN (${e2eProducts})`);
+  await del(`DELETE FROM products WHERE code IN ('E2E-CREDIT', 'E2E-GROUPE', 'E2E-NEW')`);
+
+  // --- Audit, OTP, comptes et structure ------------------------------------
+  // Le journal comptable n'est PAS purgé ici : `journal_entries` n'a ni
+  // `structure_id` ni lien vers un compte E2E, et l'opérateur étant unique on
+  // ne peut plus le borner par tenant. Le purge global est fait par
+  // `operator-fixtures.ts` (tests Vitest) et par `yarn workspace
+  // @repo/database db:reset` — voir docs/contributing.md.
+  await del(
+    `DELETE FROM audit_log
+       WHERE user_id IN (SELECT id FROM users WHERE email LIKE '%@e2e.test')
+          OR ${s}`
   );
-  await admin.query(
-    `DELETE FROM guarantees WHERE contract_id IN
-     (SELECT id FROM contracts WHERE tenant_id = $1::uuid)`,
-    [tenantId]
+  await del(
+    `DELETE FROM otp_codes WHERE user_id IN
+       (SELECT id FROM users WHERE email LIKE '%@e2e.test')`
   );
-  await admin.query(
-    `DELETE FROM loan_evaluations WHERE application_id IN
-     (SELECT id FROM loan_applications WHERE client_id IN
-      (SELECT id FROM clients WHERE tenant_id = $1::uuid))`,
-    [tenantId]
+  await del(
+    `DELETE FROM user_roles WHERE user_id IN
+       (SELECT id FROM users WHERE email LIKE '%@e2e.test')`
   );
-  await admin.query(
-    `DELETE FROM committee_votes WHERE application_id IN
-     (SELECT id FROM loan_applications WHERE client_id IN
-      (SELECT id FROM clients WHERE tenant_id = $1::uuid))`,
-    [tenantId]
-  );
-  await admin.query(
-    `DELETE FROM application_decisions WHERE application_id IN
-     (SELECT id FROM loan_applications WHERE client_id IN
-      (SELECT id FROM clients WHERE tenant_id = $1::uuid))`,
-    [tenantId]
-  );
-  await admin.query(
-    `DELETE FROM loan_applications WHERE client_id IN
-     (SELECT id FROM clients WHERE tenant_id = $1::uuid)`,
-    [tenantId]
-  );
-  await admin.query(
-    `DELETE FROM client_documents WHERE client_id IN
-     (SELECT id FROM clients WHERE tenant_id = $1::uuid)`,
-    [tenantId]
-  );
-  await admin.query(`DELETE FROM kyc_refusals WHERE tenant_id = $1::uuid`, [tenantId]);
-  await admin.query(
-    `DELETE FROM kyc_checks WHERE client_id IN
-     (SELECT id FROM clients WHERE tenant_id = $1::uuid)`,
-    [tenantId]
-  );
-  await admin.query(
-    `DELETE FROM arrears WHERE contract_id IN
-     (SELECT id FROM contracts WHERE tenant_id = $1::uuid)`,
-    [tenantId]
-  );
-  await admin.query(`DELETE FROM contracts WHERE tenant_id = $1::uuid`, [tenantId]);
-  // Groupes solidaires (E2) : membres/cycles en cascade, avant les clients.
-  await admin.query(`DELETE FROM solidary_groups WHERE tenant_id = $1::uuid`, [tenantId]);
-  await admin.query(`DELETE FROM clients WHERE tenant_id = $1::uuid`, [tenantId]);
-  await admin.query(
-    `DELETE FROM product_fees WHERE product_id IN
-    (SELECT id FROM products WHERE tenant_id = $1::uuid)`,
-    [tenantId]
-  );
-  await admin.query(
-    `DELETE FROM product_parameters WHERE product_id IN
-    (SELECT id FROM products WHERE tenant_id = $1::uuid)`,
-    [tenantId]
-  );
-  await admin.query(`DELETE FROM products WHERE tenant_id = $1::uuid`, [tenantId]);
-  await admin.query(
-    `DELETE FROM role_permissions WHERE role_id IN
-    (SELECT id FROM roles WHERE tenant_id = $1::uuid)`,
-    [tenantId]
-  );
-  await admin.query(`DELETE FROM roles WHERE tenant_id = $1::uuid`, [tenantId]);
-  await admin.query(`DELETE FROM users WHERE tenant_id = $1::uuid`, [tenantId]);
-  await admin.query(`DELETE FROM structures WHERE tenant_id = $1::uuid`, [tenantId]);
-  await admin.query(`DELETE FROM tenants WHERE id = $1::uuid`, [tenantId]);
+  await del(`DELETE FROM users WHERE email LIKE '%@e2e.test'`);
+  await del(`DELETE FROM structures WHERE name = 'Agence E2E'`);
 }

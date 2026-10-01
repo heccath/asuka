@@ -5,6 +5,7 @@ import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
 import { gatePermission } from '../common/auth/permissions.js';
+import { isUniqueViolation } from '../db/pg-errors.js';
 import { HttpError } from '../http-errors.js';
 
 import {
@@ -29,20 +30,11 @@ function stringOptional(value: unknown): string | undefined {
 
 /** Erreurs du service d'inscription → statuts HTTP propres (jamais 500). */
 function mapRegisterError(err: unknown): Error {
-  // Drizzle encapsule l'erreur PostgreSQL dans err.cause — remonter la chaîne
-  // pour reconnaître une violation d'unicité (SQLSTATE 23505 ; libellés EN ou
-  // FR selon la locale du serveur, sinon fuite du SQL brut).
-  let cur = err as { cause?: unknown; message?: string; code?: string } | undefined;
-  while (cur) {
-    const msg = typeof cur.message === 'string' ? cur.message : '';
-    const sqlState = typeof cur.code === 'string' ? cur.code : '';
-    const uniqueViolation =
-      sqlState === '23505' ||
-      /duplicate key|valeur dupliqu|contrainte unique|unique constraint/i.test(msg);
-    if (uniqueViolation) {
-      return new HttpError('Téléphone déjà enregistré.', 409, 'conflict');
-    }
-    cur = cur.cause as typeof cur | undefined;
+  // `isUniqueViolation` remonte déjà la chaîne `cause` (Drizzle y masque le
+  // SQLSTATE PostgreSQL) et reconnaît le SQLSTATE 23505 comme le libellé
+  // FR/EN du message.
+  if (isUniqueViolation(err)) {
+    return new HttpError('Téléphone déjà enregistré.', 409, 'conflict');
   }
   if (err instanceof Error) {
     if (err.message.includes('introuvable')) {
@@ -77,12 +69,10 @@ export class KycController {
   }
 
   // Inscription en ligne — publique (US-C-01). Un téléphone déjà enregistré
-  // renvoie 409 (contrainte UNIQUE(tenant_id, phone)).
+  // renvoie 409 (contrainte UNIQUE(phone)).
   @Post('prospects')
-  async register(@Req() req: Request, @Body() body: Record<string, unknown>): Promise<Record<string, unknown>> {
-    if (!req.auth?.tid && !req.header('x-tenant-id')) {
-      throw new HttpError('Contexte opérateur manquant (tenant).', 400, 'bad_request');
-    }
+  async register(@Body() body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    // Opérateur unique (ADR-007) : plus de contexte tenant à exiger.
     if (!stringParam(body.firstName) || !stringParam(body.lastName) || !stringParam(body.phone)) {
       throw new HttpError('firstName, lastName et phone sont requis.', 400, 'bad_request');
     }
@@ -105,16 +95,12 @@ export class KycController {
   // 'guichet' | 'agent') — clients.creer. Même socle que l'inscription en
   // ligne : le dossier naît prospect, KYC à valider.
   @Post('clients')
-  async openDossier(@Req() req: Request, @Body() body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  async openDossier(
+    @Req() req: Request,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     await gatePermission(req.auth.sub, 'clients', 'creer');
-    if (!req.auth.tid) {
-      throw new HttpError(
-        'Création impossible depuis un compte plateforme — rattachée à aucun opérateur.',
-        403,
-        'forbidden'
-      );
-    }
     if (!stringParam(body.firstName) || !stringParam(body.lastName) || !stringParam(body.phone)) {
       throw new HttpError('firstName, lastName et phone sont requis.', 400, 'bad_request');
     }
@@ -220,7 +206,10 @@ export class KycController {
   // toujours un prospect qualifié converti (hors imports de migration).
   @HttpCode(200)
   @Post('clients/:id/convert')
-  async convert(@Req() req: Request, @Param('id') clientId: string): Promise<Record<string, unknown>> {
+  async convert(
+    @Req() req: Request,
+    @Param('id') clientId: string
+  ): Promise<Record<string, unknown>> {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     await gatePermission(req.auth.sub, 'clients', 'modifier');
     try {

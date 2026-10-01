@@ -6,7 +6,7 @@ import {
   postSavingsDepositEntry,
 } from '../accounting/service.js';
 import { auditWrite } from '../db/audit.js';
-import { getPrisma, getTenantId } from '../db/context.js';
+import { getPrisma } from '../db/context.js';
 
 // ---------------------------------------------------------------------------
 // Liste des remboursements (back-office) — remboursements.lire
@@ -112,9 +112,7 @@ export interface RepaymentResult {
   excessAllocation: string;
 }
 
-export async function recordRepayment(
-  input: RecordRepaymentInput
-): Promise<RepaymentResult> {
+export async function recordRepayment(input: RecordRepaymentInput): Promise<RepaymentResult> {
   const prisma = getPrisma();
   const contract = await prisma.contract.findUnique({
     where: { id: input.contractId },
@@ -141,15 +139,15 @@ export async function recordRepayment(
     if (outstanding <= 0) continue;
 
     const overdueDays = daysBetween(new Date(inst.dueDate), now);
-    const lateInterest = inst.status === 'impayee' || inst.status === 'partielle'
-      ? roundMoney(outstanding * rate * overdueDays)
-      : 0;
+    const lateInterest =
+      inst.status === 'impayee' || inst.status === 'partielle'
+        ? roundMoney(outstanding * rate * overdueDays)
+        : 0;
 
     const toPay = roundMoney(outstanding + lateInterest);
     const pay = roundMoney(Math.min(remaining, toPay));
     const newPaid = roundMoney(alreadyPaid + pay);
-    const newStatus =
-      newPaid >= dueTotal ? 'payee' : newPaid > 0 ? 'partielle' : inst.status;
+    const newStatus = newPaid >= dueTotal ? 'payee' : newPaid > 0 ? 'partielle' : inst.status;
 
     await prisma.installment.update({
       where: { id: inst.id },
@@ -241,10 +239,22 @@ export interface EarlyRepaymentQuote {
 export async function quoteEarlyRepayment(contractId: string): Promise<EarlyRepaymentQuote> {
   const list = await getInstallments(contractId);
   const capitalOutstanding = roundMoney(
-    list.reduce((s, i) => s + (Number(i.principal) - Number(i.paidAmount) * (Number(i.principal) / Math.max(Number(i.total), 1))), 0)
+    list.reduce(
+      (s, i) =>
+        s +
+        (Number(i.principal) -
+          Number(i.paidAmount) * (Number(i.principal) / Math.max(Number(i.total), 1))),
+      0
+    )
   );
   const interestToDate = roundMoney(
-    list.reduce((s, i) => s + (Number(i.interest) - Number(i.paidAmount) * (Number(i.interest) / Math.max(Number(i.total), 1))), 0)
+    list.reduce(
+      (s, i) =>
+        s +
+        (Number(i.interest) -
+          Number(i.paidAmount) * (Number(i.interest) / Math.max(Number(i.total), 1))),
+      0
+    )
   );
   return {
     contractId,
@@ -276,7 +286,10 @@ export async function partialEarlyRepayment(
     const newTotal = roundMoney(Number(inst.total) - reduction);
     await prisma.installment.update({
       where: { id: inst.id },
-      data: { total: String(newTotal), principal: String(Math.max(0, Number(inst.principal) - reduction)) },
+      data: {
+        total: String(newTotal),
+        principal: String(Math.max(0, Number(inst.principal) - reduction)),
+      },
     });
   }
   const rep = await prisma.repayment.create({
@@ -341,7 +354,7 @@ export async function depositSavings(input: SavingsDepositInput): Promise<{ id: 
     where: { id: input.accountId },
     select: { id: true, balance: true },
   });
-  if (!account) throw new Error('Compte d\'épargne inconnu.');
+  if (!account) throw new Error("Compte d'épargne inconnu.");
 
   const txn = await prisma.savingsTransaction.create({
     data: {
@@ -416,7 +429,7 @@ export async function internalTransfer(
     where: { id: input.toAccountId },
     select: { id: true, balance: true },
   });
-  if (!from || !to) throw new Error('Compte d\'épargne inconnu.');
+  if (!from || !to) throw new Error("Compte d'épargne inconnu.");
 
   const totalDebit = roundMoney(input.amount + input.fee);
   if (Number(from.balance) < totalDebit) {
@@ -454,11 +467,8 @@ export async function internalTransfer(
     where: { id: input.toAccountId },
     data: { balance: String(roundMoney(Number(to.balance) + input.amount)) },
   });
-
-  const tenantId = await getTenantId();
   const transfer = await prisma.internalTransfer.create({
     data: {
-      tenantId,
       fromAccountId: input.fromAccountId,
       toAccountId: input.toAccountId,
       amount: String(input.amount),

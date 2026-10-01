@@ -1,6 +1,14 @@
 // Client PostgreSQL + Drizzle (ADR-001 : query builder typé, migrations SQL).
-// Connexion : DATABASE_URL — défaut = rôle applicatif asuka_app (le RLS
-// s'applique ; les migrations/seeds utilisent postgres côté packages/database).
+//
+// ⚠️ L'API se connecte avec le rôle APPLICATIF `asuka_app`, c'est-à-dire
+//    `APP_DATABASE_URL` — jamais `DATABASE_URL` (rôle `postgres`, superuser).
+// C'est ce rôle qui applique la RLS par structure. Connecter l'API en
+// superuser reviendrait à désactiver silencieusement toute l'isolation de
+// l'opérateur (migration 0057 : 54 tables protégées).
+//
+// La convention du dépôt (inchangée depuis le multi-tenant) est :
+//   DATABASE_URL     → admin, pour migrate.mjs / seed.mjs / les tests ;
+//   APP_DATABASE_URL → applicatif, pour l'API et le pool applicatif.
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 
@@ -9,7 +17,7 @@ import * as schema from './schema.js';
 const { Pool } = pg;
 
 export const connectionString =
-  process.env.DATABASE_URL ?? 'postgres://asuka_app:asuka_dev_app@localhost:5432/asuka';
+  process.env.APP_DATABASE_URL ?? 'postgres://asuka_app:asuka_dev_app@localhost:5432/asuka';
 
 export const pool = new Pool({
   connectionString,
@@ -28,9 +36,10 @@ export type Db = NodePgDatabase<typeof schema>;
 /** Db Drizzle liée au pool partagé (hors requête HTTP : scripts, tests). */
 export const db: Db = drizzle(pool, { schema });
 
-// ⚠️ Le tenant N'EST PAS posé ici : app_set_current_tenant est transaction-local
-// (set_config(..., true)) — l'appeler hors transaction n'aurait AUCUN effet.
-// Le middleware (middleware/tenant.ts) ouvre la transaction + pose le tenant.
+// ⚠️ La structure N'EST PAS posée ici : app_set_current_structure est
+// transaction-local (set_config(..., true)) — l'appeler hors transaction
+// n'aurait AUCUN effet. Le middleware ouvre la transaction et pose le
+// contexte (structure + utilisateur).
 
 /** Sonde de connectivité (utilisée par /api/v1/health/db). */
 export async function pingDb(): Promise<{ version: string; tables: number }> {

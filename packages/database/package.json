@@ -6,7 +6,8 @@
   "scripts": {
     "migrate": "node scripts/migrate.mjs",
     "seed": "node scripts/seed.mjs",
-    "db:reset": "node scripts/migrate.mjs --reset && node scripts/seed.mjs"
+    "db:reset": "node scripts/migrate.mjs --reset && node scripts/seed.mjs",
+    "audit:single-operator": "node scripts/single-operator-audit.mjs"
   },
   "dependencies": {
     "pg": "^8.13.0"

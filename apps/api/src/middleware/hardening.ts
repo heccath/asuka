@@ -73,7 +73,7 @@ function emitHttp(
   req: Request,
   status: number,
   durationMs: number,
-  extra?: { tenantId: string | null; userId: string | null }
+  extra?: { userId: string | null }
 ): void {
   const path = req.originalUrl ?? req.path;
   if (jsonMode()) {
@@ -88,17 +88,14 @@ function emitHttp(
         path,
         status,
         durationMs,
-        tenantId: extra?.tenantId ?? null,
+
         userId: extra?.userId ?? null,
         ip: req.ip ?? null,
       })
     );
     return;
   }
-  const who =
-    extra && (extra.tenantId || extra.userId)
-      ? ` ${ANSI.dim}· t:${short(extra.tenantId)} u:${short(extra.userId)}${ANSI.reset}`
-      : '';
+  const who = extra && extra.userId ? ` ${ANSI.dim}· u:${short(extra.userId)}${ANSI.reset}` : '';
   // eslint-disable-next-line no-console
   console.log(
     `${ANSI.dim}[${hhmmss(new Date())}]${ANSI.reset} ${req.method} ${path} → ${statusColor(status)} ${ANSI.dim}(${durationMs}ms)${ANSI.reset}${who}`
@@ -118,7 +115,6 @@ export function httpLogger(): (req: Request, res: Response, next: NextFunction) 
     const start = Date.now();
     res.once('finish', () => {
       emitHttp(req, res.statusCode, Date.now() - start, {
-        tenantId: req.auth?.tid ?? null,
         userId: req.auth?.sub ?? null,
       });
     });
@@ -128,7 +124,12 @@ export function httpLogger(): (req: Request, res: Response, next: NextFunction) 
 
 /** Journalise une erreur structurée (5xx — index.ts errorHandler). */
 /** Journalise une erreur métier 4xx : `[13:51:14] ⚠ 403 POST /path — message`. */
-export function logWarn(req: Request | undefined, status: number, code: string, message: string): void {
+export function logWarn(
+  req: Request | undefined,
+  status: number,
+  code: string,
+  message: string
+): void {
   if (jsonMode()) {
     const line = {
       ts: new Date().toISOString(),
@@ -137,7 +138,7 @@ export function logWarn(req: Request | undefined, status: number, code: string, 
       requestId: req?.id ?? null,
       method: req?.method ?? null,
       path: req?.originalUrl ?? req?.path ?? null,
-      tenantId: req?.auth?.tid ?? null,
+      operator: null,
       userId: req?.auth?.sub ?? null,
       status,
       code,
@@ -179,7 +180,7 @@ export function logError(err: unknown, req?: Request): void {
       requestId: req?.id ?? null,
       method: req?.method ?? null,
       path: req?.originalUrl ?? req?.path ?? null,
-      tenantId: req?.auth?.tid ?? null,
+      operator: null,
       userId: req?.auth?.sub ?? null,
       name: e?.name ?? null,
       code: pgCode ?? 'internal_error',
@@ -212,7 +213,9 @@ export function logError(err: unknown, req?: Request): void {
       typeof e.hint === 'string' ? `hint: ${e.hint}` : null,
       typeof e.table === 'string' ? `table: ${e.table}` : null,
     ].filter(Boolean);
-    lines.push(`  ${ANSI.yellow}pg ${pgCode}${bits.length ? ` · ${bits.join(' · ')}` : ''}${ANSI.reset}`);
+    lines.push(
+      `  ${ANSI.yellow}pg ${pgCode}${bits.length ? ` · ${bits.join(' · ')}` : ''}${ANSI.reset}`
+    );
   }
   if (typeof e?.stack === 'string') {
     const frames = e.stack
@@ -223,9 +226,7 @@ export function logError(err: unknown, req?: Request): void {
       .slice(0, 2);
     for (const f of frames) lines.push(`  ${ANSI.dim}${f}${ANSI.reset}`);
   }
-  lines.push(
-    `  ${ANSI.dim}req ${short(req?.id)} · tenant ${short(req?.auth?.tid)} · user ${short(req?.auth?.sub)}${ANSI.reset}`
-  );
+  lines.push(`  ${ANSI.dim}req ${short(req?.id)} · user ${short(req?.auth?.sub)}${ANSI.reset}`);
   // eslint-disable-next-line no-console
   console.error(lines.join('\n'));
 }
@@ -263,7 +264,9 @@ export const globalLimiter = rateLimit({
  * socket et tuerait les connexions keep-alive 30 s après chaque réponse) :
  * effacé à la fin de la requête, `unref()` pour ne pas tenir le processus.
  */
-export function timeoutMiddleware(ms = 30_000): (req: Request, res: Response, next: NextFunction) => void {
+export function timeoutMiddleware(
+  ms = 30_000
+): (req: Request, res: Response, next: NextFunction) => void {
   return (_req, res, next) => {
     const timer = setTimeout(() => {
       if (!res.headersSent) {

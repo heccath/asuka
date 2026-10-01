@@ -9,7 +9,7 @@
 import { sql } from 'drizzle-orm';
 
 import { auditWrite } from '../db/audit.js';
-import { getDb, getPrisma, getTenantId } from '../db/context.js';
+import { getDb, getPrisma } from '../db/context.js';
 
 function roundMoney(v: number): number {
   return Math.round((v + Number.EPSILON) * 100) / 100;
@@ -24,14 +24,13 @@ function toNumber(v: string | null | undefined): number {
 // ---------------------------------------------------------------------------
 export async function dashboardKpis() {
   const db = getDb();
-  const tenantId = await getTenantId();
 
   const encoursRows = await db.execute<{ amount: string }>(sql`
     SELECT COALESCE(SUM(i.total - i.paid_amount), 0)::text AS amount
     FROM installments i
     JOIN loan_schedules ls ON ls.id = i.schedule_id
     JOIN contracts c ON c.id = ls.contract_id
-    WHERE c.tenant_id = ${tenantId} AND c.status NOT IN ('cloture', 'radie')
+    WHERE c.status NOT IN ('cloture', 'radie')
       AND (i.total - i.paid_amount) > 0
   `);
   const encours = toNumber(encoursRows.rows[0]?.amount);
@@ -41,14 +40,14 @@ export async function dashboardKpis() {
       COUNT(*)::text AS actifs,
       COALESCE(SUM(amount), 0)::text AS montant
     FROM contracts
-    WHERE tenant_id = ${tenantId} AND status NOT IN ('cloture', 'radie')
+    WHERE status NOT IN ('cloture', 'radie')
   `);
   const activeLoans = Number(portfolio.rows[0]?.actifs ?? 0);
 
   const disbursedRows = await db.execute<{ amount: string }>(sql`
     SELECT COALESCE(SUM(net_amount), 0)::text AS amount
     FROM disbursements
-    WHERE tenant_id = ${tenantId}
+    WHERE 1=1
       AND status = 'execute'
       AND date_trunc('month', created_at) = date_trunc('month', now())
   `);
@@ -59,7 +58,7 @@ export async function dashboardKpis() {
       COALESCE(SUM(balance), 0)::text AS balance,
       COALESCE(SUM(blocked_amount), 0)::text AS blocked
     FROM savings_accounts
-    WHERE tenant_id = ${tenantId} AND status = 'actif'
+    WHERE status = 'actif'
   `);
   const savingsBalance = toNumber(savingsRows.rows[0]?.balance);
   const savingsBlocked = toNumber(savingsRows.rows[0]?.blocked);
@@ -69,7 +68,7 @@ export async function dashboardKpis() {
       COUNT(*) FILTER (WHERE status = 'client')::text AS actifs,
       COUNT(*) FILTER (WHERE status = 'prospect')::text AS prospects
     FROM clients
-    WHERE tenant_id = ${tenantId} AND deleted_at IS NULL
+    WHERE deleted_at IS NULL
   `);
   const activeClients = Number(clientRows.rows[0]?.actifs ?? 0);
   const prospects = Number(clientRows.rows[0]?.prospects ?? 0);
@@ -106,10 +105,9 @@ export async function dashboardKpis() {
 export async function consolidatedReport() {
   const db = getDb();
   const prisma = getPrisma();
-  const tenantId = await getTenantId();
 
   const branches = await prisma.structure.findMany({
-    where: { tenantId },
+    where: {},
     select: { id: true, name: true, type: true, zone: true },
     orderBy: { name: 'asc' },
   });
@@ -119,28 +117,28 @@ export async function consolidatedReport() {
     FROM installments i
     JOIN loan_schedules ls ON ls.id = i.schedule_id
     JOIN contracts c ON c.id = ls.contract_id
-    WHERE c.tenant_id = ${tenantId} AND c.status NOT IN ('cloture', 'radie')
+    WHERE c.status NOT IN ('cloture', 'radie')
       AND (i.total - i.paid_amount) > 0
     GROUP BY c.structure_id
   `);
-  const encoursBy = new Map(
-    encoursByStructure.rows.map(r => [r.structure_id, toNumber(r.amount)])
-  );
+  const encoursBy = new Map(encoursByStructure.rows.map(r => [r.structure_id, toNumber(r.amount)]));
 
   const savingsByStructure = await db.execute<{ structure_id: string; balance: string }>(sql`
     SELECT cl.structure_id, COALESCE(SUM(sa.balance), 0)::text AS balance
     FROM savings_accounts sa
     JOIN clients cl ON cl.id = sa.client_id
-    WHERE sa.tenant_id = ${tenantId} AND sa.status = 'actif'
+    WHERE sa.status = 'actif'
     GROUP BY cl.structure_id
   `);
-  const savingsBy = new Map(savingsByStructure.rows.map(r => [r.structure_id, toNumber(r.balance)]));
+  const savingsBy = new Map(
+    savingsByStructure.rows.map(r => [r.structure_id, toNumber(r.balance)])
+  );
 
   const opsByStructure = await db.execute<{ structure_id: string; amount: string }>(sql`
     SELECT cr.structure_id, COALESCE(SUM(co.amount), 0)::text AS amount
     FROM cash_operations co
     JOIN cash_registers cr ON cr.id = co.register_id
-    WHERE co.tenant_id = ${tenantId}
+    WHERE 1=1
       AND co.status = 'enregistree'
       AND date_trunc('month', co.created_at) = date_trunc('month', now())
     GROUP BY cr.structure_id
@@ -170,7 +168,7 @@ export async function consolidatedReport() {
   const withClients = await db.execute<{ structure_id: string; clients: string }>(sql`
     SELECT structure_id, COUNT(*)::text AS clients
     FROM clients
-    WHERE tenant_id = ${tenantId} AND status = 'client' AND deleted_at IS NULL
+    WHERE status = 'client' AND deleted_at IS NULL
     GROUP BY structure_id
   `);
   const clientsBy = new Map(withClients.rows.map(r => [r.structure_id, Number(r.clients)]));
@@ -205,12 +203,11 @@ export async function consolidatedReport() {
 // ---------------------------------------------------------------------------
 export async function regulatoryReport() {
   const db = getDb();
-  const tenantId = await getTenantId();
 
   const alerts = await db.execute<{ status: string; count: string }>(sql`
     SELECT status, COUNT(*)::text AS count
     FROM aml_alerts
-    WHERE tenant_id = ${tenantId}
+    WHERE 1=1
     GROUP BY status
   `);
   const byStatus: Record<string, number> = {};
@@ -221,13 +218,13 @@ export async function regulatoryReport() {
       COUNT(*)::text AS total,
       COUNT(*) FILTER (WHERE declared_at >= date_trunc('month', now()))::text AS last_month
     FROM aml_declarations
-    WHERE tenant_id = ${tenantId}
+    WHERE 1=1
   `);
 
   const frozen = await db.execute<{ count: string }>(sql`
     SELECT COUNT(*)::text AS count
     FROM clients
-    WHERE tenant_id = ${tenantId} AND aml_status = 'gel' AND deleted_at IS NULL
+    WHERE aml_status = 'gel' AND deleted_at IS NULL
   `);
 
   return {
@@ -251,23 +248,27 @@ export async function regulatoryReport() {
 // ---------------------------------------------------------------------------
 export async function socialReport() {
   const db = getDb();
-  const tenantId = await getTenantId();
 
-  const rows = await db.execute<{ actifs: string; kyc_ok: string; femmes: string; guichet: string }>(sql`
+  const rows = await db.execute<{
+    actifs: string;
+    kyc_ok: string;
+    femmes: string;
+    guichet: string;
+  }>(sql`
     SELECT
       COUNT(*) FILTER (WHERE status = 'client')::text AS actifs,
       COUNT(*) FILTER (WHERE status = 'client' AND kyc_status = 'valide')::text AS kyc_ok,
       COUNT(*) FILTER (WHERE status = 'client' AND type = 'personne_physique')::text AS femmes,
       COUNT(*) FILTER (WHERE onboarding_channel = 'guichet')::text AS guichet
     FROM clients
-    WHERE tenant_id = ${tenantId} AND deleted_at IS NULL
+    WHERE deleted_at IS NULL
   `);
   const actifs = Number(rows.rows[0]?.actifs ?? 0);
 
   const byChannel = await db.execute<{ channel: string; count: string }>(sql`
     SELECT onboarding_channel AS channel, COUNT(*)::text AS count
     FROM clients
-    WHERE tenant_id = ${tenantId} AND deleted_at IS NULL
+    WHERE deleted_at IS NULL
     GROUP BY 1 ORDER BY 2 DESC
   `);
 
@@ -302,18 +303,18 @@ export async function createReportDefinition(input: {
   format?: string;
 }): Promise<{ id: string }> {
   const prisma = getPrisma();
-  const tenantId = await getTenantId();
   const periodicity = input.periodicity ?? 'mensuel';
   const format = input.format ?? 'csv';
   if (!(REPORT_PERIODICITIES as readonly string[]).includes(periodicity)) {
-    throw new Error(`Périodicité invalide : ${periodicity} (quotidien|hebdomadaire|mensuel|a_la_demande).`);
+    throw new Error(
+      `Périodicité invalide : ${periodicity} (quotidien|hebdomadaire|mensuel|a_la_demande).`
+    );
   }
   if (!(REPORT_FORMATS as readonly string[]).includes(format)) {
     throw new Error(`Format invalide : ${format} (csv).`);
   }
   const row = await prisma.reportDefinition.create({
     data: {
-      tenantId,
       name: input.name,
       type: input.type,
       config: (input.config ?? {}) as never,
@@ -334,18 +335,16 @@ export async function createReportDefinition(input: {
 
 export async function listReportDefinitions() {
   const prisma = getPrisma();
-  const tenantId = await getTenantId();
   return prisma.reportDefinition.findMany({
-    where: { tenantId },
+    where: {},
     orderBy: { createdAt: 'desc' },
   });
 }
 
 export async function deleteReportDefinition(id: string): Promise<{ status: string }> {
   const prisma = getPrisma();
-  const tenantId = await getTenantId();
   const deleted = await prisma.reportDefinition.deleteMany({
-    where: { id, tenantId },
+    where: { id },
   });
   if (deleted.count === 0) throw new Error('Définition de rapport introuvable.');
   await auditWrite({
@@ -363,9 +362,8 @@ export async function runReport(
   requestedBy: string
 ): Promise<{ runId: string; type: string; data: unknown }> {
   const prisma = getPrisma();
-  const tenantId = await getTenantId();
   const def = await prisma.reportDefinition.findFirst({
-    where: { id: definitionId, tenantId },
+    where: { id: definitionId },
   });
   if (!def) throw new Error('Définition de rapport introuvable.');
 
@@ -408,16 +406,19 @@ export async function listReportRuns(definitionId?: string) {
 function flattenObject(prefix: string, obj: Record<string, unknown>): Array<[string, unknown]> {
   return Object.entries(obj).flatMap(([k, v]) => {
     const key = prefix ? `${prefix}.${k}` : k;
-    if (v !== null && typeof v === 'object' && !Array.isArray(v)) return flattenObject(key, v as Record<string, unknown>);
+    if (v !== null && typeof v === 'object' && !Array.isArray(v))
+      return flattenObject(key, v as Record<string, unknown>);
     return [[key, v]] as Array<[string, unknown]>;
   });
 }
 
 /** Sérialise un rapport en CSV (export reporting.exporter). */
 export function reportToCsv(data: unknown): string {
-  const rows = Array.isArray(data) ? data : data && typeof data === 'object' && 'byStructure' in data
-    ? (data as { byStructure: unknown[] }).byStructure
-    : null;
+  const rows = Array.isArray(data)
+    ? data
+    : data && typeof data === 'object' && 'byStructure' in data
+      ? (data as { byStructure: unknown[] }).byStructure
+      : null;
   const esc = (v: unknown): string => {
     const s = v == null ? '' : String(v);
     return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -425,7 +426,10 @@ export function reportToCsv(data: unknown): string {
   if (rows) {
     if (rows.length === 0) return '';
     const keys = [...new Set(rows.flatMap(r => Object.keys(r as Record<string, unknown>)))];
-    return [keys.join(';'), ...rows.map(r => keys.map(k => esc((r as Record<string, unknown>)[k])).join(';'))].join('\n');
+    return [
+      keys.join(';'),
+      ...rows.map(r => keys.map(k => esc((r as Record<string, unknown>)[k])).join(';')),
+    ].join('\n');
   }
   if (data && typeof data === 'object') {
     const lines = flattenObject('', data as Record<string, unknown>);

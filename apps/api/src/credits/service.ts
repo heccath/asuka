@@ -1,12 +1,12 @@
 // Service Crédits — Sprint 5–6 (US-C-12 → 28).
 // Drizzle via getDb() pour toutes les opérations — Prisma hors transaction RLS
 // bloque les SELECT/INSERT/UPDATE sur les tables scopées tenant (42501).
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 import { postDisbursementEntry } from '../accounting/service.js';
 import { verifyOtp } from '../auth/service.js';
 import { auditWrite } from '../db/audit.js';
-import { getDb, getPrisma, getTenantId } from '../db/context.js';
+import { getDb, getPrisma } from '../db/context.js';
 import { productFees, productParameters, products } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
 
@@ -20,14 +20,18 @@ async function getProductParam(
   key: string
 ): Promise<Record<string, unknown> | null> {
   const db = getDb();
+  // Filtre sur la clé DANS la requête. La version précédente faisait
+  // `.where(productId).limit(1)` puis comparait `row[0].key` à `key` : sans tri,
+  // PostgreSQL renvoie un ordre de lignes non garanti — la simulation lisait
+  // donc n'importe quel paramètre et en concluait « absent ». Résultat :
+  // taux à 0, mensualité sans intérêts, échéancier faux (US-C-12).
   const row = await db
     .select()
     .from(productParameters)
-    .where(eq(productParameters.productId, productId))
+    .where(and(eq(productParameters.productId, productId), eq(productParameters.key, key)))
     .limit(1);
   const found = row[0];
-  if (!found || found.key !== key) return null;
-  return found.value as Record<string, unknown>;
+  return found ? (found.value as Record<string, unknown>) : null;
 }
 
 /** Arrondi monétaire standard (FCFA → 0 décimale, convention socle). */
@@ -462,8 +466,6 @@ export async function createContractAndSchedule(input: {
   if (app.status !== 'approuvee') {
     throw new Error(`Octroi impossible : la demande n'est pas approuvée (${app.status}).`);
   }
-
-  const tenantId = await getTenantId();
   const params = {
     taux: (await getProductParam(app.productId, 'taux')) ?? { valeur: 0 },
     echeances: (await getProductParam(app.productId, 'echeances')) ?? {
@@ -480,7 +482,6 @@ export async function createContractAndSchedule(input: {
 
   const contract = await prisma.contract.create({
     data: {
-      tenantId,
       clientId: app.clientId,
       productId: app.productId,
       structureId: input.structureId,
@@ -516,7 +517,6 @@ export async function createContractAndSchedule(input: {
     remaining = roundMoney(remaining - principal);
     await prisma.installment.create({
       data: {
-        tenantId,
         scheduleId: schedule.id,
         dueDate: new Date(due),
         principal: String(principal),
@@ -576,8 +576,6 @@ export async function disburseCredit(
   const netAmount = roundMoney(amount - feesTotal - insurancePremium);
   if (netAmount < 0) throw new Error('Frais supérieurs au montant : décaissement impossible.');
 
-  const tenantId = await getTenantId();
-
   const existing = await prisma.disbursement.findFirst({
     where: { contractId: contract.id, status: 'planifie' },
   });
@@ -614,7 +612,6 @@ export async function disburseCredit(
 
   const disb = await prisma.disbursement.create({
     data: {
-      tenantId,
       contractId: contract.id,
       channel: input.channel,
       registerId: input.registerId,
@@ -633,7 +630,6 @@ export async function disburseCredit(
   if (input.channel === 'guichet' && input.registerId) {
     await prisma.cashOperation.create({
       data: {
-        tenantId,
         registerId: input.registerId,
         type: 'decaissement',
         category: 'credit',

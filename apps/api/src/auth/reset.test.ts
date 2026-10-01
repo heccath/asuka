@@ -7,6 +7,13 @@
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import {
+  createStructureRow,
+  createUser,
+  operatorId,
+  resetBusinessData,
+} from '../db/operator-fixtures.js';
+
 import { hashOtpCode, setOtpSender, type OtpSender } from './otp.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { forgotPassword, login, resetPassword } from './service.js';
@@ -16,7 +23,6 @@ const ADMIN_URL = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@loca
 let admin: Client;
 let reachable = true;
 
-let tenantId: string;
 let structureId: string;
 let userId: string;
 let email: string;
@@ -40,35 +46,21 @@ beforeAll(async () => {
   }
   setOtpSender(silentSender);
 
-  const t = await admin.query<{ id: string }>(
-    `INSERT INTO tenants (code, name, country, base_currency, status)
-     VALUES ('TESTRS', 'Tenant Reset', 'SN', 'XOF', 'essai') RETURNING id`
-  );
-  tenantId = t.rows[0].id;
-  const s = await admin.query<{ id: string }>(
-    `INSERT INTO structures (tenant_id, type, name) VALUES ($1, 'siege', 'Siège reset') RETURNING id`,
-    [tenantId]
-  );
-  structureId = s.rows[0].id;
+  // Opérateur unique (ADR-007) : purge globale au lieu d'un tenant de test.
+  await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
+  await operatorId(admin);
+  await resetBusinessData(admin);
+
+  structureId = await createStructureRow(admin, 'Siège reset', 'siege');
   email = 'reset@asuka.test';
-  const u = await admin.query<{ id: string }>(
-    `INSERT INTO users (tenant_id, structure_id, level, email, password_hash, status, mfa_enabled)
-     VALUES ($1, $2, 'operateur', $3, $4, 'actif', false) RETURNING id`,
-    [tenantId, structureId, email, await hashPassword(OLD_PASSWORD)]
-  );
-  userId = u.rows[0].id;
+  userId = await createUser(admin, email, await hashPassword(OLD_PASSWORD), structureId);
 });
 
 afterAll(async () => {
   if (!reachable) return;
   try {
     await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
-    await admin.query(`DELETE FROM audit_log WHERE user_id = $1::uuid`, [userId]);
-    await admin.query(`DELETE FROM otp_codes WHERE user_id = $1::uuid`, [userId]);
-    await admin.query(`DELETE FROM user_sessions WHERE user_id = $1::uuid`, [userId]);
-    await admin.query(`DELETE FROM users WHERE id = $1::uuid`, [userId]);
-    await admin.query(`DELETE FROM structures WHERE id = $1::uuid`, [structureId]);
-    await admin.query(`DELETE FROM tenants WHERE id = $1::uuid`, [tenantId]);
+    await resetBusinessData(admin);
   } finally {
     await admin.end();
   }

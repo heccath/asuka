@@ -36,7 +36,7 @@ if (RUN_WEB) {
 
 export default defineConfig({
   testDir: './tests',
-  // Le parcours partage un seul tenant de test (état séquentiel) — jamais de
+  // Le parcours partage un seul fixture de test (état séquentiel) — jamais de
   // parallélisme (workers 1) pour garder l'isolation des données.
   fullyParallel: false,
   workers: 1,

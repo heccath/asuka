@@ -9,7 +9,7 @@
 // connecteurs se fera via l'interface IntegrationClient (même pattern que
 // NotificationSender).
 import { auditWrite } from '../db/audit.js';
-import { getPrisma, getTenantId } from '../db/context.js';
+import { getPrisma } from '../db/context.js';
 import { HttpError } from '../http-errors.js';
 
 import { decryptSecret, encryptCredentials } from './crypto.js';
@@ -81,10 +81,11 @@ export async function listProviders(): Promise<unknown[]> {
 /** Liste des intégrations configurées du tenant courant (les secrets jamais exposés). */
 export async function listIntegrations(): Promise<IntegrationView[]> {
   const prisma = getPrisma();
-  const tenantId = await getTenantId();
   const rows = await prisma.integrationConfig.findMany({
-    where: { tenantId },
-    include: { provider: { select: { code: true, name: true, category: true, isAggregator: true } } },
+    where: {},
+    include: {
+      provider: { select: { code: true, name: true, category: true, isAggregator: true } },
+    },
     orderBy: { provider: { name: 'asc' } },
   });
   return rows.map(toView);
@@ -99,12 +100,12 @@ export async function configureIntegration(
   input: ConfigureIntegrationInput
 ): Promise<IntegrationView> {
   const prisma = getPrisma();
-  const tenantId = await getTenantId();
 
   const provider = await prisma.integrationProvider.findFirst({
     where: { code: input.providerCode },
   });
-  if (!provider) throw new HttpError(`Fournisseur inconnu : ${input.providerCode}`, 404, 'not_found');
+  if (!provider)
+    throw new HttpError(`Fournisseur inconnu : ${input.providerCode}`, 404, 'not_found');
 
   const environment = input.environment ?? 'sandbox';
   if (!['sandbox', 'production'].includes(environment)) {
@@ -120,7 +121,7 @@ export async function configureIntegration(
 
   const encrypted = encryptCredentials(input.credentials ?? {});
   const existing = await prisma.integrationConfig.findFirst({
-    where: { tenantId, providerId: provider.id, environment },
+    where: { providerId: provider.id, environment },
   });
 
   if (existing) {
@@ -144,14 +145,15 @@ export async function configureIntegration(
     });
     const row = await prisma.integrationConfig.findUnique({
       where: { id: existing.id },
-      include: { provider: { select: { code: true, name: true, category: true, isAggregator: true } } },
+      include: {
+        provider: { select: { code: true, name: true, category: true, isAggregator: true } },
+      },
     });
     return toView(row!);
   }
 
   const inserted = await prisma.integrationConfig.create({
     data: {
-      tenantId,
       providerId: provider.id,
       environment,
       status: 'configured',
@@ -178,7 +180,10 @@ export async function configureIntegration(
  * le socle simule un fournisseur de test (log console) ; la validation met le
  * statut à 'tested' et horodate sandbox_validated_at — prérequis à l'activation.
  */
-export async function testSandboxIntegration(actor: string, configId: string): Promise<IntegrationView> {
+export async function testSandboxIntegration(
+  actor: string,
+  configId: string
+): Promise<IntegrationView> {
   const prisma = getPrisma();
   const row = await prisma.integrationConfig.findUnique({ where: { id: configId } });
   if (!row) throw new HttpError('Intégration introuvable.', 404, 'not_found');
@@ -195,7 +200,9 @@ export async function testSandboxIntegration(actor: string, configId: string): P
   const apiKey =
     apiKeyEntry && typeof apiKeyEntry[1] === 'string' ? decryptSecret(apiKeyEntry[1]) : undefined;
   // eslint-disable-next-line no-console
-  console.log(`[integration sandbox] test ${row.providerId} merchant=${row.merchantCode} apiKey=${apiKey ? '***' : '(absent)'}`);
+  console.log(
+    `[integration sandbox] test ${row.providerId} merchant=${row.merchantCode} apiKey=${apiKey ? '***' : '(absent)'}`
+  );
   if (!apiKey && !row.merchantCode) {
     throw new HttpError(
       'Sandbox échouée : clé API ou numéro marchand manquant.',
@@ -222,7 +229,10 @@ export async function testSandboxIntegration(actor: string, configId: string): P
  * Active l'intégration en production (US-P-08) — exige un test sandbox validé
  * (integrations.md §7 « la mise en production exige la validation des tests »).
  */
-export async function activateIntegration(actor: string, configId: string): Promise<IntegrationView> {
+export async function activateIntegration(
+  actor: string,
+  configId: string
+): Promise<IntegrationView> {
   const prisma = getPrisma();
   const row = await prisma.integrationConfig.findUnique({ where: { id: configId } });
   if (!row) throw new HttpError('Intégration introuvable.', 404, 'not_found');
@@ -236,7 +246,12 @@ export async function activateIntegration(actor: string, configId: string): Prom
 
   await prisma.integrationConfig.update({
     where: { id: configId },
-    data: { environment: 'production', status: 'active', activatedAt: new Date(), updatedBy: actor },
+    data: {
+      environment: 'production',
+      status: 'active',
+      activatedAt: new Date(),
+      updatedBy: actor,
+    },
   });
 
   await auditWrite({
@@ -249,7 +264,10 @@ export async function activateIntegration(actor: string, configId: string): Prom
 }
 
 /** Suspension d'une intégration (réversible). */
-export async function suspendIntegration(actor: string, configId: string): Promise<IntegrationView> {
+export async function suspendIntegration(
+  actor: string,
+  configId: string
+): Promise<IntegrationView> {
   const prisma = getPrisma();
   const row = await prisma.integrationConfig.findUnique({ where: { id: configId } });
   if (!row) throw new HttpError('Intégration introuvable.', 404, 'not_found');

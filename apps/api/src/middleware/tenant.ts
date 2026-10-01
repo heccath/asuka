@@ -16,10 +16,9 @@ export function tenantMiddleware(pool: Pool) {
     try {
       await client.query('BEGIN');
 
-      const tenantId = req.auth?.tid ?? req.header('x-tenant-id');
-      if (tenantId) {
-        await client.query('SELECT app_set_current_tenant($1)', [tenantId]);
-      }
+      // Opérateur unique (migration 0052) : plus de session tenant. Le
+      // middleware conserve la transaction par requête et le scopage
+      // STRUCTURE (agence), qui est un besoin métier indépendant.
 
       let structureId: string | null = req.auth?.sid ?? null;
 

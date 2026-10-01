@@ -20,8 +20,7 @@ const BRAND_POINTS = [
   ['Comptabilité et reporting', 'Écritures automatiques, balance, provisions.'],
 ] as const;
 
-// Connexion rapide (mode dev uniquement) : comptes seedés du tenant PILOT1
-// (packages/database/seeds/0005_pilot_demo.sql — mots de passe de démo publics).
+// Connexion rapide (mode dev uniquement) : comptes seedés localement.
 // Jamais rendus en production : la section est conditionnée par NODE_ENV.
 interface DevProfile {
   role: string;
@@ -30,15 +29,17 @@ interface DevProfile {
   desc: string;
 }
 
-// Connexion rapide (dev uniquement) : le compte plateforme qui crée et
-// configure tout. Les comptes d'opérateurs sont créés via la console
-// (/pf/operateurs) — plus aucune donnée seedée (migration 0026).
+// Connexion rapide (dev uniquement) : le compte administrateur de l'opérateur,
+// seedé par packages/database/seeds/0007_rbac_operateur.sql.
+// Opérateur unique (ADR-007) : il n'y a plus de niveau « Plateforme » ni de
+// console de provisioning — les utilisateurs se créent depuis /bo/utilisateurs.
+// `structure_id IS NULL` ⇒ périmètre global (l'admin voit tout l'opérateur).
 const DEV_PROFILES: DevProfile[] = [
   {
-    role: 'Super admin plateforme',
-    email: 'recit-pf@test.test',
-    password: 'Asuka2026!Recette',
-    desc: 'Plateforme · configure & crée tout',
+    role: 'Administrateur',
+    email: 'admin@asuka.test',
+    password: 'Asuka2026!',
+    desc: 'Opérateur · accès complet',
   },
 ];
 
@@ -272,10 +273,19 @@ export default function LoginPage() {
             équipes de terrain comme pour la direction.
           </p>
 
-          {/* Signal d'activité — l'outil en vrai, pas une promesse */}
-          <div className="border-hairline bg-subtle mt-8 flex items-center justify-between gap-4 rounded-xl border p-4 backdrop-blur-sm">
+          {/* Signal d'activité — l'outil en vrai, pas une promesse.
+
+              ⚠️ Ce panneau est posé sur le dégradé SOMBRE de la marque (#1A1225),
+              mais `--subtle` / `--hairline` sont des tokens de surface : ils valent
+              #eef1f7 / #e2e8f0 en thème clair. Les utiliser ici produisait un
+              bloc clair dans le panneau sombre, et le `text-white` du montant
+              devenait du blanc sur blanc (contraste 1:1, invisible).
+
+              On fige donc des couleurs locales au panneau : il ne doit PAS suivre
+              le thème, puisqu'il vit sur un fond qui ne le suit pas. */}
+          <div className="mt-8 flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
             <div>
-              <p className="text-muted flex items-center gap-2 text-xs">
+              <p className="flex items-center gap-2 text-xs text-white/70">
                 <span aria-hidden className="bg-success relative flex size-2">
                   <span
                     aria-hidden
@@ -293,7 +303,7 @@ export default function LoginPage() {
               </p>
             </div>
             <div className="text-right">
-              <p className="text-muted text-xs">Relances J+1</p>
+              <p className="text-xs text-white/70">Relances J+1</p>
               <p className="font-display tabular mt-1 text-xl font-semibold text-white">12</p>
             </div>
           </div>

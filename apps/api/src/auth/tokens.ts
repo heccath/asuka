@@ -18,7 +18,6 @@ const secret = new TextEncoder().encode(process.env.JWT_SECRET ?? 'dev-secret-ch
 
 export interface AccessTokenPayload {
   sub: string; // user id (le compte impersonné si imp renseigné)
-  tid: string | null; // tenant id (null = compte plateforme)
   sid: string | null; // structure id (scopage par structure — migration 0005)
   lvl: string; // user level (user_level)
   jti: string; // id de session (user_sessions.token_jti)
@@ -43,14 +42,13 @@ export async function createSession(
 
 export async function signAccessToken(payload: {
   userId: string;
-  tenantId: string | null;
   structureId: string | null;
   level: string;
   jti: string;
   impersonatorId?: string | null;
 }): Promise<string> {
   return new SignJWT({
-    tid: payload.tenantId,
+    // `tid` (tenant) retiré : il n'y a plus qu'un opérateur (ADR-007).
     sid: payload.structureId,
     lvl: payload.level,
     imp: payload.impersonatorId ?? null,
@@ -71,7 +69,6 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenPaylo
     }
     return {
       sub: payload.sub,
-      tid: typeof payload.tid === 'string' ? payload.tid : null,
       sid: typeof payload.sid === 'string' ? payload.sid : null,
       lvl: typeof payload.lvl === 'string' ? payload.lvl : '',
       jti: payload.jti,

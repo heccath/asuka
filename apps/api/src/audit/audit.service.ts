@@ -17,10 +17,7 @@ export interface UserAuditRow {
   createdAt: string;
 }
 
-export async function listUserAudit(
-  userId: string,
-  limit = 100
-): Promise<UserAuditRow[]> {
+export async function listUserAudit(userId: string, limit = 100): Promise<UserAuditRow[]> {
   const db = getDb();
   const res = await db.execute<Record<string, unknown>>(
     sql`SELECT id, action, entity_type AS "entityType", entity_id AS "entityId",

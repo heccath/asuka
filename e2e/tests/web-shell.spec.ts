@@ -1,6 +1,6 @@
 // Smoke test UI du back-office web (projet web-shell — Chromium) + page de
 // connexion (refonte). Depuis la refonte, /bo et /pf sont protégés : le test
-// crée le tenant E2E, se connecte via l'API réelle (loginHttp) et injecte le
+// crée le fixture E2E, se connecte via l'API réelle (loginHttp) et injecte le
 // jeton dans localStorage avant chaque navigation (AuthGate → /api/v1/me).
 //
 // Actif uniquement avec E2E_WEB=1 (le serveur web 3004 démarre alors via
@@ -8,7 +8,13 @@
 import { expect, test } from '@playwright/test';
 import bcrypt from 'bcryptjs';
 
-import { cleanupTenant, E2E_PASSWORD, loginHttp, setupTenant, type TenantFixture } from './support';
+import {
+  cleanupOperator,
+  E2E_PASSWORD,
+  loginHttp,
+  setupOperator,
+  type OperatorFixture,
+} from './support';
 
 const RUN_WEB = process.env.E2E_WEB === '1';
 const API_URL = process.env.API_URL ?? 'http://localhost:4004';
@@ -16,17 +22,17 @@ const API_URL = process.env.API_URL ?? 'http://localhost:4004';
 test.skip(!RUN_WEB, 'Smoke UI : lancer avec E2E_WEB=1 (nécessite chromium + serveur web 3004)');
 
 test.describe('Refonte web — connexion + back-office', () => {
-  let fixture: TenantFixture;
+  let fixture: OperatorFixture;
   let token: string;
 
   test.beforeAll(async () => {
-    fixture = await setupTenant();
+    fixture = await setupOperator();
     token = await loginHttp(API_URL, fixture.emails.dg);
   });
 
   test.afterAll(async () => {
     if (fixture) {
-      await cleanupTenant(fixture.admin, fixture.tenantId);
+      await cleanupOperator(fixture.admin);
       await fixture.admin.end();
     }
   });
@@ -60,18 +66,20 @@ test.describe('Refonte web — connexion + back-office', () => {
       await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible();
     });
 
-    test('connexion rapide (dev) : bouton « Super admin plateforme » → console /pf', async ({
+    test('connexion rapide (dev) : bouton « Administrateur » → back-office /bo', async ({
       page,
     }) => {
-      // Compte plateforme provisionné (recit-pf@test.test, migration 0026).
+      // Opérateur unique (ADR-007) : plus de console /pf, l'unique tableau de
+      // bord est /bo. Le compte est celui du seed 0007_rbac_operateur.sql
+      // (proposé par la page /login en développement uniquement).
       await page.addInitScript(() => window.localStorage.clear());
       await page.goto('/login');
       // Le limiteur d'auth est à 10/min par IP : en cas de 429 (runs rapprochés),
       // on attend la fin de la fenêtre et on retente.
       for (let attempt = 0; attempt < 3; attempt += 1) {
-        await page.getByRole('button', { name: /Super admin plateforme/ }).click();
+        await page.getByRole('button', { name: /Administrateur/ }).click();
         try {
-          await expect(page).toHaveURL(/\/pf$/, { timeout: 8000 });
+          await expect(page).toHaveURL(/\/bo/, { timeout: 8000 });
           return;
         } catch {
           await page.waitForTimeout(7000);
@@ -115,30 +123,9 @@ test.describe('Refonte web — connexion + back-office', () => {
       }
     });
 
-    test('aucun lien du menu console plateforme ne renvoie une 404 (mode démo)', async ({
-      page,
-    }) => {
-      test.setTimeout(300_000);
-      await page.addInitScript(() => {
-        window.localStorage.clear();
-        window.localStorage.setItem('asuka.auth.demo', '1');
-      });
-      await page.goto('/pf');
-      await expect(
-        page.getByRole('heading', { name: 'Tableau de bord', exact: true })
-      ).toBeVisible();
-      const links = page
-        .getByRole('navigation', { name: 'Navigation console plateforme' })
-        .getByRole('link');
-      const count = await links.count();
-      expect(count).toBe(7);
-      for (let i = 0; i < count; i += 1) {
-        const href = await links.nth(i).getAttribute('href');
-        expect(href, `lien ${i} sans href`).toBeTruthy();
-        const response = await page.goto(href!, { waitUntil: 'domcontentloaded' });
-        expect(response?.status(), `route ${href} → 404`).toBeLessThan(400);
-      }
-    });
+    // NOTE : la console plateforme `/pf` et son test de non-régression ont été
+    // supprimés avec elle (migration 0052, ADR-007). Le back-office `/bo` est
+    // le seul tableau de bord — le test ci-dessus couvre déjà ses liens.
 
     test('pastille d’état : API connectée (4004 répond)', async ({ page }) => {
       await page.goto('/bo');
@@ -151,7 +138,6 @@ test.describe('Refonte web — connexion + back-office', () => {
     }) => {
       const phone = `+22176${String(Date.now()).slice(-8)}`;
       const reg = await request.post(`${API_URL}/api/v1/prospects`, {
-        headers: { 'X-Tenant-Id': fixture.tenantId },
         data: { firstName: 'KycE2E', lastName: 'Prospect', phone, zone: 'Dakar' },
       });
       expect(reg.status()).toBe(201);
@@ -169,7 +155,6 @@ test.describe('Refonte web — connexion + back-office', () => {
       // Crée + valide un dossier KYC complet via l'API (pièce + décision agent).
       const phone = `+22176${String(Date.now()).slice(-8)}`;
       const reg = await request.post(`${API_URL}/api/v1/prospects`, {
-        headers: { 'X-Tenant-Id': fixture.tenantId },
         data: { firstName: 'DetailE2E', lastName: 'Client', phone, zone: 'Dakar' },
       });
       expect(reg.status()).toBe(201);
@@ -213,7 +198,7 @@ test.describe('Refonte web — connexion + back-office', () => {
     }) => {
       await page.goto('/bo/parametrage');
       await expect(page.getByRole('heading', { name: 'Paramètres' })).toBeVisible();
-      // Produit du tenant E2E (support.ts) listé depuis /api/v1/products.
+      // Produit E2E (support.ts) listé depuis /api/v1/products.
       await expect(page.getByText('E2E-CREDIT')).toBeVisible({ timeout: 10_000 });
       // Création via l'API (POST /api/v1/products).
       await page.getByRole('button', { name: 'Nouveau produit' }).click();
@@ -261,17 +246,17 @@ test.describe('Refonte web — connexion + back-office', () => {
     });
 
     test('crédits : contrats actifs et encours (US-C-23 → 28)', async ({ page }) => {
-      // Contrat + échéancier réels pour le tenant E2E (produit E2E-CREDIT de
-      // setupTenant, SQL direct comme pour les groupes).
+      // Contrat + échéancier réels (produit E2E-CREDIT du fixture, SQL direct
+      // comme pour les groupes). Opérateur unique : plus de tenant_id.
       const client = await fixture.admin.query<{ id: string }>(
-        `INSERT INTO clients (tenant_id, structure_id, last_name, first_name, phone, status)
-         VALUES ($1, $2, 'Contrat', 'E2E', '77 888 00 00', 'client') RETURNING id`,
-        [fixture.tenantId, fixture.structureId]
+        `INSERT INTO clients (structure_id, last_name, first_name, phone, status)
+         VALUES ($1, 'Contrat', 'E2E', '77 888 00 00', 'client') RETURNING id`,
+        [fixture.structureId]
       );
       const contract = await fixture.admin.query<{ id: string }>(
-        `INSERT INTO contracts (tenant_id, client_id, product_id, structure_id, contract_no, type, amount, interest_rate, status)
-         VALUES ($1, $2, $3, $4, 'CT-2026-001', 'credit', 500000, 0.18, 'actif') RETURNING id`,
-        [fixture.tenantId, client.rows[0].id, fixture.productId, fixture.structureId]
+        `INSERT INTO contracts (client_id, product_id, structure_id, contract_no, type, amount, interest_rate, status)
+         VALUES ($1, $2, $3, 'CT-2026-001', 'credit', 500000, 0.18, 'actif') RETURNING id`,
+        [client.rows[0].id, fixture.productId, fixture.structureId]
       );
       const schedule = await fixture.admin.query<{ id: string }>(
         `INSERT INTO loan_schedules (contract_id) VALUES ($1) RETURNING id`,
@@ -279,9 +264,9 @@ test.describe('Refonte web — connexion + back-office', () => {
       );
       for (let n = 1; n <= 6; n += 1) {
         await fixture.admin.query(
-          `INSERT INTO installments (tenant_id, schedule_id, due_date, principal, interest, fees, total)
-           VALUES ($1, $2, CURRENT_DATE + ($3 * INTERVAL '1 month'), 83334, 7500, 0, 90834)`,
-          [fixture.tenantId, schedule.rows[0].id, String(n)]
+          `INSERT INTO installments (schedule_id, due_date, principal, interest, fees, total)
+           VALUES ($1, CURRENT_DATE + ($2 * INTERVAL '1 month'), 83334, 7500, 0, 90834)`,
+          [schedule.rows[0].id, String(n)]
         );
       }
 
@@ -314,18 +299,17 @@ test.describe('Refonte web — connexion + back-office', () => {
       page,
       request,
     }) => {
-      // Produit credit_groupe + 3 clients pour le tenant E2E (SQL direct).
+      // Produit credit_groupe + 3 clients (SQL direct).
       const p = await fixture.admin.query<{ id: string }>(
-        `INSERT INTO products (tenant_id, code, name, type, status)
-         VALUES ($1, 'E2E-GROUPE', 'Credit groupe E2E', 'credit_groupe', 'actif') RETURNING id`,
-        [fixture.tenantId]
+        `INSERT INTO products (code, name, type, status)
+         VALUES ('E2E-GROUPE', 'Credit groupe E2E', 'credit_groupe', 'actif') RETURNING id`
       );
       const clientIds: string[] = [];
       for (let i = 1; i <= 3; i += 1) {
         const c = await fixture.admin.query<{ id: string }>(
-          `INSERT INTO clients (tenant_id, structure_id, last_name, first_name, phone, status)
-           VALUES ($1, $2, 'Groupe', 'E2E ' || $3, '77 999 00 0' || $3, 'client') RETURNING id`,
-          [fixture.tenantId, fixture.structureId, String(i)]
+          `INSERT INTO clients (structure_id, last_name, first_name, phone, status)
+           VALUES ($1, 'Groupe', 'E2E ' || $2, '77 999 00 0' || $2, 'client') RETURNING id`,
+          [fixture.structureId, String(i)]
         );
         clientIds.push(c.rows[0].id);
       }
@@ -412,14 +396,15 @@ test.describe('Refonte web — connexion + back-office', () => {
       expect(created.status()).toBe(201);
       const { structure } = (await created.json()) as { structure: { id: string } };
       const chefRes = await fixture.admin.query<{ id: string }>(
-        `INSERT INTO users (tenant_id, structure_id, level, email, password_hash, status)
-         VALUES ($1, $2, 'operateur', 'chef@e2e.test', $3, 'actif') RETURNING id`,
-        [fixture.tenantId, structure.id, await bcrypt.hash(E2E_PASSWORD, 10)]
+        `INSERT INTO users (structure_id, level, email, password_hash, status)
+         VALUES ($1, 'operateur', 'chef@e2e.test', $2, 'actif') RETURNING id`,
+        [structure.id, await bcrypt.hash(E2E_PASSWORD, 10)]
       );
+      // Matrice RBAC globale (seed 0007) : roles.code est unique (migration 0056).
       await fixture.admin.query(
         `INSERT INTO user_roles (user_id, role_id)
-         SELECT $1::uuid, r.id FROM roles r WHERE r.tenant_id = $2::uuid AND r.code = 'chef_agence'`,
-        [chefRes.rows[0].id, fixture.tenantId]
+         SELECT $1::uuid, r.id FROM roles r WHERE r.code = 'chef_agence'`,
+        [chefRes.rows[0].id]
       );
 
       // Le chef ne voit QUE son agence (app_visible_structures).

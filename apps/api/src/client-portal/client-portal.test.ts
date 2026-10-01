@@ -2,10 +2,14 @@
 //   1. requestOtp : crée un OTP client_login (et reste muet pour un inconnu) ;
 //   2. verifyOtp : refuse un mauvais code, délivre un jeton cid au bon code ;
 //   3. portfolio : renvoie le portefeuille via app_client_portfolio.
+//
+// ⚠️ Opérateur UNIQUE (ADR-007) : plus de tenant. Le client est rattaché à
+// une STRUCTURE, qui est le seul périmètre de scopage qui subsiste.
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { hashOtpCode } from '../auth/otp.js';
+import { createStructureRow, operatorId, resetBusinessData } from '../db/operator-fixtures.js';
 
 import { ClientPortalService } from './client-portal.controller.js';
 import { verifyClientToken } from './client-tokens.js';
@@ -15,7 +19,6 @@ const ADMIN_URL = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@loca
 let admin: Client;
 let reachable = true;
 
-let tenantId: string;
 let structureId: string;
 let clientId: string;
 const PHONE = '+221770000006';
@@ -30,20 +33,15 @@ beforeAll(async () => {
     reachable = false;
     return;
   }
-  const t = await admin.query<{ id: string }>(
-    `INSERT INTO tenants (code, name, country, base_currency, status)
-     VALUES ('TESTCP', 'Tenant Client Portal', 'SN', 'XOF', 'essai') RETURNING id`
-  );
-  tenantId = t.rows[0].id;
-  const s = await admin.query<{ id: string }>(
-    `INSERT INTO structures (tenant_id, type, name) VALUES ($1, 'siege', 'Siège CP') RETURNING id`,
-    [tenantId]
-  );
-  structureId = s.rows[0].id;
+  await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
+  await operatorId(admin);
+  await resetBusinessData(admin);
+
+  structureId = await createStructureRow(admin, 'Siège CP', 'siege');
   const c = await admin.query<{ id: string }>(
-    `INSERT INTO clients (tenant_id, structure_id, last_name, phone, status)
-     VALUES ($1, $2, 'Diop', $3, 'client') RETURNING id`,
-    [tenantId, structureId, PHONE]
+    `INSERT INTO clients (structure_id, last_name, phone, status)
+     VALUES ($1, 'Diop', $2, 'client') RETURNING id`,
+    [structureId, PHONE]
   );
   clientId = c.rows[0].id;
 });
@@ -52,10 +50,7 @@ afterAll(async () => {
   if (!reachable) return;
   try {
     await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
-    await admin.query(`DELETE FROM client_otps WHERE client_id = $1::uuid`, [clientId]);
-    await admin.query(`DELETE FROM clients WHERE id = $1::uuid`, [clientId]);
-    await admin.query(`DELETE FROM structures WHERE id = $1::uuid`, [structureId]);
-    await admin.query(`DELETE FROM tenants WHERE id = $1::uuid`, [tenantId]);
+    await resetBusinessData(admin);
   } finally {
     await admin.end();
   }

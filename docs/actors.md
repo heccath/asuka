@@ -5,31 +5,38 @@ Ce document définit le **modèle d'acteurs complet** de la plateforme asuka, la
 **permissions granulaire** (actions × modules) et la **réorganisation dynamique du
 menu** selon les droits.
 
+> ⚠️ **Opérateur unique depuis la migration `0052`** ([ADR-007](adr/ADR-007.md)) :
+> le **niveau « Plateforme » a disparu** (super admin plateforme, console `/pf`,
+> provisionnement d'opérateurs). La section 3.1 et les passages sur le rôle
+> « plateforme » sont caduques.
+
 ## 1. Vue d'ensemble
 
-La plateforme distingue **quatre niveaux** d'acteurs :
+L'opérateur distingue **trois niveaux** d'acteurs (le niveau Plateforme ayant
+été supprimé) :
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│  NIVEAU 1 — PLATEFORME (asuka)                               │
-│  Super admin plateforme : administre les opérateurs          │
+│  NIVEAU 1 — OPÉRATEUR (IMF)                                  │
+│  Gouvernance et administration : super_admin, DG, Risques     │
 ├──────────────────────────────────────────────────────────────┤
-│  NIVEAU 2 — OPÉRATEUR (IMF)                                  │
-│  Gouvernance : CA, DG, Risques & Conformité                  │
-├──────────────────────────────────────────────────────────────┤
-│  NIVEAU 3 — ORGANISATION INTERNE DE L'IMF                    │
+│  NIVEAU 2 — ORGANISATION INTERNE DE L'IMF                    │
 │  Siège → Agences → Points de service (rattachements)         │
 │  Encadrement : chefs, comptables, comité de crédit           │
 │  Terrain : chargés de crédit, agents, caissiers              │
 ├──────────────────────────────────────────────────────────────┤
-│  NIVEAU 4 — CLIENTS & PROSPECTS                               │
+│  NIVEAU 3 — CLIENTS & PROSPECTS                               │
 │  Prospect, client individuel, membre de groupe, tontinier    │
 └──────────────────────────────────────────────────────────────┘
 ```
 
-Chaque **utilisateur** de la plateforme est rattaché à un niveau, à une entité
+Chaque **utilisateur** est rattaché à une entité
 organisationnelle (siège / agence / point de service) et reçoit des **rôles** et des
 **permissions** — directement ou via des **groupes d'utilisateurs**.
+
+> Un utilisateur **sans rattachement structure** (`structure_id IS NULL`) a un
+> périmètre global : c'est le cas du `super_admin`. Le RLS ne le restreint donc
+> pas — voir [multi-tenant.md](multi-tenant.md) §3.
 
 ## 2. Organisation interne de l'IMF (multi-niveaux)
 
@@ -54,8 +61,8 @@ Règles :
 
 ### 3.1 Niveau plateforme
 
-| Acteur                     | Rôle                   | Responsabilités                                                                            |
-| -------------------------- | ---------------------- | ------------------------------------------------------------------------------------------ |
+| Acteur                     | Rôle                   | Responsabilités                                                                                                                                                                                       |
+| -------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Super admin plateforme** | Administration globale | Créer/gérer les opérateurs (IMF), gérer leurs abonnements, paramètres globaux, supervision, **gérer tous les utilisateurs de la plateforme (créer, désactiver — y compris un DG, motif obligatoire)** |
 
 > **Matrice de configuration (plan-amelioration.md §3)** : la configuration

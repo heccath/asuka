@@ -17,10 +17,9 @@ export class ClientPortalService {
   /** Demande de code de connexion (anti-énumération : réponse identique
    *  que le téléphone soit connu ou non). */
   async requestOtp(phone: string): Promise<{ expiresIn: number }> {
-    const rows = await pool.query<{ id: string }>(
-      `SELECT id FROM app_client_find_by_phone($1)`,
-      [phone]
-    );
+    const rows = await pool.query<{ id: string }>(`SELECT id FROM app_client_find_by_phone($1)`, [
+      phone,
+    ]);
     if (rows.rowCount === 0) {
       return { expiresIn: 300 };
     }
@@ -38,10 +37,9 @@ export class ClientPortalService {
 
   /** Vérifie le code et délivre un jeton client. */
   async verifyOtp(phone: string, code: string): Promise<{ token: string }> {
-    const client = await pool.query<{ id: string }>(
-      `SELECT id FROM app_client_find_by_phone($1)`,
-      [phone]
-    );
+    const client = await pool.query<{ id: string }>(`SELECT id FROM app_client_find_by_phone($1)`, [
+      phone,
+    ]);
     if (client.rowCount === 0) {
       throw new AuthError('invalid_credentials', 'Code incorrect.');
     }
@@ -57,23 +55,22 @@ export class ClientPortalService {
       throw new AuthError('otp_expired', 'Code expiré — demandez-en un nouveau.');
     }
     if (otp.rows[0].attempts >= 5) {
-      throw new AuthError('otp_attempts_exceeded', 'Trop de tentatives — demandez un nouveau code.');
+      throw new AuthError(
+        'otp_attempts_exceeded',
+        'Trop de tentatives — demandez un nouveau code.'
+      );
     }
     const match = await pool.query<{ ok: boolean }>(
       `SELECT code_hash = $1::text AS ok FROM client_otps WHERE id = $2`,
       [hashOtpCode(code), otp.rows[0].id]
     );
     if (!match.rows[0].ok) {
-      await pool.query(
-        `UPDATE client_otps SET attempts = attempts + 1 WHERE id = $1`,
-        [otp.rows[0].id]
-      );
+      await pool.query(`UPDATE client_otps SET attempts = attempts + 1 WHERE id = $1`, [
+        otp.rows[0].id,
+      ]);
       throw new AuthError('otp_invalid', 'Code incorrect.');
     }
-    await pool.query(
-      `UPDATE client_otps SET verified_at = now() WHERE id = $1`,
-      [otp.rows[0].id]
-    );
+    await pool.query(`UPDATE client_otps SET verified_at = now() WHERE id = $1`, [otp.rows[0].id]);
     const { signClientToken } = await import('./client-tokens.js');
     return { token: await signClientToken(clientId) };
   }
@@ -104,7 +101,8 @@ export class ClientPortalController {
   async verify(@Body() body: { phone?: string; code?: string }) {
     const phone = (body.phone ?? '').trim();
     const code = (body.code ?? '').trim();
-    if (!phone || !code) throw new AuthError('invalid_credentials', 'Téléphone et code requis.', 400);
+    if (!phone || !code)
+      throw new AuthError('invalid_credentials', 'Téléphone et code requis.', 400);
     return service.verifyOtp(phone, code);
   }
 

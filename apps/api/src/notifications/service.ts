@@ -6,31 +6,64 @@ import { auditWrite } from '../db/audit.js';
 import { getDb, getPrisma } from '../db/context.js';
 
 export type NotificationChannel = 'sms' | 'email' | 'in_app' | 'whatsapp';
-export interface NotificationMessage { channel: NotificationChannel; recipient: string; body: string; subject?: string; cost?: number; }
+export interface NotificationMessage {
+  channel: NotificationChannel;
+  recipient: string;
+  body: string;
+  subject?: string;
+  cost?: number;
+}
 
-export interface NotificationSender { send(message: NotificationMessage): Promise<{ providerRef: string | null }>; }
+export interface NotificationSender {
+  send(message: NotificationMessage): Promise<{ providerRef: string | null }>;
+}
 export class ConsoleNotificationSender implements NotificationSender {
   send(message: NotificationMessage): Promise<{ providerRef: string | null }> {
-    console.log(`[notif dev] ${message.channel} → ${message.recipient}${message.subject ? ` « ${message.subject} »` : ''} : ${message.body}`);
+    console.log(
+      `[notif dev] ${message.channel} → ${message.recipient}${message.subject ? ` « ${message.subject} »` : ''} : ${message.body}`
+    );
     return Promise.resolve({ providerRef: null });
   }
 }
 
 let sender: NotificationSender = new ConsoleNotificationSender();
-export function setNotificationSender(s: NotificationSender): void { sender = s; }
-export function getNotificationSender(): NotificationSender { return sender; }
+export function setNotificationSender(s: NotificationSender): void {
+  sender = s;
+}
+export function getNotificationSender(): NotificationSender {
+  return sender;
+}
 
-export interface SendNotificationInput { templateCode?: string; recipientType: string; recipientId: string; contact?: string; context?: Record<string, unknown>; channel?: NotificationChannel; }
-export interface RenderedNotification { templateId: string | null; channel: NotificationChannel; body: string; subject?: string; }
+export interface SendNotificationInput {
+  templateCode?: string;
+  recipientType: string;
+  recipientId: string;
+  contact?: string;
+  context?: Record<string, unknown>;
+  channel?: NotificationChannel;
+}
+export interface RenderedNotification {
+  templateId: string | null;
+  channel: NotificationChannel;
+  body: string;
+  subject?: string;
+}
 
-export function renderTemplate(body: string, variables: string[], context: Record<string, unknown> = {}): string {
+export function renderTemplate(
+  body: string,
+  variables: string[],
+  context: Record<string, unknown> = {}
+): string {
   return body.replace(/\{(\w+)\}/g, (_match, key: string) => {
-    if (key === 'nom' || key === 'prenom' || key === 'montant' || key === 'date') return String(context[key] ?? `{${key}}`);
+    if (key === 'nom' || key === 'prenom' || key === 'montant' || key === 'date')
+      return String(context[key] ?? `{${key}}`);
     return variables.includes(key) ? String(context[key] ?? `{${key}}`) : `{${key}}`;
   });
 }
 
-export async function sendNotification(input: SendNotificationInput): Promise<{ notificationId: string; channel: NotificationChannel }> {
+export async function sendNotification(
+  input: SendNotificationInput
+): Promise<{ notificationId: string; channel: NotificationChannel }> {
   const prisma = getPrisma();
   const db = getDb();
 
@@ -40,11 +73,15 @@ export async function sendNotification(input: SendNotificationInput): Promise<{ 
   let subject: string | undefined;
 
   if (input.templateCode) {
-    const tpl = await prisma.notificationTemplate.findFirst({ where: { code: input.templateCode } });
+    const tpl = await prisma.notificationTemplate.findFirst({
+      where: { code: input.templateCode },
+    });
     if (tpl) {
       templateId = tpl.id;
       channel = (input.channel ?? tpl.channel) as NotificationChannel;
-      const variables = Array.isArray(tpl.variables) ? (tpl.variables as unknown[]).map(v => String(v)) : [];
+      const variables = Array.isArray(tpl.variables)
+        ? (tpl.variables as unknown[]).map(v => String(v))
+        : [];
       body = renderTemplate(tpl.body, variables, input.context ?? {});
       if (channel === 'email') subject = String(input.context?.objet ?? 'Notification Asuka');
     } else {
@@ -55,17 +92,33 @@ export async function sendNotification(input: SendNotificationInput): Promise<{ 
     if (!body) throw new Error('Message vide : fournir templateCode ou context.message');
   }
 
-  const { providerRef } = await sender.send({ channel, recipient: input.contact ?? input.recipientId, body, subject });
+  const { providerRef } = await sender.send({
+    channel,
+    recipient: input.contact ?? input.recipientId,
+    body,
+    subject,
+  });
 
-  // SQL function RLS pour INSERT (app_current_tenant)
+  // Plus de `tenant_id` (ADR-007) : le scopage vient de la RLS structure.
   const inserted = await db.execute<{ id: string }>(sql`
-    INSERT INTO notifications (tenant_id, template_id, recipient_type, recipient_id, context, status)
-    VALUES (app_current_tenant(), ${templateId}::uuid, ${input.recipientType}, ${input.recipientId}::uuid, ${JSON.stringify(input.context ?? {})}::jsonb, 'envoyee')
+    INSERT INTO notifications (template_id, recipient_type, recipient_id, context, status)
+    VALUES (${templateId}::uuid, ${input.recipientType}, ${input.recipientId}::uuid, ${JSON.stringify(input.context ?? {})}::jsonb, 'envoyee')
     RETURNING id`);
   const notificationId = inserted.rows[0].id;
 
-  await db.execute(sql`INSERT INTO notification_deliveries (notification_id, channel, provider_ref, delivered_at, cost) VALUES (${notificationId}::uuid, ${channel}, ${providerRef}, now(), 0)`);
+  await db.execute(
+    sql`INSERT INTO notification_deliveries (notification_id, channel, provider_ref, delivered_at, cost) VALUES (${notificationId}::uuid, ${channel}, ${providerRef}, now(), 0)`
+  );
 
-  await auditWrite({ action: 'notifications.send', entityType: 'notifications', entityId: notificationId, after: { channel, recipientType: input.recipientType, templateCode: input.templateCode ?? null } });
+  await auditWrite({
+    action: 'notifications.send',
+    entityType: 'notifications',
+    entityId: notificationId,
+    after: {
+      channel,
+      recipientType: input.recipientType,
+      templateCode: input.templateCode ?? null,
+    },
+  });
   return { notificationId, channel };
 }

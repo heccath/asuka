@@ -464,7 +464,7 @@ export default function UtilisateursPage() {
     setImpError(null);
     try {
       const result = await startImpersonation(selected.id, impMotif.trim());
-      window.location.href = result.user.level === 'plateforme' ? '/pf' : '/bo';
+      window.location.href = '/bo';
     } catch (err) {
       setImpError(
         err instanceof ApiError ? err.message : "Impossible d'ouvrir la session d'impersonation."

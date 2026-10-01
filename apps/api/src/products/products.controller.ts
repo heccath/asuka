@@ -49,7 +49,10 @@ export class ProductsController {
   }
 
   @Post()
-  async create(@Req() req: Request, @Body() body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  async create(
+    @Req() req: Request,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
     const sub = await gate(req, 'configurer');
     const product = await createProduct(sub, parseInput(body));
     return { product };

@@ -8,6 +8,14 @@ import { Client, Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { requestContext } from '../db/context.js';
+import {
+  assignRole,
+  createStructureRow,
+  createTestRole,
+  createUser,
+  operatorId,
+  resetBusinessData,
+} from '../db/operator-fixtures.js';
 
 import { CashController } from './cash.controller.js';
 import { createRegister } from './service.js';
@@ -20,7 +28,6 @@ let admin: Client;
 let appPool: Pool;
 let reachable = true;
 
-let tenantId: string;
 let siegeId: string;
 let agenceId: string;
 let orphanId: string;
@@ -34,12 +41,12 @@ function req(userId: string): Request {
 }
 
 async function asRequest(
-  ctx: { tenantId: string; structureId: string; userId: string },
+  ctx: { structureId: string; userId: string },
   fn: () => Promise<unknown>
 ): Promise<unknown> {
   const client = await appPool.connect();
   await client.query('BEGIN');
-  await client.query('SELECT app_set_current_tenant($1)', [ctx.tenantId]);
+
   await client.query('SELECT app_set_current_structure($1)', [ctx.structureId]);
   await client.query('SELECT app_set_current_user($1)', [ctx.userId]);
   try {
@@ -64,76 +71,32 @@ beforeAll(async () => {
   }
   appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' }); // UTC : même référence de dates que le pool applicatif (BUG-1-002)
 
-  const stale = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTCA'");
-  for (const s of stale.rows) {
-    await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
-    await admin.query('DELETE FROM audit_log WHERE tenant_id = $1', [s.id]);
-    await admin.query('DELETE FROM cash_registers WHERE tenant_id = $1', [s.id]);
-    await admin.query('DELETE FROM users WHERE tenant_id = $1', [s.id]);
-    await admin.query('DELETE FROM roles WHERE tenant_id = $1', [s.id]);
-    await admin.query('DELETE FROM structures WHERE tenant_id = $1', [s.id]);
-    await admin.query('DELETE FROM tenants WHERE id = $1', [s.id]);
-  }
+  // Opérateur unique (ADR-007) : purge globale, pas de tenant de test.
+  await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
+  await operatorId(admin);
+  await resetBusinessData(admin);
 
-  const t = await admin.query<{ id: string }>(
-    `INSERT INTO tenants (code, name, country, base_currency, status)
-     VALUES ('TESTCA', 'Tenant Caisse', 'SN', 'XOF', 'actif') RETURNING id`
-  );
-  tenantId = t.rows[0].id;
-  const s = await admin.query<{ id: string }>(
-    `INSERT INTO structures (tenant_id, type, name) VALUES ($1, 'siege', 'Siège TESTCA') RETURNING id`,
-    [tenantId]
-  );
-  siegeId = s.rows[0].id;
-  const a = await admin.query<{ id: string }>(
-    `INSERT INTO structures (tenant_id, type, name, parent_id) VALUES ($1, 'agence', 'Agence TESTCA', $2) RETURNING id`,
-    [tenantId, siegeId]
-  );
-  agenceId = a.rows[0].id;
-  const o = await admin.query<{ id: string }>(
-    `INSERT INTO structures (tenant_id, type, name, parent_id) VALUES ($1, 'agence', 'Agence orpheline', NULL) RETURNING id`,
-    [tenantId]
-  );
-  orphanId = o.rows[0].id;
+  siegeId = await createStructureRow(admin, 'Siège TESTCA', 'siege');
+  agenceId = await createStructureRow(admin, 'Agence TESTCA', 'agence', siegeId);
+  orphanId = await createStructureRow(admin, 'Agence orpheline', 'agence');
 
-  const dg = await admin.query<{ id: string }>(
-    `INSERT INTO users (tenant_id, structure_id, level, email, password_hash, status)
-     VALUES ($1, $2, 'operateur', 'dg-ca@test.test', 'hash', 'actif') RETURNING id`,
-    [tenantId, siegeId]
-  );
-  dgId = dg.rows[0].id;
-  const plain = await admin.query<{ id: string }>(
-    `INSERT INTO users (tenant_id, structure_id, level, email, password_hash, status)
-     VALUES ($1, $2, 'operateur', 'plain-ca@test.test', 'hash', 'actif') RETURNING id`,
-    [tenantId, siegeId]
-  );
-  plainId = plain.rows[0].id;
+  dgId = await createUser(admin, 'dg-ca@test.test', 'hash', siegeId);
+  plainId = await createUser(admin, 'plain-ca@test.test', 'hash', siegeId);
 
-  const role = await admin.query<{ id: string }>(
-    `INSERT INTO roles (tenant_id, code, name) VALUES ($1, 'dg', 'DG') RETURNING id`,
-    [tenantId]
-  );
-  await admin.query(
-    `INSERT INTO role_permissions (role_id, module, action) VALUES
-     ($1, 'caisse', 'lire'), ($1, 'caisse', 'creer')`,
-    [role.rows[0].id]
-  );
-  await admin.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [
-    dgId,
-    role.rows[0].id,
-  ]);
+  const roleId = await createTestRole(admin, 'dg_cash', 'DG', {
+    permissions: [
+      { module: 'caisse', action: 'lire' },
+      { module: 'caisse', action: 'creer' },
+    ],
+  });
+  await assignRole(admin, dgId, roleId);
 });
 
 afterAll(async () => {
   if (!reachable) return;
   try {
     await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
-    await admin.query('DELETE FROM audit_log WHERE tenant_id = $1', [tenantId]);
-    await admin.query('DELETE FROM cash_registers WHERE tenant_id = $1', [tenantId]);
-    await admin.query('DELETE FROM users WHERE tenant_id = $1', [tenantId]);
-    await admin.query('DELETE FROM roles WHERE tenant_id = $1', [tenantId]);
-    await admin.query('DELETE FROM structures WHERE tenant_id = $1', [tenantId]);
-    await admin.query('DELETE FROM tenants WHERE id = $1', [tenantId]);
+    await resetBusinessData(admin);
   } finally {
     await admin.end();
     await appPool.end();
@@ -142,7 +105,7 @@ afterAll(async () => {
 
 describe('création de caisse (test direction)', () => {
   it.skipIf(!reachable)('crée une caisse fermée rattachée à l’agence', async () => {
-    const created = (await asRequest({ tenantId, structureId: siegeId, userId: dgId }, () =>
+    const created = (await asRequest({ structureId: siegeId, userId: dgId }, () =>
       createRegister({
         name: 'Caisse Agence TESTCA',
         structureId: agenceId,
@@ -159,7 +122,7 @@ describe('création de caisse (test direction)', () => {
 
   it.skipIf(!reachable)('refuse une structure hors périmètre (agence orpheline)', async () => {
     await expect(
-      asRequest({ tenantId, structureId: siegeId, userId: dgId }, () =>
+      asRequest({ structureId: siegeId, userId: dgId }, () =>
         controller.createRegisterHandler(req(dgId), { name: 'Hors arbre', structureId: orphanId })
       )
     ).rejects.toThrow(/hors de votre périmètre/);
@@ -167,7 +130,7 @@ describe('création de caisse (test direction)', () => {
 
   it.skipIf(!reachable)('exige la permission caisse.creer', async () => {
     await expect(
-      asRequest({ tenantId, structureId: siegeId, userId: plainId }, () =>
+      asRequest({ structureId: siegeId, userId: plainId }, () =>
         controller.createRegisterHandler(req(plainId), { name: 'Interdite', structureId: agenceId })
       )
     ).rejects.toThrow(/Permission caisse.creer requise/);

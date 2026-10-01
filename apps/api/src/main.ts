@@ -78,9 +78,9 @@ async function bootstrap(): Promise<void> {
   nestApp.use('/api/v1/auth/login', authLimiter);
   nestApp.use('/api/v1/auth/otp', authLimiter);
 
-  // Transaction + tenant dérivé du jeton (ADR-003) — le header X-Tenant-Id
-  // reste un repli dev. Le RLS + le scopage par structure/user sont posés ici,
-  // et le COMMIT/ROLLBACK décidé sur le statut de la réponse.
+  // Transaction par requête + scopage STRUCTURE (agence), posés ici. Le
+  // COMMIT/ROLLBACK est décidé sur le statut de la réponse.
+  // Opérateur unique (ADR-007) : plus de session tenant ni d'en-tête tenant.
   nestApp.use(tenantMiddleware(pool));
 
   // Validation déclarative (DTOs class-validator, à venir) — souple au départ

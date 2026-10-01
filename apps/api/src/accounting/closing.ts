@@ -27,7 +27,7 @@ import {
 } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
 
-import { currentTenantId, postEntry, resolveAccountId, type PostingLine } from './service.js';
+import { postEntry, resolveAccountId, type PostingLine } from './service.js';
 
 // ---------------------------------------------------------------------------
 // Comptes SYSCOHADA du sprint (le seed 0006 les provisionne pour tout tenant)
@@ -124,7 +124,6 @@ export async function closePeriod(
   closedBy: string
 ): Promise<{ id: string; status: string }> {
   const db = getDb();
-  const tenantId = await currentTenantId();
   const periodDate = firstOfMonth(year, month);
 
   const pending = await db
@@ -148,13 +147,7 @@ export async function closePeriod(
     const prev = await db
       .select({ status: accountingPeriods.status })
       .from(accountingPeriods)
-      .where(
-        and(
-          eq(accountingPeriods.tenantId, tenantId),
-          eq(accountingPeriods.year, year),
-          eq(accountingPeriods.month, month - 1)
-        )
-      )
+      .where(and(eq(accountingPeriods.year, year), eq(accountingPeriods.month, month - 1)))
       .limit(1);
     if (!prev[0] || !['cloturee', 'rouverte', 'verrouillee'].includes(prev[0].status)) {
       throw new HttpError(
@@ -167,9 +160,9 @@ export async function closePeriod(
 
   const rows = await db
     .insert(accountingPeriods)
-    .values({ tenantId, year, month, status: 'cloturee', closedBy, closedAt: new Date() })
+    .values({ year, month, status: 'cloturee', closedBy, closedAt: new Date() })
     .onConflictDoUpdate({
-      target: [accountingPeriods.tenantId, accountingPeriods.year, accountingPeriods.month],
+      target: [accountingPeriods.year, accountingPeriods.month],
       set: { status: 'cloturee', closedBy, closedAt: new Date() },
     })
     .returning({ id: accountingPeriods.id, status: accountingPeriods.status });
@@ -259,20 +252,13 @@ async function balanceSheetBalances(asOf: string) {
  */
 export async function closeYear(year: number, closedBy: string): Promise<{ status: string }> {
   const db = getDb();
-  const tenantId = await currentTenantId();
   const structureId = await currentStructureId();
 
   for (let m = 1; m <= 12; m++) {
     const period = await db
       .select({ status: accountingPeriods.status })
       .from(accountingPeriods)
-      .where(
-        and(
-          eq(accountingPeriods.year, year),
-          eq(accountingPeriods.month, m),
-          eq(accountingPeriods.tenantId, tenantId)
-        )
-      )
+      .where(and(eq(accountingPeriods.year, year), eq(accountingPeriods.month, m)))
       .limit(1);
     if (period[0]?.status !== 'cloturee' && period[0]?.status !== 'rouverte') {
       throw new HttpError(
@@ -325,13 +311,7 @@ export async function closeYear(year: number, closedBy: string): Promise<{ statu
   const existingAnnual = await db
     .select({ id: accountingPeriods.id })
     .from(accountingPeriods)
-    .where(
-      and(
-        eq(accountingPeriods.tenantId, tenantId),
-        eq(accountingPeriods.year, year),
-        sql`month IS NULL`
-      )
-    )
+    .where(and(eq(accountingPeriods.year, year), sql`month IS NULL`))
     .limit(1);
   const rows = existingAnnual[0]
     ? await db
@@ -342,7 +322,6 @@ export async function closeYear(year: number, closedBy: string): Promise<{ statu
     : await db
         .insert(accountingPeriods)
         .values({
-          tenantId,
           year,
           month: null,
           status: 'verrouillee',
@@ -354,9 +333,9 @@ export async function closeYear(year: number, closedBy: string): Promise<{ statu
   // L'exercice suivant s'ouvre.
   await db
     .insert(accountingPeriods)
-    .values({ tenantId, year: year + 1, month: 1, status: 'ouverte' })
+    .values({ year: year + 1, month: 1, status: 'ouverte' })
     .onConflictDoNothing({
-      target: [accountingPeriods.tenantId, accountingPeriods.year, accountingPeriods.month],
+      target: [accountingPeriods.year, accountingPeriods.month],
     });
 
   await auditWrite({
@@ -386,13 +365,11 @@ export interface FixedAssetInput {
 /** Registre des immobilisations (US-O-22). */
 export async function createFixedAsset(input: FixedAssetInput): Promise<{ id: string }> {
   const db = getDb();
-  const tenantId = await currentTenantId();
   const chartAccountId = await resolveAccountId(input.chartAccountCode ?? '231000');
   const depreciationAccountId = await resolveAccountId(input.depreciationAccountCode ?? '283000');
   const rows = await db
     .insert(fixedAssets)
     .values({
-      tenantId,
       name: input.name,
       acquisitionValue: String(input.acquisitionValue),
       acquisitionDate: input.acquisitionDate,
@@ -473,12 +450,8 @@ export async function computeDepreciation(
   createdBy: string
 ): Promise<{ count: number }> {
   const db = getDb();
-  const tenantId = await currentTenantId();
   const structureId = await currentStructureId();
-  const assets = await db
-    .select()
-    .from(fixedAssets)
-    .where(and(eq(fixedAssets.tenantId, tenantId), eq(fixedAssets.status, 'en_service')));
+  const assets = await db.select().from(fixedAssets).where(eq(fixedAssets.status, 'en_service'));
 
   let count = 0;
   for (const asset of assets) {
@@ -507,7 +480,6 @@ export async function computeDepreciation(
       : CLOSING_ACCOUNTS.amortissementsCorp;
 
     await db.insert(assetDepreciations).values({
-      tenantId,
       assetId: asset.id,
       period,
       amount: String(amount),
@@ -534,7 +506,11 @@ export async function computeDepreciation(
   if (count > 0) {
     await auditWrite({
       entityType: 'fixed_assets',
-      entityId: tenantId,
+      // Même correction que computeProvisions : `period` est une DATE
+      // ('2026-01-01'), pas un uuid. La mettre dans `entityId` faisait
+      // échouer l'audit (22P02) sur chaque dotation. La période est tracée
+      // dans `after`.
+      entityId: null,
       action: 'depreciated',
       after: { period, count },
     });
@@ -638,7 +614,6 @@ export async function disposeFixedAsset(
  */
 export async function computeProvisions(period: string, calculatedBy: string) {
   const db = getDb();
-  const tenantId = await currentTenantId();
 
   // Classement par ancienneté (jours de retard) — jointure échéance → contrat.
   const rows = await db.execute<{ category: string; remaining: string }>(sql`
@@ -652,7 +627,7 @@ export async function computeProvisions(period: string, calculatedBy: string) {
     FROM installments i
     JOIN loan_schedules ls ON ls.id = i.schedule_id
     JOIN contracts c ON c.id = ls.contract_id
-    WHERE i.tenant_id = ${tenantId}
+    WHERE true
       AND c.status = 'actif'
       AND (i.total - i.paid_amount) > 0
       AND (i.due_date < CURRENT_DATE OR i.status = 'impayee')
@@ -678,7 +653,6 @@ export async function computeProvisions(period: string, calculatedBy: string) {
     const rows2 = await db
       .insert(provisions)
       .values({
-        tenantId,
         period,
         category: category as ProvisionCategoryKey,
         rate: String(rate),
@@ -687,7 +661,7 @@ export async function computeProvisions(period: string, calculatedBy: string) {
         status: 'calculee',
       })
       .onConflictDoUpdate({
-        target: [provisions.tenantId, provisions.period, provisions.category],
+        target: [provisions.period, provisions.category],
         set: {
           rate: String(rate),
           baseAmount: String(base),
@@ -705,7 +679,7 @@ export async function computeProvisions(period: string, calculatedBy: string) {
     FROM installments i
     JOIN loan_schedules ls ON ls.id = i.schedule_id
     JOIN contracts c ON c.id = ls.contract_id
-    WHERE i.tenant_id = ${tenantId}
+    WHERE true
       AND c.status = 'actif'
       AND (i.total - i.paid_amount) > 0
       AND i.due_date >= CURRENT_DATE
@@ -716,7 +690,6 @@ export async function computeProvisions(period: string, calculatedBy: string) {
   const sainUpsert = await db
     .insert(provisions)
     .values({
-      tenantId,
       period,
       category: 'saine',
       rate: String(PROVISION_RATES.saine),
@@ -725,7 +698,7 @@ export async function computeProvisions(period: string, calculatedBy: string) {
       status: 'calculee',
     })
     .onConflictDoUpdate({
-      target: [provisions.tenantId, provisions.period, provisions.category],
+      target: [provisions.period, provisions.category],
       set: {
         rate: String(PROVISION_RATES.saine),
         baseAmount: String(baseSaine),
@@ -744,7 +717,13 @@ export async function computeProvisions(period: string, calculatedBy: string) {
 
   await auditWrite({
     entityType: 'provisions',
-    entityId: tenantId,
+    // `entityId` est un uuid (colonne `audit_log.entity_id`). La période est
+    // une DATE : la passer ici faisait échouer le calcul des provisions avec
+    // « invalid input syntax for type uuid » (22P02) sur chaque clôture.
+    // On l'archive dans `after` et on laisse entityId à null — plusieurs
+    // provisions (une par catégorie) partagent la même période, il n'y a donc
+    // pas d'entité unique à pointer.
+    entityId: null,
     action: 'computed',
     after: { period, categories: result.length, by: calculatedBy },
   });

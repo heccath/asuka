@@ -63,7 +63,21 @@ yarn test
 
 # Web : vérifier que les deux thèmes (clair/sombre) restent lisibles (WCAG AA)
 yarn workspace @repo/web check:contrast
+
+# Audit « opérateur unique » : échoue tant qu'une trace du multi-tenant subsiste
+yarn workspace @repo/database audit:single-operator
 ```
+
+> ⚠️ **`NODE_ENV` pendant le build** : `next build` **échoue** avec
+> `TypeError: Cannot read properties of null (reading 'useContext')` sur
+> `/_global-error` si `NODE_ENV=development` est présent dans l'environnement.
+> Bug connu de Next 16 [#94810](https://github.com/vercel/next.js/issues/94810),
+> reproduit y compris sur une app vierge, lié au code router interne de Next
+> (`navigation.js` / `layout-router.js`) — **aucun correctif applicatif**
+> (`global-error.tsx`, `dynamic = 'force-dynamic'`, `--webpack` ne le
+> contournent pas). Le build est vert avec `NODE_ENV=production`, ce qui est le
+> cas de la CI. Les pages sont rendues dynamiquement (`ƒ`) : l'app étant un
+> dashboard protégé par session, elles n'ont pas vocation à être prérendues.
 
 > **Couleurs du web** : n'écrivez **jamais** de couleur Tailwind en dur
 > (`text-slate-900`, `bg-white`, `text-primary-700`…). Utilisez les **rôles
@@ -297,7 +311,82 @@ Toute fonctionnalité impactant le comportement du projet doit être documentée
 ## En cas de doute
 
 - Ouvrez une **issue** pour discuter d'un changement important avant de coder ;
-- Précisez le **contexte métier** (acteurs, produits, tenants) dans la description —
+- Précisez le **contexte métier** (acteurs, structures, produits) dans la description —
   voir [product.md](product.md) ;
-- Les questions d'architecture multi-tenant doivent être validées avec l'équipe avant
-  implémentation.
+- Les questions d'architecture (opérateur unique, périmètre structure) doivent être
+  validées avec l'équipe avant implémentation — voir [ADR-007](adr/ADR-007.md).
+
+---
+
+## Démarrer en développement
+
+```bash
+yarn dev      # API 4004 + web 3004
+```
+
+> ⚠️ **`NODE_ENV` peut être hérité `production` de votre session.** Le `.env`
+> racine l'impose (`next build` échoue au prerender avec `development`), et cette
+> valeur se propage au process API. `apps/api/dev.mjs` charge `apps/api/.env`
+> (qui déclare `NODE_ENV=development`) **sans écraser** une variable déjà
+> présente dans le shell : si votre session exporte `NODE_ENV`, elle l'emporte
+> et l'API refuse de démarrer (« `JWT_SECRET` est obligatoire en production »).
+>
+> Correctif au cas où :
+>
+> ```powershell
+> $env:NODE_ENV='development'; yarn dev
+> ```
+>
+> **L'API ne charge aucun `.env`** (ni dotenv ni `--env-file`) : hors `yarn dev`,
+> `yarn workspace @repo/api start` lit uniquement l'environnement du shell.
+
+> ⚠️ **Un `EADDRINUSE` sur 3004/4004 signifie qu'un serveur tourne déjà** — un
+> `yarn dev` oublié, ou les serveurs d'un smoke test. Arrêtez-le plutôt que de
+> forcer :
+>
+> ```powershell
+> Get-NetTCPConnection -LocalPort 3004 -State Listen | ForEach-Object {
+>   Stop-Process -Id $_.OwningProcess -Force
+> }
+> ```
+
+## Tests E2E (`yarn e2e`)
+
+Le projet Playwright `web-shell` (22 tests) exige **trois** conditions, facile à
+oublier :
+
+```bash
+# 1. l'API et le web doivent tourner
+yarn workspace @repo/api dev      # 4004
+yarn workspace @repo/web dev      # 3004  (drapeau --webpack obligatoire)
+
+# 2. la base doit être migrée ET seedée
+yarn workspace @repo/database migrate
+yarn workspace @repo/database seed      # comptes @e2e.test + matrice RBAC
+
+# 3. E2E_WEB=1 est obligatoire
+E2E_WEB=1 yarn e2e
+```
+
+> ⚠️ **Pièges observés en pratique :**
+>
+> - **`E2E_WEB=1` manquant** → les 22 tests sont `skipped`, sans la moindre
+>   erreur : un run « vert » ne prouve rien. Vérifiez le nombre de tests exécutés.
+> - **`NODE_ENV=production` désactive le mode démo.** Le `.env` racine impose
+>   `production` (requis pour `next build`), et cette valeur est héritée par le
+>   runner : les tests qui naviguent en mode démo échouent alors avec « 0 lien ».
+>   Lancez le dev dans un shell qui surcharge `NODE_ENV=development`.
+> - **Le limiteur d'auth est à 10 requêtes/minute par IP.** Deux runs E2E
+>   rapprochés produisent des `429` et des timeouts en cascade. Attendez ~1 min.
+> - **Les données créées par l'UI** (produit `E2E-NEW`, agencies, caisses) sont
+>   purgées par `cleanupOperator` (`e2e/tests/support.ts`) : ne les créez pas à la
+>   main en base, le run suivant échouerait sur un doublon.
+> - **Le fixture E2E purge par marqueurs**, pas par tenant (il n'y en a plus) :
+>   domaine `@e2e.test`, structure « Agence E2E », codes produits `E2E-*`. Tout
+>   objet créé en dehors de ces marqueurs survit aux runs.
+> - **⛔ Ne lancez JAMAIS `yarn test` (Vitest API) et `yarn e2e` en parallèle.** Les
+>   deux partagent la base `asuka`. Les fixtures Vitest suppriment et recréent les
+>   rôles RBAC (`chef_agence`, `caissier`, `agent`) : si un E2E lit `/api/v1/me`
+>   pendant ce rechargement, il obtient un menu vide et une dizaine de tests
+>   échouent sans raison apparente. C'est aussi pour cela que
+>   `apps/api/vitest.config.ts` impose `fileParallelism: false`.

@@ -14,6 +14,12 @@ import { Client, Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { requestContext } from '../db/context.js';
+import {
+  createStructureRow,
+  createUser,
+  operatorId,
+  resetBusinessData,
+} from '../db/operator-fixtures.js';
 
 import { getImportDetail, importClients, listImports, parseCsv } from './service.js';
 
@@ -25,18 +31,16 @@ let admin: Client;
 let appPool: Pool;
 let reachable = true;
 
-let tenantId: string;
 let structureId: string;
 let userId: string;
 
-/** Exécute fn dans une transaction type middleware (tenant + structure + user). */
+/** Exécute fn dans une transaction type middleware (structure + user). */
 async function asRequest(
-  ctx: { tenantId: string; structureId: string; userId: string },
+  ctx: { structureId: string; userId: string },
   fn: () => Promise<void>
 ): Promise<void> {
   const client = await appPool.connect();
   await client.query('BEGIN');
-  await client.query('SELECT app_set_current_tenant($1)', [ctx.tenantId]);
   await client.query('SELECT app_set_current_structure($1)', [ctx.structureId]);
   await client.query('SELECT app_set_current_user($1)', [ctx.userId]);
   try {
@@ -50,17 +54,6 @@ async function asRequest(
   }
 }
 
-async function cleanupTenant(id: string): Promise<void> {
-  await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
-  await admin.query(`DELETE FROM audit_log WHERE tenant_id = $1::uuid`, [id]);
-  // import_errors cascade via import_jobs.
-  await admin.query(`DELETE FROM import_jobs WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM clients WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM users WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM structures WHERE tenant_id = $1::uuid`, [id]);
-  await admin.query(`DELETE FROM tenants WHERE id = $1::uuid`, [id]);
-}
-
 beforeAll(async () => {
   try {
     admin = new Client({ connectionString: ADMIN_URL });
@@ -71,34 +64,21 @@ beforeAll(async () => {
   }
   appPool = new Pool({ connectionString: APP_URL, max: 2, options: '-c timezone=UTC' }); // UTC : même référence de dates que le pool applicatif (BUG-1-002)
 
-  const stale = await admin.query<{ id: string }>("SELECT id FROM tenants WHERE code = 'TESTIM'");
-  if (stale.rows[0]) {
-    await cleanupTenant(stale.rows[0].id);
-  }
+  // Purge globale (opérateur unique — ADR-007). import_errors cascade via
+  // import_jobs ; l'opérateur et le plan comptable sont préservés.
+  await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
+  await operatorId(admin);
+  await resetBusinessData(admin);
 
-  const t = await admin.query<{ id: string }>(
-    `INSERT INTO tenants (code, name, country, base_currency, status)
-     VALUES ('TESTIM', 'Tenant Imports', 'SN', 'XOF', 'essai') RETURNING id`
-  );
-  tenantId = t.rows[0].id;
-  const s = await admin.query<{ id: string }>(
-    `INSERT INTO structures (tenant_id, type, name, zone)
-     VALUES ($1, 'siege', 'Siège Imports', 'Dakar') RETURNING id`,
-    [tenantId]
-  );
-  structureId = s.rows[0].id;
-  const u = await admin.query<{ id: string }>(
-    `INSERT INTO users (tenant_id, structure_id, level, email, password_hash, status)
-     VALUES ($1, $2, 'operateur', 'import@test.test', 'hash', 'actif') RETURNING id`,
-    [tenantId, structureId]
-  );
-  userId = u.rows[0].id;
+  structureId = await createStructureRow(admin, 'Siège Imports', 'siege', undefined, 'Dakar');
+  userId = await createUser(admin, 'import@test.test', 'hash', structureId);
 });
 
 afterAll(async () => {
   if (!reachable) return;
   try {
-    await cleanupTenant(tenantId);
+    await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
+    await resetBusinessData(admin);
   } finally {
     await admin.end();
     await appPool.end();
@@ -132,7 +112,7 @@ describe('imports de migration initiale (SP17)', () => {
       'Modou;Ndiaye;+221770000001;modou@test.sn',
     ].join('\n');
     let result!: Awaited<ReturnType<typeof importClients>>;
-    await asRequest({ tenantId, structureId, userId }, async () => {
+    await asRequest({ structureId, userId }, async () => {
       result = await importClients({
         filename: 'clients-valid.csv',
         content: csv,
@@ -147,8 +127,8 @@ describe('imports de migration initiale (SP17)', () => {
     expect(result.importedRows).toBe(2);
 
     const created = await admin.query<{ count: string }>(
-      `SELECT count(*) AS count FROM clients WHERE tenant_id = $1::uuid`,
-      [tenantId]
+      `SELECT count(*) AS count FROM clients WHERE structure_id = $1::uuid`,
+      [structureId]
     );
     expect(Number(created.rows[0].count)).toBe(2);
   });
@@ -161,7 +141,7 @@ describe('imports de migration initiale (SP17)', () => {
     ].join('\n');
     let result!: Awaited<ReturnType<typeof importClients>>;
     let jobId!: string;
-    await asRequest({ tenantId, structureId, userId }, async () => {
+    await asRequest({ structureId, userId }, async () => {
       const r = await importClients({
         filename: 'clients-partiel.csv',
         content: csv,
@@ -176,8 +156,8 @@ describe('imports de migration initiale (SP17)', () => {
     expect(result.errorRows).toBe(1);
 
     const imported = await admin.query<{ phone: string }>(
-      `SELECT phone FROM clients WHERE tenant_id = $1::uuid`,
-      [tenantId]
+      `SELECT phone FROM clients WHERE structure_id = $1::uuid`,
+      [structureId]
     );
     expect(imported.rows.map(r => r.phone)).not.toContain('12345');
 
@@ -197,7 +177,7 @@ describe('imports de migration initiale (SP17)', () => {
       ';Ndiaye;+221770000099', // prénom manquant → refusée
     ].join('\n');
     let result!: Awaited<ReturnType<typeof importClients>>;
-    await asRequest({ tenantId, structureId, userId }, async () => {
+    await asRequest({ structureId, userId }, async () => {
       result = await importClients({
         filename: 'clients-echec.csv',
         content: csv,
@@ -217,7 +197,7 @@ describe('imports de migration initiale (SP17)', () => {
       ';Ndiaye;+221770000099', // prénom manquant → 1 erreur tracée
     ].join('\n');
     let jobId!: string;
-    await asRequest({ tenantId, structureId, userId }, async () => {
+    await asRequest({ structureId, userId }, async () => {
       const r = await importClients({
         filename: 'clients-detail.csv',
         content: csv,
@@ -228,14 +208,17 @@ describe('imports de migration initiale (SP17)', () => {
     });
 
     const list = await admin.query<{ id: string; import_type: string; status: string }>(
-      `SELECT id, import_type, status FROM import_jobs WHERE tenant_id = $1::uuid ORDER BY created_at`,
-      [tenantId]
+      // `import_jobs` n'a pas de `structure_id` : le job est rattaché à son
+      // acteur, qui est portée par la session. On cible l'utilisateur du test.
+      `SELECT id, import_type, status FROM import_jobs
+        WHERE created_by = $1::uuid ORDER BY created_at`,
+      [userId]
     );
     expect(list.rows.length).toBeGreaterThanOrEqual(4);
     expect(list.rows[list.rows.length - 1].status).toBe('partiel');
 
     let detail!: Awaited<ReturnType<typeof getImportDetail>>;
-    await asRequest({ tenantId, structureId, userId }, async () => {
+    await asRequest({ structureId, userId }, async () => {
       detail = await getImportDetail(jobId);
     });
     expect(detail.errors).toHaveLength(1);
@@ -244,7 +227,7 @@ describe('imports de migration initiale (SP17)', () => {
 
   it.skipIf(!reachable)('liste les imports du tenant (traçabilité)', async () => {
     let jobs!: unknown[];
-    await asRequest({ tenantId, structureId, userId }, async () => {
+    await asRequest({ structureId, userId }, async () => {
       jobs = await listImports();
     });
     expect(jobs.length).toBeGreaterThanOrEqual(4);

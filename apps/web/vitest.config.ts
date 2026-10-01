@@ -12,6 +12,19 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+
+    // ⚠️ NODE_ENV doit être `test`, jamais `production`.
+    //
+    // Le `.env` racine porte `NODE_ENV=production` (requis par le build
+    // Next 16, cf. docs/contributing.md), et cette variable est héritée dans
+    // le processus. React Testing Library résout alors `react-dom` vers son
+    // build PRODUCTION, où `act()` n'existe pas :
+    //   TypeError: React.act is not a function
+    // → les 27 tests de composants échouent.
+    // On l'impose donc au runner, comme côté API.
+    env: {
+      NODE_ENV: 'test',
+    },
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],

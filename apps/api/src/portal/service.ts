@@ -3,12 +3,12 @@
 // bloque les INSERT/UPDATE sur les tables scopées tenant (42501).
 import { randomBytes } from 'crypto';
 
-import { and, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 import { hashPassword } from '../auth/password.js';
 import { auditWrite } from '../db/audit.js';
 import { getDb } from '../db/context.js';
-import { roles, structures, tenantFeatureFlags, tenants, userRoles, users } from '../db/schema.js';
+import { operator, roles, structures, userRoles, users } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
 import { sendNotification } from '../notifications/service.js';
 
@@ -41,18 +41,23 @@ export interface UserView {
   status: string;
 }
 
-async function currentTenantId(): Promise<string> {
+/** Id de l'opérateur unique (migration 0052, ADR-007). */
+async function currentOperatorId(): Promise<string> {
   const db = getDb();
-  const row = (await db.execute<{ id: string }>(sql`SELECT app_current_tenant()::text AS id`))
+  const row = (await db.execute<{ id: string }>(sql`SELECT id::text FROM operator LIMIT 1`))
     .rows[0];
   if (!row?.id)
-    throw new HttpError('Tenant non résolu (requête hors contexte tenant).', 400, 'bad_request');
+    throw new HttpError(
+      'Opérateur absent : la table `operator` est vide (lancez le seed).',
+      400,
+      'bad_request'
+    );
   return row.id;
 }
 
 async function readConfig(): Promise<TenantConfig> {
   const db = getDb();
-  const row = await db.select({ config: tenants.config }).from(tenants).limit(1);
+  const row = await db.select({ config: operator.config }).from(operator).limit(1);
   return (row[0]?.config ?? {}) as TenantConfig;
 }
 
@@ -62,15 +67,14 @@ async function writeConfig(
   after: TenantConfig
 ): Promise<void> {
   const db = getDb();
-  const tenantId = await currentTenantId();
   await db
-    .update(tenants)
+    .update(operator)
     .set({ config: after, updatedAt: new Date() })
-    .where(eq(tenants.id, tenantId));
+    .where(eq(operator.id, await currentOperatorId()));
   await auditWrite({
     action,
-    entityType: 'tenants',
-    entityId: tenantId,
+    entityType: 'operator',
+    entityId: await currentOperatorId(),
     before: before as unknown as Record<string, unknown>,
     after: after as unknown as Record<string, unknown>,
   });
@@ -78,12 +82,12 @@ async function writeConfig(
 
 export async function getPortal(): Promise<PortalView> {
   const db = getDb();
-  const tenantId = await currentTenantId();
+  const tenantId = await currentOperatorId();
   const [tenantRow, flagRows, kpiRows] = await Promise.all([
-    db.select().from(tenants).where(eq(tenants.id, tenantId)).limit(1),
-    db.select().from(tenantFeatureFlags).where(eq(tenantFeatureFlags.tenantId, tenantId)),
+    db.select().from(operator).where(eq(operator.id, tenantId)).limit(1),
+    Promise.resolve(await listFeatureFlags()),
     db.execute<{ users: number; products: number; structures: number; contracts: number }>(
-      sql`SELECT (SELECT count(*) FROM users WHERE tenant_id = app_current_tenant()) AS users, (SELECT count(*) FROM products WHERE tenant_id = app_current_tenant()) AS products, (SELECT count(*) FROM structures WHERE tenant_id = app_current_tenant()) AS structures, (SELECT count(*) FROM contracts WHERE tenant_id = app_current_tenant()) AS contracts`
+      sql`SELECT (SELECT count(*) FROM users) AS users, (SELECT count(*) FROM products) AS products, (SELECT count(*) FROM structures) AS structures, (SELECT count(*) FROM contracts) AS contracts`
     ),
   ]);
   const k = kpiRows.rows[0] ?? { users: 0, products: 0, structures: 0, contracts: 0 };
@@ -141,46 +145,48 @@ const KNOWN_FLAGS = new Set([
   'comptabilite_auto',
   'reporting_avance',
 ]);
+/**
+ * Feature flags de l'opérateur.
+ *
+ * La table `tenant_feature_flags` a été supprimée (migration 0052) : il n'y a
+ * plus qu'un opérateur, les drapeaux sont donc stockés dans
+ * `operator.config.features` — un objet `{ [flagKey]: boolean }`.
+ */
 export async function listFeatureFlags(): Promise<{ flagKey: string; enabled: boolean }[]> {
-  const db = getDb();
-  return db
-    .select()
-    .from(tenantFeatureFlags)
-    .where(eq(tenantFeatureFlags.tenantId, await currentTenantId()));
+  const config = await readConfig();
+  const flags = (config as { features?: Record<string, boolean> }).features ?? {};
+  return [...KNOWN_FLAGS].map(flagKey => ({ flagKey, enabled: flags[flagKey] === true }));
 }
 export async function setFeatureFlag(
-  actor: string,
+  // L'acteur n'est plus stocké : les drapeaux vivent dans `operator.config`
+  // (JSONB), qui n'a pas de colonne `updated_by`. Il reste dans la signature
+  // pour ne pas casser le contrat HTTP du service.
+  _actor: string,
   flagKey: string,
   enabled: boolean
 ): Promise<{ flagKey: string; enabled: boolean }> {
   if (!KNOWN_FLAGS.has(flagKey))
     throw new HttpError(`Feature flag inconnu : ${flagKey}`, 400, 'bad_request');
-  const db = getDb();
-  const tenantId = await currentTenantId();
-  const before = await db
-    .select()
-    .from(tenantFeatureFlags)
-    .where(eq(tenantFeatureFlags.tenantId, tenantId))
-    .limit(1);
-  await db
-    .insert(tenantFeatureFlags)
-    .values({ tenantId, flagKey, enabled, updatedBy: actor })
-    .onConflictDoUpdate({
-      target: [tenantFeatureFlags.tenantId, tenantFeatureFlags.flagKey],
-      set: { enabled, updatedBy: actor },
-    });
+  const before = await readConfig();
+  const flags = { ...((before as { features?: Record<string, boolean> }).features ?? {}) };
+  const previous = flags[flagKey] === true;
+  flags[flagKey] = enabled;
+  await writeConfig('portal.feature_flag_updated', before, {
+    ...before,
+    features: flags,
+  } as TenantConfig);
   await auditWrite({
     action: 'portal.feature_flag_updated',
-    entityType: 'tenant_feature_flags',
-    after: { flagKey, enabled, previous: before[0]?.enabled ?? false },
+    entityType: 'operator',
+    entityId: await currentOperatorId(),
+    after: { flagKey, enabled, previous },
   });
   return { flagKey, enabled };
 }
 
 export async function listUsers(): Promise<UserView[]> {
   const db = getDb();
-  const tenantId = await currentTenantId();
-  const rows = await db.select().from(users).where(eq(users.tenantId, tenantId));
+  const rows = await db.select().from(users);
   const result: UserView[] = [];
   for (const r of rows) {
     const uRoles = await db
@@ -223,7 +229,6 @@ const DUMMY_HASH = '$2a$12$invalidplaceholder0000000000000000000000000000000';
 
 export async function createUser(_actor: string, input: CreateUserInput): Promise<UserView> {
   const db = getDb();
-  const tenantId = await currentTenantId();
   if (!input.phone && !input.email)
     throw new HttpError('Téléphone ou email requis.', 400, 'bad_request');
   if (input.roleCodes.length === 0)
@@ -237,7 +242,7 @@ export async function createUser(_actor: string, input: CreateUserInput): Promis
     .where(eq(structures.id, input.structureId))
     .limit(1);
   if (!structure[0]) throw new HttpError('Structure introuvable.', 404, 'not_found');
-  const roleRows = await db.select().from(roles).where(eq(roles.tenantId, tenantId));
+  const roleRows = await db.select().from(roles);
   const roleByCode = new Map(roleRows.map(r => [r.code, r]));
   const missing = input.roleCodes.filter(c => !roleByCode.has(c));
   if (missing.length > 0)
@@ -258,7 +263,6 @@ export async function createUser(_actor: string, input: CreateUserInput): Promis
   const inserted = await db
     .insert(users)
     .values({
-      tenantId,
       structureId: input.structureId,
       level: 'operateur',
       email: input.email ?? null,
@@ -307,11 +311,10 @@ export async function setUserRoles(
   roleCodes: string[]
 ): Promise<UserView> {
   const db = getDb();
-  const tenantId = await currentTenantId();
   const row = await db.select({ id: users.id }).from(users).where(eq(users.id, userId)).limit(1);
   if (!row[0]) throw new HttpError('Utilisateur introuvable.', 404, 'not_found');
   if (roleCodes.length === 0) throw new HttpError('Au moins un rôle requis.', 400, 'bad_request');
-  const roleRows = await db.select().from(roles).where(eq(roles.tenantId, tenantId));
+  const roleRows = await db.select().from(roles);
   const roleByCode = new Map(roleRows.map(r => [r.code, r]));
   if (roleCodes.filter(c => !roleByCode.has(c)).length > 0)
     throw new HttpError('Rôle(s) inconnu(s).', 400, 'bad_request');
@@ -426,10 +429,7 @@ export async function setUserStatus(
 /** File d'attente d'approbation — comptes `en_attente` du tenant. */
 export async function listPendingUsers(): Promise<UserView[]> {
   const db = getDb();
-  const rows = await db
-    .select()
-    .from(users)
-    .where(and(eq(users.tenantId, await currentTenantId()), eq(users.status, 'en_attente')));
+  const rows = await db.select().from(users).where(eq(users.status, 'en_attente'));
   const result: UserView[] = [];
   for (const r of rows) {
     const uRoles = await db

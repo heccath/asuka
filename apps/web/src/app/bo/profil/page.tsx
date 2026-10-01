@@ -18,7 +18,7 @@ const DEMO_PERMISSIONS: [string, string][] = [
 ];
 
 export default function ProfilPage() {
-  const { user, tenant, structure, permissions, isDemo } = useSession();
+  const { user, operator, structure, permissions, isDemo } = useSession();
 
   const grouped = useMemo(() => {
     const map = new Map<string, string[]>();
@@ -33,7 +33,7 @@ export default function ProfilPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={`Back-office · ${isDemo ? 'IMF Dakar' : (tenant?.name ?? '')}`}
+        eyebrow={`Back-office · ${isDemo ? 'IMF Dakar' : (operator?.name ?? '')}`}
         title="Mon profil"
         description={
           <>
@@ -57,7 +57,7 @@ export default function ProfilPage() {
             <DetailGrid
               items={[
                 ['Structure', structure?.name ?? '—'],
-                ['Tenant', tenant ? `${tenant.code} · ${tenant.name}` : '—'],
+                ['Opérateur', operator ? `${operator.code} · ${operator.name}` : '—'],
                 ['Statut', 'Actif'],
               ]}
             />
