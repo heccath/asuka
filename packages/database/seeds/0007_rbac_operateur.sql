@@ -59,6 +59,12 @@ SELECT r.id, p.module, p.action
     ('utilisateurs',    'approuver'),
     ('roles',           'lire'), ('roles',           'creer'),
     ('roles',           'modifier'), ('roles',        'supprimer'),
+    -- `roles.configurer` gouverne PUT /roles/:id/permissions (CH-1 : gate
+    -- séparé de `modifier`). Absente du socle, elle n'existait que dans le
+    -- seed 0010 — donc SUPER_ADMIN ne pouvait pas réécrire une matrice et se
+    -- serait vu refuser l'éditeur RBAC. Elle est ici avec `roles.lire` car
+    -- les deux conditionnent l'écran « Rôles & permissions » côté web.
+    ('roles',           'configurer'),
     -- Clients
     ('prospects',       'lire'), ('prospects',       'creer'),
     ('prospects',       'modifier'),

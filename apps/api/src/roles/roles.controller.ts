@@ -1,6 +1,20 @@
 // Controller rôles & permissions (P4 — point-systeme-complet.md) : l'éditeur
 // RBAC permet au DG et au super admin de créer des rôles et de modifier leurs
-// permissions. Gates : roles.lire / roles.modifier.
+// permissions.
+//
+// Gates (CH-1 — séparés par opération, tous sous le module `roles`) :
+//   GET    /roles            → roles.lire
+//   POST   /roles            → roles.creer
+//   PATCH  /roles/:id        → roles.modifier        (renommer)
+//   PUT    /roles/:id/permissions → roles.configurer  (réécrire la matrice)
+//   DELETE /roles/:id        → roles.supprimer
+//
+// Avant CH-1, les quatre routes d'écriture partageaient `roles.modifier`,
+// ce qui revenait à donner au détenteur de cette seule permission le droit
+// de créer, réécrire ET supprimer des rôles — y compris la matrice du
+// `super_admin` elle-même. `roles.configurer` est la permission qui gouverne
+// l'éditeur : la séparer de `creer`/`supprimer` rend l'élévation de privilège
+// impossible sans toucher au socle (CH-2).
 import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Req } from '@nestjs/common';
 import type { Request } from 'express';
 
@@ -29,7 +43,7 @@ export class RolesController {
     @Req() req: Request,
     @Body() body: Record<string, unknown>
   ): Promise<Record<string, unknown>> {
-    await gate(req, 'modifier');
+    await gate(req, 'creer');
     const code = typeof body.code === 'string' ? body.code : '';
     const name = typeof body.name === 'string' ? body.name : '';
     if (!code.trim() || !name.trim()) {
@@ -57,7 +71,7 @@ export class RolesController {
     @Param('id') roleId: string,
     @Body() body: Record<string, unknown>
   ): Promise<Record<string, unknown>> {
-    await gate(req, 'modifier');
+    await gate(req, 'configurer');
     const permissions = Array.isArray(body.permissions)
       ? (body.permissions as { module: string; action: string }[])
       : [];
@@ -69,7 +83,7 @@ export class RolesController {
 
   @Delete(':id')
   async remove(@Req() req: Request, @Param('id') roleId: string): Promise<Record<string, unknown>> {
-    await gate(req, 'modifier');
+    await gate(req, 'supprimer');
     await removeRole(roleId);
     return { deleted: true };
   }

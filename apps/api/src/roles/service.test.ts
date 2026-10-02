@@ -22,7 +22,7 @@ import {
   resetBusinessData,
 } from '../db/operator-fixtures.js';
 
-import { createRole, listRoles, removeRole, setPermissions } from './service.js';
+import { createRole, listRoles, removeRole, renameRole, setPermissions } from './service.js';
 
 const ADMIN_URL = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/asuka';
 const APP_URL =
@@ -89,6 +89,12 @@ beforeAll(async () => {
     permissions: [
       { module: 'roles', action: 'lire' },
       { module: 'roles', action: 'modifier' },
+      // CH-1 : `configurer` gouverne désormais PUT /roles/:id/permissions et
+      // PUT /delegations. Un rôle qui n'a que `modifier` ne doit plus pouvoir
+      // réécrire une matrice — c'est le test même de l'élévation de privilège.
+      { module: 'roles', action: 'configurer' },
+      { module: 'roles', action: 'creer' },
+      { module: 'roles', action: 'supprimer' },
     ],
   });
   await assignRole(admin, dgId, roleId_);
@@ -158,5 +164,60 @@ describe('éditeur RBAC (P4)', () => {
         await removeRole(dgRole.rows[0].id);
       })
     ).rejects.toThrow(/template/);
+  });
+
+  // --- CH-1 : les rôles racine sont intouchables, même pour le super_admin ---
+
+  it.skipIf(!reachable)(
+    'refuse de réécrire les permissions du super_admin (élévation de privilège)',
+    async () => {
+      const root = await admin.query<{ id: string }>(
+        `SELECT id FROM roles WHERE code = 'super_admin'`
+      );
+      const before = await admin.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM role_permissions WHERE role_id = $1`,
+        [root.rows[0].id]
+      );
+      // Appel destructeur : il doit être refusé, pas exécuté.
+      await expect(
+        asRequest({ structureId, userId: dgId }, async () => {
+          await setPermissions(root.rows[0].id, []);
+        })
+      ).rejects.toThrow(/racine/);
+      const after = await admin.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM role_permissions WHERE role_id = $1`,
+        [root.rows[0].id]
+      );
+      // La matrice racine est intacte : l'admin n'est pas verrouillé dehors.
+      expect(before.rows[0].n).toBeGreaterThan(0);
+      expect(after.rows[0].n).toBe(before.rows[0].n);
+    }
+  );
+
+  it.skipIf(!reachable)('refuse de supprimer le rôle racine system', async () => {
+    const root = await admin.query<{ id: string }>(
+      `SELECT id FROM roles WHERE code = 'system'`
+    );
+    await expect(
+      asRequest({ structureId, userId: dgId }, async () => {
+        await removeRole(root.rows[0].id);
+      })
+    ).rejects.toThrow(/racine/);
+    const still = await admin.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM roles WHERE id = $1`,
+      [root.rows[0].id]
+    );
+    expect(still.rows[0].n).toBe(1);
+  });
+
+  it.skipIf(!reachable)('refuse de renommer un rôle racine', async () => {
+    const root = await admin.query<{ id: string; name: string }>(
+      `SELECT id, name FROM roles WHERE code = 'super_admin'`
+    );
+    await expect(
+      asRequest({ structureId, userId: dgId }, async () => {
+        await renameRole(root.rows[0].id, 'Pirate');
+      })
+    ).rejects.toThrow(/racine/);
   });
 });

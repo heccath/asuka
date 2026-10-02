@@ -1,5 +1,21 @@
 // Délégations par montant (P5 — point-systeme-complet.md) : plafonds de
-// validation par rôle et par action. Gate : roles.modifier (DG + super admin).
+// validation par rôle et par action.
+//
+// Gates (module `roles`, voir CH-1) :
+//   GET /delegations        → roles.lire
+//   PUT /delegations        → roles.configurer
+//
+// Une délégation EST une configuration du RBAC (un plafond de validation
+// attaché à un rôle) : elle relevait donc de `roles.modifier`, c'est-à-dire
+// du simple droit de renommer un rôle. CH-1 la rattache à `roles.configurer`,
+// la permission qui gouverne l'éditeur de matrice — cohérent avec
+// `/api/v1/roles/:id/permissions`.
+//
+// ⚠️ Le module `delegations` n'existe pas dans le socle : le changer
+// facturerait un 403 à TOUT le monde, y compris au `super_admin`, et
+// casserait les panneaux « Délégations » de /bo/roles et /bo/profils
+// (apps/web/src/lib/delegations.ts, appelée par les deux pages). La création
+// du module relève de la décision de matrice de CH-2, pas de CH-1.
 import { Body, Controller, Get, Put, Req } from '@nestjs/common';
 import type { Request } from 'express';
 
@@ -42,7 +58,7 @@ export class DelegationsController {
     @Req() req: Request,
     @Body() body: Record<string, unknown>
   ): Promise<Record<string, unknown>> {
-    await gate(req, 'modifier');
+    await gate(req, 'configurer');
     const prisma = getPrisma();
     const roleId = typeof body.roleId === 'string' ? body.roleId : '';
     const action = typeof body.action === 'string' ? body.action : '';
