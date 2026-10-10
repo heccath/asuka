@@ -164,6 +164,10 @@ export default function UtilisateursPage() {
 
   // Impersonation (migration 0036) — l'admin opérateur agit en tant qu'un
   // compte de son équipe (motif obligatoire, action tracée à son nom).
+  // La cible est son PROPRE état et non `selected` : sinon le modal
+  // d'impersonation s'ouvrait avec le modal de détail (open={selected!==null}),
+  // et un clic sur « Se connecter » affichait deux modals empilés.
+  const [impTarget, setImpTarget] = useState<UserRow | null>(null);
   const [impMotif, setImpMotif] = useState('');
   const [impBusy, setImpBusy] = useState(false);
   const [impError, setImpError] = useState<string | null>(null);
@@ -453,8 +457,15 @@ export default function UtilisateursPage() {
     }
   };
 
+  const openImpersonation = (row: UserRow) => {
+    setImpTarget(row);
+    setImpMotif('');
+    setImpError(null);
+    setImpOpen(true);
+  };
+
   const confirmImpersonate = async () => {
-    if (!selected) return;
+    if (!impTarget) return;
     if (!impMotif.trim()) {
       setImpError("Le motif est obligatoire pour ouvrir une session d'impersonation.");
       return;
@@ -466,7 +477,7 @@ export default function UtilisateursPage() {
       // `startImpersonation` écrit le jeton impersoné ET sauvegarde le jeton
       // admin (`stashOriginalToken`). La redirection recharge la page : sans
       // cette sauvegarde, l'admin resterait connecté avec ses propres droits.
-      await startImpersonation(selected.id, impMotif.trim());
+      await startImpersonation(impTarget.id, impMotif.trim());
       window.location.href = '/bo';
     } catch (err) {
       setImpError(
@@ -527,12 +538,13 @@ export default function UtilisateursPage() {
           <Button
             variant="secondary"
             size="sm"
-            disabled={row.id === selected?.id}
-            onClick={() => {
-              setSelected(row);
-              setImpMotif('');
-              setImpError(null);
-              setImpOpen(true);
+            disabled={row.id === impTarget?.id}
+            // stopPropagation : le <tr> est cliquable (onRowClick → openDetail).
+            // Sans cela le clic remontait aussi et le modal de détail s'ouvrait
+            // par-dessus l'impersonation.
+            onClick={e => {
+              e.stopPropagation();
+              openImpersonation(row);
             }}
           >
             Se connecter
@@ -831,9 +843,7 @@ export default function UtilisateursPage() {
                 variant="primary"
                 size="sm"
                 onClick={() => {
-                  setImpMotif('');
-                  setImpError(null);
-                  setImpOpen(true);
+                  if (selected) openImpersonation(selected);
                 }}
               >
                 Se connecter en tant que
@@ -911,20 +921,29 @@ export default function UtilisateursPage() {
       {/* Impersonation (migration 0036) — agir en tant que la cible */}
       <Modal
         open={impOpen}
-        onClose={() => setImpOpen(false)}
+        onClose={() => {
+          setImpOpen(false);
+          setImpTarget(null);
+        }}
         title={
-          selected
-            ? `Se connecter en tant que ${[selected.lastName, selected.firstName].filter(Boolean).join(' ') || selected.identifiant}`
+          impTarget
+            ? `Se connecter en tant que ${[impTarget.lastName, impTarget.firstName].filter(Boolean).join(' ') || impTarget.identifiant}`
             : 'Impersonation'
         }
         description={
-          selected
-            ? `${selected.identifiant} · ${selected.structure} · Chaque action sera tracée à votre nom (audit).`
+          impTarget
+            ? `${impTarget.identifiant} · ${impTarget.structure} · Chaque action sera tracée à votre nom (audit).`
             : 'Chaque action effectuée sera tracée à votre nom (audit).'
         }
         footer={
           <>
-            <Button variant="secondary" onClick={() => setImpOpen(false)}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setImpOpen(false);
+                setImpTarget(null);
+              }}
+            >
               Annuler
             </Button>
             <Button

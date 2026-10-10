@@ -59,19 +59,32 @@ const DEMO_STRUCTURES: ApiStructure[] = [
 export { DEMO_STRUCTURES };
 
 export function ScopeSelector() {
-  const { isDemo } = useSession();
+  const { isDemo, permissions } = useSession();
+  // `/api/v1/structures` est gardé par `parametrage.lire`. Le sélecteur est
+  // rendu dans l'AppShell, donc sur TOUTES les pages : sans ce garde-fou, un
+  // rôle qui n'a pas la permission (agent de terrain, chef d'agence, DG caisse…)
+  // déclenchait un 403 sur chaque navigation. L'erreur était avalée, mais la
+  // console était polluée et le test de parcours la comptabilisait en anomalie.
+  // La permission vient de la session (`/api/v1/me`) — même source que le menu,
+  // donc jamais de désynchronisation avec le serveur.
+  const canReadStructures = permissions.some(
+    p => p.module === 'parametrage' && p.action === 'lire'
+  );
   const [structures, setStructures] = useState<ApiStructure[]>(isDemo ? DEMO_STRUCTURES : []);
   const [scopeId] = useState<string>(() => getScopeStructure() ?? 'all');
 
   useEffect(() => {
-    if (!isDemo) {
-      fetchStructures()
-        .then(list => setStructures(list))
-        .catch(() => setStructures([]));
-    }
-  }, [isDemo]);
+    // Sans permission : aucun appel. La liste reste vide et le sélecteur ne
+    // rend rien (`structures.length < 2`) — pas de setState nécessaire ici.
+    if (isDemo || !canReadStructures) return;
+    fetchStructures()
+      .then(list => setStructures(list))
+      .catch(() => setStructures([]));
+  }, [isDemo, canReadStructures]);
 
-  // Le sélecteur n'a d'intérêt que si plusieurs structures sont visibles
+  // Le sélecteur n'a d'intérêt que si plusieurs structures sont visibles.
+  // `structures.length < 2` couvre déjà le cas sans permission (liste vide) :
+  // on ne fetch pas du tout, donc pas de 403 — pas de rendu.
   if (structures.length < 2) return null;
 
   const options = [
