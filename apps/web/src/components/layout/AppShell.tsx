@@ -8,6 +8,7 @@ import type { MenuGroup } from '../../lib/menu';
 import { Avatar, Badge } from '../ui';
 
 import { ApiStatus } from './ApiStatus';
+import { CommandPalette } from './CommandPalette';
 import { ScopeSelector } from './ScopeSelector';
 import { Sidebar } from './Sidebar';
 import { ThemeToggle } from './ThemeToggle';
@@ -117,6 +118,7 @@ export function AppShell({
           </nav>
 
           <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
+            <CommandPalette groups={groups} />
             <ScopeSelector />
             <ApiStatus />
             <ThemeToggle />
