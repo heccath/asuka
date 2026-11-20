@@ -82,6 +82,9 @@ async function bootstrap(): Promise<void> {
   });
   nestApp.use('/api/v1/auth/login', authLimiter);
   nestApp.use('/api/v1/auth/otp', authLimiter);
+  // Espace client : mêmes routes sensibles (saisie de code à 6 chiffres), jusque-là
+  // soumises au seul limiteur global de 600 req/min (plan-conformite.md V-01).
+  nestApp.use('/api/v1/client/auth', authLimiter);
 
   // Transaction par requête + scopage STRUCTURE (agence), posés ici. Le
   // COMMIT/ROLLBACK est décidé sur le statut de la réponse.

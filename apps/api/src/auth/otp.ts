@@ -31,6 +31,13 @@ export class ConsoleOtpSender implements OtpSender {
     purpose: string;
     code: string;
   }): Promise<void> {
+    // Jamais de code en clair hors développement (plan-conformite.md V-05) :
+    // en production, sans passerelle SMS injectée (setOtpSender), le code n'est
+    // PAS livré — on le signale sans le journaliser.
+    if (process.env.NODE_ENV === 'production') {
+      console.log(`[OTP] aucune passerelle SMS configurée : code ${purpose} non livré.`);
+      return Promise.resolve();
+    }
     console.log(`[OTP dev] purpose=${purpose} → ${recipient} : ${code}`);
     return Promise.resolve();
   }

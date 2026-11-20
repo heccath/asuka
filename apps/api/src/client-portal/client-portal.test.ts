@@ -1,14 +1,17 @@
 // Tests d'intégration — espace client (P6/E6, migration 0023) :
 //   1. requestOtp : crée un OTP client_login (et reste muet pour un inconnu) ;
 //   2. verifyOtp : refuse un mauvais code, délivre un jeton cid au bon code ;
-//   3. portfolio : renvoie le portefeuille via app_client_portfolio.
+//   3. portfolio : renvoie le portefeuille via app_client_portfolio ;
+//   4. durcissement (migration 0065, plan-conformite.md) : verrou de tentatives
+//      par client et par fenêtre (V-01), plafond de demandes de code, unicité
+//      du téléphone (V-02), sessions révocables (V-03), OTP via CSPRNG (V-04).
 //
 // ⚠️ Opérateur UNIQUE (ADR-007) : plus de tenant. Le client est rattaché à
 // une STRUCTURE, qui est le seul périmètre de scopage qui subsiste.
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { hashOtpCode } from '../auth/otp.js';
+import { generateOtpCode, hashOtpCode, setOtpSender } from '../auth/otp.js';
 import { createStructureRow, operatorId, resetBusinessData } from '../db/operator-fixtures.js';
 
 import { ClientPortalService } from './client-portal.controller.js';
@@ -100,5 +103,154 @@ describe('espace client (E6)', () => {
     expect(Array.isArray(portfolio.contracts)).toBe(true);
     expect(Array.isArray(portfolio.installments)).toBe(true);
     expect(Array.isArray(portfolio.savings)).toBe(true);
+  });
+});
+
+describe('espace client — durcissement (0065)', () => {
+  const PHONE2 = '+221770000016';
+  let client2: string;
+  const sent: string[] = [];
+
+  beforeAll(async () => {
+    if (!reachable) return;
+    // Capture le canal de livraison : le test lit le code SANS passer par un log.
+    setOtpSender({
+      send: ({ code }) => {
+        sent.push(code);
+        return Promise.resolve();
+      },
+    });
+    const c = await admin.query<{ id: string }>(
+      `INSERT INTO clients (structure_id, last_name, phone, status)
+       VALUES ($1, 'Ndiaye', $2, 'client') RETURNING id`,
+      [structureId, PHONE2]
+    );
+    client2 = c.rows[0].id;
+  });
+
+  const resetOtps = async () => {
+    await admin.query(`DELETE FROM client_otps WHERE client_id = $1::uuid`, [client2]);
+    sent.length = 0;
+  };
+
+  it.skipIf(!reachable)('V-04 : le code est livré par le canal OTP et vérifie bien', async () => {
+    await resetOtps();
+    await service.requestOtp(PHONE2);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatch(/^\d{6}$/);
+    const result = await service.verifyOtp(PHONE2, sent[0]);
+    expect(typeof result.token).toBe('string');
+  });
+
+  it.skipIf(!reachable)('V-04 : generateOtpCode produit toujours 6 chiffres', () => {
+    for (let i = 0; i < 200; i += 1) expect(generateOtpCode()).toMatch(/^\d{6}$/);
+  });
+
+  it.skipIf(!reachable)(
+    'V-01 : redemander un code ne remet PAS le compteur de tentatives à zéro',
+    async () => {
+      await resetOtps();
+      // 5 essais ratés répartis sur plusieurs codes (le contournement d'avant 0065).
+      for (let i = 0; i < 3; i += 1) {
+        await admin.query(
+          `INSERT INTO client_otps (client_id, purpose, code_hash, expires_at, attempts)
+           VALUES ($1::uuid, 'client_login', $2, now() + interval '5 minutes', $3)`,
+          [client2, hashOtpCode('111111'), i === 2 ? 1 : 2]
+        );
+      }
+      // Le total (2 + 2 + 1 = 5) atteint le plafond : même le BON code est refusé.
+      await admin.query(
+        `INSERT INTO client_otps (client_id, purpose, code_hash, expires_at)
+         VALUES ($1::uuid, 'client_login', $2, now() + interval '5 minutes')`,
+        [client2, hashOtpCode('424242')]
+      );
+      await expect(service.verifyOtp(PHONE2, '424242')).rejects.toMatchObject({
+        code: 'otp_attempts_exceeded',
+      });
+    }
+  );
+
+  it.skipIf(!reachable)('V-01 : les demandes de code sont plafonnées par client', async () => {
+    await resetOtps();
+    for (let i = 0; i < 6; i += 1) {
+      // Réponse identique à chaque fois : aucune fuite sur le plafond.
+      await expect(service.requestOtp(PHONE2)).resolves.toEqual({ expiresIn: 300 });
+    }
+    const n = await admin.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM client_otps WHERE client_id = $1::uuid`,
+      [client2]
+    );
+    expect(n.rows[0].n).toBe(3);
+    expect(sent).toHaveLength(3);
+  });
+
+  it.skipIf(!reachable)('V-03 : un jeton sans session serveur active est refusé', async () => {
+    await resetOtps();
+    await service.requestOtp(PHONE2);
+    const { token } = await service.verifyOtp(PHONE2, sent[0]);
+    const session = await service.authenticate(token);
+    expect(session?.cid).toBe(client2);
+
+    // Déconnexion : le MÊME jeton, encore signé et non expiré, ne passe plus.
+    await service.logout(session!.jti);
+    await expect(service.authenticate(token)).resolves.toBeNull();
+  });
+
+  it.skipIf(!reachable)('V-03 : « tous mes appareils » révoque toutes les sessions', async () => {
+    await resetOtps();
+    await service.requestOtp(PHONE2);
+    const a = await service.verifyOtp(PHONE2, sent[0]);
+    await resetOtps();
+    await service.requestOtp(PHONE2);
+    const b = await service.verifyOtp(PHONE2, sent[0]);
+    await expect(service.authenticate(a.token)).resolves.not.toBeNull();
+    await expect(service.authenticate(b.token)).resolves.not.toBeNull();
+
+    const revoked = await service.logoutAll(client2);
+    expect(revoked).toBeGreaterThanOrEqual(2);
+    await expect(service.authenticate(a.token)).resolves.toBeNull();
+    await expect(service.authenticate(b.token)).resolves.toBeNull();
+  });
+
+  it.skipIf(!reachable)('V-03 : un jeton sans jti ou falsifié est refusé', async () => {
+    await expect(service.authenticate('pas-un-jwt')).resolves.toBeNull();
+    // Ancien format (cid seul, sans jti) : refusé par verifyClientToken.
+    const { SignJWT } = await import('jose');
+    const legacy = await new SignJWT({ cid: client2 })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setExpirationTime('1h')
+      .sign(new TextEncoder().encode('dev-client-secret-change-me'));
+    await expect(service.authenticate(legacy)).resolves.toBeNull();
+  });
+
+  it.skipIf(!reachable)(
+    'V-02 : deux fiches actives ne peuvent plus partager un numéro',
+    async () => {
+      await expect(
+        admin.query(
+          `INSERT INTO clients (structure_id, last_name, phone, status)
+         VALUES ($1, 'Usurpateur', $2, 'prospect')`,
+          [structureId, PHONE2]
+        )
+      ).rejects.toMatchObject({ code: '23505' });
+    }
+  );
+
+  it.skipIf(!reachable)('V-10 : email et téléphone des utilisateurs sont uniques', async () => {
+    const mk = (email: string, phone: string) =>
+      admin.query(
+        `INSERT INTO users (structure_id, level, email, phone, first_name, last_name, password_hash)
+         VALUES ($1, 'operateur', $2, $3, 'A', 'B', 'x')`,
+        [structureId, email, phone]
+      );
+    await mk('unique.cp@asuka.test', '+221770009901');
+    // Même email à la casse près : refusé (index sur lower(email)).
+    await expect(mk('UNIQUE.CP@asuka.test', '+221770009902')).rejects.toMatchObject({
+      code: '23505',
+    });
+    await expect(mk('autre.cp@asuka.test', '+221770009901')).rejects.toMatchObject({
+      code: '23505',
+    });
+    await admin.query(`DELETE FROM users WHERE email = 'unique.cp@asuka.test'`);
   });
 });

@@ -17,6 +17,27 @@ export function clearClientSession(): void {
   window.localStorage.removeItem(CLIENT_TOKEN_KEY);
 }
 
+/** Déconnexion : révoque d'abord la session côté serveur (le jeton volé cesse
+ *  de fonctionner), puis efface le jeton local. L'effacement local a lieu même
+ *  si l'API est injoignable : l'utilisateur doit toujours pouvoir sortir. */
+export async function clientLogout(options: { allDevices?: boolean } = {}): Promise<void> {
+  const token = getClientToken();
+  if (token) {
+    const path = options.allDevices
+      ? '/api/v1/client/auth/logout-all'
+      : '/api/v1/client/auth/logout';
+    try {
+      await fetch(`${API_URL}${path}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+    } catch {
+      // API injoignable : on efface quand même la session locale.
+    }
+  }
+  clearClientSession();
+}
+
 function errorFrom(body: unknown, fallback: string): Error {
   if (body && typeof body === 'object') {
     const { error, message } = body as { error?: unknown; message?: unknown };

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
 import { ThemeToggle } from '../../components/layout/ThemeToggle';
-import { clearClientSession, getClientToken } from '../../lib/client-portal';
+import { clientLogout, getClientToken } from '../../lib/client-portal';
 
 // Espace client (E6) : coquille légère avec accès protégé par le jeton client
 // (ou le mode démo). Sans session → redirection /client/login.
@@ -65,9 +65,10 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
             <button
               type="button"
               onClick={() => {
-                clearClientSession();
-                window.localStorage.removeItem('asuka_client_demo');
-                router.replace('/client/login');
+                void clientLogout().finally(() => {
+                  window.localStorage.removeItem('asuka_client_demo');
+                  router.replace('/client/login');
+                });
               }}
               className="text-muted hover:text-ink text-sm font-medium"
             >

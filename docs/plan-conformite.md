@@ -65,6 +65,8 @@ mauvais sens** : là où la documentation promet une restriction, le code n'en m
 | C-04 | `kyc_checks.aml_status` codé en dur à `'ok'`                                      | **Élevée**   | LCB-FT art. 74                |
 | C-05 | Pas de registre des sous-traitants, pas de registre des traitements               | **Élevée**   | RGPD art. 30                  |
 
+> **Mise à jour — migration 0065 (corrigé et testé) :** V-01, V-02, V-03 (révocation, logout, secret distinct ; TTL 8 h conservé, renouvellement non fait), V-04, V-05, V-06, V-10. Les index uniques `clients_phone_key`, `users_email_key`, `users_phone_key` sont posés après un rapport de doublons bloquant ; la normalisation E.164 du téléphone reste à faire. V-07/08/09 étaient déjà corrigés (CH-1/CH-2).
+
 **Verdict** : le **back-office** n'est pas conforme à un déploiement réel (V-07, V-08, V-09) et
 le **parcours client** non plus (V-01 à V-05). Aucune des trois dispositions structurantes de
 la LCB-FT applicables à l'entrée en relation — vigilance (`sanctioned_persons`),

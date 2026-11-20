@@ -8,6 +8,7 @@ import { eq, sql } from 'drizzle-orm';
 import { hashPassword } from '../auth/password.js';
 import { auditWrite } from '../db/audit.js';
 import { getDb } from '../db/context.js';
+import { isUniqueViolation } from '../db/pg-errors.js';
 import { operator, roles, structures, userRoles, users } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
 import { inviteUrl, loginUrl } from '../notifications/links.js';
@@ -291,22 +292,31 @@ export async function createUser(_actor: string, input: CreateUserInput): Promis
   // suppression physique restant interdite partout.
   const adminActor = await isOperatorAdmin(_actor);
   const initialStatus = adminActor ? 'actif' : 'en_attente';
-  const inserted = await db
-    .insert(users)
-    .values({
-      structureId: input.structureId,
-      level: 'operateur',
-      email: input.email ?? null,
-      phone: input.phone,
-      firstName: input.firstName,
-      lastName: input.lastName,
-      passwordHash,
-      inviteToken,
-      inviteExpiresAt,
-      status: initialStatus,
-      createdBy: _actor,
-    })
-    .returning({ id: users.id });
+  let inserted: { id: string }[];
+  try {
+    inserted = await db
+      .insert(users)
+      .values({
+        structureId: input.structureId,
+        level: 'operateur',
+        email: input.email ?? null,
+        phone: input.phone,
+        firstName: input.firstName,
+        lastName: input.lastName,
+        passwordHash,
+        inviteToken,
+        inviteExpiresAt,
+        status: initialStatus,
+        createdBy: _actor,
+      })
+      .returning({ id: users.id });
+  } catch (err) {
+    // Index uniques users_email_key / users_phone_key (migration 0065, V-10).
+    if (isUniqueViolation(err)) {
+      throw new HttpError('Un compte existe déjà avec cet email ou ce téléphone.', 409, 'conflict');
+    }
+    throw err;
+  }
   await db
     .insert(userRoles)
     .values(input.roleCodes.map(c => ({ userId: inserted[0].id, roleId: roleByCode.get(c)!.id })));
