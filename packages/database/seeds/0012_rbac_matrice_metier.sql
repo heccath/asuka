@@ -462,7 +462,7 @@ BEGIN
     FROM (SELECT r.code FROM role_permissions rp JOIN roles r ON r.id = rp.role_id
            WHERE rp.module = 'comptabilite' AND rp.action = 'lire'
              AND r.code IN ('agent','agent_portail','agent_groups','caissier',
-                            'chef_agence','dg_cash','dg_groups','dg_roles',
+                            'chef_agence','dg','dg_cash','dg_groups','dg_roles',
                             'dg_structures','comptable','recouvrement')) s;
   IF v_comptable_lire IS DISTINCT FROM ARRAY['comptable','dg']::text[] THEN
     RAISE EXCEPTION 'CH-2 : comptabilite.lire détenue par « % » — attendu exactement {comptable,dg}',
