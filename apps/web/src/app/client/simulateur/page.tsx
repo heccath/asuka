@@ -133,7 +133,7 @@ export default function ClientSimulatorPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-hairline text-muted border-b text-left text-xs tracking-wide uppercase">
+                <tr className="border-hairline text-muted border-b text-left text-xs">
                   <th className="px-4 py-2">#</th>
                   <th className="px-4 py-2">Échéance</th>
                   <th className="px-4 py-2 text-right">Capital</th>

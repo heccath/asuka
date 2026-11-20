@@ -22,5 +22,7 @@ export { Select } from './Select';
 export type { SelectOption, SelectProps } from './Select';
 export { StatCard } from './StatCard';
 export type { StatCardProps } from './StatCard';
+export { StatStrip } from './StatStrip';
+export type { StatStripItem, StatStripProps } from './StatStrip';
 export { Tabs } from './Tabs';
 export type { TabItem, TabsProps } from './Tabs';

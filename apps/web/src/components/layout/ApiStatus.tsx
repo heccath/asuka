@@ -34,11 +34,11 @@ export function ApiStatus() {
 
   return (
     <span
-      title={`${API_URL}/health`}
-      className="border-hairline bg-elevated text-muted flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium"
+      title={`${label} — ${API_URL}/health`}
+      className="text-muted flex items-center gap-1.5 px-1.5 text-xs font-medium"
     >
-      <span aria-hidden className={`size-2 rounded-full ${dot}`} />
-      {label}
+      <span aria-hidden className={`size-2 shrink-0 rounded-full ${dot}`} />
+      <span className="sr-only xl:not-sr-only">{label}</span>
     </span>
   );
 }

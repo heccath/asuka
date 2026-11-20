@@ -1,12 +1,11 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import type { ReactNode } from 'react';
 
 import { useSession } from '../../components/auth/AuthGate';
-import { DonutChart } from '../../components/dashboard/Charts';
 import { DEMO_STRUCTURES, getScopeStructure } from '../../components/layout/ScopeSelector';
-import { Avatar, Card, LinkButton, PageHeader, StatCard } from '../../components/ui';
+import { Avatar, Card, LinkButton, PageHeader, StatStrip } from '../../components/ui';
 import { fetchJournal, type ApiJournalEntry } from '../../lib/accounting';
 import { ApiError } from '../../lib/api';
 import { fetchArrears } from '../../lib/collections';
@@ -15,62 +14,23 @@ import { fetchProspects } from '../../lib/kyc';
 import { fetchConsolidated, fetchKpis } from '../../lib/reporting';
 import { fetchStructures } from '../../lib/structures';
 
-const fmt = (n: number): string =>
-  new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'XOF',
-    maximumFractionDigits: 0,
-  }).format(n);
+const fmtNumber = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+const fmt = (n: number): string => `${fmtNumber.format(n)} FCFA`;
 
-function WalletIcon() {
-  return (
-    <svg aria-hidden className="size-4.5" viewBox="0 0 20 20" fill="currentColor">
-      <path d="M2.5 5.5A2.5 2.5 0 0 1 5 3h8.5a1 1 0 0 1 1 1v1h.5A2.5 2.5 0 0 1 17.5 7.5v7A2.5 2.5 0 0 1 15 17H5a2.5 2.5 0 0 1-2.5-2.5v-9Zm13.5 3H10.5a1.5 1.5 0 0 0 0 3H16v-.5a.5.5 0 0 0-.5-.5h-5a1 1 0 1 1 0-2h5.5v-.5Z" />
-    </svg>
-  );
-}
+type Tone = 'danger' | 'warning' | 'info' | 'neutral';
 
-function SavingsIcon() {
-  return (
-    <svg aria-hidden className="size-4.5" viewBox="0 0 20 20" fill="currentColor">
-      <path d="M10 2a6 6 0 0 0-6 6v6a2 2 0 0 0 2 2h1v-1h2v1h2v-1h2v1h1a2 2 0 0 0 2-2V8a6 6 0 0 0-6-6Zm-2.5 8a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0ZM10 3.5a4.5 4.5 0 0 1 4.5 4.5v.75h-9V8A4.5 4.5 0 0 1 10 3.5Z" />
-    </svg>
-  );
-}
-
-function AlertIcon() {
-  return (
-    <svg aria-hidden className="size-4.5" viewBox="0 0 20 20" fill="currentColor">
-      <path
-        fillRule="evenodd"
-        d="M8.5 3.2a1.7 1.7 0 0 1 3 0l6.4 11.9a1.7 1.7 0 0 1-1.5 2.6H3.6a1.7 1.7 0 0 1-1.5-2.6L8.5 3.2ZM10 7a.8.8 0 0 0-.8.9l.3 3.3a.5.5 0 0 0 1 0l.3-3.3A.8.8 0 0 0 10 7Zm0 6.6a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"
-        clipRule="evenodd"
-      />
-    </svg>
-  );
-}
-
-function PercentIcon() {
-  return (
-    <svg aria-hidden className="size-4.5" viewBox="0 0 20 20" fill="currentColor">
-      <path
-        fillRule="evenodd"
-        d="M6.6 3.2a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8ZM5 6.6a1.6 1.6 0 1 1 3.2 0A1.6 1.6 0 0 1 5 6.6Zm8.4-2.8a.9.9 0 0 1 1.2.4l-6.6 11a.9.9 0 1 1-1.6-.9l6.6-11a.9.9 0 0 1 .4-.5Zm1.6 6.4a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Zm-1.8 3.4a1.8 1.8 0 1 1 3.6 0 1.8 1.8 0 0 1-3.6 0Z"
-        clipRule="evenodd"
-      />
-    </svg>
-  );
-}
-
-const TO_PROCESS_DEMO: {
+interface QueueItem {
   label: string;
   count: number;
-  tone: 'danger' | 'warning' | 'info' | 'neutral';
-}[] = [
-  { label: 'Validations KYC en attente', count: 4, tone: 'danger' },
-  { label: 'Demandes au comité', count: 2, tone: 'warning' },
-  { label: 'Clôtures de caisse à valider', count: 1, tone: 'info' },
-  { label: 'Relances J+1 programmées', count: 12, tone: 'neutral' },
+  tone: Tone;
+  href: string;
+}
+
+const TO_PROCESS_DEMO: QueueItem[] = [
+  { label: 'Validations KYC en attente', count: 4, tone: 'danger', href: '/bo/prospects' },
+  { label: 'Demandes au comité', count: 2, tone: 'warning', href: '/bo/demandes' },
+  { label: 'Clôtures de caisse à valider', count: 1, tone: 'info', href: '/bo/caisse' },
+  { label: 'Relances J+1 programmées', count: 12, tone: 'neutral', href: '/bo/recouvrement' },
 ];
 
 const RECENT_DEMO: { who: string; action: string; time: string }[] = [
@@ -78,21 +38,13 @@ const RECENT_DEMO: { who: string; action: string; time: string }[] = [
   { who: 'Oumar Sarr', action: 'Remboursement encaissé · 45 000 FCFA', time: 'il y a 26 min' },
 ];
 
-const TONE_CLASSES: Record<string, string> = {
-  danger: 'bg-danger-bg text-danger',
-  warning: 'bg-warning-bg text-warning',
-  info: 'bg-info-bg text-info',
-  neutral: 'bg-elevated text-muted',
-  terracotta: 'bg-terracotta-100 text-terracotta-700',
+// Pastille de priorité : la couleur n'est jamais seule (le nombre est toujours écrit).
+const DOT_CLASSES: Record<Tone, string> = {
+  danger: 'bg-danger',
+  warning: 'bg-warning',
+  info: 'bg-info',
+  neutral: 'bg-faint',
 };
-
-function ToneBadge({ tone, children }: { tone: string; children: ReactNode }) {
-  return (
-    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${TONE_CLASSES[tone]}`}>
-      {children}
-    </span>
-  );
-}
 
 // KPIs de repli (mode démo — « Explorer la démo ») par agence (S4.2).
 const SCOPE_KPIS: Record<
@@ -128,6 +80,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (isDemo) return;
+    let mounted = true;
     void (async () => {
       try {
         const [k, c, arrears, prospects, apps, journal, structures] = await Promise.all([
@@ -139,6 +92,7 @@ export default function DashboardPage() {
           fetchJournal(),
           fetchStructures(),
         ]);
+        if (!mounted) return;
         const p = (k.portfolio as { encours?: number }) ?? {};
         const s = (k.savings as { balance?: number }) ?? {};
         setLive({
@@ -164,9 +118,13 @@ export default function DashboardPage() {
         setScopeName(hit?.name ?? null);
         setError(null);
       } catch (err) {
+        if (!mounted) return;
         setError(err instanceof ApiError ? err.message : 'Indicateurs indisponibles.');
       }
     })();
+    return () => {
+      mounted = false;
+    };
   }, [isDemo]);
 
   const scopeResolved = scopeId !== 'all' && scopeName === null && !isDemo && live !== null;
@@ -177,221 +135,205 @@ export default function DashboardPage() {
   const impayes = live?.impayes30 ?? (isDemo ? Math.round(kpisDemo.impayes / 100000) : 0);
   const kycCount = live?.kycAValider ?? 0;
 
-  const structuresChart = (live?.structures ?? [])
-    .filter(l => l.encours > 0 || l.savings > 0)
-    .map(l => ({
-      label: l.name,
-      value: l.encours + l.savings,
-      colorClass: 'fill-primary-600',
-    }));
-
-  const toProcess = live
+  const toProcess: QueueItem[] = live
     ? [
-        { label: 'Validations KYC en attente', count: live.kycAValider, tone: 'danger' as const },
-        { label: 'Demandes au comité', count: live.comite, tone: 'warning' as const },
-        { label: 'Impayés > 30 j à relancer', count: live.impayes30, tone: 'danger' as const },
-        { label: 'Relances planifiées', count: live.relances, tone: 'terracotta' as const },
+        {
+          label: 'Validations KYC en attente',
+          count: live.kycAValider,
+          tone: 'danger' as const,
+          href: '/bo/prospects',
+        },
+        {
+          label: 'Demandes au comité',
+          count: live.comite,
+          tone: 'warning' as const,
+          href: '/bo/demandes',
+        },
+        {
+          label: 'Impayés > 30 j à relancer',
+          count: live.impayes30,
+          tone: 'danger' as const,
+          href: '/bo/recouvrement',
+        },
+        {
+          label: 'Relances planifiées',
+          count: live.relances,
+          tone: 'neutral' as const,
+          href: '/bo/recouvrement',
+        },
       ]
     : TO_PROCESS_DEMO;
 
   const recent = live?.recent ?? RECENT_DEMO;
 
+  const structures = live?.structures ?? [];
+  const maxTotal = Math.max(1, ...structures.map(x => x.encours + x.savings));
+  const hint = (liveText: string) => (live ? liveText : isDemo ? 'Données de démonstration' : '…');
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeader
-        eyebrow="Back-office · Tableau de bord"
         title="Tableau de bord"
         large
         description={
           <>
-            Vue : {scopeName ?? 'Toutes les agences'}
-            {isDemo ? ' — mode démonstration.' : live ? ' — données réelles.' : ''}
+            {scopeName ?? 'Toutes les agences'}
+            {isDemo ? ' · mode démonstration' : live ? ' · données réelles' : ''}
+            {scopeResolved ? ' · périmètre : agence sélectionnée' : ''}
           </>
         }
         actions={
           <>
-            <LinkButton href="/bo/reporting" variant="secondary">
+            <LinkButton href="/bo/reporting" variant="secondary" size="sm">
               Reporting détaillé
             </LinkButton>
-            <LinkButton href="/bo/demandes">Nouvelle demande</LinkButton>
+            <LinkButton href="/bo/demandes" size="sm">
+              Nouvelle demande
+            </LinkButton>
           </>
         }
-      >
-        {scopeResolved ? (
-          <p className="text-muted mt-1 text-xs">Périmètre : agence sélectionnée.</p>
-        ) : null}
-      </PageHeader>
+      />
 
       {error ? (
         <p
           role="alert"
-          className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+          className="bg-danger-bg text-danger rounded-lg px-3 py-2 text-sm font-medium"
         >
           {error}
         </p>
       ) : null}
 
-      <section
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
-        aria-label="Indicateurs clés"
-      >
-        <StatCard
-          label="Portefeuille en cours"
-          value={fmt(portefeuille)}
-          hint={live ? 'encours réel' : isDemo ? 'démo' : '…'}
-          tone="brand"
-          icon={<WalletIcon />}
-        />
-        <StatCard
-          label="Épargne collectée"
-          value={fmt(epargne)}
-          hint={live ? 'soldes actifs' : isDemo ? 'démo' : '…'}
-          tone="success"
-          icon={<SavingsIcon />}
-        />
-        <StatCard
-          label="Impayés > 30 j"
-          value={String(impayes)}
-          hint="à relancer"
-          tone="danger"
-          icon={<AlertIcon />}
-        />
-        <StatCard
-          label="KYC à valider"
-          value={String(kycCount)}
-          hint={live ? 'file prospects' : isDemo ? 'démo' : '…'}
-          tone="neutral"
-          icon={<PercentIcon />}
-        />
-      </section>
+      <StatStrip
+        ariaLabel="Indicateurs clés"
+        items={[
+          {
+            label: 'Portefeuille en cours',
+            value: fmtNumber.format(portefeuille),
+            unit: 'FCFA',
+            hint: hint('Encours réel'),
+          },
+          {
+            label: 'Épargne collectée',
+            value: fmtNumber.format(epargne),
+            unit: 'FCFA',
+            hint: hint('Soldes actifs'),
+          },
+          {
+            label: 'Impayés > 30 jours',
+            value: String(impayes),
+            unit: impayes > 1 ? 'dossiers' : 'dossier',
+            hint: 'À relancer',
+            tone: impayes > 0 ? 'alert' : 'default',
+          },
+          {
+            label: 'KYC à valider',
+            value: String(kycCount),
+            unit: kycCount > 1 ? 'prospects' : 'prospect',
+            hint: hint('File des prospects'),
+          },
+        ]}
+      />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card
-          title="Encours & épargne par structure"
-          subtitle={live ? 'données réelles' : 'démonstration'}
-          className="lg:col-span-2"
-        >
-          {live && live.structures.length === 0 ? (
-            <p className="text-muted text-sm">Aucune structure — créez votre première agence.</p>
-          ) : structuresChart.length === 0 && isDemo ? (
-            <p className="text-muted text-sm">Démonstration sans structure.</p>
-          ) : (
-            <ul className="space-y-3">
-              {(live?.structures ?? []).map(l => {
-                const total = l.encours + l.savings;
-                const max = Math.max(
-                  1,
-                  ...(live?.structures ?? []).map(x => x.encours + x.savings)
-                );
-                return (
-                  <li key={l.name} className="space-y-1">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-ink font-medium">{l.name}</span>
-                      <span className="tabular text-muted">{fmt(total)}</span>
-                    </div>
-                    <div className="h-1.5 w-full rounded-full bg-black/[0.05]">
-                      <div
-                        className="from-primary-500 h-1.5 rounded-full bg-gradient-to-r to-fuchsia-500 transition-[width] duration-500 ease-out"
-                        style={{ width: `${(total / max) * 100}%` }}
-                      />
-                    </div>
-                    <p className="text-muted text-xs">
-                      Encours {fmt(l.encours)} · épargne {fmt(l.savings)} · flux du mois{' '}
-                      {fmt(l.cashFlowMonth)}
-                    </p>
-                  </li>
-                );
-              })}
-              {isDemo ? (
-                <li className="text-muted text-sm">Démonstration : structure fictive.</li>
-              ) : null}
-            </ul>
-          )}
-        </Card>
-        <Card
-          title="Composition du portefeuille"
-          subtitle={live ? 'par structure' : 'démonstration'}
-        >
-          {structuresChart.length > 0 ? (
-            <DonutChart
-              data={structuresChart}
-              totalLabel="Encours + épargne"
-              ariaLabel="Composition du portefeuille par structure"
-            />
-          ) : (
-            <p className="text-muted text-sm">
-              {live ? 'Aucune donnée — portefeuille vide.' : 'Démonstration.'}
-            </p>
-          )}
-        </Card>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
         <Card
           title="À traiter"
-          subtitle={live ? 'files réelles' : 'démonstration'}
-          className="lg:col-span-2"
+          className="order-first lg:order-none lg:col-start-3 lg:row-start-1"
+          padded={false}
         >
           <ul className="divide-hairline divide-y">
             {toProcess.map(item => (
-              <li
-                key={item.label}
-                className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5"
-              >
-                <span className="text-ink text-[13px]">{item.label}</span>
-                <ToneBadge tone={item.tone}>{item.count}</ToneBadge>
+              <li key={item.label}>
+                <Link
+                  href={item.href}
+                  className="hover:bg-subtle flex min-h-11 items-center gap-3 px-4 py-2.5 transition-colors sm:px-5"
+                >
+                  <span
+                    aria-hidden
+                    className={`size-2 shrink-0 rounded-full ${DOT_CLASSES[item.tone]}`}
+                  />
+                  <span className="text-ink min-w-0 flex-1 text-sm">{item.label}</span>
+                  <span
+                    className={`tabular text-sm font-semibold ${item.count === 0 ? 'text-faint' : 'text-ink'}`}
+                  >
+                    {item.count}
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
         </Card>
 
-        <Card title="Actions rapides" subtitle="Les entrées les plus fréquentes">
-          <ul className="space-y-1">
-            {[
-              ['/bo/prospects', 'Nouveau prospect'],
-              ['/bo/demandes', 'Demande de crédit'],
-              ['/bo/caisse', 'Opération de caisse'],
-              ['/bo/recouvrement', 'File des impayés'],
-            ].map(([href, label]) => (
-              <li key={href}>
-                <a
-                  href={href}
-                  className="text-ink hover:bg-elevated flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] transition-colors"
-                >
-                  <span
-                    aria-hidden
-                    className="bg-accent-soft text-accent-hover size-1.5 rounded-full"
-                  />
-                  {label}
-                </a>
-              </li>
-            ))}
-          </ul>
+        <Card
+          title="Encours et épargne par structure"
+          className="lg:col-span-2 lg:col-start-1 lg:row-start-1"
+        >
+          {live && structures.length === 0 ? (
+            <p className="text-muted text-sm">Aucune structure. Créez votre première agence.</p>
+          ) : structures.length === 0 ? (
+            <p className="text-muted text-sm">
+              Le détail par structure s&apos;affiche avec des données réelles.
+            </p>
+          ) : (
+            <ul className="space-y-4">
+              {structures.map(l => {
+                const total = l.encours + l.savings;
+                return (
+                  <li key={l.name}>
+                    <div className="flex items-baseline justify-between gap-3 text-sm">
+                      <span className="text-ink min-w-0 truncate font-medium">{l.name}</span>
+                      <span className="tabular text-ink shrink-0">{fmt(total)}</span>
+                    </div>
+                    <div
+                      className="bg-subtle mt-1.5 h-1.5 w-full overflow-hidden rounded-full"
+                      role="img"
+                      aria-label={`${l.name} : ${Math.round((total / maxTotal) * 100)} % de la plus grosse structure`}
+                    >
+                      <div
+                        className="bg-primary-600 h-full rounded-full"
+                        style={{ width: `${(total / maxTotal) * 100}%` }}
+                      />
+                    </div>
+                    <dl className="text-muted mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-xs">
+                      <div className="flex gap-1">
+                        <dt>Encours</dt>
+                        <dd className="tabular text-ink">{fmt(l.encours)}</dd>
+                      </div>
+                      <div className="flex gap-1">
+                        <dt>Épargne</dt>
+                        <dd className="tabular text-ink">{fmt(l.savings)}</dd>
+                      </div>
+                      <div className="flex gap-1">
+                        <dt>Flux du mois</dt>
+                        <dd className="tabular text-ink">{fmt(l.cashFlowMonth)}</dd>
+                      </div>
+                    </dl>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </Card>
       </div>
 
       <Card
         title="Activité récente"
-        subtitle={live ? 'dernières écritures comptables' : 'démonstration'}
+        subtitle={live ? 'Dernières écritures comptables' : undefined}
+        padded={false}
       >
         <ul className="divide-hairline divide-y">
           {recent.length === 0 ? (
-            <li className="text-muted py-4 text-sm">
-              {live ? 'Aucune écriture pour le moment.' : 'Démonstration.'}
+            <li className="text-muted px-4 py-4 text-sm sm:px-5">
+              {live ? 'Aucune écriture pour le moment.' : 'Pas d’activité à afficher.'}
             </li>
           ) : (
             recent.map((item, i) => (
-              <li
-                key={`${item.who}-${i}`}
-                className="flex items-center gap-3 rounded-xl px-2.5 py-2.5"
-              >
+              <li key={`${item.who}-${i}`} className="flex items-center gap-3 px-4 py-3 sm:px-5">
                 <Avatar name={item.who} size="sm" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-ink truncate text-[13px]">
-                    <span className="font-medium">{item.who}</span> — {item.action}
-                  </p>
-                </div>
-                <span className="text-muted shrink-0 text-xs">{item.time}</span>
+                <p className="text-ink min-w-0 flex-1 truncate text-sm">
+                  <span className="font-medium">{item.who}</span>
+                  <span className="text-muted"> · {item.action}</span>
+                </p>
+                <span className="text-muted hidden shrink-0 text-xs sm:inline">{item.time}</span>
               </li>
             ))
           )}

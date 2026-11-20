@@ -590,7 +590,7 @@ export default function RolesPage() {
             ) : null}
             <div className="border-hairline max-h-96 overflow-y-auto rounded-2xl border">
               <table className="w-full text-left">
-                <thead className="bg-elevated text-muted sticky top-0 text-[11px] tracking-wider uppercase">
+                <thead className="bg-elevated text-muted sticky top-0 text-[11px]">
                   <tr>
                     <th className="px-3 py-2 font-semibold">Module</th>
                     {ACTIONS.map(a => (

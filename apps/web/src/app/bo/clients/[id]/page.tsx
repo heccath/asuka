@@ -100,9 +100,7 @@ export default function ClientDetailPage({ params }: PageProps) {
       return (
         <div className="space-y-6">
           <section>
-            <p className="text-accent-hover text-xs font-semibold tracking-widest uppercase">
-              Back-office · IMF Dakar
-            </p>
+            <p className="text-accent-hover text-xs font-semibold">Back-office · IMF Dakar</p>
             <h1 className="text-ink mt-1 text-2xl font-semibold tracking-tight">
               Dossier introuvable
             </h1>
@@ -148,9 +146,7 @@ export default function ClientDetailPage({ params }: PageProps) {
     return (
       <div className="space-y-6">
         <section>
-          <p className="text-accent-hover text-xs font-semibold tracking-widest uppercase">
-            Back-office · IMF Dakar
-          </p>
+          <p className="text-accent-hover text-xs font-semibold">Back-office · IMF Dakar</p>
           <h1 className="text-ink mt-1 text-2xl font-semibold tracking-tight">
             Dossier {dossier.nom}
           </h1>
@@ -279,9 +275,7 @@ export default function ClientDetailPage({ params }: PageProps) {
     return (
       <div className="space-y-6">
         <section>
-          <p className="text-accent-hover text-xs font-semibold tracking-widest uppercase">
-            Back-office · IMF Dakar
-          </p>
+          <p className="text-accent-hover text-xs font-semibold">Back-office · IMF Dakar</p>
           <h1 className="text-ink mt-1 text-2xl font-semibold tracking-tight">Dossier client</h1>
         </section>
         <LoadingPanel label="Chargement du dossier…" hint="Résolution via l'API clients" />
@@ -293,9 +287,7 @@ export default function ClientDetailPage({ params }: PageProps) {
     return (
       <div className="space-y-6">
         <section>
-          <p className="text-accent-hover text-xs font-semibold tracking-widest uppercase">
-            Back-office · IMF Dakar
-          </p>
+          <p className="text-accent-hover text-xs font-semibold">Back-office · IMF Dakar</p>
           <h1 className="text-ink mt-1 text-2xl font-semibold tracking-tight">
             Dossier introuvable
           </h1>
@@ -329,9 +321,7 @@ export default function ClientDetailPage({ params }: PageProps) {
   return (
     <div className="space-y-6">
       <section>
-        <p className="text-accent-hover text-xs font-semibold tracking-widest uppercase">
-          Back-office · IMF Dakar
-        </p>
+        <p className="text-accent-hover text-xs font-semibold">Back-office · IMF Dakar</p>
         <h1 className="text-ink mt-1 text-2xl font-semibold tracking-tight">
           Dossier {liveDossier.firstName} {liveDossier.lastName}
         </h1>

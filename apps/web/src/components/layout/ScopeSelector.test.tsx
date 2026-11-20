@@ -7,13 +7,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ScopeSelector } from './ScopeSelector';
 
-const useSession = vi.fn();
+interface SessionMock {
+  isDemo: boolean;
+  permissions: { module: string; action: string }[];
+}
 
+const useSession = vi.hoisted(() => vi.fn<() => SessionMock>());
+
+// Le mock délègue à `useSession` : chaque test fixe ainsi la session voulue
+// (avant, la fabrique renvoyait toujours `permissions: []`).
 vi.mock('../auth/AuthGate', () => ({
-  useSession: () => ({
-    isDemo: false,
-    permissions: [],
-  }),
+  useSession: () => useSession(),
 }));
 
 vi.mock('../../lib/structures', () => ({

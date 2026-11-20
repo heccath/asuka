@@ -14,7 +14,7 @@ export interface StatCardProps {
 }
 
 const toneMap = {
-  brand: { icon: 'bg-primary-950/50 text-accent-hover', bar: 'bg-primary-500' },
+  brand: { icon: 'bg-accent-soft text-accent-hover', bar: 'bg-primary-500' },
   success: { icon: 'bg-success-bg text-success', bar: 'bg-success' },
   warning: { icon: 'bg-warning-bg text-warning', bar: 'bg-warning' },
   danger: { icon: 'bg-danger-bg text-danger', bar: 'bg-danger' },
@@ -30,21 +30,21 @@ const deltaPill = {
 
 export function StatCard({ label, value, delta, icon, tone = 'brand', hint }: StatCardProps) {
   const t = toneMap[tone];
-  const cls = `group relative overflow-hidden rounded-2xl border border-hairline bg-surface p-5 shadow-card transition-shadow duration-200 ease-out hover:shadow-lift`;
+  const cls = `relative overflow-hidden rounded-xl border border-hairline bg-surface p-4 sm:p-5`;
 
   return (
-    <Card className={cls}>
+    <Card className={cls} padded={false}>
       <div className="flex items-start justify-between gap-3">
-        <p className="text-muted text-xs font-medium tracking-wide uppercase">{label}</p>
+        <p className="text-muted text-sm font-medium">{label}</p>
         {icon ? (
           <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${t.icon}`}>
             {icon}
           </span>
         ) : null}
       </div>
-      <div className="mt-3 flex items-stretch gap-2.5">
+      <div className="mt-2.5 flex items-stretch gap-2.5">
         <span aria-hidden className={`w-[3px] shrink-0 rounded-full ${t.bar}`} />
-        <p className="font-display tabular text-ink text-[28px] leading-none font-semibold tracking-tight">
+        <p className="font-display tabular text-ink text-2xl leading-none font-semibold tracking-tight sm:text-[28px]">
           {value}
         </p>
       </div>

@@ -1,15 +1,16 @@
 /* ============================================================================
- * asuka — Design tokens (refonte « Red/Noir »)
- * Direction visuelle : dark-red/black sci-fi (Superdesign AI).
- * Palette : #EF233C red accent, #080C18 ink-black, animated starfield,
- * conic-gradient spinning borders, glassmorphism (backdrop-blur-xl /
- * bg-black/60 / border-white/10), fade-in-up staggered entrance,
- * gradient text, text-stroke.
- * Typographie : Manrope (variable, sans-serif + display).
+ * asuka — Design tokens (identité « Malachite »)
+ * Direction visuelle : le registre de caisse. Papier froid, encre vert-noir,
+ * un vert malachite de billet pour la marque, un ocre de monnaie réservé aux
+ * repères. Le rouge ne sert QU'à signaler une erreur ou une suppression.
+ * Élément signature : la rosette de guillochis (components/brand/Rosette.tsx),
+ * le motif de sécurité des billets. Tout le reste reste calme.
+ * Typographie : Bricolage Grotesque (titres) + Public Sans (texte, chiffres
+ * tabulaires), chargées dans app/layout.tsx.
  * L'accent (brand) reste surchargé par opérateur via les variables
  * --brand-* ; le white-label ne demande AUCUN code (multi-tenant.md §4).
  *
- * THEMES : deux jeux de valeurs Resolution-driven (voir plus bas).
+ * THEMES : deux jeux de valeurs (voir plus bas).
  *   :root                 → thème clair (light)
  *   [data-theme='dark']   → thème sombre (dark, défaut applicatif)
  * Les rôles --canvas/--surface/--ink/... ne changent JAMAIS de nom : seules
@@ -18,12 +19,13 @@
  * ========================================================================== */
 
 @theme {
-  /* Typographie — Manrope variable embarquée, chiffres tabulaires */
+  /* Typographie — polices injectées par next/font (variables --font-body /
+   * --font-title posées sur <body>), chiffres tabulaires via .tabular */
   --font-sans:
-    'Manrope Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
-    Roboto, 'Helvetica Neue', Arial, sans-serif;
+    var(--font-body), 'Public Sans', ui-sans-serif, system-ui, -apple-system,
+    'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-display:
-    'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
+    var(--font-title), 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
 
   /* ==========================================================================
    * RÔLES SÉMANTIQUES — ils génèrent les utilitaires bg-, text- et border-.
@@ -38,6 +40,7 @@
   --color-muted: var(--muted); /* texte secondaire                          */
   --color-faint: var(--faint); /* texte tertiaire, libellés                */
   --color-hairline: var(--hairline); /* filets, bordures de cartes            */
+  --color-border: var(--border); /* contour des champs et boutons secondaires */
   --color-on-accent: var(--on-accent); /* texte sur aplat de marque           */
 
   /* Dégradés de marque — utilitaires from-, via- et to- des fonds « hero »
@@ -81,8 +84,16 @@
   --color-warning-bg: var(--warning-bg);
   --color-danger: var(--danger);
   --color-danger-bg: var(--danger-bg);
+  /* Aplat de bouton destructif : fixe dans les deux thèmes (le texte --danger
+   * en sombre est trop clair pour porter du texte blanc). */
+  --color-danger-solid: #b3261e;
   --color-info: var(--info);
   --color-info-bg: var(--info-bg);
+
+  /* Ocre de monnaie — repère rare (un filet, un chiffre clé). Jamais un fond
+   * de bouton : l'action principale est toujours le vert de marque. */
+  --color-ochre: var(--ochre);
+  --color-ochre-bg: var(--ochre-bg);
 
   /* Accent terracotta — actions chaudes, mises en garde.
    * Conservé en dur : volontairement identique dans les deux thèmes (c'est
@@ -100,52 +111,33 @@
   --color-terracotta-800: #962f12;
   --color-terracotta-900: #7c2b10;
 
-  /* Rayons — très arrondis (rounded-2xl → 3xl) */
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 18px;
-  --radius-xl: 24px;
+  /* Rayons — une échelle courte : les champs et boutons sont à 8 px, les
+   * panneaux à 12 px, les modales à 16 px. Les anciens 24 px donnaient à tout
+   * la même silhouette de bulle. */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 14px;
+  --radius-3xl: 16px;
 
-  /* Ombres — teintées rouge/noir. Redéfinies par thème (voir plus bas) :
+  /* Ombres — teintées vert-noir. Redéfinies par thème (voir plus bas) :
    * en light elles sont beaucoup plus douces pour ne pas « salir » le blanc. */
   --shadow-card: var(--shadow-card-value);
   --shadow-lift: var(--shadow-lift-value);
   --shadow-pop: var(--shadow-pop-value);
-  --shadow-glow: 0 0 0 1px rgb(239 35 60 / 0.25), 0 0 24px rgb(239 35 60 / 0.15), 0 8px 24px rgb(0 0 0 / 0.5);
-  --shadow-red-glow: 0 0 0 1px rgb(239 35 60 / 0.3), 0 0 32px rgb(239 35 60 / 0.2);
+  /* Halo de marque : réservé à la marque (pastille « A »), plus aux boutons. */
+  --shadow-glow: 0 1px 0 rgb(255 255 255 / 0.12) inset, 0 6px 18px rgb(8 57 44 / 0.35);
+  --shadow-red-glow: 0 1px 0 rgb(255 255 255 / 0.14) inset, 0 1px 2px rgb(8 57 44 / 0.3);
 
   /* Motion — ease-out-quint, entrées courtes et assurées */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* ============================================================================
- * Starfield — technique box-shadow, fond étoilé animé.
- * SOMBRE UNIQUEMENT : des étoiles blanches sur un fond clair seraient
- * invisibles. Le thème clair reçoit un simple aplat --canvas.
- * ========================================================================== */
-@keyframes starfield-drift {
-  from { background-position: 0 0; }
-  to { background-position: 0 1200px; }
-}
-
-[data-theme='dark'] .starfield {
-  background:
-    radial-gradient(1px 1px at 10% 20%, rgb(255 255 255 / 0.55), transparent),
-    radial-gradient(1px 1px at 30% 55%, rgb(255 255 255 / 0.35), transparent),
-    radial-gradient(1.5px 1.5px at 55% 12%, rgb(255 255 255 / 0.6), transparent),
-    radial-gradient(1px 1px at 70% 78%, rgb(255 255 255 / 0.4), transparent),
-    radial-gradient(1px 1px at 85% 40%, rgb(255 255 255 / 0.3), transparent),
-    radial-gradient(1.5px 1.5px at 20% 85%, rgb(255 255 255 / 0.5), transparent),
-    radial-gradient(1px 1px at 45% 45%, rgb(255 255 255 / 0.45), transparent),
-    radial-gradient(1px 1px at 65% 30%, rgb(255 255 255 / 0.35), transparent),
-    radial-gradient(1.5px 1.5px at 90% 65%, rgb(255 255 255 / 0.55), transparent),
-    radial-gradient(1px 1px at 5% 70%, rgb(255 255 255 / 0.4), transparent),
-    radial-gradient(1px 1px at 78% 15%, rgb(255 255 255 / 0.3), transparent),
-    radial-gradient(1px 1px at 50% 92%, rgb(255 255 255 / 0.45), transparent),
-    radial-gradient(1.5px 1.5px at 38% 68%, rgb(255 255 255 / 0.5), transparent),
-    var(--canvas);
-  background-size: 100% 1200px;
-  animation: starfield-drift 180s linear infinite;
+/* Ancien fond étoilé supprimé : le fond de page est un aplat --canvas.
+ * La classe reste définie pour les écrans qui la portent encore. */
+.starfield {
+  background: var(--canvas);
 }
 
 /* ============================================================================
@@ -191,7 +183,7 @@
 .animate-fade-in-up-3 { animation: fade-in-up 500ms var(--ease-out) 180ms both; }
 .animate-fade-in-up-4 { animation: fade-in-up 500ms var(--ease-out) 240ms both; }
 .animate-shimmer {
-  background: linear-gradient(90deg, transparent 0%, rgb(239 35 60 / 0.08) 50%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, rgb(15 117 86 / 0.08) 50%, transparent 100%);
   background-size: 200% 100%;
   animation: shimmer 3s ease-in-out infinite;
 }
@@ -251,9 +243,7 @@
  * côté client, cf. components/layout/ThemeToggle.tsx).
  *
  * INVARIANT : toute variable consommée par un composant DOIT être définie
- * dans LES DEUX blocs ci-dessous. Un `:root` neutre « de secours » a été
- * supprimé — il laissait des valeurs sombres fuiter en thème clair
- * (bordures, aplats terracotta), cf. docs/wireframes.md §Couleurs.
+ * dans LES DEUX blocs ci-dessous.
  *
  * Note : le SSR Next.js rend `data-theme="dark"` sur <html> (layout.tsx), donc
  * la première peinture est toujours sombre, sans flash.
@@ -262,130 +252,132 @@
   color-scheme: light;
 
   /* Surfaces — du fond le plus en retrait à l'élément le plus proche.
-   * --elevated reste blanc en light (une modale sur fond blanc se détache
-   * par son ombre + son filet, pas par un aplat — cf. shadow-pop/border-hairline),
-   * ce qui évite les dégradés gris sales dans les menus. */
-  --canvas: #f4f6fb; /* body, fond de page (froid, fait ressortir les cartes) */
-  --surface: #ffffff; /* cartes, panneaux, tableaux                        */
-  --elevated: #ffffff; /* modales, menus, popovers                           */
-  --subtle: #eef1f7; /* survols, chips, en-têtes de tableau                 */
+   * Le « papier » est un gris-vert froid : il fait ressortir les surfaces
+   * blanches sans virer au crème. */
+  --canvas: #eef2ef; /* body, fond de page                                  */
+  --surface: #ffffff; /* cartes, panneaux, tableaux                         */
+  --elevated: #ffffff; /* modales, menus, popovers                          */
+  --subtle: #e3eae6; /* survols, chips, en-têtes de tableau                 */
 
-  /* Encre — texte principal → tertiaire.
-   * --faint est calibré pour passer AA (4.5:1) sur le fond le plus clair
-   * qu'il puisse rencontrer (--subtle). Vérifié par l'audit de contraste. */
-  --ink: #0f172a; /* titres, valeurs, corps        */
-  --muted: #475569; /* libellés, méta-informations  */
-  --faint: #54607d; /* aides, placeholders          */
+  /* Encre — texte principal → tertiaire (AA vérifié sur --subtle). */
+  --ink: #10241f; /* titres, valeurs, corps        */
+  --muted: #455a53; /* libellés, méta-informations  */
+  --faint: #51665e; /* aides, placeholders          */
 
-  /* Filets — gris très clair, jamais du noir (cramoie le blanc) */
-  --hairline: #e2e8f0;
-  --border: #cbd5e1;
+  --hairline: #d5dfd9;
+  --border: #bccac2;
 
-  /* Texte sur aplat de marque — blanc dans les deux thèmes */
   --on-accent: #ffffff;
 
-  /* Dégradés de marque — fonds de page « hero » (login, invite) et sidebar.
-     En light on part d'un blanc cassé pour rester lisible ; en dark on garde
-     le dégradé nocturne d'origine. */
+  /* Fonds « hero » (invite) et sidebar. */
   --page-from: var(--brand-50);
   --page-via: var(--brand-100);
   --page-to: var(--brand-200);
-  --page-ink: #0f172a; /* texte sur le dégradé clair */
-  --sidebar-ink: #0f172a;
-  --sidebar-from: var(--brand-50);
-  --sidebar-to: var(--brand-100);
+  --page-ink: #10241f;
+  --sidebar-ink: #10241f;
+  --sidebar-from: #f7faf8;
+  --sidebar-to: #eef2ef;
 
-  /* Accent opérateur — même échelle, white-label (multi-tenant.md §4) */
-  --brand-50: #f5f3ff;
-  --brand-100: #ede9fe;
-  --brand-200: #ddd6fe;
-  --brand-300: #c4b5fd;
-  --brand-400: #a78bfa;
-  --brand-500: #8b5cf6;
-  --brand-600: #7c3aed;
-  --brand-700: #6d28d9;
-  --brand-800: #5b21b6;
-  --brand-900: #4c1d95;
-  --brand-950: #2e1065;
-  /* Teinte d'accent utilisée comme fond de chip/état actif */
-  --brand-soft: #ede9fe;
+  /* Accent opérateur — malachite. 600 = aplat de bouton (5.7:1 avec du blanc). */
+  --brand-50: #ebf7f2;
+  --brand-100: #d3eee3;
+  --brand-200: #a9dcc6;
+  --brand-300: #74c4a3;
+  --brand-400: #3fa781;
+  --brand-500: #1e8c69;
+  --brand-600: #0f7556;
+  --brand-700: #0b5e46;
+  --brand-800: #0a4a38;
+  --brand-900: #08392c;
+  --brand-950: #04231a;
+  --brand-soft: #d9f0e5;
 
-  /* Sémantique — teintes assombries pour tenir le contraste AA sur blanc
-   * (#22c55e et #f59e0b ne passent pas AA sur fond clair). */
-  --success: #15803d;
-  --success-bg: #dcfce7;
-  --warning: #b45309;
-  --warning-bg: #fef3c7;
-  --danger: #be123c;
-  --danger-bg: #ffe4e6;
-  --info: #1d4ed8;
-  --info-bg: #dbeafe;
+  /* Ocre de monnaie */
+  --ochre: #8a5f0c; /* texte : 5.1:1 sur blanc */
+  --ochre-bg: #f6e8c6;
 
-  /* Ombres — douces : une ombre noire à 0.5 « salit » le blanc */
-  --shadow-card-value: 0 1px 2px rgb(15 23 42 / 0.06), 0 4px 14px rgb(15 23 42 / 0.08);
-  --shadow-lift-value: 0 2px 4px rgb(15 23 42 / 0.08), 0 12px 28px rgb(15 23 42 / 0.12);
-  --shadow-pop-value: 0 24px 64px rgb(15 23 42 / 0.16), 0 8px 20px rgb(15 23 42 / 0.1);
+  /* Sémantique — assombries pour tenir AA sur blanc. */
+  --success: #17703f;
+  --success-bg: #dcf3e4;
+  --warning: #915508;
+  --warning-bg: #fbecc8;
+  --danger: #b3261e;
+  --danger-bg: #fde4e1;
+  --info: #1f5fa8;
+  --info-bg: #dce9f8;
+
+  /* Ombres — douces, teintées vert-noir */
+  --shadow-card-value: 0 1px 2px rgb(16 36 31 / 0.06), 0 3px 10px rgb(16 36 31 / 0.06);
+  --shadow-lift-value: 0 2px 4px rgb(16 36 31 / 0.08), 0 10px 24px rgb(16 36 31 / 0.1);
+  --shadow-pop-value: 0 24px 64px rgb(16 36 31 / 0.16), 0 8px 20px rgb(16 36 31 / 0.1);
 }
 
 /* ============================================================================
- * THÈME SOMBRE — défaut applicatif, direction « Red/Noir » d'origine.
- * Ces valeurs sont celles de la v1 dark-only : aucune régression visuelle.
+ * THÈME SOMBRE — défaut applicatif. Vert-noir (jamais gris-bleu ni violet).
  * ========================================================================== */
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --canvas: #0d1117;
-  --surface: #0a0e17;
-  --elevated: #111827;
-  --subtle: #1e293b;
+  --canvas: #0b1512;
+  --surface: #0f1c18;
+  --elevated: #142520;
+  --subtle: #1b312a;
 
-  /* Encre — texte principal → tertiaire.
-   * --faint calibré pour AA sur le fond le plus SOMBRE qu'il rencontre
-   * (--subtle #1e293b) : #64748b n'y atteignait que 3.07:1. */
-  --ink: #e2e8f0;
-  --muted: #94a3b8;
-  --faint: #8492aa;
+  --ink: #e6efea;
+  --muted: #9db3aa;
+  --faint: #8aa197; /* 5.1:1 sur --subtle */
 
-  --hairline: rgb(255 255 255 / 0.06);
-  --border: #1e293b;
+  --hairline: rgb(255 255 255 / 0.08);
+  --border: #1f3a31;
 
   --on-accent: #ffffff;
 
-  --page-from: #1e293b;
-  --page-via: #0f172a;
+  --page-from: #12261f;
+  --page-via: #0d1d18;
   --page-to: var(--brand-950);
   --page-ink: #ffffff;
-  --sidebar-ink: #ffffff;
-  --sidebar-from: #0f172a;
-  --sidebar-to: #1e293b;
+  --sidebar-ink: #e6efea;
+  --sidebar-from: #0d1b17;
+  --sidebar-to: #0b1512;
 
-  --brand-50: #f5f3ff;
-  --brand-100: #ede9fe;
-  --brand-200: #ddd6fe;
-  --brand-300: #c4b5fd;
-  --brand-400: #a78bfa;
-  --brand-500: #8b5cf6;
-  --brand-600: #7c3aed;
-  --brand-700: #6d28d9;
-  --brand-800: #5b21b6;
-  --brand-900: #4c1d95;
-  --brand-950: #2e1065;
-  --brand-soft: #2e1065;
+  /* 400/500 éclaircis : en texte d'accent sur fond sombre (AA). 600 reste
+   * l'aplat de bouton, identique dans les deux thèmes. */
+  --brand-50: #ebf7f2;
+  --brand-100: #d3eee3;
+  --brand-200: #a9dcc6;
+  --brand-300: #86d0b2;
+  --brand-400: #5cc09b;
+  --brand-500: #35a57f;
+  --brand-600: #0f7556;
+  --brand-700: #0b5e46;
+  --brand-800: #0a4a38;
+  --brand-900: #08392c;
+  --brand-950: #04231a;
+  --brand-soft: #123a2d;
 
-  /* Sémantique — teintes calibrées pour tenir AA (4.5:1) sur les fonds
-   * où elles apparaissent. `danger` dark passe de #ef233c (3.47:1 sur
-   * --subtle) à #fb7185 (5.29:1) : le rouge de marque ne passait pas
-   * sur les surfaces de survol. */
-  --success: #22c55e;
-  --success-bg: #052e16;
-  --warning: #f59e0b;
-  --warning-bg: #1c1206;
-  --danger: #fb7185;
-  --danger-bg: #1c0a0e;
-  --info: #3b82f6;
-  --info-bg: #0a1628;
+  --ochre: #e0b252;
+  --ochre-bg: #2a2008;
+
+  --success: #4cc27f;
+  --success-bg: #0b2a1a;
+  --warning: #e5a93a;
+  --warning-bg: #2a1f08;
+  --danger: #ff8a7f;
+  --danger-bg: #2c1210;
+  --info: #6fa8e8;
+  --info-bg: #0d2036;
 
   --shadow-card-value: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 14px rgb(0 0 0 / 0.4);
   --shadow-lift-value: 0 2px 4px rgb(0 0 0 / 0.4), 0 12px 28px rgb(0 0 0 / 0.5);
   --shadow-pop-value: 0 24px 64px rgb(0 0 0 / 0.6), 0 8px 20px rgb(0 0 0 / 0.5);
+}
+
+/* Entrée de la rosette (login) : un seul mouvement, au chargement — elle se
+ * pose en pivotant de quelques degrés. Neutralisé par prefers-reduced-motion. */
+@keyframes rosette-in {
+  from { opacity: 0; transform: rotate(-7deg) scale(0.96); }
+  to { opacity: 1; transform: rotate(0deg) scale(1); }
+}
+.animate-rosette-in {
+  animation: rosette-in 1600ms var(--ease-out) both;
 }

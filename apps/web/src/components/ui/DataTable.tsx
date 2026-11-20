@@ -65,7 +65,7 @@ export function DataTable<T>({
     <div className="overflow-x-auto">
       <table className="shadow-card bg-surface w-full min-w-max border-collapse text-left">
         <thead>
-          <tr className="border-hairline text-muted border-b text-[11px] tracking-widest uppercase">
+          <tr className="border-hairline text-muted border-b text-[11px]">
             {columns.map(col => (
               <th
                 key={col.key}

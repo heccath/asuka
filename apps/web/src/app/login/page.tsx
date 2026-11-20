@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { Rosette } from '../../components/brand/Rosette';
 import { ThemeToggle } from '../../components/layout/ThemeToggle';
 import { Button, Input, Modal } from '../../components/ui';
 import { forgotPassword, login, resetPassword, verifyOtp, type OtpChallenge } from '../../lib/auth';
@@ -43,23 +44,6 @@ const DEV_PROFILES: DevProfile[] = [
   },
 ];
 
-function CheckIcon() {
-  return (
-    <svg
-      aria-hidden
-      className="text-accent-hover size-5 shrink-0"
-      viewBox="0 0 20 20"
-      fill="currentColor"
-    >
-      <path
-        fillRule="evenodd"
-        d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0Z"
-        clipRule="evenodd"
-      />
-    </svg>
-  );
-}
-
 function UserIcon() {
   return (
     <svg aria-hidden className="size-4.5" viewBox="0 0 20 20" fill="currentColor">
@@ -84,11 +68,11 @@ function LockIcon() {
   );
 }
 
-function BrandMark({ size = 'md' }: { size?: 'md' | 'lg' }) {
+function BrandMark({ onDark = false }: { onDark?: boolean }) {
   return (
     <span
-      className={`from-primary-500 to-primary-700 shadow-glow grid place-items-center rounded-xl bg-gradient-to-br font-bold text-white ${
-        size === 'lg' ? 'size-14 text-xl' : 'size-10 text-base'
+      className={`font-display grid size-10 place-items-center rounded-lg text-lg font-bold ${
+        onDark ? 'text-primary-800 bg-white' : 'bg-accent-solid text-on-accent shadow-glow'
       }`}
     >
       A
@@ -229,128 +213,64 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+    <div className="grid min-h-screen lg:grid-cols-2">
       {/* Bascule de thème — accessible avant connexion (écran public, hors AppShell) */}
       <div className="fixed top-4 right-4 z-20">
         <ThemeToggle />
       </div>
 
-      {/* Panneau marque — dégradé violet sombre (masqué sur mobile) */}
-      <aside className="relative hidden overflow-hidden bg-gradient-to-br from-[#1A1225] to-[#2D1B3D] lg:flex lg:flex-col lg:justify-between lg:p-12">
-        {/* Décor : halo violet + trame fine */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0"
-          style={{
-            backgroundImage:
-              'radial-gradient(60% 45% at 15% 8%, rgb(139 92 246 / 0.22), transparent 70%), radial-gradient(50% 40% at 95% 95%, rgb(168 85 247 / 0.14), transparent 70%)',
-          }}
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-[0.04]"
-          style={{
-            backgroundImage:
-              'linear-gradient(rgb(255 255 255 / 0.6) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.6) 1px, transparent 1px)',
-            backgroundSize: '44px 44px',
-          }}
+      {/* Panneau marque — malachite saturé, rosette de guillochis recadrée.
+          Fixe : il ne suit pas le thème (il vit sur son propre fond). */}
+      <aside className="bg-primary-700 relative hidden overflow-hidden text-white lg:flex lg:flex-col lg:justify-between lg:p-14">
+        <Rosette
+          id="login-rosette"
+          className="animate-rosette-in text-primary-200/40 pointer-events-none absolute -right-[34%] -bottom-[40%] w-[118%] max-w-none"
         />
 
         <div className="relative flex items-center gap-3">
-          <BrandMark />
-          <div>
-            <p className="font-display text-lg leading-tight font-semibold text-white">Asuka</p>
-            <p className="text-muted text-xs leading-tight">Microfinance, réinventée</p>
-          </div>
+          <BrandMark onDark />
+          <p className="font-display text-xl font-semibold">Asuka</p>
         </div>
 
-        <div className="relative max-w-md">
-          <h1 className="font-display text-4xl leading-tight font-semibold tracking-tight text-white">
-            Pilotez votre institution de microfinance.
+        <div className="relative max-w-lg">
+          <h1 className="font-display text-5xl leading-[1.05] font-semibold tracking-tight text-balance">
+            Le guichet, la caisse et le grand livre dans un seul registre.
           </h1>
-          <p className="text-muted mt-4 text-sm leading-relaxed">
-            Clients, crédits, caisse et comptabilité réunis dans un seul espace — conçu pour les
-            équipes de terrain comme pour la direction.
+          <p className="text-primary-100 mt-5 max-w-md text-base leading-relaxed">
+            Clients, crédits, épargne, tontines, caisse et comptabilité SYSCOHADA, pour les agences
+            comme pour la direction.
           </p>
 
-          {/* Signal d'activité — l'outil en vrai, pas une promesse.
-
-              ⚠️ Ce panneau est posé sur le dégradé SOMBRE de la marque (#1A1225),
-              mais `--subtle` / `--hairline` sont des tokens de surface : ils valent
-              #eef1f7 / #e2e8f0 en thème clair. Les utiliser ici produisait un
-              bloc clair dans le panneau sombre, et le `text-white` du montant
-              devenait du blanc sur blanc (contraste 1:1, invisible).
-
-              On fige donc des couleurs locales au panneau : il ne doit PAS suivre
-              le thème, puisqu'il vit sur un fond qui ne le suit pas. */}
-          <div className="mt-8 flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
-            <div>
-              <p className="flex items-center gap-2 text-xs text-white/70">
-                <span aria-hidden className="bg-success relative flex size-2">
-                  <span
-                    aria-hidden
-                    className="bg-success absolute inline-flex h-full w-full animate-ping opacity-60"
-                  />
-                  <span
-                    aria-hidden
-                    className="bg-success relative inline-flex size-2 rounded-full"
-                  />
-                </span>
-                Encaissé aujourd&apos;hui
-              </p>
-              <p className="font-display tabular mt-1 text-xl font-semibold text-white">
-                8 420 000 FCFA
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="text-xs text-white/70">Relances J+1</p>
-              <p className="font-display tabular mt-1 text-xl font-semibold text-white">12</p>
-            </div>
-          </div>
-
-          <ul className="mt-8 space-y-5">
+          <ul className="mt-10 max-w-md">
             {BRAND_POINTS.map(([title, detail]) => (
-              <li key={title} className="flex items-start gap-3">
-                <CheckIcon />
-                <div>
-                  <p className="text-sm font-medium text-white">{title}</p>
-                  <p className="text-muted text-xs">{detail}</p>
-                </div>
+              <li key={title} className="border-t border-white/20 py-3.5">
+                <p className="text-sm font-semibold">{title}</p>
+                <p className="text-primary-100 text-sm">{detail}</p>
               </li>
             ))}
           </ul>
         </div>
 
-        <p className="text-muted relative text-xs">© 2026 Asuka · Plateforme multi-opérateur</p>
-        <p className="text-muted relative mt-1 text-xs">
+        <p className="text-primary-100 relative text-sm">
           Vous êtes client ?{' '}
-          <Link href="/client/login" className="text-accent-hover font-medium hover:underline">
+          <Link
+            href="/client/login"
+            className="font-semibold text-white underline underline-offset-4"
+          >
             Accéder à l&apos;espace client
           </Link>
         </p>
       </aside>
 
-      {/* Panneau formulaire */}
-      <main className="bg-elevated relative flex items-center justify-center overflow-hidden px-6 py-12">
-        {/* Halo violet discret derrière la carte */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0"
-          style={{
-            backgroundImage:
-              'radial-gradient(50% 40% at 80% 10%, rgb(23 15 35 / 0.05), transparent 70%), radial-gradient(45% 35% at 10% 95%, rgb(139 92 246 / 0.08), transparent 70%)',
-          }}
-        />
-        <div className="relative w-full max-w-md">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
+      {/* Panneau formulaire — posé directement sur le papier, sans carte */}
+      <main className="bg-canvas relative flex items-center justify-center px-6 py-12">
+        <div className="relative w-full max-w-sm">
+          <div className="mb-10 flex items-center gap-3 lg:hidden">
             <BrandMark />
-            <div>
-              <p className="font-display text-ink text-base leading-tight font-semibold">Asuka</p>
-              <p className="text-muted text-xs leading-tight">Microfinance, réinventée</p>
-            </div>
+            <p className="font-display text-ink text-xl font-semibold">Asuka</p>
           </div>
 
-          <div className="shadow-pop border-hairline bg-surface ring-hairline rounded-3xl border p-6 ring-1 sm:p-8">
+          <div>
             {step === 'credentials' ? (
               <form
                 onSubmit={e => {
@@ -360,7 +280,7 @@ export default function LoginPage() {
                 noValidate
               >
                 <header>
-                  <h1 className="font-display text-ink text-2xl font-semibold tracking-tight">
+                  <h1 className="font-display text-ink text-3xl font-semibold tracking-tight">
                     Connexion
                   </h1>
                   <p className="text-muted mt-1 text-sm">Accédez à votre espace de travail.</p>
@@ -369,7 +289,7 @@ export default function LoginPage() {
                 {error ? (
                   <p
                     role="alert"
-                    className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2.5 text-sm font-medium"
+                    className="border-danger/20 bg-danger-bg text-danger rounded-lg border px-3 py-2.5 text-sm font-medium"
                   >
                     {error}
                   </p>
@@ -396,7 +316,7 @@ export default function LoginPage() {
                         value={identifier}
                         onChange={e => setIdentifier(e.target.value)}
                         placeholder="Email ou téléphone"
-                        className="focus:border-accent focus:ring-accent/20 border-hairline bg-surface text-ink placeholder:text-faint hover:border-hairline h-11 w-full rounded-xl border pr-3 pl-10 text-sm transition-colors focus:ring-2 focus:outline-none"
+                        className="focus:border-accent focus:ring-accent/20 border-border bg-surface text-ink placeholder:text-faint hover:border-faint h-11 w-full rounded-lg border pr-3 pl-10 text-sm transition-colors focus:ring-2 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -412,7 +332,7 @@ export default function LoginPage() {
                           setResetError(null);
                           setResetSent(false);
                         }}
-                        className="text-accent-hover text-xs font-medium hover:underline"
+                        className="text-accent-hover text-sm font-medium hover:underline"
                       >
                         Mot de passe oublié ?
                       </button>
@@ -429,8 +349,8 @@ export default function LoginPage() {
                         required
                         value={password}
                         onChange={e => setPassword(e.target.value)}
-                        placeholder="••••••••"
-                        className="focus:border-accent focus:ring-accent/20 border-hairline bg-surface text-ink placeholder:text-faint hover:border-hairline h-11 w-full rounded-xl border pr-11 pl-10 text-sm transition-colors focus:ring-2 focus:outline-none"
+                        placeholder="Votre mot de passe"
+                        className="focus:border-accent focus:ring-accent/20 border-border bg-surface text-ink placeholder:text-faint hover:border-faint h-11 w-full rounded-lg border pr-11 pl-10 text-sm transition-colors focus:ring-2 focus:outline-none"
                       />
                       <Button
                         variant="ghost"
@@ -500,9 +420,7 @@ export default function LoginPage() {
 
                 {isDev ? (
                   <div className="border-hairline border-t pt-4">
-                    <p className="text-muted mb-2 text-center text-xs font-semibold tracking-wide uppercase">
-                      Connexion rapide · comptes seedés (dev)
-                    </p>
+                    <p className="text-ink mb-2 text-sm font-semibold">Compte de développement</p>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {DEV_PROFILES.map(profile => (
                         <Button
@@ -510,7 +428,7 @@ export default function LoginPage() {
                           variant="secondary"
                           disabled={busy}
                           onClick={() => handleQuickLogin(profile)}
-                          className="group hover:!border-primary-300 hover:!bg-accent-soft !border-hairline !bg-elevated flex !h-auto !w-full items-center justify-between gap-2 !px-3 !py-2 text-left disabled:cursor-not-allowed"
+                          className="group hover:!border-accent hover:!bg-accent-soft !border-border !bg-surface flex !h-auto !w-full items-center justify-between gap-2 !px-3 !py-2 text-left disabled:cursor-not-allowed"
                         >
                           <span className="min-w-0">
                             <span className="text-ink block truncate text-sm font-medium">
@@ -535,9 +453,8 @@ export default function LoginPage() {
                         </Button>
                       ))}
                     </div>
-                    <p className="text-muted mt-2 text-center text-[11px]">
-                      Nécessite l&apos;API (4004) et le compte plateforme provisionné. Un clic =
-                      connexion immédiate.
+                    <p className="text-muted mt-2 text-xs">
+                      Connexion en un clic. L&apos;API doit tourner sur le port 4004.
                     </p>
                   </div>
                 ) : null}
@@ -551,10 +468,7 @@ export default function LoginPage() {
                 noValidate
               >
                 <header>
-                  <p className="text-accent-hover text-xs font-semibold tracking-widest uppercase">
-                    Vérification en deux étapes
-                  </p>
-                  <h1 className="font-display text-ink mt-1 text-2xl font-semibold tracking-tight">
+                  <h1 className="font-display text-ink text-3xl font-semibold tracking-tight">
                     Code de confirmation
                   </h1>
                   <p className="text-muted mt-1 text-sm">
@@ -566,7 +480,7 @@ export default function LoginPage() {
                 {error ? (
                   <p
                     role="alert"
-                    className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2.5 text-sm font-medium"
+                    className="border-danger/20 bg-danger-bg text-danger rounded-lg border px-3 py-2.5 text-sm font-medium"
                   >
                     {error}
                   </p>
@@ -597,7 +511,7 @@ export default function LoginPage() {
                       value={code}
                       onChange={e => setCode(e.target.value.replace(/\D/g, ''))}
                       placeholder="••••••"
-                      className="tabular focus:border-accent focus:ring-accent/20 border-hairline bg-surface text-ink placeholder:text-faint hover:border-hairline h-11 w-full rounded-xl border pr-3 pl-10 text-center text-lg tracking-[0.5em] transition-colors focus:ring-2 focus:outline-none"
+                      className="tabular focus:border-accent focus:ring-accent/20 border-border bg-surface text-ink placeholder:text-faint hover:border-faint h-11 w-full rounded-lg border pr-3 pl-10 text-center text-lg tracking-[0.5em] transition-colors focus:ring-2 focus:outline-none"
                     />
                   </div>
                   <p className="text-muted mt-1.5 text-xs" aria-live="polite">
@@ -629,9 +543,7 @@ export default function LoginPage() {
             )}
           </div>
 
-          <p className="text-muted mt-8 text-center text-xs">
-            © 2026 Asuka · Plateforme multi-opérateur
-          </p>
+          <p className="text-muted mt-10 text-sm">© 2026 Asuka</p>
         </div>
 
         {/* Réinitialisation de mot de passe (E7) */}
@@ -702,7 +614,7 @@ export default function LoginPage() {
             {resetError ? (
               <p
                 role="alert"
-                className="border-danger/20 bg-danger-bg text-danger rounded-xl border px-3 py-2 text-sm font-medium"
+                className="border-danger/20 bg-danger-bg text-danger rounded-lg border px-3 py-2 text-sm font-medium"
               >
                 {resetError}
               </p>
@@ -710,7 +622,7 @@ export default function LoginPage() {
             {resetSent ? (
               <p
                 role="status"
-                className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
+                className="bg-success-bg text-success rounded-lg px-3 py-2 text-sm font-medium"
               >
                 Mot de passe réinitialisé — connectez-vous avec le nouveau mot de passe.
               </p>

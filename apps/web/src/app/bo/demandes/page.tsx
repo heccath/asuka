@@ -344,9 +344,7 @@ export default function DemandesPage() {
                 </div>
               </div>
               <div>
-                <p className="text-muted mb-2 text-xs font-semibold tracking-wide uppercase">
-                  Parcours
-                </p>
+                <p className="text-muted mb-2 text-xs font-semibold">Parcours</p>
                 <ol className="flex items-center gap-1">
                   {PIPELINE_STEPS.map((step, i) => (
                     <li key={step} className="flex flex-1 flex-col items-center gap-1">

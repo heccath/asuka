@@ -10,6 +10,8 @@ export interface SidebarProps {
   groups: MenuGroup[];
   operatorLabel?: string;
   onNavigate?: () => void;
+  /** Zone sous la marque (ex. sélecteur d'agence en mobile). */
+  header?: ReactNode;
 }
 
 /** Icônes par module — Heroicons outline (viewBox 20). */
@@ -101,134 +103,65 @@ function ModuleIcon({ module }: { module: string }) {
   );
 }
 
-/** Icônes du rail vertical — accès rapide aux modules clés. */
-const RAIL_LINKS: { label: string; route: string; d: string }[] = [
-  {
-    label: 'Tableau de bord',
-    route: '/bo',
-    d: 'M3 4.5A1.5 1.5 0 0 1 4.5 3h3A1.5 1.5 0 0 1 9 4.5v3A1.5 1.5 0 0 1 7.5 9h-3A1.5 1.5 0 0 1 3 7.5v-3Zm8 0A1.5 1.5 0 0 1 12.5 3h3A1.5 1.5 0 0 1 17 4.5v3a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 11 7.5v-3ZM3 12.5A1.5 1.5 0 0 1 4.5 11h3a1.5 1.5 0 0 1 1.5 1.5v3A1.5 1.5 0 0 1 7.5 17h-3A1.5 1.5 0 0 1 3 15.5v-3Zm8 0a1.5 1.5 0 0 1 1.5-1.5h3a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-1.5 1.5h-3a1.5 1.5 0 0 1-1.5-1.5v-3Z',
-  },
-  {
-    label: 'Demandes de crédit',
-    route: '/bo/demandes',
-    d: 'M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm0-3a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0-3a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
-  },
-  {
-    label: 'Reporting',
-    route: '/bo/reporting',
-    d: 'M10.75 2.75a.75.75 0 0 0-1.5 0v8.44L6.44 8.34a.75.75 0 1 0-1.06 1.06l4.25 4.25a.75.75 0 0 0 1.06 0l4.25-4.25a.75.75 0 1 0-1.06-1.06l-2.81 2.81V2.75ZM4.75 16.25a.75.75 0 0 0 0 1.5h10.5a.75.75 0 0 0 0-1.5H4.75Z',
-  },
-  {
-    label: 'Recouvrement',
-    route: '/bo/recouvrement',
-    d: 'M7.5 3.75A1.5 1.5 0 0 1 9 2.25h2a1.5 1.5 0 0 1 1.5 1.5v.75H16a.75.75 0 0 1 0 1.5h-.75l-.72 10.1a2.25 2.25 0 0 1-2.25 2.15h-6.56a2.25 2.25 0 0 1-2.25-2.15l-.72-10.1H4a.75.75 0 0 1 0-1.5h3.5v-.75ZM9.75 6.75a.75.75 0 0 1 .75.75v6a.75.75 0 0 1-1.5 0v-6a.75.75 0 0 1 .75-.75Zm2.25.75v6a.75.75 0 0 0 1.5 0v-6a.75.75 0 0 0-1.5 0Z',
-  },
-  {
-    label: 'Notifications',
-    route: '/bo/notifications',
-    d: 'M10 2a6 6 0 0 0-6 6c0 1.887-.042 3.296-1.115 4.355a1.25 1.25 0 0 0 .855 2.145h3.76a3 3 0 0 0 6 0h3.76a1.25 1.25 0 0 0 .855-2.145C16.042 11.296 16 9.887 16 8a6 6 0 0 0-6-6Zm0 13a1.5 1.5 0 0 1-1.35-.9h2.7A1.5 1.5 0 0 1 10 15Z',
-  },
-];
-
-/** Barre latérale — dégradé sombre, entrée active en primary. */
-export function Sidebar({ groups, operatorLabel, onNavigate }: SidebarProps) {
+/** Barre latérale — plate, une seule colonne (modèle Linear / Primer).
+ *  Le rail d'icônes qui doublait le menu a été supprimé : deux navigations
+ *  côte à côte coûtaient 48 px et la moitié des icônes n'avaient pas de libellé. */
+export function Sidebar({ groups, operatorLabel, onNavigate, header }: SidebarProps) {
   const pathname = usePathname();
 
   return (
-    <nav
-      aria-label="Navigation principale"
-      className="text-sidebar-ink from-sidebar-from to-sidebar-to flex h-full flex-col bg-gradient-to-br"
-    >
-      <div className="flex min-h-0 flex-1">
-        {/* Rail d'icônes vertical */}
-        <nav
-          aria-label="Navigation rapide"
-          className="border-hairline flex w-12 shrink-0 flex-col items-center gap-1 border-r py-5"
-        >
-          {RAIL_LINKS.map(({ label, route, d }, i) => {
-            const active = pathname === route;
-            return (
-              <Link
-                key={route}
-                href={route}
-                onClick={onNavigate}
-                aria-label={label}
-                className={`grid size-9 place-items-center rounded-xl transition-colors ${
-                  active || (i === 0 && pathname === '/bo')
-                    ? 'bg-accent-soft text-accent-hover'
-                    : 'text-muted/50 hover:bg-subtle hover:text-ink'
-                }`}
-              >
-                <svg aria-hidden className="size-5" viewBox="0 0 20 20" fill="currentColor">
-                  <path fillRule="evenodd" d={d} clipRule="evenodd" />
-                </svg>
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* Contenu de la sidebar */}
-        <div className="flex min-w-0 flex-1 flex-col">
-          {/* Marque */}
-          <div className="flex items-center gap-3 px-5 pt-6 pb-7">
-            <span className="from-primary-500 to-primary-700 shadow-primary-500/25 grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-sm font-bold text-white shadow-lg">
-              A
-            </span>
-            <div className="min-w-0">
-              <p className="font-display truncate text-sm leading-tight font-semibold text-white">
-                Asuka
-              </p>
-              <p className="text-muted truncate text-xs leading-tight">
-                {operatorLabel ?? 'Back-office'}
-              </p>
-            </div>
-          </div>
-
-          {/* Menus */}
-          <div className="min-h-0 flex-1 scrollbar-none space-y-6 overflow-y-auto px-3 pb-4">
-            {groups.map(group => (
-              <div key={group.name} className="min-w-0">
-                <p className="text-faint px-2.5 pb-2 text-[11px] font-semibold tracking-widest uppercase">
-                  {group.name}
-                </p>
-                <ul className="space-y-0.5">
-                  {group.entries.map(entry => {
-                    const active = pathname === entry.route;
-                    return (
-                      <li key={entry.route}>
-                        <Link
-                          href={entry.route}
-                          onClick={onNavigate}
-                          aria-current={active ? 'page' : undefined}
-                          className={`relative flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm transition-all duration-150 ease-out ${
-                            active
-                              ? 'bg-accent-soft text-accent-hover ring-accent/20 font-medium ring-1 ring-inset'
-                              : 'text-muted hover:bg-subtle hover:text-ink'
-                          }`}
-                        >
-                          <span
-                            className={`transition-colors ${
-                              active ? 'text-accent-hover' : 'text-faint'
-                            }`}
-                          >
-                            <ModuleIcon module={entry.module} />
-                          </span>
-                          <span className="truncate">{entry.label}</span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
-          </div>
-
-          {/* Pied */}
-          <div className="border-hairline border-t px-5 py-4">
-            <p className="text-faint text-[11px]">Session sécurisée · RLS multi-tenant</p>
-            <p className="text-faint text-[11px]">Asuka · v0.1</p>
-          </div>
+    <nav aria-label="Navigation principale" className="bg-surface text-ink flex h-full flex-col">
+      {/* Marque — même hauteur que le header pour que les filets s'alignent */}
+      <div className="border-hairline flex h-14 shrink-0 items-center gap-2.5 border-b px-4">
+        <span className="font-display bg-accent-solid text-on-accent grid size-7 shrink-0 place-items-center rounded-md text-sm font-bold">
+          A
+        </span>
+        <div className="min-w-0">
+          <p className="font-display text-ink truncate text-[15px] leading-none font-semibold">
+            Asuka
+          </p>
+          <p className="text-muted mt-1 truncate text-xs leading-none">
+            {operatorLabel ?? 'Back-office'}
+          </p>
         </div>
+      </div>
+
+      {header ? <div className="border-hairline border-b p-3">{header}</div> : null}
+
+      <div className="min-h-0 flex-1 scrollbar-none space-y-5 overflow-y-auto px-2 py-3">
+        {groups.map(group => (
+          <div key={group.name} className="min-w-0">
+            <p className="text-muted px-2.5 pb-1 text-xs font-medium">{group.name}</p>
+            <ul className="space-y-px">
+              {group.entries.map(entry => {
+                const active = pathname === entry.route;
+                return (
+                  <li key={entry.route}>
+                    <Link
+                      href={entry.route}
+                      onClick={onNavigate}
+                      aria-current={active ? 'page' : undefined}
+                      className={`flex h-10 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors lg:h-8 ${
+                        active
+                          ? 'bg-subtle text-ink font-semibold'
+                          : 'text-muted hover:bg-subtle hover:text-ink'
+                      }`}
+                    >
+                      <span className={active ? 'text-accent-hover' : 'text-faint'}>
+                        <ModuleIcon module={entry.module} />
+                      </span>
+                      <span className="truncate">{entry.label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+
+      <div className="border-hairline border-t px-4 py-3">
+        <p className="text-faint text-xs">Asuka · v1.1.4</p>
       </div>
     </nav>
   );

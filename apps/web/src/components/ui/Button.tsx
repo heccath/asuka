@@ -27,17 +27,19 @@ export interface LinkButtonProps extends Omit<AnchorHTMLAttributes<HTMLAnchorEle
 }
 
 const baseClasses =
-  'inline-flex items-center justify-center rounded-xl font-medium transition-all duration-150 ease-out select-none active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100';
+  'inline-flex items-center justify-center rounded-lg font-semibold transition-colors duration-150 ease-out select-none active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60 disabled:active:translate-y-0';
 
+// L'action principale est le vert de marque. Le rouge est réservé aux actions
+// destructives (danger*) : un bouton « Se connecter » rouge se lit comme une alerte.
 const variantClasses: Record<NonNullable<ButtonProps['variant']>, string> = {
-  primary: 'bg-danger text-white hover:bg-danger/90 active:bg-danger/80 shadow-red-glow',
-  secondary:
-    'bg-surface text-ink border border-hairline hover:bg-elevated active:bg-subtle shadow-sm',
-  ghost: 'text-muted hover:bg-elevated active:bg-subtle',
-  danger: 'bg-danger text-white hover:bg-danger/90 active:bg-danger/80 shadow-red-glow',
-  'danger-soft': 'bg-danger/20 text-danger hover:bg-danger/30',
-  outline: 'border border-danger hover:border-danger/80 text-danger hover:text-danger',
-  tertiary: 'bg-danger/10 text-danger hover:bg-danger/20',
+  primary:
+    'bg-accent-solid text-on-accent hover:bg-primary-700 active:bg-primary-800 shadow-red-glow',
+  secondary: 'bg-surface text-ink border border-border hover:bg-subtle active:bg-subtle shadow-sm',
+  ghost: 'text-muted hover:bg-subtle hover:text-ink active:bg-subtle',
+  danger: 'bg-danger-solid text-white hover:brightness-110 active:brightness-95 shadow-red-glow',
+  'danger-soft': 'bg-danger-bg text-danger hover:brightness-95',
+  outline: 'border border-accent text-accent-hover hover:bg-accent-soft',
+  tertiary: 'bg-accent-soft text-accent-hover hover:brightness-95',
 };
 
 const sizeClasses: Record<'sm' | 'md' | 'lg', string> = {

@@ -10,7 +10,7 @@ export function DetailGrid({ items }: { items: [string, ReactNode][] }) {
     <dl className="bg-elevated grid grid-cols-1 gap-x-6 gap-y-4 rounded-2xl p-4 sm:grid-cols-2">
       {items.map(([k, v]) => (
         <div key={k} className="min-w-0">
-          <dt className="text-muted text-[11px] font-semibold tracking-wider uppercase">{k}</dt>
+          <dt className="text-muted text-[11px] font-semibold">{k}</dt>
           <dd className="text-ink mt-1 truncate text-sm font-medium">{v}</dd>
         </div>
       ))}

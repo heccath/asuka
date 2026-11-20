@@ -1,13 +1,21 @@
 import type { Metadata } from 'next';
-import { Manrope } from 'next/font/google';
+import { Bricolage_Grotesque, Public_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
 
 import { THEME_INIT_SCRIPT } from '../lib/theme';
 
 import './globals.css';
 
-const manrope = Manrope({
-  variable: '--font-sans',
+// Titres : Bricolage Grotesque (grotesque à caractère). Texte et chiffres :
+// Public Sans, lisible en petit corps et à chiffres tabulaires.
+const title = Bricolage_Grotesque({
+  variable: '--font-title',
+  subsets: ['latin'],
+  display: 'swap',
+});
+
+const body = Public_Sans({
+  variable: '--font-body',
   subsets: ['latin'],
   display: 'swap',
 });
@@ -56,10 +64,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             qui ne peut pas s'exécuter ici (le module est chargé après le paint). */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      {/* `starfield` : fond étoilé animé — appliqué UNIQUEMENT en thème sombre
-          (cf. tokens.css, sélecteur [data-theme='dark'] .starfield). En clair,
-          les étoiles blanches seraient invisibles sur le fond clair. */}
-      <body className={`${manrope.variable} starfield bg-canvas text-ink min-h-full`}>
+      <body className={`${title.variable} ${body.variable} bg-canvas text-ink min-h-full`}>
         {children}
       </body>
     </html>

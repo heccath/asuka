@@ -58,7 +58,7 @@ export function ThemeToggle() {
       aria-label={mounted ? active.hint : 'Changer de thème'}
       aria-pressed={mounted ? theme === 'dark' : undefined}
       title={mounted ? active.hint : undefined}
-      className="hover:bg-subtle text-muted grid size-9 shrink-0 place-items-center rounded-xl transition-colors"
+      className="hover:bg-subtle text-muted grid size-9 shrink-0 place-items-center rounded-lg transition-colors"
     >
       {/* Icône de l thème NON actif (l'action) : le label porte le thème
           courant, l'icône montre ce qu'on obtient au clic. */}

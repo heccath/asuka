@@ -188,9 +188,7 @@ export default function DesignSystemPage() {
       <main className="mx-auto max-w-6xl space-y-8 px-6 py-8">
         {/* Titre */}
         <section>
-          <p className="text-accent-hover text-xs font-semibold tracking-widest uppercase">
-            Design system · Sprint 2
-          </p>
+          <p className="text-accent-hover text-xs font-semibold">Design system · Sprint 2</p>
           <h1 className="text-ink mt-1 text-2xl font-semibold tracking-tight">
             Tableau de bord — portefeuille crédits
           </h1>

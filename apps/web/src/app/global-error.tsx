@@ -27,15 +27,15 @@ export default function GlobalError({
           minHeight: '100vh',
           display: 'grid',
           placeItems: 'center',
-          background: '#0d1117',
-          color: '#e2e8f0',
+          background: '#0b1512',
+          color: '#e6efea',
           fontFamily:
             "'Manrope Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif",
         }}
       >
         <main style={{ maxWidth: '32rem', padding: '2rem', textAlign: 'center' }}>
           <h1 style={{ fontSize: '1.5rem', margin: '0 0 0.75rem' }}>Une erreur est survenue</h1>
-          <p style={{ margin: '0 0 1.5rem', color: '#94a3b8', lineHeight: 1.6 }}>
+          <p style={{ margin: '0 0 1.5rem', color: '#9db3aa', lineHeight: 1.6 }}>
             L&apos;application n&apos;a pas pu afficher cette page. Réessayez, ou revenez à
             l&apos;accueil si le problème persiste.
           </p>
@@ -43,7 +43,7 @@ export default function GlobalError({
             type="button"
             onClick={() => retry()}
             style={{
-              background: '#7c3aed',
+              background: '#0f7556',
               color: '#fff',
               border: 0,
               borderRadius: 12,
