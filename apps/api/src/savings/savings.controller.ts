@@ -1,15 +1,28 @@
-// Controller épargne (P3 — plan point-systeme-complet.md) : comptes, journal et
-// retrait. Drizzle via getDb() pour toutes les opérations.
-import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
+// Controller épargne (plan-finalisation D2) : comptes, ouverture, retrait,
+// blocage, clôture, relevé, intérêts. Le dépôt et le transfert sont exposés
+// par RepaymentsController (savings/deposit, savings/transfer).
+import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
 import { gatePermission } from '../common/auth/permissions.js';
-import { auditWrite } from '../db/audit.js';
-import { getDb } from '../db/context.js';
-import { savingsAccounts, savingsTransactions } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
+
+import { accrueMonthlyInterest } from './interest.js';
+import {
+  blockAmount,
+  closeAccount,
+  completePendingOperation,
+  getAccount,
+  listAccounts,
+  listEvents,
+  listSavingsProducts,
+  listTransactions,
+  openAccount,
+  parseChannel,
+  unblockAmount,
+  withdrawFromAccount,
+} from './service.js';
 
 async function gate(req: Request, action: string): Promise<string> {
   if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
@@ -17,14 +30,37 @@ async function gate(req: Request, action: string): Promise<string> {
   return req.auth.sub;
 }
 
+function str(v: unknown): string | undefined {
+  return typeof v === 'string' && v.length > 0 ? v : undefined;
+}
+
+function requireStr(v: unknown, field: string): string {
+  const s = str(v);
+  if (!s) throw new HttpError(`${field} est requis.`, 400, 'bad_request');
+  return s;
+}
+
 @Controller('api/v1/savings')
 export class SavingsController {
   @Get('accounts')
-  async accounts(@Req() req: Request): Promise<Record<string, unknown>> {
+  async accounts(
+    @Req() req: Request,
+    @Query('status') status?: string
+  ): Promise<Record<string, unknown>> {
     await gate(req, 'lire');
-    const db = getDb();
-    const rows = await db.select().from(savingsAccounts).where(eq(savingsAccounts.status, 'actif'));
-    return { accounts: rows };
+    return { accounts: await listAccounts(status === 'tous') };
+  }
+
+  @Get('products')
+  async savingsProducts(@Req() req: Request): Promise<Record<string, unknown>> {
+    await gate(req, 'lire');
+    return { products: await listSavingsProducts() };
+  }
+
+  @Get('accounts/:id')
+  async account(@Req() req: Request, @Param('id') id: string): Promise<Record<string, unknown>> {
+    await gate(req, 'lire');
+    return { account: await getAccount(id) };
   }
 
   @Get('accounts/:id/transactions')
@@ -33,12 +69,34 @@ export class SavingsController {
     @Param('id') accountId: string
   ): Promise<Record<string, unknown>> {
     await gate(req, 'lire');
-    const db = getDb();
-    const rows = await db
-      .select()
-      .from(savingsTransactions)
-      .where(eq(savingsTransactions.accountId, accountId));
-    return { transactions: rows };
+    return { transactions: await listTransactions(accountId) };
+  }
+
+  @Get('accounts/:id/events')
+  async events(@Req() req: Request, @Param('id') id: string): Promise<Record<string, unknown>> {
+    await gate(req, 'lire');
+    return { events: await listEvents(id) };
+  }
+
+  // Ouverture d'un compte — epargne.creer.
+  @Post('accounts')
+  async open(
+    @Req() req: Request,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const actor = await gate(req, 'creer');
+    const result = await openAccount({
+      clientId: requireStr(body.clientId, 'clientId'),
+      productId: requireStr(body.productId, 'productId'),
+      initialDeposit:
+        body.initialDeposit === undefined ? undefined : (body.initialDeposit as number),
+      channel: parseChannel(body.channel),
+      registerId: str(body.registerId),
+      otpCode: str(body.otpCode),
+      counterpartUser: str(body.counterpartUser),
+      requestedBy: actor,
+    });
+    return { account: result };
   }
 
   @Post('accounts/:id/withdraw')
@@ -48,39 +106,108 @@ export class SavingsController {
     @Body() body: Record<string, unknown>
   ): Promise<Record<string, unknown>> {
     const actor = await gate(req, 'executer');
-    const amount = Number(body.amount);
-    if (!Number.isFinite(amount) || amount <= 0)
-      throw new HttpError('amount doit être un montant positif.', 400, 'bad_request');
-    const db = getDb();
-    const account = await db
-      .select()
-      .from(savingsAccounts)
-      .where(eq(savingsAccounts.id, accountId))
-      .limit(1);
-    if (!account[0]) throw new HttpError('Compte introuvable.', 404, 'not_found');
-    const available = Number(account[0].balance) - Number(account[0].blockedAmount);
-    if (amount > available)
-      throw new HttpError('Solde disponible insuffisant pour ce retrait.', 400, 'bad_request');
-    await db
-      .update(savingsAccounts)
-      .set({ balance: sql`${savingsAccounts.balance} - ${amount}` })
-      .where(eq(savingsAccounts.id, accountId));
-    const txn = await db
-      .insert(savingsTransactions)
-      .values({
-        accountId,
-        type: 'retrait',
-        amount: String(amount),
-        channel: typeof body.channel === 'string' ? (body.channel as never) : 'guichet',
-        createdBy: actor,
-      })
-      .returning({ id: savingsTransactions.id });
-    await auditWrite({
-      action: 'savings.withdraw',
-      entityType: 'savings_accounts',
-      entityId: accountId,
-      after: { balance: Number(account[0].balance) - amount, amount },
+    const result = await withdrawFromAccount({
+      accountId,
+      amount: body.amount as number,
+      channel: parseChannel(body.channel),
+      registerId: str(body.registerId),
+      otpCode: str(body.otpCode),
+      counterpartUser: str(body.counterpartUser),
+      requestedBy: actor,
     });
-    return { transaction: { id: txn[0].id, type: 'retrait', amount } };
+    return {
+      transaction: {
+        id: result.id,
+        type: 'retrait',
+        amount: Number(body.amount),
+        status: result.status,
+        operationId: result.operationId,
+        receiptNo: result.receiptNo,
+      },
+    };
+  }
+
+  // Validation (2ᵉ personne + OTP) d'une opération de guichet au-delà du plafond.
+  @Post('operations/:operationId/validate')
+  async validate(
+    @Req() req: Request,
+    @Param('operationId') operationId: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const actor = await gate(req, 'executer');
+    const result = await completePendingOperation({
+      operationId,
+      counterpartUser: str(body.counterpartUser) ?? actor,
+      otpCode: requireStr(body.otpCode, 'otpCode'),
+    });
+    return { operation: result };
+  }
+
+  @Post('accounts/:id/block')
+  async block(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const actor = await gate(req, 'executer');
+    return {
+      account: await blockAmount({
+        accountId: id,
+        amount: body.amount as number,
+        reason: body.reason,
+        actor,
+      }),
+    };
+  }
+
+  @Post('accounts/:id/unblock')
+  async unblock(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const actor = await gate(req, 'executer');
+    return {
+      account: await unblockAmount({
+        accountId: id,
+        amount: body.amount as number,
+        reason: body.reason,
+        actor,
+      }),
+    };
+  }
+
+  @Post('accounts/:id/close')
+  async close(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const actor = await gate(req, 'executer');
+    const payout =
+      body.payout && typeof body.payout === 'object'
+        ? {
+            channel: parseChannel((body.payout as Record<string, unknown>).channel),
+            registerId: str((body.payout as Record<string, unknown>).registerId),
+          }
+        : undefined;
+    return { account: await closeAccount({ accountId: id, reason: body.reason, actor, payout }) };
+  }
+
+  // Calcul des intérêts du mois (idempotent) — epargne.executer.
+  @Post('interest/run')
+  async runInterest(
+    @Req() req: Request,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    await gate(req, 'executer');
+    let asOf: Date | undefined;
+    if (body.asOf !== undefined) {
+      asOf = new Date(String(body.asOf));
+      if (Number.isNaN(asOf.getTime())) {
+        throw new HttpError('asOf doit être une date valide (AAAA-MM-JJ).', 400, 'bad_request');
+      }
+    }
+    return { interest: await accrueMonthlyInterest(asOf) };
   }
 }

@@ -1,6 +1,6 @@
 // Controller Recouvrement & clôture (SP21, ADR-006) — reproduit
 // routes/collections.ts (US-O-08 → 11, US-O-24/25, US-C-37/38).
-import { Body, Controller, Get, HttpCode, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
@@ -8,7 +8,12 @@ import { submitClosure, validateClosure } from '../cash/service.js';
 import { gatePermission } from '../common/auth/permissions.js';
 import { HttpError } from '../http-errors.js';
 
-import { executeCollectionAction, listArrears, scanArrears } from './service.js';
+import {
+  executeCollectionAction,
+  listArrears,
+  listCollectionActions,
+  runArrearsScan,
+} from './service.js';
 
 function num(v: unknown): number | undefined {
   return typeof v === 'number' && Number.isFinite(v) ? v : undefined;
@@ -26,15 +31,40 @@ export class CollectionsController {
   async scan(@Req() req: Request): Promise<Record<string, unknown>> {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     await gatePermission(req.auth.sub, 'recouvrement', 'executer');
-    return { arrears: await scanArrears() };
+    const stats = await runArrearsScan();
+    return { arrears: await listArrears(), stats };
   }
 
   // File des impayés (US-O-24) — recouvrement.lire.
   @Get('collections/arrears')
-  async arrears(@Req() req: Request): Promise<Record<string, unknown>> {
+  async arrears(
+    @Req() req: Request,
+    @Query('minDays') minDays?: string,
+    @Query('maxDays') maxDays?: string,
+    @Query('structureId') structureId?: string
+  ): Promise<Record<string, unknown>> {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     await gatePermission(req.auth.sub, 'recouvrement', 'lire');
-    return { arrears: await listArrears() };
+    const toNum = (v?: string) =>
+      v !== undefined && v !== '' && Number.isFinite(+v) ? +v : undefined;
+    return {
+      arrears: await listArrears({
+        minDays: toNum(minDays),
+        maxDays: toNum(maxDays),
+        structureId: str(structureId),
+      }),
+    };
+  }
+
+  // Historique des relances d'un impayé — recouvrement.lire.
+  @Get('collections/arrears/:id/actions')
+  async arrearActions(
+    @Req() req: Request,
+    @Param('id') arrearId: string
+  ): Promise<Record<string, unknown>> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    await gatePermission(req.auth.sub, 'recouvrement', 'lire');
+    return { actions: await listCollectionActions(arrearId) };
   }
 
   // Exécuter une relance (US-O-25) — recouvrement.executer.
@@ -90,10 +120,13 @@ export class CollectionsController {
   ): Promise<Record<string, unknown>> {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     await gatePermission(req.auth.sub, 'caisse', 'cloturer');
-    if (!str(body.otpCode)) {
-      throw new HttpError('otpCode est requis.', 400, 'bad_request');
-    }
-    const result = await validateClosure(closureId, req.auth.sub, body.otpCode as string);
+    // otpCode n'est exigé par le service qu'en cas d'écart de caisse.
+    const result = await validateClosure(
+      closureId,
+      req.auth.sub,
+      str(body.otpCode) ?? '',
+      str(body.justification)
+    );
     return { closure: result };
   }
 }

@@ -9,6 +9,8 @@ import { getDb } from '../db/context.js';
 import { productFees, productParameters, products } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
 
+import { ensureSnapshot, recordVersion } from './versions.js';
+
 export interface ProductView {
   id: string;
   code: string;
@@ -28,6 +30,8 @@ export interface ProductInput {
   currencies?: string[];
   parameters?: Record<string, unknown>;
   fees?: { feeType: string; mode?: string; value: number; imputation?: string }[];
+  /** Motif de la version (D9) : tracé dans l'historique des versions. */
+  reason?: string;
 }
 
 const VALID_TYPES = new Set([
@@ -101,7 +105,7 @@ export async function getProduct(productId: string): Promise<ProductView> {
   };
 }
 
-export async function createProduct(_actor: string, input: ProductInput): Promise<ProductView> {
+export async function createProduct(actor: string, input: ProductInput): Promise<ProductView> {
   const db = getDb();
   if (!input.code || !input.name)
     throw new HttpError('code et name sont requis.', 400, 'bad_request');
@@ -157,6 +161,8 @@ export async function createProduct(_actor: string, input: ProductInput): Promis
     );
   }
 
+  await recordVersion(productId, 1, actor, input.reason?.trim() || 'Création du produit');
+
   await auditWrite({
     action: 'products.created',
     entityType: 'products',
@@ -168,7 +174,7 @@ export async function createProduct(_actor: string, input: ProductInput): Promis
 }
 
 export async function updateProduct(
-  _actor: string,
+  actor: string,
   productId: string,
   input: Partial<ProductInput>
 ): Promise<ProductView> {
@@ -183,6 +189,9 @@ export async function updateProduct(
       'conflict'
     );
   }
+
+  // Produit antérieur à la migration 0095 : on fige d'abord l'état courant.
+  await ensureSnapshot(row.id, row.version);
 
   const nextVersion = row.version + 1;
   await db
@@ -206,7 +215,7 @@ export async function updateProduct(
         await db
           .update(productParameters)
           .set({ value: value as never })
-          .where(eq(productParameters.productId, productId));
+          .where(and(eq(productParameters.productId, productId), eq(productParameters.key, key)));
       } else {
         await db.insert(productParameters).values({ productId, key, value: value as never });
       }
@@ -243,12 +252,14 @@ export async function updateProduct(
     }
   }
 
+  await recordVersion(productId, nextVersion, actor, input.reason?.trim() || null);
+
   await auditWrite({
     action: 'products.updated',
     entityType: 'products',
     entityId: productId,
     before: { version: row.version },
-    after: { version: nextVersion, name: input.name ?? row.name },
+    after: { version: nextVersion, name: input.name ?? row.name, reason: input.reason ?? null },
   });
 
   return getProduct(productId);

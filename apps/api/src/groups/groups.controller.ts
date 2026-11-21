@@ -3,18 +3,18 @@
 // Drizzle via getDb() pour toutes les opérations — Prisma hors transaction RLS
 // bloque les INSERT/UPDATE sur les tables scopées tenant (42501).
 import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
-import { count, eq, sql } from 'drizzle-orm';
+import { and, count, eq, sql } from 'drizzle-orm';
 import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
 import { gatePermission } from '../common/auth/permissions.js';
 import { getDb } from '../db/context.js';
-import { isUniqueViolation } from '../db/pg-errors.js';
 import { groupCycles, groupMembers, solidaryGroups } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
 
-const MIN_MEMBERS = 3;
-const MAX_MEMBERS = 20;
+import * as svc from './service.js';
+
+const { MIN_MEMBERS, MAX_MEMBERS } = svc;
 
 async function gate(req: Request, action: string): Promise<string> {
   if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
@@ -35,7 +35,7 @@ export class GroupsController {
       const mem = await db
         .select({ c: count() })
         .from(groupMembers)
-        .where(eq(groupMembers.groupId, g.id));
+        .where(and(eq(groupMembers.groupId, g.id), eq(groupMembers.status, 'actif')));
       result.push({ ...g, members: mem[0]?.c ?? 0 });
     }
     return { groups: result };
@@ -58,11 +58,13 @@ export class GroupsController {
       role: string | null;
       joined_at: string;
       status: string;
+      left_at: string | null;
+      left_reason: string | null;
       last_name: string;
       first_name: string;
       phone: string;
     }>(sql`
-      SELECT m.id, m.client_id, m.role, m.joined_at, m.status,
+      SELECT m.id, m.client_id, m.role, m.joined_at, m.status, m.left_at, m.left_reason,
              COALESCE(c.last_name, '')  AS last_name,
              COALESCE(c.first_name, '') AS first_name,
              COALESCE(c.phone, '')      AS phone
@@ -74,13 +76,15 @@ export class GroupsController {
     return {
       group: {
         ...group[0],
-        members: memberRows.rows.length,
+        members: memberRows.rows.filter(m => m.status === 'actif').length,
         memberRows: memberRows.rows.map(m => ({
           id: m.id,
           clientId: m.client_id,
           role: m.role,
           joinedAt: m.joined_at,
           status: m.status,
+          leftAt: m.left_at,
+          leftReason: m.left_reason,
           lastName: m.last_name,
           firstName: m.first_name,
           phone: m.phone,
@@ -155,34 +159,38 @@ export class GroupsController {
     @Param('id') id: string,
     @Body() body: Record<string, unknown>
   ): Promise<Record<string, unknown>> {
-    await gate(req, 'modifier');
-    const db = getDb();
-    const group = await db.select().from(solidaryGroups).where(eq(solidaryGroups.id, id)).limit(1);
-    if (!group[0]) throw new HttpError('Groupe introuvable.', 404, 'not_found');
-    const clientId = typeof body.clientId === 'string' ? body.clientId : '';
-    if (!clientId) throw new HttpError('clientId est requis.', 400, 'bad_request');
-    const mem = await db
-      .select({ c: count() })
-      .from(groupMembers)
-      .where(eq(groupMembers.groupId, id));
-    if ((mem[0]?.c ?? 0) >= MAX_MEMBERS)
-      throw new HttpError(`Maximum de ${MAX_MEMBERS} membres atteint.`, 400, 'bad_request');
-    try {
-      const member = await db
-        .insert(groupMembers)
-        .values({ groupId: id, clientId, role: typeof body.role === 'string' ? body.role : null })
-        .returning();
-      return { member: member[0] };
-    } catch (err: unknown) {
-      // Contrainte d'unicité sur (group_id, client_id) : le client est déjà
-      // membre. La détection portait sur P2002 (code Prisma) alors que
-      // l'insertion passe par Drizzle et que Drizzle masque le SQLSTATE dans
-      // `err.cause` — le doublon remontait donc en 500 au lieu de 409.
-      if (isUniqueViolation(err)) {
-        throw new HttpError('Ce client est déjà membre du groupe.', 409, 'conflict');
-      }
-      throw err;
-    }
+    const userId = await gate(req, 'modifier');
+    const member = await svc.addMember(
+      id,
+      typeof body.clientId === 'string' ? body.clientId : '',
+      typeof body.role === 'string' ? body.role : null,
+      userId
+    );
+    return { member };
+  }
+
+  // Retrait d'un membre (motif obligatoire, 3 membres minimum, encours solidaire soldé).
+  @Post(':id/members/:clientId/remove')
+  async removeMember(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Param('clientId') clientId: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const userId = await gate(req, 'modifier');
+    const member = await svc.removeMember(
+      id,
+      clientId,
+      typeof body.reason === 'string' ? body.reason : '',
+      userId
+    );
+    return { member };
+  }
+
+  @Get(':id/members/history')
+  async history(@Req() req: Request, @Param('id') id: string): Promise<Record<string, unknown>> {
+    await gate(req, 'lire');
+    return { history: await svc.memberHistory(id) };
   }
 
   @Post(':id/close')

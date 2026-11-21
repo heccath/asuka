@@ -5,10 +5,11 @@ import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
 import { gatePermission } from '../common/auth/permissions.js';
+import { assertUuid } from '../credits/applications.js';
 import { HttpError } from '../http-errors.js';
+import { depositToAccount, parseChannel } from '../savings/service.js';
 
 import {
-  depositSavings,
   internalTransfer,
   listRepayments,
   partialEarlyRepayment,
@@ -47,6 +48,7 @@ export class RepaymentsController {
     if (!str(body.contractId) || num(body.amount) === undefined || !str(body.channel)) {
       throw new HttpError('contractId, amount et channel sont requis.', 400, 'bad_request');
     }
+    assertUuid(body.contractId as string, 'Contrat');
     const result = await recordRepayment({
       contractId: body.contractId as string,
       amount: num(body.amount) ?? 0,
@@ -70,6 +72,7 @@ export class RepaymentsController {
   ): Promise<Record<string, unknown>> {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     await gatePermission(req.auth.sub, 'credits', 'lire');
+    assertUuid(contractId, 'Contrat');
     return { quote: await quoteEarlyRepayment(contractId) };
   }
 
@@ -85,7 +88,15 @@ export class RepaymentsController {
     if (num(body.amount) === undefined) {
       throw new HttpError('amount est requis.', 400, 'bad_request');
     }
-    const result = await partialEarlyRepayment(contractId, num(body.amount) ?? 0, req.auth.sub);
+    assertUuid(contractId, 'Contrat');
+    const channel =
+      body.channel === 'mobile_money' || body.channel === 'carte' || body.channel === 'virement'
+        ? body.channel
+        : 'guichet';
+    const result = await partialEarlyRepayment(contractId, num(body.amount) ?? 0, req.auth.sub, {
+      channel,
+      registerId: str(body.registerId),
+    });
     return { repayment: result };
   }
 
@@ -98,6 +109,7 @@ export class RepaymentsController {
   ): Promise<Record<string, unknown>> {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     await gatePermission(req.auth.sub, 'credits', 'octroyer');
+    assertUuid(contractId, 'Contrat');
     const months = num(body.months) ?? 1;
     const result = await requestMoratorium({
       contractId,
@@ -119,12 +131,14 @@ export class RepaymentsController {
     if (!str(body.accountId) || num(body.amount) === undefined) {
       throw new HttpError('accountId et amount sont requis.', 400, 'bad_request');
     }
-    const result = await depositSavings({
+    const result = await depositToAccount({
       accountId: body.accountId as string,
       amount: num(body.amount) ?? 0,
-      channel: body.channel as 'guichet' | 'mobile_money' | 'carte' | 'virement',
+      channel: parseChannel(body.channel),
       requestedBy: req.auth.sub,
       registerId: str(body.registerId),
+      otpCode: str(body.otpCode),
+      counterpartUser: str(body.counterpartUser),
     });
     return { deposit: result };
   }
@@ -168,6 +182,7 @@ export class RepaymentsController {
   ): Promise<Record<string, unknown>> {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     await gatePermission(req.auth.sub, 'credits', 'decider');
+    assertUuid(contractId, 'Contrat');
     const result = await requestRescheduling({
       contractId,
       requestedBy: req.auth.sub,

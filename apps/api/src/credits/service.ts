@@ -7,8 +7,19 @@ import { postDisbursementEntry } from '../accounting/service.js';
 import { verifyOtp } from '../auth/service.js';
 import { auditWrite } from '../db/audit.js';
 import { getDb, getPrisma } from '../db/context.js';
-import { productFees, productParameters, products } from '../db/schema.js';
+import {
+  loanApplicationGuarantees,
+  productFees,
+  productParameters,
+  products,
+} from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
+
+import {
+  assertGroupForApplication,
+  assertWithinDelegation,
+  recordApplicationEvent,
+} from './events.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -32,6 +43,37 @@ async function getProductParam(
     .limit(1);
   const found = row[0];
   return found ? (found.value as Record<string, unknown>) : null;
+}
+
+/** Valeur numérique d'un paramètre produit : nombre brut ou objet { v | valeur | value }. */
+function paramNumber(raw: unknown, fallback: number): number {
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+  if (raw && typeof raw === 'object') {
+    const o = raw as Record<string, unknown>;
+    for (const k of ['v', 'valeur', 'value']) {
+      const n = Number(o[k]);
+      if (o[k] !== undefined && o[k] !== null && Number.isFinite(n)) return n;
+    }
+  }
+  return fallback;
+}
+
+/** Bornes montant / durée du produit (paramètres montant_min/max, duree_min/max). */
+export async function assertWithinProductBounds(
+  productId: string,
+  amount: number,
+  duration: number
+): Promise<void> {
+  const min = paramNumber(await getProductParam(productId, 'montant_min'), 0);
+  const max = paramNumber(await getProductParam(productId, 'montant_max'), Infinity);
+  const dMin = paramNumber(await getProductParam(productId, 'duree_min'), 1);
+  const dMax = paramNumber(await getProductParam(productId, 'duree_max'), 60);
+  if (amount < min || amount > max) {
+    throw new HttpError(`Montant hors bornes du produit (${min} – ${max}).`, 422, 'out_of_bounds');
+  }
+  if (duration < dMin || duration > dMax) {
+    throw new HttpError(`Durée hors bornes du produit (${dMin} – ${dMax}).`, 422, 'out_of_bounds');
+  }
 }
 
 /** Arrondi monétaire standard (FCFA → 0 décimale, convention socle). */
@@ -74,17 +116,21 @@ export async function simulateCredit(input: SimulateInput): Promise<SimulateResu
     .where(eq(products.id, input.productId))
     .limit(1);
   const product = productRows[0];
-  if (!product) throw new Error('Produit inconnu.');
+  if (!product) throw new HttpError('Produit inconnu.', 404, 'not_found');
 
-  const min = Number((await getProductParam(product.id, 'montant_min')) ?? 0);
-  const max = Number((await getProductParam(product.id, 'montant_max')) ?? Infinity);
-  const dureeMin = Number((await getProductParam(product.id, 'duree_min')) ?? 1);
-  const dureeMax = Number((await getProductParam(product.id, 'duree_max')) ?? 60);
+  const min = paramNumber(await getProductParam(product.id, 'montant_min'), 0);
+  const max = paramNumber(await getProductParam(product.id, 'montant_max'), Infinity);
+  const dureeMin = paramNumber(await getProductParam(product.id, 'duree_min'), 1);
+  const dureeMax = paramNumber(await getProductParam(product.id, 'duree_max'), 60);
   if (input.amount < min || input.amount > max) {
-    throw new Error(`Montant hors bornes du produit (${min} – ${max}).`);
+    throw new HttpError(`Montant hors bornes du produit (${min} – ${max}).`, 422, 'out_of_bounds');
   }
   if (input.duration < dureeMin || input.duration > dureeMax) {
-    throw new Error(`Durée hors bornes du produit (${dureeMin} – ${dureeMax}).`);
+    throw new HttpError(
+      `Durée hors bornes du produit (${dureeMin} – ${dureeMax}).`,
+      422,
+      'out_of_bounds'
+    );
   }
 
   const taux = (await getProductParam(product.id, 'taux')) ?? { valeur: 0 };
@@ -167,6 +213,10 @@ export interface SubmitApplicationInput {
   amount: number;
   duration: number;
   consentVersion: string;
+  /** Crédit de groupe : obligatoire pour un produit `credit_groupe` (migration 0075). */
+  groupId?: string;
+  /** Enregistre un brouillon (pas de contrôle d'éligibilité, soumission ultérieure). */
+  draft?: boolean;
 }
 
 /** Règle partagée (US-C-06/13) : toute action sensible exige KYC validé + pièce à jour. */
@@ -194,28 +244,61 @@ export async function assertClientEligible(clientId: string): Promise<void> {
 export async function submitApplication(
   input: SubmitApplicationInput
 ): Promise<{ id: string; status: string }> {
-  const prisma = getPrisma();
-  await assertClientEligible(input.clientId);
-
-  const client = await prisma.client.findUnique({
-    where: { id: input.clientId },
-    select: { id: true },
+  const db = getDb();
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
+    throw new HttpError('Montant invalide.', 400, 'bad_request');
+  }
+  if (!Number.isInteger(input.duration) || input.duration <= 0) {
+    throw new HttpError('Durée invalide (mois, entier positif).', 400, 'bad_request');
+  }
+  const clientRows = await db.execute(
+    sql`SELECT 1 FROM clients WHERE id = ${input.clientId}::uuid`
+  );
+  if (clientRows.rows.length === 0) throw new HttpError('Client inconnu.', 404, 'not_found');
+  const { productStatus } = await assertGroupForApplication({
+    productId: input.productId,
+    clientId: input.clientId,
+    groupId: input.groupId,
   });
-  if (!client) throw new Error('Client inconnu.');
+  if (productStatus !== 'actif') {
+    throw new HttpError(
+      "Ce produit n'est pas actif : demande impossible.",
+      422,
+      'product_inactive'
+    );
+  }
+  await assertWithinProductBounds(input.productId, input.amount, input.duration);
+  if (!input.draft) await assertClientEligible(input.clientId);
 
-  const app = await prisma.loanApplication.create({
+  const status = input.draft ? 'brouillon' : 'soumise';
+  const now = new Date();
+  // Prisma comme avant (ligne visible des autres services Prisma de la même requête) ;
+  // groupe et auteur sont posés ensuite par Drizzle (colonnes hors modèle Prisma).
+  const app = await getPrisma().loanApplication.create({
     data: {
       clientId: input.clientId,
       productId: input.productId,
       amountRequested: String(input.amount),
       duration: input.duration,
-      status: 'soumise',
+      status,
       consentVersion: input.consentVersion,
-      consentAt: new Date(),
-      submittedAt: new Date(),
+      consentAt: input.draft ? null : now,
+      submittedAt: input.draft ? null : now,
       preQualification: { indicative: true } as never,
     },
     select: { id: true, status: true },
+  });
+  if (input.groupId) {
+    // Prisma (autocommit) et non Drizzle : un UPDATE Drizzle poserait un verrou de ligne
+    // tenu jusqu'à la fin de la transaction, et bloquerait les UPDATE Prisma suivants.
+    await getPrisma().$executeRaw`
+      UPDATE loan_applications SET group_id = ${input.groupId}::uuid WHERE id = ${app.id}::uuid`;
+  }
+  await recordApplicationEvent({
+    applicationId: app.id,
+    kind: input.draft ? 'brouillon' : 'soumise',
+    toStatus: status,
+    payload: { amount: input.amount, duration: input.duration, groupId: input.groupId ?? null },
   });
   await auditWrite({ entityType: 'loan_applications', entityId: app.id, action: 'created' });
   return { id: app.id, status: app.status };
@@ -247,9 +330,13 @@ export async function evaluateApplication(input: EvaluateInput): Promise<Evaluat
   const app = await prisma.loanApplication.findUnique({
     where: { id: input.applicationId },
   });
-  if (!app) throw new Error('Demande inconnue.');
+  if (!app) throw new HttpError('Demande inconnue.', 404, 'not_found');
   if (app.status !== 'en_evaluation' && app.status !== 'soumise') {
-    throw new Error(`Évaluation impossible au statut « ${app.status} ».`);
+    throw new HttpError(
+      `Évaluation impossible au statut « ${app.status} ».`,
+      409,
+      'invalid_status'
+    );
   }
 
   const rnd = roundMoney(input.monthlyIncome - input.monthlyExpenses);
@@ -265,10 +352,11 @@ export async function evaluateApplication(input: EvaluateInput): Promise<Evaluat
     orderBy: { version: 'desc' },
     select: { version: true },
   });
+  const nextVersion = (current?.version ?? 0) + 1;
   await prisma.loanEvaluation.create({
     data: {
       applicationId: input.applicationId,
-      version: (current?.version ?? 0) + 1,
+      version: nextVersion,
       monthlyIncome: String(input.monthlyIncome),
       monthlyExpenses: String(input.monthlyExpenses),
       rnd: String(rnd),
@@ -279,9 +367,27 @@ export async function evaluateApplication(input: EvaluateInput): Promise<Evaluat
       justification: input.justification,
     },
   });
+  await getDb().execute(sql`
+    UPDATE loan_evaluations SET evaluator_id = app_current_user()
+    WHERE application_id = ${input.applicationId}::uuid AND version = ${nextVersion}
+  `);
   await prisma.loanApplication.update({
     where: { id: input.applicationId },
     data: { status: 'en_evaluation' },
+  });
+  await recordApplicationEvent({
+    applicationId: input.applicationId,
+    kind: 'evaluee',
+    fromStatus: app.status,
+    toStatus: 'en_evaluation',
+    comment: input.justification ?? null,
+    payload: {
+      version: nextVersion,
+      recommendation: input.recommendation ?? 'reserve',
+      rnd,
+      debtRatio,
+      capacity,
+    },
   });
   await auditWrite({
     entityType: 'loan_applications',
@@ -312,8 +418,48 @@ export interface RegisterGuaranteeInput {
 
 export async function registerGuarantee(input: RegisterGuaranteeInput): Promise<{ id: string }> {
   const prisma = getPrisma();
+  if (!Number.isFinite(input.valuation) || input.valuation < 0) {
+    throw new HttpError('Valeur de la garantie invalide.', 400, 'bad_request');
+  }
   if (!input.contractId) {
-    throw new Error("Garantie : contrat requis (octroyez d'abord la demande).");
+    // Stade « demande » : la garantie est copiée dans `guarantees` à l'octroi.
+    if (!input.applicationId) {
+      throw new HttpError('Garantie : contractId ou applicationId requis.', 400, 'bad_request');
+    }
+    const app = await prisma.loanApplication.findUnique({
+      where: { id: input.applicationId },
+      select: { status: true },
+    });
+    if (!app) throw new HttpError('Demande inconnue.', 404, 'not_found');
+    if (['refusee', 'annulee'].includes(app.status)) {
+      throw new HttpError(
+        `Garantie impossible : la demande est ${app.status === 'annulee' ? 'annulée' : 'refusée'}.`,
+        409,
+        'invalid_status'
+      );
+    }
+    const [g] = await getDb()
+      .insert(loanApplicationGuarantees)
+      .values({
+        applicationId: input.applicationId,
+        type: input.type,
+        description: input.description ?? null,
+        valuation: String(input.valuation),
+        createdBy: sql`app_current_user()`,
+      })
+      .returning({ id: loanApplicationGuarantees.id });
+    await recordApplicationEvent({
+      applicationId: input.applicationId,
+      kind: 'garantie',
+      comment: input.description ?? null,
+      payload: { type: input.type, valuation: input.valuation },
+    });
+    await auditWrite({
+      entityType: 'loan_application_guarantees',
+      entityId: g.id,
+      action: 'created',
+    });
+    return { id: g.id };
   }
   const row = await prisma.guarantee.create({
     data: {
@@ -343,9 +489,9 @@ export async function voteInCommittee(
     where: { id: applicationId },
     select: { status: true },
   });
-  if (!app) throw new Error('Demande inconnue.');
+  if (!app) throw new HttpError('Demande inconnue.', 404, 'not_found');
   if (app.status !== 'en_comite' && app.status !== 'en_evaluation') {
-    throw new Error(`Vote impossible au statut « ${app.status} ».`);
+    throw new HttpError(`Vote impossible au statut « ${app.status} ».`, 409, 'invalid_status');
   }
   try {
     const row = await prisma.committeeVote.create({
@@ -355,6 +501,14 @@ export async function voteInCommittee(
     await prisma.loanApplication.update({
       where: { id: applicationId },
       data: { status: 'en_comite' },
+    });
+    await recordApplicationEvent({
+      applicationId,
+      kind: 'vote',
+      fromStatus: app.status,
+      toStatus: 'en_comite',
+      comment: comment ?? null,
+      payload: { vote },
     });
     await auditWrite({
       entityType: 'loan_applications',
@@ -387,15 +541,25 @@ export interface DecideInput {
 export async function decideApplication(input: DecideInput): Promise<{ status: string }> {
   const prisma = getPrisma();
   if (input.decidedBy === input.approvedBy) {
-    throw new Error('La double validation exige deux personnes distinctes (US-C-20).');
+    throw new HttpError(
+      'La double validation exige deux personnes distinctes (US-C-20).',
+      422,
+      'double_validation'
+    );
   }
   const app = await prisma.loanApplication.findUnique({
     where: { id: input.applicationId },
-    select: { status: true, productId: true, clientId: true },
+    select: { status: true, productId: true, clientId: true, amountRequested: true },
   });
-  if (!app) throw new Error('Demande inconnue.');
+  if (!app) throw new HttpError('Demande inconnue.', 404, 'not_found');
   if (!['en_comite', 'en_evaluation', 'soumise'].includes(app.status)) {
-    throw new Error(`Décision impossible au statut « ${app.status} ».`);
+    throw new HttpError(`Décision impossible au statut « ${app.status} ».`, 409, 'invalid_status');
+  }
+  // Délégations par montant (P5) : un approbateur ne valide pas au-delà de son plafond.
+  if (input.decision === 'approuvee') {
+    const amount = Number(app.amountRequested);
+    await assertWithinDelegation(input.decidedBy, 'credits.decider', amount);
+    await assertWithinDelegation(input.approvedBy, 'credits.approuver', amount);
   }
   // US-C-18 : garantie obligatoire
   const garantieObligatoire =
@@ -407,14 +571,19 @@ export async function decideApplication(input: DecideInput): Promise<{ status: s
   if (garantieObligatoire && input.decision === 'approuvee') {
     const db = getDb();
     const declared = await db.execute<{ id: string }>(sql`
+      SELECT 1 FROM loan_application_guarantees ag
+      WHERE ag.application_id = ${input.applicationId}::uuid
+      UNION ALL
       SELECT 1 FROM guarantees g
       JOIN contracts c ON c.id = g.contract_id
       WHERE c.client_id = ${app.clientId}
       LIMIT 1
     `);
     if (declared.rows.length === 0) {
-      throw new Error(
-        'Produit avec garantie obligatoire : enregistrez une garantie avant la décision (US-C-18).'
+      throw new HttpError(
+        'Produit avec garantie obligatoire : enregistrez une garantie avant la décision (US-C-18).',
+        422,
+        'guarantee_required'
       );
     }
   }
@@ -432,6 +601,14 @@ export async function decideApplication(input: DecideInput): Promise<{ status: s
   await prisma.loanApplication.update({
     where: { id: input.applicationId },
     data: { status: input.decision },
+  });
+  await recordApplicationEvent({
+    applicationId: input.applicationId,
+    kind: 'decision',
+    fromStatus: app.status,
+    toStatus: input.decision,
+    comment: input.comment ?? null,
+    payload: { decision: input.decision, decidedBy: input.decidedBy, approvedBy: input.approvedBy },
   });
   await auditWrite({
     entityType: 'loan_applications',
@@ -454,7 +631,8 @@ export interface DisburseInput {
 
 export async function createContractAndSchedule(input: {
   applicationId: string;
-  structureId: string;
+  /** Par défaut : la structure du client demandeur. */
+  structureId?: string;
   contractNo: string;
   generatedBy: string;
 }): Promise<{ contractId: string; scheduleId: string }> {
@@ -462,9 +640,34 @@ export async function createContractAndSchedule(input: {
   const app = await prisma.loanApplication.findUnique({
     where: { id: input.applicationId },
   });
-  if (!app) throw new Error('Demande inconnue.');
+  if (!app) throw new HttpError('Demande inconnue.', 404, 'not_found');
   if (app.status !== 'approuvee') {
-    throw new Error(`Octroi impossible : la demande n'est pas approuvée (${app.status}).`);
+    throw new HttpError(
+      `Octroi impossible : la demande n'est pas approuvée (${app.status}).`,
+      409,
+      'invalid_status'
+    );
+  }
+  const already = await getDb().execute(
+    sql`SELECT 1 FROM contracts WHERE application_id = ${input.applicationId}::uuid`
+  );
+  if (already.rows.length > 0) {
+    throw new HttpError(
+      'Cette demande a déjà été octroyée (contrat existant).',
+      409,
+      'already_granted'
+    );
+  }
+  const clientStructure = await getDb().execute<{ structure_id: string | null }>(
+    sql`SELECT structure_id FROM clients WHERE id = ${app.clientId}::uuid`
+  );
+  const structureId = input.structureId ?? clientStructure.rows[0]?.structure_id ?? null;
+  if (!structureId) {
+    throw new HttpError(
+      "Octroi impossible : le client n'est rattaché à aucune agence.",
+      422,
+      'no_structure'
+    );
   }
   const params = {
     taux: (await getProductParam(app.productId, 'taux')) ?? { valeur: 0 },
@@ -484,7 +687,7 @@ export async function createContractAndSchedule(input: {
     data: {
       clientId: app.clientId,
       productId: app.productId,
-      structureId: input.structureId,
+      structureId,
       contractNo: input.contractNo,
       type: 'credit',
       amount: app.amountRequested,
@@ -496,6 +699,33 @@ export async function createContractAndSchedule(input: {
     },
     select: { id: true },
   });
+  const grantDb = getDb();
+  await grantDb.execute(
+    sql`UPDATE contracts SET application_id = ${input.applicationId}::uuid,
+          group_id = (SELECT group_id FROM loan_applications WHERE id = ${input.applicationId}::uuid)
+        WHERE id = ${contract.id}::uuid`
+  );
+  // Garanties déclarées au stade de la demande → garanties du contrat.
+  const appGuarantees = await grantDb
+    .select()
+    .from(loanApplicationGuarantees)
+    .where(eq(loanApplicationGuarantees.applicationId, input.applicationId));
+  for (const ag of appGuarantees) {
+    const created = await prisma.guarantee.create({
+      data: {
+        contractId: contract.id,
+        type: ag.type,
+        description: ag.description,
+        valuation: ag.valuation,
+        status: 'constituee',
+      },
+      select: { id: true },
+    });
+    await grantDb
+      .update(loanApplicationGuarantees)
+      .set({ guaranteeId: created.id })
+      .where(eq(loanApplicationGuarantees.id, ag.id));
+  }
 
   const schedule = await prisma.loanSchedule.create({
     data: { contractId: contract.id, generatedBy: input.generatedBy },
@@ -526,9 +756,19 @@ export async function createContractAndSchedule(input: {
       },
     });
   }
-  await prisma.loanApplication.update({
-    where: { id: input.applicationId },
-    data: { status: 'approuvee' },
+  await grantDb.execute(
+    sql`UPDATE contracts SET maturity_date = ${new Date(due)} WHERE id = ${contract.id}::uuid`
+  );
+  await recordApplicationEvent({
+    applicationId: input.applicationId,
+    kind: 'octroyee',
+    fromStatus: 'approuvee',
+    toStatus: 'approuvee',
+    payload: {
+      contractId: contract.id,
+      contractNo: input.contractNo,
+      guarantees: appGuarantees.length,
+    },
   });
   await auditWrite({
     entityType: 'contracts',
@@ -546,17 +786,25 @@ export async function disburseCredit(
 ): Promise<{ id: string; status: string }> {
   const prisma = getPrisma();
   if (input.channel === 'guichet' && !input.registerId) {
-    throw new Error('Décaissement guichet : caisse requise.');
+    throw new HttpError('Décaissement guichet : caisse requise.', 400, 'bad_request');
   }
   const contract = await prisma.contract.findUnique({
     where: { id: input.contractId },
   });
-  if (!contract) throw new Error('Contrat inconnu.');
+  if (!contract) throw new HttpError('Contrat inconnu.', 404, 'not_found');
   if (contract.status !== 'actif') {
-    throw new Error(`Décaissement refusé : contrat au statut « ${contract.status} » (US-C-26).`);
+    throw new HttpError(
+      `Décaissement refusé : contrat au statut « ${contract.status} » (US-C-26).`,
+      409,
+      'invalid_status'
+    );
   }
   if (!contract.approvedBy) {
-    throw new Error('Décaissement refusé : approbation non tracée (US-C-26).');
+    throw new HttpError(
+      'Décaissement refusé : approbation non tracée (US-C-26).',
+      422,
+      'not_approved'
+    );
   }
 
   await verifyOtp(input.requestedBy, 'decaissement', input.otpCode);
@@ -574,13 +822,19 @@ export async function disburseCredit(
     else feesTotal += amt;
   }
   const netAmount = roundMoney(amount - feesTotal - insurancePremium);
-  if (netAmount < 0) throw new Error('Frais supérieurs au montant : décaissement impossible.');
+  if (netAmount < 0) {
+    throw new HttpError(
+      'Frais supérieurs au montant : décaissement impossible.',
+      422,
+      'fees_exceed'
+    );
+  }
 
   const existing = await prisma.disbursement.findFirst({
     where: { contractId: contract.id, status: 'planifie' },
   });
   if (existing) {
-    throw new Error('Décaissement déjà planifié pour ce contrat.');
+    throw new HttpError('Décaissement déjà planifié pour ce contrat.', 409, 'already_planned');
   }
 
   // BUG-2-002 (campagne 2) — le guichet ne peut pas payer plus que le cash
@@ -661,6 +915,23 @@ export async function disburseCredit(
       structureId: contract.structureId,
       createdBy: input.requestedBy,
       entryDate: new Date(),
+    });
+  }
+  const origin = await getDb().execute<{ application_id: string | null }>(
+    sql`SELECT application_id FROM contracts WHERE id = ${contract.id}::uuid`
+  );
+  const originId = origin.rows[0]?.application_id;
+  if (originId) {
+    await recordApplicationEvent({
+      applicationId: originId,
+      kind: 'decaissee',
+      payload: {
+        contractId: contract.id,
+        disbursementId: disb.id,
+        channel: input.channel,
+        netAmount,
+        status: disb.status,
+      },
     });
   }
   await auditWrite({

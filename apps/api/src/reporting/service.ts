@@ -10,6 +10,7 @@ import { sql } from 'drizzle-orm';
 
 import { auditWrite } from '../db/audit.js';
 import { getDb, getPrisma } from '../db/context.js';
+import { HttpError } from '../http-errors.js';
 
 function roundMoney(v: number): number {
   return Math.round((v + Number.EPSILON) * 100) / 100;
@@ -294,6 +295,16 @@ export async function socialReport() {
 const REPORT_PERIODICITIES = ['quotidien', 'hebdomadaire', 'mensuel', 'a_la_demande'] as const;
 const REPORT_FORMATS = ['csv'] as const;
 
+/** Prochaine échéance d'un rapport programmé (null pour « à la demande »). */
+export function nextReportRun(periodicity: string, from: Date): Date | null {
+  const next = new Date(from.getTime());
+  if (periodicity === 'quotidien') next.setUTCDate(next.getUTCDate() + 1);
+  else if (periodicity === 'hebdomadaire') next.setUTCDate(next.getUTCDate() + 7);
+  else if (periodicity === 'mensuel') next.setUTCMonth(next.getUTCMonth() + 1);
+  else return null;
+  return next;
+}
+
 export async function createReportDefinition(input: {
   name: string;
   type: 'kpi' | 'consolide' | 'reglementaire' | 'social';
@@ -306,12 +317,14 @@ export async function createReportDefinition(input: {
   const periodicity = input.periodicity ?? 'mensuel';
   const format = input.format ?? 'csv';
   if (!(REPORT_PERIODICITIES as readonly string[]).includes(periodicity)) {
-    throw new Error(
-      `Périodicité invalide : ${periodicity} (quotidien|hebdomadaire|mensuel|a_la_demande).`
+    throw new HttpError(
+      `Périodicité invalide : ${periodicity} (quotidien|hebdomadaire|mensuel|a_la_demande).`,
+      400,
+      'bad_request'
     );
   }
   if (!(REPORT_FORMATS as readonly string[]).includes(format)) {
-    throw new Error(`Format invalide : ${format} (csv).`);
+    throw new HttpError(`Format invalide : ${format} (csv).`, 400, 'bad_request');
   }
   const row = await prisma.reportDefinition.create({
     data: {
@@ -322,6 +335,7 @@ export async function createReportDefinition(input: {
       periodicity: periodicity as (typeof REPORT_PERIODICITIES)[number],
       format: format as (typeof REPORT_FORMATS)[number],
       enabled: true,
+      nextRunAt: nextReportRun(periodicity, new Date()),
     },
   });
   await auditWrite({
@@ -346,7 +360,8 @@ export async function deleteReportDefinition(id: string): Promise<{ status: stri
   const deleted = await prisma.reportDefinition.deleteMany({
     where: { id },
   });
-  if (deleted.count === 0) throw new Error('Définition de rapport introuvable.');
+  if (deleted.count === 0)
+    throw new HttpError('Définition de rapport introuvable.', 404, 'not_found');
   await auditWrite({
     entityType: 'report_definitions',
     entityId: id,
@@ -359,13 +374,13 @@ export async function deleteReportDefinition(id: string): Promise<{ status: stri
 /** Exécute une définition et archive le run (report_runs). */
 export async function runReport(
   definitionId: string,
-  requestedBy: string
+  requestedBy: string | null
 ): Promise<{ runId: string; type: string; data: unknown }> {
   const prisma = getPrisma();
   const def = await prisma.reportDefinition.findFirst({
     where: { id: definitionId },
   });
-  if (!def) throw new Error('Définition de rapport introuvable.');
+  if (!def) throw new HttpError('Définition de rapport introuvable.', 404, 'not_found');
 
   const data =
     def.type === 'consolide'
@@ -379,11 +394,18 @@ export async function runReport(
   const runRow = await prisma.reportRun.create({
     data: {
       definitionId,
-      params: { config: def.config },
+      // Instantané du rapport : permet de re-télécharger une exécution archivée.
+      params: { config: def.config, snapshot: data } as never,
       fileRef: `${def.type}-${new Date().toISOString().slice(0, 10)}-${definitionId.slice(0, 8)}.csv`,
       createdBy: requestedBy,
     },
   });
+  if (def.periodicity !== 'a_la_demande') {
+    await prisma.reportDefinition.update({
+      where: { id: definitionId },
+      data: { nextRunAt: nextReportRun(def.periodicity, new Date()) },
+    });
+  }
   await auditWrite({
     entityType: 'report_runs',
     entityId: runRow.id,
@@ -400,6 +422,51 @@ export async function listReportRuns(definitionId?: string) {
     select: { id: true, definitionId: true, runAt: true, fileRef: true },
     orderBy: { runAt: 'desc' },
   });
+}
+
+/** Données archivées d'une exécution (CSV re-téléchargeable). */
+export async function getRunSnapshot(
+  runId: string
+): Promise<{ runId: string; type: string; fileRef: string | null; data: unknown }> {
+  const prisma = getPrisma();
+  const run = await prisma.reportRun.findFirst({
+    where: { id: runId },
+    include: { definition: { select: { type: true } } },
+  });
+  if (!run) throw new HttpError('Exécution introuvable.', 404, 'not_found');
+  const params = (run.params ?? {}) as { snapshot?: unknown };
+  if (params.snapshot === undefined) {
+    throw new HttpError(
+      'Cette exécution est antérieure à l’archivage des données : relancez le rapport.',
+      409,
+      'conflict'
+    );
+  }
+  return { runId: run.id, type: run.definition.type, fileRef: run.fileRef, data: params.snapshot };
+}
+
+/**
+ * POINT D'ENTRÉE DU PLANIFICATEUR : exécute les rapports programmés échus
+ * (enabled, périodicité ≠ à la demande, `next_run_at` ≤ now). À appeler dans un
+ * contexte de requête (transaction RLS). Un échec n'empêche pas les suivants.
+ */
+export async function runDueReports(
+  now: Date = new Date()
+): Promise<{ definitionId: string; runId?: string; error?: string }[]> {
+  const prisma = getPrisma();
+  const due = await prisma.reportDefinition.findMany({
+    where: { enabled: true, periodicity: { not: 'a_la_demande' }, nextRunAt: { lte: now } },
+    select: { id: true },
+  });
+  const out: { definitionId: string; runId?: string; error?: string }[] = [];
+  for (const d of due) {
+    try {
+      out.push({ definitionId: d.id, runId: (await runReport(d.id, null)).runId });
+    } catch (err) {
+      out.push({ definitionId: d.id, error: (err as Error).message });
+    }
+  }
+  return out;
 }
 
 /** Aplatit un objet imbriqué en lignes [chemin, valeur] (KPIs, LCB-FT, social). */

@@ -18,6 +18,8 @@ import {
   getClientHistory,
   getLitigationCase,
   listLitigationCases,
+  listReschedulings,
+  listWriteOffApprovers,
   listWriteOffs,
   openLitigationCase,
   proposeWriteOff,
@@ -25,6 +27,7 @@ import {
   recordPostWriteoffRecovery,
   rejectWriteOff,
   requestRescheduling,
+  requestWriteOffOtp,
 } from './litigation.js';
 
 function num(v: unknown): number | undefined {
@@ -145,6 +148,14 @@ export class LitigationController {
     return { rescheduling: result };
   }
 
+  // Liste des demandes de rééchelonnement — recouvrement.lire.
+  @Get('reschedulings')
+  async listReschedulings(@Req() req: Request): Promise<Record<string, unknown>> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    await gatePermission(req.auth.sub, 'recouvrement', 'lire');
+    return { reschedulings: await listReschedulings() };
+  }
+
   // Approuver un rééchelonnement (US-O-27) — recouvrement.executer.
   @HttpCode(200)
   @Post('reschedulings/:id/approve')
@@ -220,6 +231,30 @@ export class LitigationController {
       otpCode: body.otpCode as string,
     });
     return { writeoff: result };
+  }
+
+  // Approbateurs possibles pour la seconde validation — recouvrement.executer.
+  @Get('writeoffs/approvers')
+  async approvers(@Req() req: Request): Promise<Record<string, unknown>> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    await gatePermission(req.auth.sub, 'recouvrement', 'executer');
+    return { approvers: await listWriteOffApprovers(req.auth.sub) };
+  }
+
+  // Envoie l'OTP au second approbateur — recouvrement.executer.
+  @HttpCode(200)
+  @Post('writeoffs/:id/otp')
+  async sendOtp(
+    @Req() req: Request,
+    @Param('id') writeoffId: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    await gatePermission(req.auth.sub, 'recouvrement', 'executer');
+    if (!str(body.secondApprover)) {
+      throw new HttpError('secondApprover est requis.', 400, 'bad_request');
+    }
+    return await requestWriteOffOtp(writeoffId, body.secondApprover as string, req.auth.sub);
   }
 
   // Rejeter une proposition (US-O-31) — recouvrement.executer.

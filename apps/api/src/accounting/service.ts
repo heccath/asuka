@@ -88,6 +88,34 @@ export async function currentTenantId(): Promise<string> {
   return getTenantId();
 }
 
+/** Structure posée dans la requête courante (RLS), ou null. */
+export async function currentStructureId(): Promise<string | null> {
+  const rows = await getDb().execute<{ id: string | null }>(
+    sql`SELECT app_current_structure()::text AS id`
+  );
+  return rows.rows[0]?.id ?? null;
+}
+
+/** Refuse une écriture datée dans une période clôturée ou verrouillée. */
+export async function assertPeriodOpen(date: Date): Promise<void> {
+  const year = date.getUTCFullYear();
+  const month = date.getUTCMonth() + 1;
+  const rows = await getDb().execute<{ status: string; month: number | null }>(sql`
+    SELECT status::text AS status, month FROM accounting_periods
+    WHERE year = ${year} AND (month = ${month} OR month IS NULL)
+  `);
+  const locked = rows.rows.find(
+    r => r.status === 'verrouillee' || (r.month !== null && r.status === 'cloturee')
+  );
+  if (locked) {
+    throw new HttpError(
+      `Période ${String(month).padStart(2, '0')}/${year} clôturée : aucune écriture n'est possible (réouvrez la période avec un motif).`,
+      409,
+      'conflict'
+    );
+  }
+}
+
 /** Numéro de pièce : EC-<journal>-<AAAAMMJJ>-<séquence> (par journal et par jour). */
 async function nextEntryNo(journal: string, date: Date): Promise<string> {
   const db = getDb();
@@ -443,16 +471,19 @@ export async function postInternalTransferEntry(input: {
   transferId: string;
   amount: number;
   fee: number;
+  structureId?: string | null;
   createdBy?: string | null;
   entryDate: Date;
 }): Promise<{ id: string }> {
   const totalDebit = roundMoney(input.amount + input.fee);
+  // La RLS exige la structure sur chaque ligne : à défaut, celle de la requête.
+  const structureId = input.structureId ?? (await currentStructureId());
   const lines: PostingLine[] = [
-    { accountCode: ACCOUNTS.epargne, debit: totalDebit },
-    { accountCode: ACCOUNTS.epargne, credit: input.amount },
+    { accountCode: ACCOUNTS.epargne, debit: totalDebit, structureId },
+    { accountCode: ACCOUNTS.epargne, credit: input.amount, structureId },
   ];
   if (input.fee > 0) {
-    lines.push({ accountCode: ACCOUNTS.commissions, credit: input.fee });
+    lines.push({ accountCode: ACCOUNTS.commissions, credit: input.fee, structureId });
   }
   const entry = await postEntry({
     journal: 'caisse',
@@ -648,7 +679,8 @@ export async function getEntry(id: string) {
 /** Contre-passation (US-O-15). */
 export async function reverseEntry(
   id: string,
-  reversedBy: string
+  reversedBy: string,
+  reason?: string
 ): Promise<{ id: string; entryNo: string }> {
   const db = getDb();
   const originals = await db
@@ -661,6 +693,17 @@ export async function reverseEntry(
   if (original.status === 'contre_passee') {
     throw new HttpError('Pièce déjà contre-passée (US-O-15).', 409, 'conflict');
   }
+  if (original.status === 'brouillon') {
+    throw new HttpError(
+      'Un brouillon ne se contre-passe pas : validez-le d’abord.',
+      409,
+      'conflict'
+    );
+  }
+  if (original.sourceType === 'contre_passation') {
+    throw new HttpError('Une contre-passation ne peut pas être contre-passée.', 409, 'conflict');
+  }
+  await assertPeriodOpen(new Date());
   const lines = await db
     .select({
       debit: journalLines.debit,
@@ -704,7 +747,7 @@ export async function reverseEntry(
     entityType: 'journal_entries',
     entityId: original.id,
     action: 'reversed',
-    after: { reversalEntryId: entry.id },
+    after: { reversalEntryId: entry.id, reason: reason?.trim() || null },
   });
   return { id: entry.id, entryNo: entry.entryNo };
 }
@@ -716,12 +759,33 @@ export async function createManualEntry(input: {
   lines: { accountCode: string; debit?: number; credit?: number; structureId?: string | null }[];
   createdBy?: string | null;
 }): Promise<{ id: string; entryNo: string; status: string }> {
+  const journals = ['caisse', 'banque', 'operations_diverses', 'a_nouveaux'];
+  if (input.journal && !journals.includes(input.journal)) {
+    throw new HttpError(`Journal « ${input.journal} » inconnu.`, 400, 'bad_request');
+  }
+  if (Number.isNaN(input.entryDate.getTime())) {
+    throw new HttpError('Date de pièce invalide.', 400, 'bad_request');
+  }
+  for (const l of input.lines) {
+    const d = l.debit ?? 0;
+    const c = l.credit ?? 0;
+    if (d < 0 || c < 0 || (d > 0 && c > 0) || (d === 0 && c === 0)) {
+      throw new HttpError(
+        `Ligne « ${l.accountCode} » : un montant strictement positif au débit OU au crédit.`,
+        400,
+        'bad_request'
+      );
+    }
+  }
+  await assertPeriodOpen(input.entryDate);
+  const structureId = await currentStructureId();
   return postEntry({
     journal: (input.journal as JournalName) ?? 'operations_diverses',
     entryDate: input.entryDate,
     sourceType: 'manual',
     sourceId: crypto.randomUUID(),
-    lines: input.lines.map(l => ({ ...l })),
+    // La RLS exige une structure sur chaque ligne : celle de la requête par défaut.
+    lines: input.lines.map(l => ({ ...l, structureId: l.structureId ?? structureId })),
     createdBy: input.createdBy,
     status: 'brouillon',
   });
@@ -733,6 +797,12 @@ export async function validateManualEntry(
   validatedBy: string
 ): Promise<{ status: string }> {
   const db = getDb();
+  const draft = await db
+    .select({ entryDate: journalEntries.entryDate })
+    .from(journalEntries)
+    .where(eq(journalEntries.id, id))
+    .limit(1);
+  if (draft[0]) await assertPeriodOpen(draft[0].entryDate);
   const rows = await db
     .update(journalEntries)
     .set({ status: 'validee', validatedBy, validatedAt: new Date() })
@@ -765,6 +835,7 @@ export async function generalBalance(filter: BalanceFilter = {}) {
   if (filter.to)
     clauses.push(lt(journalEntries.entryDate, new Date(new Date(filter.to).getTime() + 86400000)));
   if (filter.structureId) clauses.push(eq(journalLines.structureId, filter.structureId));
+  clauses.push(sql`journal_entries.status <> 'brouillon'`);
 
   const rows = await db
     .select({
@@ -826,6 +897,7 @@ export async function generalLedger(accountCode: string, filter: BalanceFilter =
   if (filter.to)
     clauses.push(lt(journalEntries.entryDate, new Date(new Date(filter.to).getTime() + 86400000)));
   if (filter.structureId) clauses.push(eq(journalLines.structureId, filter.structureId));
+  clauses.push(sql`journal_entries.status <> 'brouillon'`);
 
   const rows = await db
     .select({
@@ -867,7 +939,7 @@ async function classSums(
   cumulative: boolean
 ) {
   const db = getDb();
-  const clauses: SQL[] = [];
+  const clauses: SQL[] = [sql`journal_entries.status <> 'brouillon'`];
   if (filters.structureId) clauses.push(eq(journalLines.structureId, filters.structureId));
   if (cumulative) {
     if (filters.to) clauses.push(lte(journalEntries.entryDate, new Date(filters.to)));
@@ -995,8 +1067,21 @@ export async function createBankAccount(input: BankAccountInput): Promise<{ id: 
     await auditWrite({ entityType: 'bank_accounts', entityId: row.id, action: 'created' });
     return { id: row.id };
   } catch {
-    return { id: '' };
+    throw new HttpError(`Un compte bancaire « ${input.accountNo} » existe déjà.`, 409, 'conflict');
   }
+}
+
+/** Plan comptable du tenant (sélecteur de comptes de la saisie manuelle). */
+export async function listChartAccounts() {
+  return getDb()
+    .select({
+      code: chartAccounts.code,
+      label: chartAccounts.label,
+      type: chartAccounts.type,
+      class: chartAccounts.class,
+    })
+    .from(chartAccounts)
+    .orderBy(sql`code`);
 }
 
 export async function listBankAccounts() {

@@ -403,15 +403,60 @@ export const loanApplications = pgTable(
     duration: smallint('duration').notNull(),
     status: applicationStatus('status').notNull().default('brouillon'),
     preQualification: jsonb('pre_qualification'),
+    // Version du produit épinglée (migration 0095). Le défaut Drizzle est
+    // indicatif : en base, un trigger BEFORE INSERT pose la version courante.
+    productVersion: integer('product_version').notNull().default(1),
     consentVersion: varchar('consent_version', { length: 20 }),
     consentAt: timestamp('consent_at', { withTimezone: true, mode: 'date' }),
     submittedAt: timestamp('submitted_at', { withTimezone: true, mode: 'date' }),
+    // D1 (migration 0075) : crédit de groupe + annulation motivée.
+    groupId: uuid('group_id'),
+    cancelledReason: text('cancelled_reason'),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true, mode: 'date' }),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
     createdBy: uuid('created_by').references(() => users.id),
     updatedBy: uuid('updated_by').references(() => users.id),
   },
   table => [index('idx_loan_apps_client').on(table.clientId, table.status)]
+);
+
+// Historique daté des étapes d'une demande (D1, migration 0075).
+export const loanApplicationEvents = pgTable(
+  'loan_application_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    applicationId: uuid('application_id')
+      .notNull()
+      .references(() => loanApplications.id, { onDelete: 'cascade' }),
+    kind: varchar('kind', { length: 40 }).notNull(),
+    fromStatus: applicationStatus('from_status'),
+    toStatus: applicationStatus('to_status'),
+    actorId: uuid('actor_id').references(() => users.id),
+    comment: text('comment'),
+    payload: jsonb('payload').notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [index('idx_loan_app_events_application').on(table.applicationId, table.createdAt)]
+);
+
+// Garanties déclarées au stade de la demande (D1, migration 0076) : copiées
+// dans `guarantees` (rattachées au contrat) à l'octroi.
+export const loanApplicationGuarantees = pgTable(
+  'loan_application_guarantees',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    applicationId: uuid('application_id')
+      .notNull()
+      .references(() => loanApplications.id, { onDelete: 'cascade' }),
+    type: guaranteeType('type').notNull(),
+    description: varchar('description', { length: 255 }),
+    valuation: numeric('valuation', { precision: 19, scale: 2 }).notNull().default('0'),
+    guaranteeId: uuid('guarantee_id'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    createdBy: uuid('created_by').references(() => users.id),
+  },
+  table => [index('idx_loan_app_guarantees_application').on(table.applicationId)]
 );
 
 export const committeeVotes = pgTable(
@@ -495,10 +540,16 @@ export const contracts = pgTable('contracts', {
   currency: char('currency', { length: 3 }).notNull().default('XOF'),
   interestRate: numeric('interest_rate', { precision: 7, scale: 4 }),
   paramsSnapshot: jsonb('params_snapshot').notNull().default({}),
+  // Version du produit épinglée (migration 0095, trigger BEFORE INSERT).
+  productVersion: integer('product_version').notNull().default(1),
   issuedAt: date('issued_at', { mode: 'date' }),
   maturityDate: date('maturity_date', { mode: 'date' }),
   approvedBy: uuid('approved_by').references(() => users.id),
   otpVerifiedAt: timestamp('otp_verified_at', { withTimezone: true, mode: 'date' }),
+  // D1 (migration 0075) : demande d'origine — un seul contrat par demande.
+  applicationId: uuid('application_id'),
+  // D1 (migration 0077) : groupe emprunteur d'un crédit de groupe.
+  groupId: uuid('group_id'),
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   createdBy: uuid('created_by').references(() => users.id),
@@ -693,8 +744,37 @@ export const savingsAccounts = pgTable('savings_accounts', {
   blockedAmount: numeric('blocked_amount', { precision: 19, scale: 2 }).notNull().default('0'),
   interestRate: numeric('interest_rate', { precision: 7, scale: 4 }),
   status: varchar('status', { length: 20 }).notNull().default('actif'),
+  closedAt: timestamp('closed_at', { withTimezone: true, mode: 'date' }),
+  closeReason: text('close_reason'),
+  openedBy: uuid('opened_by').references(() => users.id),
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
+
+// Historique du cycle de vie d'un compte d'épargne (migration 0070).
+export const savingsAccountEvents = pgTable('savings_account_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  accountId: uuid('account_id')
+    .notNull()
+    .references(() => savingsAccounts.id),
+  type: varchar('type', { length: 20 }).notNull(),
+  amount: numeric('amount', { precision: 19, scale: 2 }).notNull().default('0'),
+  reason: text('reason'),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  createdBy: uuid('created_by').references(() => users.id),
+});
+
+// Intérêts mensuels : un enregistrement par compte et par mois (idempotence).
+export const savingsInterestAccruals = pgTable('savings_interest_accruals', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  accountId: uuid('account_id')
+    .notNull()
+    .references(() => savingsAccounts.id),
+  period: varchar('period', { length: 7 }).notNull(),
+  amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
+  rate: numeric('rate', { precision: 7, scale: 4 }).notNull(),
+  txnId: uuid('txn_id').references(() => savingsTransactions.id),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 });
 
 export const cashRegisters = pgTable(
@@ -826,6 +906,8 @@ export const discrepancyProcedures = pgTable(
     procedureStatus: discrepancyStatus('procedure_status').notNull().default('ouverte'),
     pvRef: varchar('pv_ref', { length: 80 }),
     otpVerifiedAt: timestamp('otp_verified_at', { withTimezone: true, mode: 'date' }),
+    justification: text('justification'),
+    resolvedBy: uuid('resolved_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
     createdBy: uuid('created_by').references(() => users.id),
   },
@@ -1445,6 +1527,9 @@ export const tontines = pgTable('tontines', {
   cycleLength: smallint('cycle_length').notNull().default(12),
   management: varchar('management', { length: 20 }).notNull().default('imf'),
   status: varchar('status', { length: 20 }).notNull().default('actif'),
+  penaltyAmount: numeric('penalty_amount', { precision: 19, scale: 2 }).notNull().default('0'),
+  graceDays: smallint('grace_days').notNull().default(0),
+  closedAt: timestamp('closed_at', { withTimezone: true, mode: 'date' }),
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 });
 
@@ -1479,6 +1564,10 @@ export const tontineSessions = pgTable(
     potAmount: numeric('pot_amount', { precision: 19, scale: 2 }),
     winnerId: uuid('winner_id').references(() => tontineMembers.id),
     status: varchar('status', { length: 20 }).notNull().default('planifiee'),
+    levyCashOperationId: uuid('levy_cash_operation_id'),
+    leviedAt: timestamp('levied_at', { withTimezone: true, mode: 'date' }),
+    leviedBy: uuid('levied_by'),
+    levyNote: text('levy_note'),
   },
   table => [unique('uq_tontine_sessions_no').on(table.tontineId, table.sessionNo)]
 );
@@ -1497,6 +1586,10 @@ export const tontineContributions = pgTable(
     cashOperationId: uuid('cash_operation_id'),
     penalty: numeric('penalty', { precision: 19, scale: 2 }).notNull().default('0'),
     status: varchar('status', { length: 20 }).notNull().default('payee'),
+    paidAt: timestamp('paid_at', { withTimezone: true, mode: 'date' }),
+    late: boolean('late').notNull().default(false),
+    defaultReason: text('default_reason'),
+    createdBy: uuid('created_by'),
   },
   table => [index('idx_tontine_contributions_session').on(table.sessionId)]
 );
@@ -1526,6 +1619,7 @@ export const groupMembers = pgTable(
     role: varchar('role', { length: 40 }),
     joinedAt: date('joined_at', { mode: 'date' }).notNull().defaultNow(),
     leftAt: date('left_at', { mode: 'date' }),
+    leftReason: text('left_reason'),
     status: varchar('status', { length: 20 }).notNull().default('actif'),
   },
   table => [unique('uq_group_members').on(table.groupId, table.clientId)]
@@ -1562,3 +1656,54 @@ export const roleDelegations = pgTable(
   },
   table => [unique('uq_role_delegations_role_action').on(table.roleId, table.action)]
 );
+
+// --- Versionnage des produits (D9, migration 0095) ---------------------------
+export const productVersions = pgTable(
+  'product_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    snapshot: jsonb('snapshot').notNull(),
+    reason: text('reason'),
+    createdBy: uuid('created_by').references(() => users.id),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  table => [unique('uq_product_versions').on(table.productId, table.version)]
+);
+
+// --- Règles métier persistées (D7, migration 0096) ---------------------------
+export const businessRules = pgTable('business_rules', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  key: varchar('key', { length: 80 }).notNull(),
+  scopeType: varchar('scope_type', { length: 10 }).notNull().default('global'),
+  scopeId: uuid('scope_id'),
+  value: jsonb('value').notNull(),
+  validFrom: date('valid_from', { mode: 'string' }),
+  validTo: date('valid_to', { mode: 'string' }),
+  status: varchar('status', { length: 10 }).notNull().default('brouillon'),
+  version: integer('version').notNull().default(1),
+  createdBy: uuid('created_by').references(() => users.id),
+  updatedBy: uuid('updated_by').references(() => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
+});
+
+export const businessRuleHistory = pgTable('business_rule_history', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ruleId: uuid('rule_id')
+    .notNull()
+    .references(() => businessRules.id, { onDelete: 'cascade' }),
+  version: integer('version').notNull(),
+  action: varchar('action', { length: 20 }).notNull(),
+  value: jsonb('value').notNull(),
+  status: varchar('status', { length: 10 }).notNull(),
+  validFrom: date('valid_from', { mode: 'string' }),
+  validTo: date('valid_to', { mode: 'string' }),
+  reason: text('reason'),
+  changedBy: uuid('changed_by').references(() => users.id),
+  changedAt: timestamp('changed_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});

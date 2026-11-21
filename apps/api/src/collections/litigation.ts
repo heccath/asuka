@@ -28,6 +28,14 @@ import {
   reschedulings,
   writeOffs,
 } from '../db/schema.js';
+import { HttpError } from '../http-errors.js';
+
+/** Erreur métier : 404 si l'objet est inconnu, 400 sinon (jamais de 500 sur une saisie). */
+function bad(message: string): HttpError {
+  return /inconnu/i.test(message)
+    ? new HttpError(message, 404, 'not_found')
+    : new HttpError(message, 400, 'bad_request');
+}
 
 function roundMoney(v: number): number {
   return Math.round((v + Number.EPSILON) * 100) / 100;
@@ -76,7 +84,7 @@ export async function openLitigationCase(
     .where(and(eq(arrears.contractId, contractId), sql`${arrears.daysOverdue} >= 30`))
     .limit(1);
   if (!overdue[0]) {
-    throw new Error('Passage en contentieux impossible : aucun impayé ≥ J+30 (US-O-26).');
+    throw bad('Passage en contentieux impossible : aucun impayé ≥ J+30 (US-O-26).');
   }
   const contract = await db
     .select({ status: contracts.status })
@@ -84,9 +92,9 @@ export async function openLitigationCase(
     .where(eq(contracts.id, contractId))
     .limit(1)
     .then(r => r[0]);
-  if (contract?.status === 'contentieux') throw new Error('Contrat déjà en contentieux.');
+  if (contract?.status === 'contentieux') throw bad('Contrat déjà en contentieux.');
   if (contract?.status === 'radie' || contract?.status === 'cloture') {
-    throw new Error(`Contrat ${contract.status} : contentieux impossible.`);
+    throw bad(`Contrat ${contract.status} : contentieux impossible.`);
   }
 
   const rows = await db
@@ -140,14 +148,96 @@ export async function getLitigationCase(id: string) {
     .where(eq(litigationCases.id, id))
     .limit(1)
     .then(r => r[0]);
-  if (!theCase) throw new Error('Dossier contentieux inconnu.');
+  if (!theCase) throw bad('Dossier contentieux inconnu.');
   const events = await db
     .select()
     .from(litigationEvents)
     .where(eq(litigationEvents.caseId, id))
     .orderBy(desc(litigationEvents.eventAt));
   const costs = await db.select().from(litigationCosts).where(eq(litigationCosts.caseId, id));
-  return { ...theCase, events, costs };
+  // D3 : garanties du contrat (réalisation à l'écran) + identité du contrat.
+  const gs = await db
+    .select({
+      id: guarantees.id,
+      type: guarantees.type,
+      description: guarantees.description,
+      valuation: guarantees.valuation,
+      status: guarantees.status,
+      realization: guarantees.realization,
+    })
+    .from(guarantees)
+    .where(eq(guarantees.contractId, theCase.contractId));
+  const contract = await db
+    .select({
+      contractNo: contracts.contractNo,
+      status: contracts.status,
+      amount: contracts.amount,
+    })
+    .from(contracts)
+    .where(eq(contracts.id, theCase.contractId))
+    .limit(1)
+    .then(r => r[0] ?? null);
+  const balance = await contractBalance(theCase.contractId);
+  return { ...theCase, events, costs, guarantees: gs, contract, balance };
+}
+
+/** Demandes de rééchelonnement (D3) : file d'approbation. */
+export async function listReschedulings() {
+  return getDb()
+    .select({
+      id: reschedulings.id,
+      contractId: reschedulings.contractId,
+      contractNo: contracts.contractNo,
+      downPayment: reschedulings.downPayment,
+      status: reschedulings.status,
+      counter: reschedulings.counter,
+      createdAt: reschedulings.createdAt,
+    })
+    .from(reschedulings)
+    .innerJoin(contracts, eq(contracts.id, reschedulings.contractId))
+    .orderBy(desc(reschedulings.createdAt));
+}
+
+/** Approbateurs possibles d'une radiation : utilisateurs actifs portant recouvrement.executer. */
+export async function listWriteOffApprovers(exceptUserId: string) {
+  const rows = await getDb().execute<{ id: string; name: string }>(sql`
+    SELECT u.id::text AS id,
+           COALESCE(NULLIF(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''),
+                    u.email) AS name
+      FROM users u
+     WHERE u.deleted_at IS NULL AND u.status = 'actif' AND u.id <> ${exceptUserId}::uuid
+       AND EXISTS (SELECT 1 FROM app_user_permissions(u.id)
+                    WHERE module = 'recouvrement' AND action = 'executer')
+     ORDER BY 2`);
+  return rows.rows;
+}
+
+/** Envoie l'OTP de seconde validation au second approbateur (purpose `write_off`). */
+export async function requestWriteOffOtp(
+  writeoffId: string,
+  secondApprover: string,
+  requestedBy: string
+): Promise<{ expiresIn: number }> {
+  if (secondApprover === requestedBy) {
+    throw bad('Double validation impossible : approbateurs identiques (US-O-31).');
+  }
+  const db = getDb();
+  const wo = await db
+    .select({ status: writeOffs.status })
+    .from(writeOffs)
+    .where(eq(writeOffs.id, writeoffId))
+    .limit(1)
+    .then(r => r[0]);
+  if (!wo) throw bad('Proposition de radiation inconnue.');
+  if (wo.status !== 'proposee') throw bad(`Radiation déjà ${wo.status}.`);
+  const target = await db.execute<{ recipient: string | null }>(sql`
+    SELECT COALESCE(u.phone, u.email) AS recipient FROM users u
+     WHERE u.id = ${secondApprover}::uuid AND u.deleted_at IS NULL AND u.status = 'actif'
+       AND EXISTS (SELECT 1 FROM app_user_permissions(u.id)
+                    WHERE module = 'recouvrement' AND action = 'executer')`);
+  if (!target.rows[0]) throw bad('Second approbateur inconnu ou sans droit de radiation.');
+  const { requestOtp } = await import('../auth/service.js');
+  return requestOtp(secondApprover, 'write_off', target.rows[0].recipient ?? 'utilisateur');
 }
 
 /** Chronologie du dossier (US-O-29) : huissier, audiences, décisions… */
@@ -186,8 +276,7 @@ export async function addLitigationCost(
   _userId: string
 ): Promise<{ id: string }> {
   const db = getDb();
-  if (!Number.isFinite(input.amount) || input.amount < 0)
-    throw new Error('Montant de frais invalide.');
+  if (!Number.isFinite(input.amount) || input.amount < 0) throw bad('Montant de frais invalide.');
   const rows = await db
     .insert(litigationCosts)
     .values({
@@ -229,10 +318,10 @@ export async function requestRescheduling(
 ): Promise<{ id: string; status: string }> {
   const db = getDb();
   if (!Number.isFinite(input.downPayment) || input.downPayment <= 0) {
-    throw new Error('Rééchelonnement : apport (down_payment) positif obligatoire (US-O-27).');
+    throw bad('Rééchelonnement : apport (down_payment) positif obligatoire (US-O-27).');
   }
   const balance = await contractBalance(contractId);
-  if (balance <= 0) throw new Error('Rééchelonnement impossible : contrat soldé.');
+  if (balance <= 0) throw bad('Rééchelonnement impossible : contrat soldé.');
 
   // Quota : seules les demandes APPROUVÉES consomment le compteur (une demande
   // refusée ne bloque pas les suivantes — collections.md §9.4).
@@ -242,7 +331,7 @@ export async function requestRescheduling(
     .where(and(eq(reschedulings.contractId, contractId), eq(reschedulings.status, 'approuvee')))
     .limit(1);
   if (approved[0]) {
-    throw new Error('Rééchelonnement refusé : nombre maximal atteint (1 par défaut, §9.4).');
+    throw bad('Rééchelonnement refusé : nombre maximal atteint (1 par défaut, §9.4).');
   }
   const latest = await db
     .select({ counter: reschedulings.counter })
@@ -344,8 +433,8 @@ export async function approveRescheduling(
     .where(eq(reschedulings.id, id))
     .limit(1)
     .then(r => r[0]);
-  if (!req) throw new Error('Demande de rééchelonnement inconnue.');
-  if (req.status !== 'demandee') throw new Error(`Demande déjà ${req.status}.`);
+  if (!req) throw bad('Demande de rééchelonnement inconnue.');
+  if (req.status !== 'demandee') throw bad(`Demande déjà ${req.status}.`);
 
   const { scheduleId } = await generateRescheduledSchedule(req.contractId, approvedBy);
   const rows = await db
@@ -382,12 +471,12 @@ export async function realizeGuarantee(
     .where(eq(guarantees.id, guaranteeId))
     .limit(1)
     .then(r => r[0]);
-  if (!g) throw new Error('Garantie inconnue.');
+  if (!g) throw bad('Garantie inconnue.');
   if (g.status !== 'constituee' && g.status !== 'en_mise_en_demeure' && g.status !== 'evaluee') {
-    throw new Error(`Garantie ${g.status} : réalisation impossible.`);
+    throw bad(`Garantie ${g.status} : réalisation impossible.`);
   }
   if (!Number.isFinite(input.disposalValue) || input.disposalValue < 0) {
-    throw new Error('Produit de réalisation invalide.');
+    throw bad('Produit de réalisation invalide.');
   }
   const balance = await contractBalance(g.contractId);
   const surplus = roundMoney(Math.max(0, input.disposalValue - balance));
@@ -485,14 +574,13 @@ export async function proposeWriteOff(
 ): Promise<{ id: string; status: string }> {
   const db = getDb();
   if (!Number.isFinite(input.amount) || input.amount <= 0)
-    throw new Error('Montant de radiation invalide.');
+    throw bad('Montant de radiation invalide.');
   if (!input.reason || input.reason.trim().length < 3) {
-    throw new Error('Motif de radiation obligatoire (min. 3 caractères) — US-O-31.');
+    throw bad('Motif de radiation obligatoire (min. 3 caractères) — US-O-31.');
   }
   const balance = await contractBalance(contractId);
-  if (balance <= 0) throw new Error('Radiation impossible : contrat soldé.');
-  if (input.amount > balance + 0.001)
-    throw new Error('Montant de radiation supérieur au solde dû.');
+  if (balance <= 0) throw bad('Radiation impossible : contrat soldé.');
+  if (input.amount > balance + 0.001) throw bad('Montant de radiation supérieur au solde dû.');
   const rows = await db
     .insert(writeOffs)
     .values({
@@ -523,7 +611,7 @@ export async function approveWriteOff(
 ): Promise<{ id: string; status: string }> {
   const db = getDb();
   if (input.approvedBy === input.secondApprover) {
-    throw new Error('Double validation impossible : approbateurs identiques (US-O-31).');
+    throw bad('Double validation impossible : approbateurs identiques (US-O-31).');
   }
   const wo = await db
     .select()
@@ -531,13 +619,13 @@ export async function approveWriteOff(
     .where(eq(writeOffs.id, id))
     .limit(1)
     .then(r => r[0]);
-  if (!wo) throw new Error('Proposition de radiation inconnue.');
-  if (wo.status !== 'proposee') throw new Error(`Radiation déjà ${wo.status}.`);
+  if (!wo) throw bad('Proposition de radiation inconnue.');
+  if (wo.status !== 'proposee') throw bad(`Radiation déjà ${wo.status}.`);
   if (!input.otpCode || input.otpCode.trim().length < 4) {
-    throw new Error('Code OTP requis pour la seconde validation (US-O-31).');
+    throw bad('Code OTP requis pour la seconde validation (US-O-31).');
   }
   if (wo.approvedBy && wo.approvedBy === input.approvedBy) {
-    throw new Error('Un approbateur ne peut pas valider deux fois (US-O-31).');
+    throw bad('Un approbateur ne peut pas valider deux fois (US-O-31).');
   }
   // OTP réellement vérifié (socle auth — purpose write_off, consommé).
   const { verifyOtp } = await import('../auth/service.js');
@@ -589,12 +677,19 @@ export async function rejectWriteOff(
   reason: string
 ): Promise<{ status: string }> {
   const db = getDb();
+  const current = await db
+    .select({ status: writeOffs.status })
+    .from(writeOffs)
+    .where(eq(writeOffs.id, id))
+    .limit(1)
+    .then(r => r[0]);
+  if (current && current.status !== 'proposee') throw bad(`Radiation déjà ${current.status}.`);
   const rows = await db
     .update(writeOffs)
     .set({ status: 'rejetee', rejectedBy, rejectedAt: new Date(), reason: reason || null })
     .where(eq(writeOffs.id, id))
     .returning({ status: writeOffs.status });
-  if (!rows[0]) throw new Error('Proposition de radiation inconnue.');
+  if (!rows[0]) throw bad('Proposition de radiation inconnue.');
   await auditWrite({
     entityType: 'write_offs',
     entityId: id,
@@ -632,17 +727,15 @@ export async function recordPostWriteoffRecovery(
   input: { amount: number; receivedBy: string }
 ): Promise<{ status: string; totalRecovered: number }> {
   const db = getDb();
-  if (!Number.isFinite(input.amount) || input.amount <= 0)
-    throw new Error('Montant encaissé invalide.');
+  if (!Number.isFinite(input.amount) || input.amount <= 0) throw bad('Montant encaissé invalide.');
   const wo = await db
     .select()
     .from(writeOffs)
     .where(eq(writeOffs.id, id))
     .limit(1)
     .then(r => r[0]);
-  if (!wo) throw new Error('Radiation inconnue.');
-  if (wo.status !== 'validee')
-    throw new Error('Recouvrement post-radiation : radiation non validée.');
+  if (!wo) throw bad('Radiation inconnue.');
+  if (wo.status !== 'validee') throw bad('Recouvrement post-radiation : radiation non validée.');
 
   const { postEntry } = await import('../accounting/service.js');
   const structureId = await currentStructureId();
@@ -685,7 +778,7 @@ export async function closeContract(
   const db = getDb();
   const balance = await contractBalance(contractId);
   if (balance > 0.001) {
-    throw new Error(`Clôture impossible : solde restant ${balance} FCFA (US-C-43).`);
+    throw bad(`Clôture impossible : solde restant ${balance} FCFA (US-C-43).`);
   }
   const rows = await db
     .update(contracts)
@@ -724,7 +817,7 @@ export async function closeClientRelation(
       and(eq(contracts.clientId, clientId), sql`${contracts.status} NOT IN ('cloture', 'radie')`)
     )
     .limit(1);
-  if (active[0]) throw new Error('Clôture de relation impossible : contrat en cours (US-C-44).');
+  if (active[0]) throw bad('Clôture de relation impossible : contrat en cours (US-C-44).');
   const rows = await db
     .update(clients)
     .set({ status: 'cloture', relationshipEnd: new Date(new Date().toISOString().slice(0, 10)) })
@@ -748,7 +841,7 @@ export async function getClientHistory(clientId: string) {
     .where(eq(clients.id, clientId))
     .limit(1)
     .then(r => r[0]);
-  if (!client) throw new Error('Client inconnu.');
+  if (!client) throw bad('Client inconnu.');
   const contracts_ = await db
     .select({
       id: contracts.id,

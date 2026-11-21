@@ -35,6 +35,14 @@ const MENU_DEFINITION: MenuEntry[] = [
   { module: 'parametrage', label: 'Agences', route: '/bo/agences', group: 'Configuration' },
   { module: 'parametrage', label: 'Paramètres', route: '/bo/parametrage', group: 'Configuration' },
   { module: 'parametrage', label: 'Portail', route: '/bo/portail', group: 'Configuration' },
+  { module: 'clients', label: 'Imports', route: '/bo/imports', group: 'Clients' },
+  {
+    module: 'parametrage',
+    label: 'Intégrations',
+    route: '/bo/integrations',
+    group: 'Configuration',
+  },
+  { module: 'parametrage', label: 'Sauvegardes', route: '/bo/sauvegardes', group: 'Configuration' },
   { module: 'utilisateurs', label: 'Utilisateurs', route: '/bo/utilisateurs', group: 'Équipe' },
   { module: 'roles', label: 'Rôles & permissions', route: '/bo/roles', group: 'Équipe' },
   { module: 'roles', label: 'Profils', route: '/bo/profils', group: 'Équipe' },
@@ -57,6 +65,7 @@ const MENU_DEFINITION: MenuEntry[] = [
   { module: 'reporting', label: 'Reporting', route: '/bo/reporting', group: 'Finances' },
   { module: 'facturation', label: 'Facturation', route: '/bo/facturation', group: 'Finances' },
   { module: 'notifications', label: 'Notifications', route: '/bo/notifications', group: 'Suivi' },
+  { module: 'notifications', label: 'Campagnes', route: '/bo/campagnes', group: 'Suivi' },
 ];
 
 @Controller('api/v1')

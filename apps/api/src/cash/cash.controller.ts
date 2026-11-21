@@ -1,5 +1,5 @@
 // Controller Caisse (SP21, ADR-006) — reproduit routes/cash.ts (US-O-01 → 07).
-import { Body, Controller, Get, HttpCode, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
@@ -9,8 +9,11 @@ import { structureInScope } from '../structures/service.js';
 
 import {
   createRegister,
+  getClosure,
+  listClosures,
   listOperations,
   listRegisters,
+  listTransfers,
   openRegister,
   recordCashOperation,
   transferBetweenRegisters,
@@ -141,15 +144,57 @@ export class CashController {
   ): Promise<Record<string, unknown>> {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     await gatePermission(req.auth.sub, 'caisse', 'encaisser');
-    if (!str(body.counterpartUser) || !str(body.otpCode)) {
-      throw new HttpError('counterpartUser et otpCode sont requis.', 400, 'bad_request');
+    // Par défaut, le valideur est l'utilisateur connecté (2ᵉ personne, OTP reçu sur son téléphone).
+    const counterpart = str(body.counterpartUser) ?? req.auth.sub;
+    if (!str(body.otpCode)) {
+      throw new HttpError('otpCode est requis.', 400, 'bad_request');
     }
     const result = await validatePendingOperation({
       operationId,
-      counterpartUser: body.counterpartUser as string,
+      counterpartUser: counterpart,
       otpCode: body.otpCode as string,
     });
     return { operation: result };
+  }
+
+  // Liste des clôtures (filtrable par caisse et par date) — caisse.lire.
+  @Get('closures')
+  async closures(
+    @Req() req: Request,
+    @Query() q: Record<string, string | undefined>
+  ): Promise<Record<string, unknown>> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    await gatePermission(req.auth.sub, 'caisse', 'lire');
+    const date = /^d{4}-d{2}-d{2}$/;
+    if ((q.from && !date.test(q.from)) || (q.to && !date.test(q.to))) {
+      throw new HttpError('from et to doivent être au format AAAA-MM-JJ.', 400, 'bad_request');
+    }
+    return {
+      closures: await listClosures({
+        registerId: str(q.registerId),
+        from: str(q.from),
+        to: str(q.to),
+      }),
+    };
+  }
+
+  // Détail d'une clôture (comptage par coupures + procédure d'écart) — caisse.lire.
+  @Get('closures/:id')
+  async closureDetail(
+    @Req() req: Request,
+    @Param('id') closureId: string
+  ): Promise<Record<string, unknown>> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    await gatePermission(req.auth.sub, 'caisse', 'lire');
+    return { closure: await getClosure(closureId) };
+  }
+
+  // Transferts entre caisses — caisse.lire.
+  @Get('transfers')
+  async transfers(@Req() req: Request): Promise<Record<string, unknown>> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    await gatePermission(req.auth.sub, 'caisse', 'lire');
+    return { transfers: await listTransfers() };
   }
 
   // Journal de caisse — caisse.lire.

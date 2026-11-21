@@ -32,6 +32,7 @@ import {
   importBankStatement,
   justifyReconciliationItem,
   listBankAccounts,
+  listChartAccounts,
   listBankStatements,
   listJournal,
   listReconciliation,
@@ -67,6 +68,14 @@ export class AccountingController {
         structureId: str(q.structureId),
       }),
     };
+  }
+
+  // Plan comptable — comptabilite.lire.
+  @Get('chart')
+  async chart(@Req() req: Request): Promise<Record<string, unknown>> {
+    const userId = mustAuth(req);
+    await gatePermission(userId, 'comptabilite', 'lire');
+    return { accounts: await listChartAccounts() };
   }
 
   // Pièce détaillée — comptabilite.lire.
@@ -124,11 +133,12 @@ export class AccountingController {
   @Post('entries/:id/reverse')
   async reverse(
     @Req() req: Request,
-    @Param('id') entryId: string
+    @Param('id') entryId: string,
+    @Body() body: { reason?: unknown } | undefined
   ): Promise<Record<string, unknown>> {
     const userId = mustAuth(req);
     await gatePermission(userId, 'comptabilite', 'modifier');
-    return { reversal: await reverseEntry(entryId, userId) };
+    return { reversal: await reverseEntry(entryId, userId, str(body?.reason)) };
   }
 
   // Balance générale — comptabilite.lire (US-O-17, SC-BO-25).

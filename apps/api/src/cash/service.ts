@@ -264,7 +264,10 @@ export async function validatePendingOperation(
   if (op[0].status !== 'en_attente_double_validation') {
     throw new HttpError(`Validation impossible au statut « ${op[0].status} ».`, 409, 'conflict');
   }
-  if (op[0].counterpartUser === input.counterpartUser) {
+  if (
+    op[0].counterpartUser === input.counterpartUser ||
+    op[0].createdBy === input.counterpartUser
+  ) {
     throw new HttpError(
       "La 2ᵉ personne doit être distincte de l'auteur (US-O-03).",
       403,
@@ -439,6 +442,28 @@ export async function submitClosure(input: SubmitClosureInput): Promise<ClosureR
   if (reg[0].status !== 'ouverte')
     throw new HttpError('Caisse fermée : aucune clôture à soumettre.', 409, 'conflict');
 
+  const pendingOps = await db.execute<{ n: string }>(sql`
+    SELECT COUNT(*)::text AS n FROM cash_operations
+    WHERE register_id = ${input.registerId}
+      AND status = 'en_attente_double_validation'
+  `);
+  if (Number(pendingOps.rows[0]?.n ?? '0') > 0) {
+    throw new HttpError(
+      'Des opérations au-delà du plafond attendent leur validation : validez-les avant de clôturer.',
+      409,
+      'conflict'
+    );
+  }
+  for (const c of input.counts) {
+    if (!(c.denomination > 0) || !Number.isInteger(c.quantity) || c.quantity < 0) {
+      throw new HttpError(
+        'Comptage invalide : coupure > 0 et quantité entière ≥ 0.',
+        400,
+        'bad_request'
+      );
+    }
+  }
+
   const countedBalance = roundMoney(
     input.counts.reduce((s, c) => s + c.denomination * c.quantity, 0)
   );
@@ -530,7 +555,8 @@ export async function submitClosure(input: SubmitClosureInput): Promise<ClosureR
 export async function validateClosure(
   closureId: string,
   validatedBy: string,
-  otpCode: string
+  otpCode: string,
+  justification?: string
 ): Promise<{ id: string; status: string; pvNo: string }> {
   const db = getDb();
   const closure = await db
@@ -550,11 +576,17 @@ export async function validateClosure(
   }
   const hasDiscrepancy = Math.abs(Number(closure[0].discrepancy)) > 0.001;
   if (hasDiscrepancy) {
+    if (!otpCode) throw new HttpError('otpCode est requis en cas d’écart.', 400, 'bad_request');
     const { verifyOtp } = await import('../auth/service.js');
     await verifyOtp(validatedBy, 'cloture_caisse', otpCode);
     await db
       .update(discrepancyProcedures)
-      .set({ procedureStatus: 'regularisee', otpVerifiedAt: new Date() })
+      .set({
+        procedureStatus: 'regularisee',
+        otpVerifiedAt: new Date(),
+        justification: justification?.trim() || null,
+        resolvedBy: validatedBy,
+      })
       .where(eq(discrepancyProcedures.closureId, closureId));
   }
   const pvNo = `PV-${String(closure[0].journalNo).padStart(6, '0')}`;
@@ -624,4 +656,70 @@ export async function createRegister(input: CreateRegisterInput): Promise<unknow
 export async function listOperations(registerId: string): Promise<unknown[]> {
   const db = getDb();
   return db.select().from(cashOperations).where(eq(cashOperations.registerId, registerId));
+}
+
+// ---------------------------------------------------------------------------
+// D6 — Liste / détail des clôtures, liste des transferts
+// ---------------------------------------------------------------------------
+export interface ClosureFilter {
+  registerId?: string;
+  from?: string;
+  to?: string;
+}
+
+export async function listClosures(filter: ClosureFilter = {}): Promise<unknown[]> {
+  const db = getDb();
+  const clauses = [sql`true`];
+  if (filter.registerId) clauses.push(sql`c.register_id = ${filter.registerId}::uuid`);
+  if (filter.from) clauses.push(sql`c.closure_date >= ${filter.from}::date`);
+  if (filter.to) clauses.push(sql`c.closure_date <= ${filter.to}::date`);
+  const rows = await db.execute(sql`
+    SELECT c.id, c.register_id AS "registerId", r.name AS "registerName",
+           c.closure_date::text AS "closureDate", c.journal_no AS "journalNo",
+           c.theoretical_balance::float8 AS "theoreticalBalance",
+           c.counted_balance::float8 AS "countedBalance",
+           c.discrepancy::float8 AS discrepancy, c.status, c.pv_no AS "pvNo",
+           c.created_by AS "createdBy", c.validated_by AS "validatedBy",
+           p.type AS "discrepancyType", p.procedure_status AS "procedureStatus",
+           p.justification
+    FROM cash_closures c
+    JOIN cash_registers r ON r.id = c.register_id
+    LEFT JOIN discrepancy_procedures p ON p.closure_id = c.id
+    WHERE ${sql.join(clauses, sql` AND `)}
+    ORDER BY c.closure_date DESC, c.created_at DESC
+    LIMIT 200
+  `);
+  return rows.rows;
+}
+
+export async function getClosure(closureId: string): Promise<unknown> {
+  const db = getDb();
+  const rows = (await listClosures({})) as { id: string }[];
+  const closure = rows.find(r => r.id === closureId);
+  if (!closure) throw new HttpError('Clôture inconnue.', 404, 'not_found');
+  const counts = await db
+    .select({
+      denomination: cashCounts.denomination,
+      quantity: cashCounts.quantity,
+      amount: cashCounts.amount,
+    })
+    .from(cashCounts)
+    .where(eq(cashCounts.closureId, closureId));
+  return {
+    ...closure,
+    counts: counts.map(c => ({
+      denomination: Number(c.denomination),
+      quantity: c.quantity,
+      amount: Number(c.amount),
+    })),
+  };
+}
+
+export async function listTransfers(): Promise<unknown[]> {
+  const db = getDb();
+  return db
+    .select()
+    .from(cashTransfers)
+    .orderBy(sql`created_at desc`)
+    .limit(200);
 }

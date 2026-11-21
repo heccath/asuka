@@ -1,12 +1,12 @@
 // Service Remboursements — Sprint 7–8 (US-C-29 → 36, US-O-02).
 // Prisma pour le CRUD, getDb() pour les SQL functions (RLS).
-import {
-  postInternalTransferEntry,
-  postRepaymentEntry,
-  postSavingsDepositEntry,
-} from '../accounting/service.js';
+import { sql } from 'drizzle-orm';
+
+import { postRepaymentEntry } from '../accounting/service.js';
 import { auditWrite } from '../db/audit.js';
-import { getPrisma } from '../db/context.js';
+import { getDb, getPrisma } from '../db/context.js';
+import { HttpError } from '../http-errors.js';
+import { depositToAccount, transferBetweenAccounts } from '../savings/service.js';
 
 // ---------------------------------------------------------------------------
 // Liste des remboursements (back-office) — remboursements.lire
@@ -114,13 +114,20 @@ export interface RepaymentResult {
 
 export async function recordRepayment(input: RecordRepaymentInput): Promise<RepaymentResult> {
   const prisma = getPrisma();
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
+    throw new HttpError('Le montant encaissé doit être positif.', 400, 'bad_request');
+  }
   const contract = await prisma.contract.findUnique({
     where: { id: input.contractId },
     select: { id: true, status: true, structureId: true },
   });
-  if (!contract) throw new Error('Contrat inconnu.');
+  if (!contract) throw new HttpError('Contrat inconnu.', 404, 'not_found');
   if (contract.status !== 'actif' && contract.status !== 'impaye') {
-    throw new Error(`Remboursement refusé : contrat au statut « ${contract.status} ».`);
+    throw new HttpError(
+      `Remboursement refusé : contrat au statut « ${contract.status} ».`,
+      409,
+      'invalid_status'
+    );
   }
 
   let remaining = input.amount;
@@ -216,6 +223,7 @@ export async function recordRepayment(input: RecordRepaymentInput): Promise<Repa
     createdBy: input.requestedBy,
     entryDate: new Date(),
   });
+  await markContractSettledIfPaid(input.contractId);
   await auditWrite({ entityType: 'repayments', entityId: rep.id, action: 'created' });
   return {
     repaymentId: rep.id,
@@ -223,6 +231,24 @@ export async function recordRepayment(input: RecordRepaymentInput): Promise<Repa
     excess,
     excessAllocation: input.excessAllocation ?? 'echeances_suivantes',
   };
+}
+
+/** Toutes les échéances (hors suspendues) soldées → le contrat passe à « solde ». */
+async function markContractSettledIfPaid(contractId: string): Promise<void> {
+  const r = await getDb().execute<{ open: number; total: number }>(sql`
+    SELECT COUNT(*) FILTER (WHERE i.status NOT IN ('payee', 'suspendue'))::int AS open,
+           COUNT(*)::int AS total
+    FROM installments i JOIN loan_schedules s ON s.id = i.schedule_id
+    WHERE s.contract_id = ${contractId}::uuid
+  `);
+  const row = r.rows[0];
+  if (row && row.total > 0 && row.open === 0) {
+    await getDb().execute(sql`
+      UPDATE contracts SET status = 'solde', updated_at = now()
+      WHERE id = ${contractId}::uuid AND status IN ('actif', 'impaye')
+    `);
+    await auditWrite({ entityType: 'contracts', entityId: contractId, action: 'settled' });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -265,19 +291,44 @@ export async function quoteEarlyRepayment(contractId: string): Promise<EarlyRepa
   };
 }
 
+export interface EarlyRepaymentOptions {
+  channel?: 'guichet' | 'mobile_money' | 'carte' | 'virement';
+  registerId?: string;
+}
+
 export async function partialEarlyRepayment(
   contractId: string,
   amount: number,
-  requestedBy: string
+  requestedBy: string,
+  options: EarlyRepaymentOptions = {}
 ): Promise<{ id: string }> {
   const prisma = getPrisma();
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new HttpError('Le montant anticipé doit être positif.', 400, 'bad_request');
+  }
+  const contract = await prisma.contract.findUnique({
+    where: { id: contractId },
+    select: { status: true, structureId: true },
+  });
+  if (!contract) throw new HttpError('Contrat inconnu.', 404, 'not_found');
+  if (contract.status !== 'actif' && contract.status !== 'impaye') {
+    throw new HttpError(
+      `Anticipation refusée : contrat au statut « ${contract.status} ».`,
+      409,
+      'invalid_status'
+    );
+  }
   const list = await getInstallments(contractId);
   const totalRemaining = roundMoney(
     list.reduce((s, i) => s + Math.max(0, Number(i.total) - Number(i.paidAmount)), 0)
   );
   const ratio = totalRemaining > 0 ? amount / totalRemaining : 0;
   if (ratio >= 1) {
-    throw new Error('Anticipation partielle : montant inférieur au solde requis.');
+    throw new HttpError(
+      'Anticipation partielle : le montant doit rester inférieur au solde — pour solder, encaissez le solde total.',
+      422,
+      'amount_too_high'
+    );
   }
   for (const inst of list) {
     if (inst.status === 'payee') continue;
@@ -292,14 +343,48 @@ export async function partialEarlyRepayment(
       },
     });
   }
+  const channel = options.channel ?? 'guichet';
   const rep = await prisma.repayment.create({
     data: {
       contractId,
       amount: String(amount),
-      channel: 'guichet',
+      channel,
       createdBy: requestedBy,
     },
     select: { id: true },
+  });
+  // Le versement est réel : opération de caisse (guichet) + écriture comptable
+  // (capital remboursé par anticipation = crédit du compte clients crédits).
+  if (channel === 'guichet' && options.registerId) {
+    const { recordCashOperation } = await import('../cash/service.js');
+    await recordCashOperation({
+      registerId: options.registerId,
+      type: 'encaissement',
+      category: 'echeance',
+      amount,
+      contractId,
+      requestedBy,
+      postAccounting: false,
+    });
+  }
+  const registerType = options.registerId
+    ? await prisma.cashRegister.findUnique({
+        where: { id: options.registerId },
+        select: { type: true },
+      })
+    : undefined;
+  await postRepaymentEntry({
+    repaymentId: rep.id,
+    contractId,
+    amount,
+    channel,
+    registerType: registerType?.type ?? null,
+    excess: amount,
+    excessAllocation: 'echeances_suivantes',
+    allocations: [],
+    structureId: contract.structureId,
+    createdBy: requestedBy,
+    entryDate: new Date(),
   });
   await auditWrite({ entityType: 'repayments', entityId: rep.id, action: 'early.partial' });
   return { id: rep.id };
@@ -319,8 +404,29 @@ export async function requestMoratorium(
   input: MoratoriumInput
 ): Promise<{ id: string; status: string }> {
   const prisma = getPrisma();
+  if (!Number.isInteger(input.months) || input.months < 1 || input.months > 12) {
+    throw new HttpError('Durée du moratoire : 1 à 12 mois.', 400, 'bad_request');
+  }
+  if (input.reason.trim().length < 3) {
+    throw new HttpError('Le motif du moratoire est obligatoire.', 400, 'bad_request');
+  }
+  const ct = await prisma.contract.findUnique({
+    where: { id: input.contractId },
+    select: { status: true },
+  });
+  if (!ct) throw new HttpError('Contrat inconnu.', 404, 'not_found');
+  if (ct.status !== 'actif' && ct.status !== 'impaye') {
+    throw new HttpError(
+      `Moratoire refusé : contrat au statut « ${ct.status} ».`,
+      409,
+      'invalid_status'
+    );
+  }
   const list = await getInstallments(input.contractId);
-  const future = list.filter(i => new Date(i.dueDate) >= new Date());
+  const future = list.filter(i => new Date(i.dueDate) >= new Date() && i.status !== 'payee');
+  if (future.length === 0) {
+    throw new HttpError('Aucune échéance à venir à suspendre.', 422, 'nothing_to_suspend');
+  }
   for (const inst of future.slice(0, input.months)) {
     const d = new Date(inst.dueDate);
     d.setMonth(d.getMonth() + input.months);
@@ -333,6 +439,7 @@ export async function requestMoratorium(
     entityType: 'contracts',
     entityId: input.contractId,
     action: 'moratorium.requested',
+    after: { months: input.months, reason: input.reason.trim() },
   });
   return { id: input.contractId, status: 'suspendu' };
 }
@@ -349,58 +456,9 @@ export interface SavingsDepositInput {
 }
 
 export async function depositSavings(input: SavingsDepositInput): Promise<{ id: string }> {
-  const prisma = getPrisma();
-  const account = await prisma.savingsAccount.findUnique({
-    where: { id: input.accountId },
-    select: { id: true, balance: true },
-  });
-  if (!account) throw new Error("Compte d'épargne inconnu.");
-
-  const txn = await prisma.savingsTransaction.create({
-    data: {
-      accountId: input.accountId,
-      type: 'depot',
-      amount: String(input.amount),
-      channel: input.channel,
-      createdBy: input.requestedBy,
-    },
-    select: { id: true },
-  });
-  await prisma.savingsAccount.update({
-    where: { id: input.accountId },
-    data: { balance: String(roundMoney(Number(account.balance) + input.amount)) },
-  });
-
-  if (input.channel === 'guichet' && input.registerId) {
-    const { recordCashOperation } = await import('../cash/service.js');
-    await recordCashOperation({
-      registerId: input.registerId,
-      type: 'encaissement',
-      category: 'epargne',
-      amount: input.amount,
-      accountId: input.accountId,
-      requestedBy: input.requestedBy,
-      postAccounting: false,
-    });
-  }
-  // SP10-T1 — écriture automatique épargne
-  const registerType = input.registerId
-    ? await prisma.cashRegister.findUnique({
-        where: { id: input.registerId },
-        select: { type: true, structureId: true },
-      })
-    : undefined;
-  await postSavingsDepositEntry({
-    txnId: txn.id,
-    amount: input.amount,
-    channel: input.channel,
-    registerType: registerType?.type ?? null,
-    structureId: registerType?.structureId ?? null,
-    createdBy: input.requestedBy,
-    entryDate: new Date(),
-  });
-  await auditWrite({ entityType: 'savings_transactions', entityId: txn.id, action: 'deposit' });
-  return { id: txn.id };
+  // Logique (caisse, écriture comptable, audit) dans savings/service.ts.
+  const res = await depositToAccount(input);
+  return { id: res.id };
 }
 
 // ---------------------------------------------------------------------------
@@ -417,82 +475,7 @@ export interface InternalTransferInput {
 export async function internalTransfer(
   input: InternalTransferInput
 ): Promise<{ id: string; status: string }> {
-  const prisma = getPrisma();
-  if (input.fromAccountId === input.toAccountId) {
-    throw new Error('Transfert impossible vers le même compte.');
-  }
-  const from = await prisma.savingsAccount.findUnique({
-    where: { id: input.fromAccountId },
-    select: { id: true, balance: true },
-  });
-  const to = await prisma.savingsAccount.findUnique({
-    where: { id: input.toAccountId },
-    select: { id: true, balance: true },
-  });
-  if (!from || !to) throw new Error("Compte d'épargne inconnu.");
-
-  const totalDebit = roundMoney(input.amount + input.fee);
-  if (Number(from.balance) < totalDebit) {
-    throw new Error('Solde insuffisant pour le transfert (montant + commission).');
-  }
-
-  const receiptRef = `TRF-${Date.now()}`;
-  const debit = await prisma.savingsTransaction.create({
-    data: {
-      accountId: input.fromAccountId,
-      type: 'transfert',
-      amount: String(totalDebit),
-      channel: 'guichet',
-      receiptRef,
-      createdBy: input.requestedBy,
-    },
-    select: { id: true },
-  });
-  const credit = await prisma.savingsTransaction.create({
-    data: {
-      accountId: input.toAccountId,
-      type: 'transfert',
-      amount: String(input.amount),
-      channel: 'guichet',
-      receiptRef,
-      createdBy: input.requestedBy,
-    },
-    select: { id: true },
-  });
-  await prisma.savingsAccount.update({
-    where: { id: input.fromAccountId },
-    data: { balance: String(roundMoney(Number(from.balance) - totalDebit)) },
-  });
-  await prisma.savingsAccount.update({
-    where: { id: input.toAccountId },
-    data: { balance: String(roundMoney(Number(to.balance) + input.amount)) },
-  });
-  const transfer = await prisma.internalTransfer.create({
-    data: {
-      fromAccountId: input.fromAccountId,
-      toAccountId: input.toAccountId,
-      amount: String(input.amount),
-      fee: String(input.fee),
-      status: 'execute',
-      debitTxnId: debit.id,
-      creditTxnId: credit.id,
-      createdBy: input.requestedBy,
-    },
-    select: { id: true, status: true },
-  });
-  await postInternalTransferEntry({
-    transferId: transfer.id,
-    amount: input.amount,
-    fee: input.fee,
-    createdBy: input.requestedBy,
-    entryDate: new Date(),
-  });
-  await auditWrite({
-    entityType: 'internal_transfers',
-    entityId: transfer.id,
-    action: 'executed',
-  });
-  return { id: transfer.id, status: transfer.status };
+  return transferBetweenAccounts(input);
 }
 
 // ---------------------------------------------------------------------------
@@ -509,13 +492,32 @@ export async function requestRescheduling(
   input: ReschedulingInput
 ): Promise<{ id: string; status: string }> {
   const prisma = getPrisma();
+  if (!Number.isFinite(input.downPayment) || input.downPayment < 0) {
+    throw new HttpError('Apport invalide.', 400, 'bad_request');
+  }
+  const ct = await prisma.contract.findUnique({
+    where: { id: input.contractId },
+    select: { status: true },
+  });
+  if (!ct) throw new HttpError('Contrat inconnu.', 404, 'not_found');
+  if (ct.status !== 'actif' && ct.status !== 'impaye') {
+    throw new HttpError(
+      `Rééchelonnement refusé : contrat au statut « ${ct.status} ».`,
+      409,
+      'invalid_status'
+    );
+  }
   const existing = await prisma.rescheduling.findFirst({
     where: { contractId: input.contractId },
     orderBy: { counter: 'desc' },
     select: { counter: true },
   });
   if ((existing?.counter ?? 0) >= 1) {
-    throw new Error('Rééchelonnement au-delà du maximum (1 par défaut) : refusé (US-C-39).');
+    throw new HttpError(
+      'Rééchelonnement au-delà du maximum (1 par défaut) : refusé (US-C-39).',
+      409,
+      'max_rescheduling'
+    );
   }
   const rows = await prisma.rescheduling.create({
     data: {

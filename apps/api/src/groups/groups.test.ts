@@ -234,6 +234,54 @@ describe('groupes solidaires (E2)', () => {
     ).rejects.toThrow(/déjà membre/);
   });
 
+  it.skipIf(!reachable)('ajout puis retrait : motif, minimum 3 membres, historique', async () => {
+    const run = <T>(fn: () => Promise<T>): Promise<T> =>
+      asRequest({ structureId, userId: agentId }, fn) as Promise<T>;
+    await run(() => controller.addMember(req(agentId), groupId, { clientId: clientIds[3] }));
+
+    await expect(
+      run(() => controller.removeMember(req(agentId), groupId, clientIds[3], { reason: ' ' }))
+    ).rejects.toThrow(/motif/);
+    await expect(
+      run(() => controller.removeMember(req(dgId), groupId, clientIds[3], { reason: 'x' }))
+    ).rejects.toThrow(/groupes.modifier/);
+
+    await run(() =>
+      controller.removeMember(req(agentId), groupId, clientIds[3], { reason: 'Départ du quartier' })
+    );
+    await expect(
+      run(() => controller.removeMember(req(agentId), groupId, clientIds[3], { reason: 'encore' }))
+    ).rejects.toThrow(/pas membre actif/);
+
+    // Le groupe retombe à 3 membres actifs : plus aucun retrait possible.
+    await expect(
+      run(() => controller.removeMember(req(agentId), groupId, clientIds[2], { reason: 'Conflit' }))
+    ).rejects.toThrow(/au moins 3 membres/);
+
+    const detail = (await run(() => controller.detail(req(agentId), groupId))) as {
+      group: {
+        members: number;
+        memberRows: Array<{ clientId: string; status: string; leftReason: string | null }>;
+      };
+    };
+    expect(detail.group.members).toBe(3);
+    const left = detail.group.memberRows.find(m => m.clientId === clientIds[3]);
+    expect(left?.status).toBe('retire');
+    expect(left?.leftReason).toBe('Départ du quartier');
+
+    // Réintégration d'un ancien membre.
+    await run(() => controller.addMember(req(agentId), groupId, { clientId: clientIds[3] }));
+    const hist = (await run(() => controller.history(req(agentId), groupId))) as {
+      history: Array<{ event: string; clientId: string }>;
+    };
+    expect(
+      hist.history
+        .filter(h => h.clientId === clientIds[3])
+        .map(h => h.event)
+        .sort()
+    ).toEqual(['ajout', 'ajout', 'retrait']);
+  });
+
   it.skipIf(!reachable)('clôture du groupe', async () => {
     const closed = (await asRequest({ structureId, userId: agentId }, () =>
       controller.close(req(agentId), groupId)

@@ -93,6 +93,132 @@ function validateClientRow(row: ParsedRow): RowError[] {
   return errors;
 }
 
+/** Plafond de lignes par import (garde-fou : un fichier plus gros se découpe). */
+export const MAX_IMPORT_ROWS = 10_000;
+
+export interface RowErrorEntry {
+  rowNumber: number;
+  column?: string;
+  message: string;
+  rawRow: ParsedRow['data'];
+}
+
+/**
+ * Contrôle qualité ligne à ligne : règles de colonnes + doublons de téléphone
+ * (dans le fichier ET avec les clients déjà en base). Sans ces doublons, la
+ * contrainte d'unicité `clients_phone_key` faisait échouer TOUT l'import.
+ * Partagé par l'aperçu et l'import : ce que l'aperçu annonce est ce qui sera fait.
+ */
+export async function classifyClientRows(
+  rows: ParsedRow[]
+): Promise<{ errors: RowErrorEntry[]; valid: ParsedRow[] }> {
+  if (rows.length > MAX_IMPORT_ROWS) {
+    throw new HttpError(
+      `Fichier trop volumineux : ${rows.length} lignes (maximum ${MAX_IMPORT_ROWS}). Découpez-le.`,
+      400,
+      'bad_request'
+    );
+  }
+  const errors: RowErrorEntry[] = [];
+  const candidates: ParsedRow[] = [];
+  for (const row of rows) {
+    const rowErrors = validateClientRow(row);
+    if (rowErrors.length > 0) {
+      errors.push(
+        ...rowErrors.map(e => ({
+          rowNumber: row.rowNumber,
+          column: e.column,
+          message: e.message,
+          rawRow: row.data,
+        }))
+      );
+    } else {
+      candidates.push(row);
+    }
+  }
+
+  // Doublons dans le fichier : la première occurrence gagne.
+  const seen = new Map<string, number>();
+  const unique: ParsedRow[] = [];
+  for (const row of candidates) {
+    const phone = normalizePhone(row.data.phone) ?? row.data.phone;
+    const first = seen.get(phone);
+    if (first !== undefined) {
+      errors.push({
+        rowNumber: row.rowNumber,
+        column: 'phone',
+        message: `Téléphone en doublon dans le fichier (déjà ligne ${first}).`,
+        rawRow: row.data,
+      });
+    } else {
+      seen.set(phone, row.rowNumber);
+      unique.push(row);
+    }
+  }
+
+  // Doublons avec les clients existants.
+  let valid = unique;
+  if (unique.length > 0) {
+    const prisma = getPrisma();
+    const existing = await prisma.client.findMany({
+      where: {
+        deletedAt: null,
+        phone: { in: unique.map(r => normalizePhone(r.data.phone) ?? r.data.phone) },
+      },
+      select: { phone: true },
+    });
+    const taken = new Set(existing.map(c => c.phone));
+    valid = [];
+    for (const row of unique) {
+      const phone = normalizePhone(row.data.phone) ?? row.data.phone;
+      if (taken.has(phone)) {
+        errors.push({
+          rowNumber: row.rowNumber,
+          column: 'phone',
+          message: `Téléphone déjà utilisé par un client existant : « ${row.data.phone} ».`,
+          rawRow: row.data,
+        });
+      } else {
+        valid.push(row);
+      }
+    }
+  }
+  errors.sort((a, b) => a.rowNumber - b.rowNumber);
+  return { errors, valid };
+}
+
+export interface ImportPreview {
+  columns: string[];
+  missingColumns: string[];
+  totalRows: number;
+  validRows: number;
+  errorRows: number;
+  errors: { row: number; column?: string; message: string }[];
+  errorsTruncated: boolean;
+  sample: Record<string, string>[];
+}
+
+/** Aperçu d'un import SANS rien écrire : colonnes, lignes valides, erreurs ligne à ligne. */
+export async function previewClientsImport(content: string): Promise<ImportPreview> {
+  const rows = parseCsv(content);
+  const columns = Object.keys(rows[0]?.data ?? {});
+  const missingColumns = REQUIRED_CLIENT_COLUMNS.filter(c => !columns.includes(c));
+  const { errors, valid } = await classifyClientRows(rows);
+  const errorRowNumbers = new Set(errors.map(e => e.rowNumber));
+  return {
+    columns,
+    missingColumns,
+    totalRows: rows.length,
+    validRows: valid.length,
+    errorRows: errorRowNumbers.size,
+    errors: errors
+      .slice(0, 200)
+      .map(e => ({ row: e.rowNumber, column: e.column, message: e.message })),
+    errorsTruncated: errors.length > 200,
+    sample: rows.slice(0, 5).map(r => r.data),
+  };
+}
+
 /**
  * Importe les clients d'un fichier CSV (migration initiale — US-P-10).
  */
@@ -106,6 +232,8 @@ export async function importClients(input: {
 
   // Opérateur unique : plus de résolution de tenant (migration 0052).
   const rows = parseCsv(input.content);
+  // Avant de créer le job : un fichier refusé (trop gros) ne laisse pas d'import orphelin.
+  const { errors, valid } = await classifyClientRows(rows);
 
   const job = await prisma.importJob.create({
     data: {
@@ -117,30 +245,6 @@ export async function importClients(input: {
     },
     select: { id: true },
   });
-
-  const errors: {
-    rowNumber: number;
-    column?: string;
-    message: string;
-    rawRow: ParsedRow['data'];
-  }[] = [];
-  const valid: ParsedRow[] = [];
-
-  for (const row of rows) {
-    const rowErrors = validateClientRow(row);
-    if (rowErrors.length > 0) {
-      errors.push(
-        ...rowErrors.map(e => ({
-          rowNumber: row.rowNumber,
-          column: e.column,
-          message: e.message,
-          rawRow: row.data,
-        }))
-      );
-    } else {
-      valid.push(row);
-    }
-  }
 
   let imported = 0;
   if (valid.length > 0) {

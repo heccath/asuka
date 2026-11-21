@@ -23,6 +23,7 @@ import {
   createReportDefinition,
   dashboardKpis,
   deleteReportDefinition,
+  getRunSnapshot,
   listReportDefinitions,
   listReportRuns,
   regulatoryReport,
@@ -139,6 +140,24 @@ export class ReportingController {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     await gatePermission(req.auth.sub, 'reporting', 'lire');
     return { runs: await listReportRuns(str(query.definitionId)) };
+  }
+
+  // Re-téléchargement d'une exécution archivée (CSV) — reporting.exporter.
+  @Get('runs/:id/download')
+  async downloadRun(
+    @Req() req: Request,
+    @Param('id') runId: string,
+    @Res() res: Response
+  ): Promise<void> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    await gatePermission(req.auth.sub, 'reporting', 'exporter');
+    const snap = await getRunSnapshot(runId);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${snap.fileRef ?? `${snap.type}-${runId.slice(0, 8)}.csv`}"`
+    );
+    res.send(reportToCsv(snap.data));
   }
 
   // Export CSV d'une définition exécutée — reporting.exporter. Réponse manuelle
