@@ -1,8 +1,14 @@
-# Plan de finalisation — de ~65 % à une application totalement fonctionnelle
+# Plan de finalisation — de ~59 % à une application totalement fonctionnelle
 
 **Rédigé le 2026-11-20** à partir d'un audit du code (pas seulement des documents de suivi,
 qui marquent presque tout comme fait). Complète `etat-systeme.md` (état du système),
 `plan-conformite.md` (écarts de conformité) et `backlog.md` (historique des sprints).
+
+> **Révision du 2026-11-21.** Un audit du code métier (produits, crédits, épargne,
+> tontines, groupes, caisse, recouvrement, comptabilité) a montré que le back-office est
+> moins avancé qu'estimé : 97 routes API sur 175 n'ont aucun appel côté web, et plusieurs
+> cycles de vie sont incomplets. La phase D est réécrite en conséquence (§ Phase D) et
+> l'avancement global passe de ~65 % à ~59 %.
 
 > **Méthode des pourcentages.** Estimation pondérée, pas une mesure : back-office 40 %,
 > espace client 30 %, utilisateurs et sous-utilisateurs 20 %, transversal 10 %. Les
@@ -30,7 +36,7 @@ Définition de fini, vérifiable pour chaque chantier ci-dessous :
 
 | Pilier                                                                   | Avancement | Reste principal                                                                   |
 | ------------------------------------------------------------------------ | ---------- | --------------------------------------------------------------------------------- |
-| 1. Back-office : produits, processus, caisse, comptabilité, recouvrement | ~80 %      | Écrans manquants, règles métier persistées, intégrations réelles                  |
+| 1. Back-office : produits, processus, caisse, comptabilité, recouvrement | ~65 %      | 97 routes API sans écran, épargne et tontines incomplètes, recouvrement inerte    |
 | 2. Espace client : voir, souscrire, suivre                               | ~40 %      | Catalogue, demande en ligne, suivi d'étapes, pièces, notifications, mobile client |
 | 3. Utilisateurs et sous-utilisateurs                                     | ~75 %      | Rattachement hiérarchique d'un utilisateur, arbre d'équipe, périmètre hérité      |
 | Transversal : sécurité, conformité, apps Flutter, exploitation           | ~60 %      | Passerelle SMS, conformité RGPD/LCB-FT, apps branchées sur l'API, production      |
@@ -46,13 +52,16 @@ visuelle et dashboard modernisés. Base de départ : API 181 tests, web 57 tests
 | A     | Verrous de mise en service                | P0       | 12–16 j-h | —         |
 | B     | Espace client : voir, souscrire, suivre   | P0       | 22–30 j-h | A (SMS)   |
 | C     | Utilisateurs et sous-utilisateurs         | P0       | 10–14 j-h | —         |
-| D     | Complétude du back-office                 | P1       | 20–28 j-h | —         |
+| D     | Complétude du back-office                 | P1       | 62–82 j-h | —         |
 | E     | Apps Flutter branchées sur l'API          | P1       | 25–35 j-h | B, D      |
 | F     | Qualité, exploitation, mise en production | P1       | 12–18 j-h | A à D     |
 | G     | Finition design et accessibilité          | P2       | 6–10 j-h  | —         |
 
-Total : environ **107 à 151 j-h**. Les phases A, B et C sont le chemin critique vers une
-première mise en service réelle ; D à G se parallélisent ensuite.
+Total : environ **149 à 205 j-h** (révisé le 2026-11-21 : la phase D passe de 20–28 à
+62–82 j-h après l'audit du code métier). Les phases A, B et C sont le chemin critique vers une
+première mise en service réelle ; D à G se parallélisent ensuite. Au sein de la phase D,
+les chantiers **D1 à D4** (crédit, épargne, recouvrement) conditionnent un usage réel et
+passent avant le reste.
 
 Ordre conseillé : **A → (B ∥ C) → D → F → E ∥ G**.
 
@@ -248,25 +257,151 @@ détachés de `super_admin` à dessein.
 
 ## Phase D — Complétude du back-office (P1)
 
-Écarts constatés dans `point-systeme-complet.md` et dans le code :
+> **Révisée le 2026-11-21** d'après l'audit du code métier (lecture des contrôleurs, services,
+> clients web et tests ; aucun parcours exécuté).
 
-| Réf. | Manque                                                                                                | Charge      |
-| ---- | ----------------------------------------------------------------------------------------------------- | ----------- |
-| D1   | **Règles métier persistées** (plafonds, relances, escalade) : aujourd'hui en modales de démonstration | 4–5 j-h     |
-| D2   | **Garanties et sûretés** : écran de gestion par contrat (les tables existent)                         | 3–4 j-h     |
-| D3   | **Tableau d'amortissement complet** par contrat (aujourd'hui en modale)                               | 2–3 j-h     |
-| D4   | **Campagnes de relance programmées** : écran, planification, suivi (moteur existant)                  | 4–5 j-h     |
-| D5   | **Rapprochement automatique** des relevés mobile money (US-C-31) avec les intégrations                | 4–6 j-h     |
-| D6   | **Supervision DRP** : écran de suivi des sauvegardes et des restaurations                             | 2–3 j-h     |
-| D7   | **Vue facturation** et assistant d'intégration pas à pas (annoncés v2)                                | 3–4 j-h     |
-| D8   | Reprise des écrans encore adossés à des données de démonstration (voir ci-dessous)                    | selon audit |
+### D0. Constat de l'audit
 
-**D8.** Chaque page `/bo/*` mélange un chemin API réel et un repli démo. Auditer écran par
-écran : le chemin nominal doit être 100 % API, le repli démo réservé au bouton « Explorer la
-démo ». Les pages à vérifier en priorité sont celles qui ont le plus de références démo
-(`parametrage`, `agences`, `utilisateurs`, `credits`).
+- **Couverture web de l'API : 78 routes appelées sur 175 (44 %).** Mesure généreuse : elle
+  compte aussi des fonctions de client existantes mais inutilisées par les écrans
+  (`addGroupMemberApi`, `contributeTontineApi`, `fetchPendingUsers`, `fetchConsumption`).
+- Routes sans aucun appel web, par domaine : comptabilité 27 sur 29, recouvrement et
+  contentieux 21 sur 22, crédits 7 sur 10, reporting 8 sur 10, remboursements et épargne
+  (dépôt, transfert) 6 sur 8, intégrations 6 sur 6, imports 3 sur 3.
+- **Aucun marqueur `TODO`/`FIXME`** dans le code : les manques ne sont pas signalés, ils se
+  trouvent en comparant les cycles de vie aux routes et aux écrans.
+- **Tests absents** : épargne et tontines n'ont aucun test dédié.
 
-**Fini quand** : pour chaque ligne, écran + route + permission + audit + test.
+| Domaine        | Avancement | Écart principal                                                                       |
+| -------------- | ---------- | ------------------------------------------------------------------------------------- |
+| Produits       | ~80 %      | « Versionnage » = simple compteur : pas d'historique, version non épinglée au contrat |
+| Crédits        | ~55 %      | Circuit complet en API et testé ; écrans : saisie de demande et liste des contrats    |
+| Remboursements | ~50 %      | API complète ; écrans en lecture seule                                                |
+| Épargne        | ~35 %      | Aucune ouverture de compte ; retrait non comptabilisé ; pas d'intérêts ; 0 test       |
+| Tontines       | ~35 %      | Membres, sessions, cotisations sans écran ; rien comptabilisé ; 0 test                |
+| Groupes        | ~55 %      | Ajout de membre non utilisé par l'écran ; pas de retrait ; crédit non relié au groupe |
+| Caisse         | ~65 %      | Clôture, validation superviseur et transferts sans écran                              |
+| Recouvrement   | ~30 %      | Scan jamais déclenché (ni écran, ni planification) : la liste reste vide              |
+| Comptabilité   | ~40 %      | 27 routes sur 29 sans écran (saisie, contre-passation, états, FEC, rapprochement)     |
+| Règles métier  | 0 %        | La fenêtre de Paramétrage simule l'enregistrement (`setTimeout`) : rien n'est stocké  |
+
+### D1. Circuit de crédit et de remboursement à l'écran — 6–8 j-h (priorité 1)
+
+- **Constat.** `evaluate`, `vote`, `decide`, `guarantees`, `grant`, `disburse`, `simulate` ne
+  sont appelés par aucun écran ; remboursement anticipé, moratoire et rééchelonnement non plus.
+  Les statuts `soumise`, `complements` et `annulee` existent mais aucune route ne permet de les
+  faire évoluer : pas de soumission d'un brouillon, d'annulation, ni de réponse aux compléments.
+- **À faire.** Page de détail d'une demande (statut, historique, évaluation, votes) ; actions
+  évaluer, voter, décider, octroyer, décaisser selon permission ; gestion des garanties par
+  contrat ; tableau d'amortissement complet ; routes `GET applications/:id`, `PATCH`
+  (brouillon), annulation, réponse aux compléments, `GET contracts/:id` ; écrans de
+  remboursement (encaisser, anticipé, moratoire, rééchelonnement).
+- **Fini quand.** Un agent mène une demande de la saisie au décaissement sans quitter
+  l'interface ; chaque action est gardée, tracée et testée ; un refus ou un complément est
+  visible dans l'historique.
+
+### D2. Épargne complète — 6–8 j-h (priorité 1)
+
+- **Constat.** Aucun code ne crée un compte d'épargne (ni API, ni écran). Le **retrait**
+  (`POST savings/accounts/:id/withdraw`) met à jour le solde et l'audit mais ne génère **aucune
+  écriture comptable** et ne touche pas la caisse, alors que le dépôt génère son écriture : les
+  comptes ne sont plus équilibrés dès le premier retrait. Les intérêts ne sont jamais calculés
+  (le compte 661 de la rémunération n'est jamais utilisé). Pas de clôture, ni de blocage
+  manuel. Aucun test.
+- **À faire.** Ouverture de compte (produit d'épargne, dépôt initial, KYC valide) ; retrait
+  comptabilisé et passant par la caisse du guichet, avec plafond et solde minimum du produit ;
+  intérêts périodiques (paramètre de taux du produit, écriture D 661 / C compte client) ;
+  clôture et blocage ; écrans de dépôt, retrait, transfert, relevé
+  (`GET accounts/:id/transactions` est déjà prêt) ; tests de bout en bout.
+- **Fini quand.** Un retrait et un dépôt laissent la balance équilibrée et le solde de caisse
+  juste ; les intérêts du mois sont générés une fois ; test d'équilibre comptable en CI.
+
+### D3. Recouvrement vivant — 6–8 j-h (priorité 1)
+
+- **Constat.** `scanArrears` n'est appelé que par `POST collections/scan`, que ni un écran ni
+  une planification ne déclenchent : la liste des impayés reste vide. Aucun traitement
+  automatique n'existe (provisions, amortissements, intérêts, relances). Les 17 routes de
+  contentieux et de radiation n'ont pas de client web.
+- **À faire.** Tâche quotidienne de scan (même mécanisme que `maintenance/`, avec verrou
+  consultatif) ; écrans de relance (SMS, appel, lettre, visite), dossier contentieux
+  (chronologie, frais, garanties), rééchelonnement (une fois maximum), radiation avec double
+  validation ; provisions mensuelles automatisées.
+- **Fini quand.** Un impayé créé la veille apparaît le lendemain sans action manuelle ; une
+  relance et une radiation se font à l'écran, avec double validation et traces.
+
+### D4. Tontines et groupes de bout en bout — 5–6 j-h (priorité 2)
+
+- **Constat.** Les écrans de tontine créent une tontine et enregistrent une levée ; l'ajout de
+  membres, la planification des sessions et les cotisations n'ont pas d'écran, donc la
+  tontine créée par l'interface est inutilisable. Cotisations et levées ne sont ni
+  comptabilisées ni rattachées à la caisse. Côté groupes, `addGroupMemberApi` n'est pas
+  utilisé par l'écran, le retrait de membre n'existe pas, et une demande de crédit ne peut pas
+  viser un groupe (`credit_groupe` sans lien).
+- **À faire.** Écrans membres, sessions, cotisations, levée ; écritures comptables et mouvement
+  de caisse ; clôture de cycle ; défaut de cotisation ; lien demande de crédit ↔ groupe avec
+  caution solidaire effective ; tests (aujourd'hui 0 pour les tontines).
+- **Fini quand.** Un cycle complet (constitution, cotisations, levées, clôture) se déroule à
+  l'écran, équilibre la comptabilité et la caisse, et est couvert par un test.
+
+### D5. Écrans de comptabilité — 8–10 j-h (priorité 2)
+
+- 27 routes sur 29 sans écran : saisie manuelle (brouillon puis validation), contre-passation,
+  grand livre, états financiers, export FEC, comptes bancaires et import de relevés,
+  rapprochement avec lettrage, clôtures mensuelle et annuelle, immobilisations, provisions.
+- **Fini quand.** Un comptable fait son mois (saisie, rapprochement, provisions, clôture)
+  sans passer par l'API.
+
+### D6. Caisse : clôture, validation, transferts — 3–4 j-h
+
+- Écrans de clôture de journée (comptage par coupures, écart, procès-verbal), validation par un
+  superviseur avec OTP, transferts entre caisses, validation des opérations au-delà du
+  plafond ; route de **liste des clôtures** (absente).
+
+### D7. Règles métier persistées — 4–5 j-h
+
+- Table et API de règles (plafonds, relances, escalade) avec historique ; branchement des
+  services concernés (caisse, recouvrement) ; remplacement de la fenêtre simulée.
+
+### D8. Reporting, imports et intégrations à l'écran — 6–8 j-h
+
+- Rapports programmés, exécutions archivées, export, rapport réglementaire et social ;
+  assistant d'import (téléversement, aperçu, erreurs ligne à ligne) ; gestion des
+  intégrations (fournisseurs, test, activation, suspension).
+
+### D9. Versionnage réel des produits — 3–4 j-h
+
+- Table d'historique des versions ; la version du produit est **épinglée** sur la demande et
+  le contrat (un changement de taux ne modifie pas un contrat en cours) ; écran d'historique
+  et de comparaison.
+
+### D10. Reprises de l'ancien plan — 13–18 j-h
+
+| Réf. | Manque                                                                 | Charge  |
+| ---- | ---------------------------------------------------------------------- | ------- |
+| D10a | **Campagnes de relance programmées** : écran, planification, suivi     | 4–5 j-h |
+| D10b | **Rapprochement automatique** des relevés mobile money (US-C-31)       | 4–6 j-h |
+| D10c | **Supervision DRP** : suivi des sauvegardes et des restaurations       | 2–3 j-h |
+| D10d | **Vue facturation** et assistant d'intégration pas à pas (annoncés v2) | 3–4 j-h |
+
+### D11. Audit des replis démo — 2–3 j-h (transversal)
+
+- Chaque page `/bo/*` mélange un chemin API réel et un repli démo. Pour chaque écran, le chemin
+  nominal doit être 100 % API et le repli réservé au bouton « Explorer la démo ». Pages à
+  vérifier en priorité : `parametrage`, `agences`, `utilisateurs` (liste locale de comptes
+  fictifs `US-501…`), `credits`.
+
+### Ordre et charge de la phase D
+
+| Ordre | Chantiers        | Charge    |
+| ----- | ---------------- | --------- |
+| 1     | D1, D2, D3       | 18–24 j-h |
+| 2     | D4, D5, D6, D7   | 20–25 j-h |
+| 3     | D8, D9, D10, D11 | 24–33 j-h |
+
+Total phase D : **62–82 j-h**.
+
+**Fini quand** : pour chaque chantier, écran + route + permission + audit + test, et la balance
+comptable reste équilibrée à l'issue de chaque parcours métier.
 
 ---
 
@@ -329,18 +464,20 @@ Le socle hors-ligne (`packages/offline_sync`) est testé.
 
 ## 3. Risques
 
-| Risque                                                   | Effet                                      | Parade                                                        |
-| -------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------- |
-| Doublons de téléphone/email dans une base existante      | La migration 0065 refuse de s'appliquer    | Rapport de doublons et résolution métier avant migration      |
-| Choix du fournisseur SMS / mobile money tardif           | Bloque B (connexion client) et le paiement | Décider en début de phase A ; sandbox dès la première semaine |
-| Ambiguïté sur « sous-utilisateur » et « produit alloué » | Refonte d'un modèle de données             | Confirmer les deux hypothèses (phases B et C) avant de coder  |
-| Écrans à chemin démo                                     | Fausse impression de complétude            | Audit D8 avec critère « zéro repli sur le chemin nominal »    |
-| Apps Flutter développées sur un contrat simulé           | Écart avec l'API au branchement            | E1 en premier, contrat vérifié en CI                          |
-| Pas de passerelle SMS en production                      | Aucun client ne peut se connecter          | A1 avant toute mise en service                                |
+| Risque                                                   | Effet                                           | Parade                                                        |
+| -------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------- |
+| Doublons de téléphone/email dans une base existante      | La migration 0065 refuse de s'appliquer         | Rapport de doublons et résolution métier avant migration      |
+| Choix du fournisseur SMS / mobile money tardif           | Bloque B (connexion client) et le paiement      | Décider en début de phase A ; sandbox dès la première semaine |
+| Ambiguïté sur « sous-utilisateur » et « produit alloué » | Refonte d'un modèle de données                  | Confirmer les deux hypothèses (phases B et C) avant de coder  |
+| Écrans à chemin démo                                     | Fausse impression de complétude                 | Audit D11 avec critère « zéro repli sur le chemin nominal »   |
+| Retrait d'épargne non comptabilisé                       | Balance comptable fausse dès le premier retrait | D2 en priorité ; test d'équilibre comptable en CI             |
+| Recouvrement jamais déclenché                            | Aucun impayé suivi, provisions fausses          | D3 : planification quotidienne du scan                        |
+| Apps Flutter développées sur un contrat simulé           | Écart avec l'API au branchement                 | E1 en premier, contrat vérifié en CI                          |
+| Pas de passerelle SMS en production                      | Aucun client ne peut se connecter               | A1 avant toute mise en service                                |
 
 ## 4. Jalons proposés
 
-1. **J1 — Mise en service interne** : A + C + D8 sur les écrans essentiels. Les agents et la
+1. **J1 — Mise en service interne** : A + C + D1 à D3 (crédit, épargne, recouvrement). Les agents et la
    direction travaillent en production réelle.
 2. **J2 — Ouverture aux clients** : B complète + A1/A2. Le client se connecte, demande, suit.
 3. **J3 — Terrain** : E + D5 + F1. Agents mobiles hors-ligne synchronisés.
