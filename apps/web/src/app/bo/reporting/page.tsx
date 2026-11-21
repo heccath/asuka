@@ -6,9 +6,16 @@
 import { useEffect, useState } from 'react';
 
 import { useSession } from '../../../components/auth/AuthGate';
+import { ComplianceReportsPanel } from '../../../components/reporting/ComplianceReportsPanel';
+import { ScheduledReportsPanel } from '../../../components/reporting/ScheduledReportsPanel';
 import { Card, DataTable, PageHeader, StatCard, Tabs, type Column } from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
-import { fetchKpis } from '../../../lib/reporting';
+import {
+  fetchConsolidated,
+  fetchKpis,
+  type ApiConsolidated,
+  type ApiConsolidatedLine,
+} from '../../../lib/reporting';
 
 interface KpiRow {
   famille: string;
@@ -33,8 +40,13 @@ function pct(n: number): string {
 }
 
 export default function ReportingPage() {
-  const { isDemo } = useSession();
-  const [kpis, setKpis] = useState<KpiRow[]>(DEMO_KPIS);
+  const { isDemo, permissions } = useSession();
+  const can = (action: string): boolean =>
+    isDemo || permissions.some(p => p.module === 'reporting' && p.action === action);
+  const [consolidated, setConsolidated] = useState<ApiConsolidated | null>(null);
+  const [consolidatedError, setConsolidatedError] = useState<string | null>(null);
+  const [liveKpis, setKpis] = useState<KpiRow[]>([]);
+  const kpis = isDemo ? DEMO_KPIS : liveKpis;
   const [liveLoaded, setLiveLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [asOf, setAsOf] = useState<string | null>(null);
@@ -109,6 +121,32 @@ export default function ReportingPage() {
     })();
   }, [isDemo]);
 
+  useEffect(() => {
+    if (isDemo) return;
+    void (async () => {
+      try {
+        setConsolidated(await fetchConsolidated());
+      } catch (err) {
+        setConsolidatedError(
+          err instanceof ApiError ? err.message : 'Rapport consolidé indisponible.'
+        );
+      }
+    })();
+  }, [isDemo]);
+
+  const consolidatedColumns: Column<ApiConsolidatedLine>[] = [
+    { key: 'name', header: 'Agence', render: r => <span className="font-medium">{r.name}</span> },
+    { key: 'zone', header: 'Zone', render: r => r.zone ?? '—' },
+    { key: 'encours', header: 'Encours', align: 'right', render: r => fmt(r.encours) },
+    { key: 'savings', header: 'Épargne', align: 'right', render: r => fmt(r.savings) },
+    {
+      key: 'cashFlowMonth',
+      header: 'Encaissements du mois',
+      align: 'right',
+      render: r => fmt(r.cashFlowMonth),
+    },
+  ];
+
   const kpiColumns: Column<KpiRow>[] = [
     { key: 'famille', header: 'Famille', render: row => row.famille },
     { key: 'indicateur', header: 'Indicateur', render: row => row.indicateur },
@@ -173,23 +211,45 @@ export default function ReportingPage() {
             id: 'consolide',
             label: 'Consolidé',
             content: (
-              <Card title="Rapport consolidé siège — démo">
-                <p className="text-muted text-sm">
-                  Ventilation par agence (portefeuille, encaissements, équipe) — disponible dans une
-                  prochaine passe.
-                </p>
+              <Card title="Rapport consolidé siège" subtitle="Ventilation par agence">
+                {consolidatedError ? (
+                  <p role="alert" className="text-danger text-sm">
+                    {consolidatedError}
+                  </p>
+                ) : isDemo ? (
+                  <p className="text-muted text-sm">Disponible avec une session réelle.</p>
+                ) : (
+                  <DataTable
+                    columns={consolidatedColumns}
+                    data={consolidated?.lines ?? []}
+                    rowKey={r => r.structureId}
+                    loading={consolidated === null}
+                    emptyMessage="Aucune agence."
+                  />
+                )}
               </Card>
             ),
           },
           {
             id: 'reglementaire',
-            label: 'Réglementaire',
-            content: (
-              <Card title="Rapports réglementaires LCB-FT — démo">
-                <p className="text-muted text-sm">
-                  Déclarations AML, états réglementaires et exports (US-O-36) — à venir.
-                </p>
+            label: 'Réglementaire et social',
+            content: isDemo ? (
+              <Card title="Rapports réglementaire et social">
+                <p className="text-muted text-sm">Disponible avec une session réelle.</p>
               </Card>
+            ) : can('lire') ? (
+              <ComplianceReportsPanel />
+            ) : null,
+          },
+          {
+            id: 'programmes',
+            label: 'Rapports programmés',
+            content: isDemo ? (
+              <Card title="Rapports programmés">
+                <p className="text-muted text-sm">Disponible avec une session réelle.</p>
+              </Card>
+            ) : (
+              <ScheduledReportsPanel canConfigure={can('configurer')} canExport={can('exporter')} />
             ),
           },
         ]}

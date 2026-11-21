@@ -10,6 +10,8 @@ export interface ApiGroupMember {
   role: string | null;
   joinedAt: string;
   status: string;
+  leftAt?: string | null;
+  leftReason?: string | null;
   lastName: string;
   firstName: string;
   phone: string;
@@ -72,4 +74,33 @@ export async function addGroupMemberApi(
 
 export async function closeGroupApi(groupId: string): Promise<void> {
   await apiFetch(`/api/v1/groups/${groupId}/close`, { method: 'POST' });
+}
+
+export async function removeGroupMemberApi(
+  groupId: string,
+  clientId: string,
+  reason: string
+): Promise<void> {
+  await apiFetch(`/api/v1/groups/${groupId}/members/${clientId}/remove`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
+}
+
+export interface ApiGroupMemberEvent {
+  id: string;
+  clientId: string;
+  event: 'ajout' | 'retrait';
+  reason: string | null;
+  role: string | null;
+  at: string;
+  lastName: string;
+  firstName: string;
+}
+
+export async function fetchGroupHistory(groupId: string): Promise<ApiGroupMemberEvent[]> {
+  const data = await apiFetch<{ history: ApiGroupMemberEvent[] }>(
+    `/api/v1/groups/${groupId}/members/history`
+  );
+  return data.history;
 }

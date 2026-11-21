@@ -1,52 +1,73 @@
-// Recouvrement (SC-BO-32 — US-O-24/25) : file des impayés avec ancienneté,
-// plan d'action et score — branché sur /api/v1/collections/arrears
-// (recouvrement.lire). Démo en repli.
+// Recouvrement (SC-BO-32 — US-O-24/25/26/27/30/31) : file des impayés (filtres, scan à la
+// demande, relances), contentieux, rééchelonnements, radiations à double validation et
+// fin de cycle. Branché sur /api/v1/collections/* ; la démo ne sert qu'à « Explorer la démo ».
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useSession } from '../../../components/auth/AuthGate';
-import { Badge, Card, DataTable, PageHeader, StatCard, type Column } from '../../../components/ui';
-import { ApiError } from '../../../lib/api';
-import { fetchArrears, type ApiArrear } from '../../../lib/collections';
+import { CyclePanel } from '../../../components/recouvrement/CyclePanel';
+import { LitigationPanel } from '../../../components/recouvrement/LitigationPanel';
+import { RelanceModal } from '../../../components/recouvrement/RelanceModal';
+import { ReschedulingPanel } from '../../../components/recouvrement/ReschedulingPanel';
+import {
+  AGE_FILTERS,
+  ErrorNote,
+  InfoNote,
+  errorMessage,
+  formatDate,
+  formatFcfa,
+} from '../../../components/recouvrement/shared';
+import { WriteOffPanel } from '../../../components/recouvrement/WriteOffPanel';
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  PageHeader,
+  Select,
+  StatStrip,
+  Tabs,
+  type Column,
+} from '../../../components/ui';
+import {
+  ACTION_LABELS,
+  fetchArrears,
+  scanArrearsApi,
+  type ApiArrear,
+  type CollectionActionType,
+} from '../../../lib/collections';
 
-interface Arrear {
-  id: string;
-  daysOverdue: number;
-  montant: number;
-  prochaineAction: string;
-  echeanceAction: string;
-  score: number;
-  statut: string;
-}
-
-const DEMO_ARREARS: Arrear[] = [
+const DEMO_ARREARS: ApiArrear[] = [
   {
-    id: 'A-1',
+    arrearId: 'A-1',
+    installmentId: null,
+    contractId: 'C-1',
+    dueDate: '2026-05-01',
     daysOverdue: 15,
-    montant: 116_600,
-    prochaineAction: 'Visite terrain',
-    echeanceAction: 'Aujourd’hui',
-    score: 55,
-    statut: 'sous_surveillance',
+    status: 'sous_surveillance',
+    nextAction: 'visite',
+    nextActionDue: null,
+    collectionScore: 55,
+    contractNo: 'CR-0001',
+    clientName: 'Awa Ndiaye',
+    structureName: 'Agence Dakar',
+    amountDue: 116_600,
   },
   {
-    id: 'A-2',
+    arrearId: 'A-2',
+    installmentId: null,
+    contractId: 'C-2',
+    dueDate: '2026-05-08',
     daysOverdue: 8,
-    montant: 45_000,
-    prochaineAction: 'Relance SMS',
-    echeanceAction: 'Demain',
-    score: 70,
-    statut: 'sous_surveillance',
-  },
-  {
-    id: 'A-3',
-    daysOverdue: 45,
-    montant: 320_000,
-    prochaineAction: 'Mise en demeure',
-    echeanceAction: 'J+3',
-    score: 25,
-    statut: 'contentieux',
+    status: 'sous_surveillance',
+    nextAction: 'lettre',
+    nextActionDue: null,
+    collectionScore: 70,
+    contractNo: 'CR-0002',
+    clientName: 'Moussa Fall',
+    structureName: 'Agence Thiès',
+    amountDue: 45_000,
   },
 ];
 
@@ -55,125 +76,255 @@ const STATUS_META: Record<
   { label: string; tone: 'warning' | 'danger' | 'neutral' | 'success' }
 > = {
   sous_surveillance: { label: 'Sous surveillance', tone: 'warning' },
+  douteuse: { label: 'Douteuse', tone: 'danger' },
+  compromise: { label: 'Compromise', tone: 'danger' },
   contentieux: { label: 'Contentieux', tone: 'danger' },
   radie: { label: 'Radié', tone: 'neutral' },
   regularise: { label: 'Régularisé', tone: 'success' },
 };
 
-function anciennete(days: number): string {
-  return `J+${days}`;
-}
-
 export default function RecouvrementPage() {
-  const { isDemo } = useSession();
-  const [arrears, setArrears] = useState<Arrear[]>(DEMO_ARREARS);
-  const [liveLoaded, setLiveLoaded] = useState(false);
+  const { isDemo, permissions } = useSession();
+  const canExecute = permissions.some(p => p.module === 'recouvrement' && p.action === 'executer');
+
+  const [arrears, setArrears] = useState<ApiArrear[]>(isDemo ? DEMO_ARREARS : []);
+  const [age, setAge] = useState('all');
+  const [structureId, setStructureId] = useState('');
+  const [structures, setStructures] = useState<{ id: string; name: string }[]>([]);
+  const [loading, setLoading] = useState(!isDemo);
+  const [scanning, setScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [relance, setRelance] = useState<ApiArrear | null>(null);
+
+  const load = useCallback(async () => {
+    if (isDemo) return;
+    const f = AGE_FILTERS.find(a => a.value === age);
+    try {
+      const list = await fetchArrears({
+        minDays: f?.min,
+        maxDays: f?.max,
+        structureId: structureId || undefined,
+      });
+      setArrears(list);
+      // Les agences proposées viennent de la file non filtrée par agence.
+      setStructures(prev => {
+        const map = new Map(prev.map(s => [s.id, s.name]));
+        for (const a of list)
+          if (a.structureId && a.structureName) map.set(a.structureId, a.structureName);
+        return [...map].map(([id, name]) => ({ id, name }));
+      });
+      setError(null);
+    } catch (err) {
+      setError(errorMessage(err, 'Impossible de charger les impayés.'));
+    } finally {
+      setLoading(false);
+    }
+  }, [isDemo, age, structureId]);
 
   useEffect(() => {
-    if (isDemo) return;
-    void (async () => {
-      try {
-        const list: ApiArrear[] = await fetchArrears();
-        setArrears(
-          list.map(a => ({
-            id: a.arrearId,
-            daysOverdue: a.daysOverdue,
-            montant: 0,
-            prochaineAction: a.nextAction ?? '—',
-            echeanceAction: a.nextActionDue
-              ? new Date(a.nextActionDue).toLocaleDateString('fr-FR')
-              : '—',
-            score: a.collectionScore ?? 0,
-            statut: a.status,
-          }))
-        );
-        setLiveLoaded(true);
-        setError(null);
-      } catch (err) {
-        setError(err instanceof ApiError ? err.message : 'Impossible de charger les impayés.');
-      }
-    })();
-  }, [isDemo]);
+    const t = setTimeout(() => void load(), 0);
+    return () => clearTimeout(t);
+  }, [load]);
 
-  const columns: Column<Arrear>[] = [
+  async function scan(): Promise<void> {
+    setScanning(true);
+    setError(null);
+    setInfo(null);
+    try {
+      const res = await scanArrearsApi();
+      setInfo(
+        `Scan terminé : ${res.stats.created} nouveau(x), ${res.stats.updated} mis à jour, ${res.stats.regularised} régularisé(s).`
+      );
+      await load();
+    } catch (err) {
+      setError(errorMessage(err, 'Le scan a échoué.'));
+    } finally {
+      setScanning(false);
+    }
+  }
+
+  const contracts = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const a of arrears) {
+      map.set(a.contractId, `${a.contractNo ?? a.contractId.slice(0, 8)} · ${a.clientName ?? '—'}`);
+    }
+    return [...map].map(([id, label]) => ({ id, label }));
+  }, [arrears]);
+
+  const clients = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const a of arrears) if (a.clientId) map.set(a.clientId, a.clientName ?? a.clientId);
+    return [...map].map(([id, label]) => ({ id, label }));
+  }, [arrears]);
+
+  const columns: Column<ApiArrear>[] = [
     {
-      key: 'id',
-      header: 'Arriéré',
-      render: row => <span className="text-ink font-medium">{row.id.slice(0, 8)}</span>,
-    },
-    { key: 'daysOverdue', header: 'Ancienneté', render: row => anciennete(row.daysOverdue) },
-    {
-      key: 'statut',
-      header: 'Statut',
-      render: row => (
-        <Badge tone={(STATUS_META[row.statut] ?? STATUS_META.sous_surveillance).tone}>
-          {(STATUS_META[row.statut] ?? STATUS_META.sous_surveillance).label}
-        </Badge>
+      key: 'client',
+      header: 'Client',
+      render: r => (
+        <span>
+          <span className="text-ink font-medium">{r.clientName ?? '—'}</span>
+          <span className="text-muted block text-xs">{r.contractNo ?? r.arrearId.slice(0, 8)}</span>
+        </span>
       ),
     },
-    { key: 'prochaineAction', header: 'Prochaine action', render: row => row.prochaineAction },
-    { key: 'echeanceAction', header: 'Échéance action', render: row => row.echeanceAction },
+    { key: 'structure', header: 'Agence', render: r => r.structureName ?? '—' },
+    { key: 'daysOverdue', header: 'Ancienneté', render: r => `J+${r.daysOverdue}` },
+    { key: 'amount', header: 'Montant dû', align: 'right', render: r => formatFcfa(r.amountDue) },
+    {
+      key: 'status',
+      header: 'Statut',
+      render: r => {
+        const m = STATUS_META[r.status] ?? STATUS_META.sous_surveillance;
+        return <Badge tone={m.tone}>{m.label}</Badge>;
+      },
+    },
+    {
+      key: 'next',
+      header: 'Prochaine action',
+      render: r =>
+        r.nextAction
+          ? `${ACTION_LABELS[r.nextAction as CollectionActionType] ?? r.nextAction} · ${formatDate(r.nextActionDue)}`
+          : '—',
+    },
     {
       key: 'score',
       header: 'Score',
       align: 'right',
-      render: row => (
-        <Badge tone={row.score >= 60 ? 'success' : row.score >= 35 ? 'warning' : 'danger'}>
-          {row.score}
-        </Badge>
+      render: r => {
+        const s = r.collectionScore ?? 0;
+        return <Badge tone={s >= 60 ? 'success' : s >= 35 ? 'warning' : 'danger'}>{s}</Badge>;
+      },
+    },
+    {
+      key: 'actions',
+      header: '',
+      render: r => (
+        <Button size="sm" variant="secondary" onClick={() => setRelance(r)} disabled={isDemo}>
+          Relancer
+        </Button>
       ),
     },
   ];
 
-  const contentieux = arrears.filter(a => a.statut === 'contentieux').length;
-  const surveillance = arrears.filter(a => a.statut === 'sous_surveillance').length;
+  const total = arrears.reduce((s, a) => s + (a.amountDue ?? 0), 0);
+  const douteux = arrears.filter(a => a.status === 'douteuse' || a.status === 'compromise').length;
+
+  const queue = (
+    <Card
+      title="File des impayés"
+      subtitle={isDemo ? 'Démonstration' : 'Mise à jour chaque nuit et à la demande'}
+      actions={
+        canExecute && !isDemo ? (
+          <Button size="sm" onClick={() => void scan()} isLoading={scanning}>
+            Lancer un scan
+          </Button>
+        ) : undefined
+      }
+    >
+      <div className="space-y-4">
+        <ErrorNote message={error} />
+        <InfoNote message={info} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Select
+            label="Ancienneté"
+            options={AGE_FILTERS.map(a => ({ value: a.value, label: a.label }))}
+            value={age}
+            onChange={e => setAge(e.target.value)}
+          />
+          <Select
+            label="Agence"
+            placeholder="Toutes les agences"
+            options={structures.map(s => ({ value: s.id, label: s.name }))}
+            value={structureId}
+            onChange={e => setStructureId(e.target.value)}
+          />
+        </div>
+        <DataTable
+          columns={columns}
+          data={arrears}
+          rowKey={r => r.arrearId}
+          loading={loading}
+          emptyMessage="Aucun impayé — tous les comptes sont à jour."
+        />
+      </div>
+    </Card>
+  );
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Back-office · Recouvrement"
         title="Recouvrement"
-        description="File des impayés — ancienneté, plan d'action et score (US-O-24/25)."
+        description="Impayés, relances, contentieux, rééchelonnements et radiations."
+      />
+      <StatStrip
+        ariaLabel="Indicateurs du recouvrement"
+        items={[
+          { label: 'Impayés', value: String(arrears.length) },
+          { label: 'Montant dû', value: formatFcfa(total) },
+          {
+            label: 'Douteux ou compromis',
+            value: String(douteux),
+            tone: douteux > 0 ? 'alert' : 'default',
+          },
+          {
+            label: 'Score moyen',
+            value:
+              arrears.length > 0
+                ? String(
+                    Math.round(
+                      arrears.reduce((s, a) => s + (a.collectionScore ?? 0), 0) / arrears.length
+                    )
+                  )
+                : '—',
+          },
+        ]}
       />
 
-      {error ? (
-        <p
-          role="alert"
-          className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
-        >
-          {error}
-        </p>
-      ) : null}
+      {isDemo ? (
+        queue
+      ) : (
+        <Tabs
+          ariaLabel="Sections du recouvrement"
+          tabs={[
+            { id: 'impayes', label: 'Impayés', badge: String(arrears.length), content: queue },
+            {
+              id: 'contentieux',
+              label: 'Contentieux',
+              content: <LitigationPanel contracts={contracts} canExecute={canExecute} />,
+            },
+            {
+              id: 'reechelonnements',
+              label: 'Rééchelonnements',
+              content: <ReschedulingPanel contracts={contracts} canExecute={canExecute} />,
+            },
+            {
+              id: 'radiations',
+              label: 'Radiations',
+              content: <WriteOffPanel contracts={contracts} canExecute={canExecute} />,
+            },
+            {
+              id: 'fin-de-cycle',
+              label: 'Fin de cycle',
+              content: (
+                <CyclePanel contracts={contracts} clients={clients} canExecute={canExecute} />
+              ),
+            },
+          ]}
+        />
+      )}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard
-          label="Arriérés"
-          value={String(arrears.length)}
-          hint={liveLoaded ? 'API' : 'démo'}
-          tone="brand"
-        />
-        <StatCard label="Sous surveillance" value={String(surveillance)} tone="warning" />
-        <StatCard label="Contentieux" value={String(contentieux)} tone="danger" />
-        <StatCard
-          label="Score moyen"
-          value={
-            arrears.length > 0
-              ? String(Math.round(arrears.reduce((s, a) => s + a.score, 0) / arrears.length))
-              : '—'
-          }
-          tone="neutral"
-        />
-      </div>
-
-      <Card title="File des impayés" subtitle={liveLoaded ? 'Données API' : 'Démonstration'}>
-        <DataTable
-          columns={columns}
-          data={arrears}
-          rowKey={r => r.id}
-          emptyMessage="Aucun impayé — tous les comptes sont à jour."
-        />
-      </Card>
+      <RelanceModal
+        arrear={relance}
+        canExecute={canExecute}
+        onClose={() => setRelance(null)}
+        onDone={() => {
+          setRelance(null);
+          void load();
+        }}
+      />
     </div>
   );
 }

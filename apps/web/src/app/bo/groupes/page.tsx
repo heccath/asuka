@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 
 import { useSession } from '../../../components/auth/AuthGate';
+import { GroupMembersPanel, ROLE_LABELS } from '../../../components/groupes/GroupMembersPanel';
 import {
   Badge,
   Button,
@@ -214,6 +215,25 @@ export default function GroupesPage() {
     }
   };
 
+  const refreshDetail = async () => {
+    if (!selected) return;
+    try {
+      const g = await fetchGroupDetail(selected.id);
+      setDetail({ members: g.memberRows, cycles: g.cycles.length });
+      const list = await fetchGroups();
+      setGroupes(
+        list.map(x => ({
+          id: x.id,
+          nom: x.name,
+          membres: x.members,
+          statut: x.status === 'actif' ? 'actif' : 'cloture',
+        }))
+      );
+    } catch (err) {
+      setDetailError(err instanceof ApiError ? err.message : 'Détail indisponible.');
+    }
+  };
+
   const closeGroup = async () => {
     if (!selected || isDemo) return;
     try {
@@ -390,30 +410,32 @@ export default function GroupesPage() {
           ) : null}
           {detail ? (
             <>
-              <p className="text-muted text-xs">
-                {detail.cycles} cycle(s) · {detail.members.length} membre(s) actif(s)
-              </p>
-              <ul className="divide-hairline border-hairline divide-y rounded-xl border">
-                {detail.members.map(m => (
-                  <li key={m.id} className="flex items-center justify-between px-3 py-2">
-                    <div>
-                      <p className="text-ink text-sm font-medium">
-                        {m.lastName} {m.firstName}
-                      </p>
-                      <p className="text-muted text-xs">{m.phone}</p>
-                    </div>
-                    <span className="text-muted text-xs">
-                      {m.role === 'president'
-                        ? 'Président·e'
-                        : m.role === 'tresorier'
-                          ? 'Trésorier·ère'
-                          : m.role === 'secretaire'
-                            ? 'Secrétaire'
-                            : 'Membre'}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <p className="text-muted text-xs">{detail.cycles} cycle(s)</p>
+              {isDemo ? (
+                <ul className="divide-hairline border-hairline divide-y rounded-xl border">
+                  {detail.members.map(m => (
+                    <li key={m.id} className="flex items-center justify-between px-3 py-2">
+                      <div>
+                        <p className="text-ink text-sm font-medium">
+                          {m.lastName} {m.firstName}
+                        </p>
+                        <p className="text-muted text-xs">{m.phone}</p>
+                      </div>
+                      <span className="text-muted text-xs">
+                        {ROLE_LABELS[m.role ?? ''] ?? 'Membre'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : selected ? (
+                <GroupMembersPanel
+                  groupId={selected.id}
+                  members={detail.members}
+                  canModify={canModify}
+                  editable={selected.statut === 'actif'}
+                  onChanged={() => void refreshDetail()}
+                />
+              ) : null}
             </>
           ) : (
             <p className="text-muted text-sm">Chargement du détail…</p>

@@ -8,6 +8,9 @@
 import { useEffect, useState } from 'react';
 
 import { useSession } from '../../../components/auth/AuthGate';
+import { ClosurePanel } from '../../../components/caisse/ClosurePanel';
+import { PendingOperations } from '../../../components/caisse/PendingOperations';
+import { TransfersPanel } from '../../../components/caisse/TransfersPanel';
 import {
   Badge,
   Button,
@@ -18,6 +21,7 @@ import {
   PageHeader,
   Select,
   StatCard,
+  Tabs,
   type Column,
 } from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
@@ -98,10 +102,14 @@ export default function CaissePage() {
   const { isDemo, permissions } = useSession();
   const canOuvrir = permissions.some(p => p.module === 'caisse' && p.action === 'ouvrir');
   const canEncaisser = permissions.some(p => p.module === 'caisse' && p.action === 'encaisser');
+  const canCloturer = permissions.some(p => p.module === 'caisse' && p.action === 'cloturer');
+  const canTransferer = permissions.some(p => p.module === 'caisse' && p.action === 'transferer');
 
   const [registers, setRegisters] = useState<RegisterRow[]>(isDemo ? DEMO_REGISTERS : []);
   const [registerId, setRegisterId] = useState(isDemo ? DEMO_REGISTERS[0].id : '');
   const [ops, setOps] = useState<CashOpRow[]>(isDemo ? DEMO_OPS : []);
+  const [rawOps, setRawOps] = useState<ApiCashOperation[]>([]);
+  const [rawRegisters, setRawRegisters] = useState<ApiCashRegister[]>([]);
   const [liveLoaded, setLiveLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -124,6 +132,7 @@ export default function CaissePage() {
 
   const loadRegister = async (id: string): Promise<void> => {
     const rows: ApiCashOperation[] = await fetchCashOperations(id);
+    setRawOps(rows);
     setOps(
       rows.map(o => ({
         id: o.id,
@@ -147,6 +156,7 @@ export default function CaissePage() {
           statut: r.status === 'ouverte' ? 'ouverte' : 'fermee',
         }));
         setRegisters(rows);
+        setRawRegisters(list);
         setLiveLoaded(true);
         setError(null);
         if (rows.length > 0) {
@@ -158,6 +168,22 @@ export default function CaissePage() {
       }
     })();
   }, [isDemo]);
+
+  const refreshRegisters = async () => {
+    try {
+      const list = await fetchCashRegisters();
+      setRawRegisters(list);
+      setRegisters(
+        list.map(r => ({
+          id: r.id,
+          name: r.name,
+          statut: r.status === 'ouverte' ? 'ouverte' : 'fermee',
+        }))
+      );
+    } catch {
+      // l'état affiché reste celui du dernier chargement
+    }
+  };
 
   const selectRegister = async (id: string) => {
     setRegisterId(id);
@@ -221,14 +247,18 @@ export default function CaissePage() {
     setBusy(true);
     setOpError(null);
     try {
-      await recordCashOperationApi({
+      const created = await recordCashOperationApi({
         registerId,
         type: opType as 'encaissement',
         category: opCategory,
         amount: Number(opMontant),
       });
       await loadRegister(registerId);
-      setPageNote(`Opération enregistrée — reçu numéroté généré.`);
+      setPageNote(
+        created.requiresSecondValidation
+          ? 'Opération au-delà du plafond : en attente de validation par une 2ᵉ personne (onglet Validations).'
+          : 'Opération enregistrée — reçu numéroté généré.'
+      );
       setOperationOpen(false);
       setOpMontant('');
     } catch (err) {
@@ -365,57 +395,120 @@ export default function CaissePage() {
         />
       </div>
 
-      <Card
-        title="Opérations du jour"
-        subtitle={liveLoaded ? 'Données API' : isDemo ? 'Démonstration' : 'aucune donnée'}
-      >
-        <DataTable
-          columns={columns}
-          data={ops}
-          rowKey={r => r.id}
-          emptyMessage="Aucune opération aujourd’hui."
-        />
-      </Card>
+      {isDemo ? (
+        <>
+          <Card
+            title="Opérations du jour"
+            subtitle={liveLoaded ? 'Données API' : isDemo ? 'Démonstration' : 'aucune donnée'}
+          >
+            <DataTable
+              columns={columns}
+              data={ops}
+              rowKey={r => r.id}
+              emptyMessage="Aucune opération aujourd’hui."
+            />
+          </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Clôture de journée (US-O-08) — démo">
-          <DataTable columns={countColumns} data={COUNT_DEMO} rowKey={r => r.denomination} />
-          <div className="bg-elevated mt-4 flex items-center justify-between rounded-2xl px-4 py-3">
-            <div>
-              <p className="text-muted text-sm">Solde théorique</p>
-              <p className="text-ink text-lg font-semibold">1 925 000 FCFA</p>
-            </div>
-            <div className="text-right">
-              <p className="text-muted text-sm">Écart</p>
-              <p className="text-lg font-semibold text-emerald-600">0 FCFA</p>
-            </div>
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card title="Clôture de journée (US-O-08) — démo">
+              <DataTable columns={countColumns} data={COUNT_DEMO} rowKey={r => r.denomination} />
+              <div className="bg-elevated mt-4 flex items-center justify-between rounded-2xl px-4 py-3">
+                <div>
+                  <p className="text-muted text-sm">Solde théorique</p>
+                  <p className="text-ink text-lg font-semibold">1 925 000 FCFA</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-muted text-sm">Écart</p>
+                  <p className="text-lg font-semibold text-emerald-600">0 FCFA</p>
+                </div>
+              </div>
+            </Card>
+            <Card title="Récapitulatif du jour — démo">
+              <div className="space-y-3 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted">Fonds de départ</span>
+                  <span className="text-ink font-medium">1 500 000 FCFA</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted">Total encaissé</span>
+                  <span className="text-ink font-medium">845 000 FCFA</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted">Total décaissé</span>
+                  <span className="text-ink font-medium">− 620 000 FCFA</span>
+                </div>
+                <div className="border-hairline flex justify-between border-t pt-3">
+                  <span className="text-ink font-medium">Solde théorique</span>
+                  <span className="text-ink font-semibold">1 925 000 FCFA</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted">À déposer en banque (excédent)</span>
+                  <span className="font-medium text-amber-600">0 FCFA</span>
+                </div>
+              </div>
+            </Card>
           </div>
-        </Card>
-        <Card title="Récapitulatif du jour — démo">
-          <div className="space-y-3 text-sm">
-            <div className="flex justify-between">
-              <span className="text-muted">Fonds de départ</span>
-              <span className="text-ink font-medium">1 500 000 FCFA</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted">Total encaissé</span>
-              <span className="text-ink font-medium">845 000 FCFA</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted">Total décaissé</span>
-              <span className="text-ink font-medium">− 620 000 FCFA</span>
-            </div>
-            <div className="border-hairline flex justify-between border-t pt-3">
-              <span className="text-ink font-medium">Solde théorique</span>
-              <span className="text-ink font-semibold">1 925 000 FCFA</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted">À déposer en banque (excédent)</span>
-              <span className="font-medium text-amber-600">0 FCFA</span>
-            </div>
-          </div>
-        </Card>
-      </div>
+        </>
+      ) : (
+        <Tabs
+          ariaLabel="Caisse"
+          tabs={[
+            {
+              id: 'journal',
+              label: 'Journal',
+              content: (
+                <Card
+                  title="Opérations de la caisse"
+                  subtitle={liveLoaded ? 'Données API' : 'aucune donnée'}
+                >
+                  <DataTable
+                    columns={columns}
+                    data={ops}
+                    rowKey={r => r.id}
+                    emptyMessage="Aucune opération."
+                  />
+                </Card>
+              ),
+            },
+            {
+              id: 'validations',
+              label: 'Validations',
+              badge:
+                rawOps.filter(o => o.status === 'en_attente_double_validation').length || undefined,
+              content: (
+                <PendingOperations
+                  operations={rawOps}
+                  canValidate={canEncaisser}
+                  onChanged={() => void selectRegister(registerId)}
+                />
+              ),
+            },
+            {
+              id: 'cloture',
+              label: 'Clôture',
+              content: (
+                <ClosurePanel
+                  registerId={registerId}
+                  registerOpen={currentRegister?.statut === 'ouverte'}
+                  canClose={canCloturer}
+                  onChanged={() => void refreshRegisters()}
+                />
+              ),
+            },
+            {
+              id: 'transferts',
+              label: 'Transferts',
+              content: (
+                <TransfersPanel
+                  registers={rawRegisters}
+                  canTransfer={canTransferer}
+                  onChanged={() => void selectRegister(registerId)}
+                />
+              ),
+            },
+          ]}
+        />
+      )}
 
       {/* Ouverture de journée */}
       <Modal
@@ -496,6 +589,8 @@ export default function CaissePage() {
               options={[
                 { value: 'encaissement', label: 'Encaissement' },
                 { value: 'decaissement', label: 'Décaissement' },
+                { value: 'depot_banque', label: 'Dépôt en banque' },
+                { value: 'retrait_banque', label: 'Retrait en banque' },
               ]}
             />
             <Select

@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 
 import { useSession } from '../../../components/auth/AuthGate';
+import { ContractDetailPanel } from '../../../components/credits/ContractDetailPanel';
 import {
   Badge,
   Button,
@@ -82,6 +83,11 @@ export default function CreditsPage() {
   const [selected, setSelected] = useState<ApiContract | DemoCredit | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deepLinkId, setDeepLinkId] = useState<string | null>(() =>
+    typeof window === 'undefined'
+      ? null
+      : new URLSearchParams(window.location.search).get('contrat')
+  );
 
   useEffect(() => {
     if (isDemo) return;
@@ -217,8 +223,11 @@ export default function CreditsPage() {
 
       {/* Détail du contrat — échéancier intégré (onglet) */}
       <Modal
-        open={selected !== null}
-        onClose={() => setSelected(null)}
+        open={selected !== null || (deepLinkId !== null && !isDemo)}
+        onClose={() => {
+          setSelected(null);
+          setDeepLinkId(null);
+        }}
         size="lg"
         title={selected ? `Contrat ${selected.contractNo}` : 'Contrat'}
         description={
@@ -234,7 +243,9 @@ export default function CreditsPage() {
           ) : null
         }
       >
-        {selected ? (
+        {!isDemo && (selected || deepLinkId) ? (
+          <ContractDetailPanel contractId={selected ? selected.id : (deepLinkId ?? '')} />
+        ) : selected ? (
           <Tabs
             ariaLabel="Détails du contrat"
             tabs={[

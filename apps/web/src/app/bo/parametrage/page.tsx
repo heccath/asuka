@@ -9,6 +9,8 @@
 import { useEffect, useState } from 'react';
 
 import { useSession } from '../../../components/auth/AuthGate';
+import { ProductVersionsModal } from '../../../components/parametrage/ProductVersionsModal';
+import { RulesPanel } from '../../../components/parametrage/RulesPanel';
 import {
   Badge,
   Button,
@@ -152,14 +154,6 @@ const PREFERENCES: [string, string][] = [
   ['Seuil double validation', '250 000 FCFA'],
 ];
 
-const REGLES: [string, string][] = [
-  ['Plafond de caisse', '3 000 000 FCFA'],
-  ['Relance impayé J+1', 'SMS automatique'],
-  ['Escalade recouvrement', 'J+1 SMS · J+3 appel · J+7 lettre'],
-  ['Grille 5 C', 'Actif (évaluation indicative)'],
-  ['Double validation OTP', 'Obligatoire'],
-];
-
 function tauxDisplay(row: ProduitRow): string {
   return row.tauxValeur == null ? '—' : `${row.tauxValeur} % dégressif`;
 }
@@ -202,7 +196,11 @@ function buildParameters(
 type ProductModal = { mode: 'create' } | { mode: 'edit' | 'version'; row: ProduitRow } | null;
 
 export default function ParametragePage() {
-  const { isDemo } = useSession();
+  const { isDemo, permissions } = useSession();
+  const canConfigure = permissions.some(
+    p => p.module === 'parametrage' && p.action === 'configurer'
+  );
+  const [versionsFor, setVersionsFor] = useState<ProduitRow | null>(null);
 
   const [produits, setProduits] = useState<ProduitRow[]>(isDemo ? PRODUITS_DEMO : []);
   const [structures, setStructures] = useState<StructureRow[]>(isDemo ? STRUCTURES_INITIALES : []);
@@ -244,9 +242,7 @@ export default function ParametragePage() {
   const [structureZone, setStructureZone] = useState('');
 
   const [prefModal, setPrefModal] = useState(false);
-  const [regleModal, setRegleModal] = useState(false);
   const [prefSent, setPrefSent] = useState(false);
-  const [regleSent, setRegleSent] = useState(false);
 
   const [tenant, setTenant] = useState<TenantDetails | null>(null);
   const [tenantModal, setTenantModal] = useState(false);
@@ -493,6 +489,7 @@ export default function ParametragePage() {
         // Versionner : l'API incrémente la version à chaque modification.
         if (!isDemo) {
           const versioned = await updateProductApi(productModal.row.id, {
+            reason: versionNote.trim() || undefined,
             name: productModal.row.nom,
             parameters: buildParameters(
               productModal.row.tauxValeur,
@@ -708,6 +705,17 @@ export default function ParametragePage() {
               />
             </svg>
           </RowAction>
+          {!isDemo ? (
+            <RowAction label="Historique des versions" onClick={() => setVersionsFor(row)}>
+              <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
+                <path
+                  fillRule="evenodd"
+                  d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm.75-13a.75.75 0 0 0-1.5 0v5c0 .2.08.39.22.53l3 3a.75.75 0 1 0 1.06-1.06l-2.78-2.78V5Z"
+                  clipRule="evenodd"
+                />
+              </svg>
+            </RowAction>
+          ) : null}
           <RowAction label="Versionner" onClick={() => openProductModal({ mode: 'version', row })}>
             <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
               <path
@@ -856,31 +864,12 @@ export default function ParametragePage() {
           <DetailGrid items={preferences} />
         </Card>
 
-        <Card
-          title="Règles métier"
-          subtitle={
-            isDemo
-              ? 'Plafonds, relances, escalade'
-              : 'Non exposées par l’API (configurées par le déploiement)'
-          }
-          actions={
-            isDemo ? (
-              <Button size="sm" variant="secondary" onClick={() => setRegleModal(true)}>
-                Modifier
-              </Button>
-            ) : undefined
-          }
-        >
-          {isDemo ? (
-            <DetailGrid items={REGLES} />
-          ) : (
-            <p className="text-muted text-sm">
-              Les règles métier (plafond de caisse, relances, escalade, double validation) sont
-              fixées par la configuration du déploiement et n&apos;apparaissent pas dans les données
-              de l&apos;opérateur.
-            </p>
-          )}
-        </Card>
+        <RulesPanel
+          isDemo={isDemo}
+          canConfigure={canConfigure}
+          products={produits.map(p => ({ id: p.id, name: p.nom }))}
+          structures={structures.map(st => ({ id: st.id, name: st.nom }))}
+        />
       </div>
 
       {/* Modale produit (créer / modifier / versionner) */}
@@ -1142,58 +1131,12 @@ export default function ParametragePage() {
         </div>
       </Modal>
 
-      {/* Modale règles métier */}
-      <Modal
-        open={regleModal}
-        onClose={() => setRegleModal(false)}
-        title="Modifier les règles métier"
-        description="Plafonds, relances et escalade de recouvrement."
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setRegleModal(false)}>
-              Annuler
-            </Button>
-            <Button
-              onClick={() => {
-                setRegleSent(true);
-                setTimeout(() => setRegleModal(false), 1200);
-              }}
-            >
-              Enregistrer
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          {regleSent ? (
-            <p
-              role="status"
-              className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
-            >
-              Règles métier enregistrées — audit tracé.
-            </p>
-          ) : null}
-          <Input label="Plafond de caisse" prefix="FCFA" defaultValue="3 000 000" />
-          <Select
-            label="Relance impayé J+1"
-            defaultValue="sms"
-            options={[
-              { value: 'sms', label: 'SMS automatique' },
-              { value: 'sms_email', label: 'SMS + email' },
-              { value: 'manuel', label: 'Manuelle' },
-            ]}
-          />
-          <Input label="Escalade de recouvrement" defaultValue="J+1 SMS · J+3 appel · J+7 lettre" />
-          <Select
-            label="Double validation OTP"
-            defaultValue="obligatoire"
-            options={[
-              { value: 'obligatoire', label: 'Obligatoire' },
-              { value: 'au_dessus_du_seuil', label: 'Au-dessus du seuil uniquement' },
-            ]}
-          />
-        </div>
-      </Modal>
+      <ProductVersionsModal
+        open={versionsFor !== null}
+        onClose={() => setVersionsFor(null)}
+        productId={versionsFor?.id ?? null}
+        productName={versionsFor?.nom ?? ''}
+      />
 
       {/* Modale Mon Opérateur (0046) */}
       <Modal

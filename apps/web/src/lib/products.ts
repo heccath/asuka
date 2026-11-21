@@ -28,11 +28,10 @@ export interface ProductCreateInput {
   name: string;
   type: string;
   parameters: Record<string, unknown>;
+  reason?: string;
 }
 
-function parseParameters(
-  parameters: Record<string, unknown>
-): Record<string, unknown> {
+function parseParameters(parameters: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(parameters)) {
     out[key] = typeof value === 'string' ? JSON.parse(value) : value;
@@ -54,6 +53,7 @@ export async function createProductApi(input: ProductCreateInput): Promise<ApiPr
       name: input.name,
       type: input.type,
       parameters: input.parameters,
+      reason: input.reason,
     }),
   });
   return { ...res.product, parameters: parseParameters(res.product.parameters) };
@@ -61,7 +61,7 @@ export async function createProductApi(input: ProductCreateInput): Promise<ApiPr
 
 export async function updateProductApi(
   id: string,
-  input: { name?: string; parameters?: Record<string, unknown> }
+  input: { name?: string; parameters?: Record<string, unknown>; reason?: string }
 ): Promise<ApiProduct> {
   const res = await apiFetch<{ product: ApiProduct }>(`/api/v1/products/${id}`, {
     method: 'PATCH',
@@ -76,4 +76,79 @@ export async function setProductStatusApi(id: string, status: string): Promise<A
     body: JSON.stringify({ status }),
   });
   return res.product;
+}
+
+// --- Versionnage réel (D9) : snapshots immuables, historique et comparaison ---
+
+export interface ProductSnapshot {
+  code: string;
+  name: string;
+  type: string;
+  currencies: string[];
+  status: string;
+  parameters: Record<string, unknown>;
+  fees: ApiFee[];
+}
+
+export interface ApiProductVersion {
+  productId: string;
+  version: number;
+  reason: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  reconstituted: boolean;
+  snapshot: ProductSnapshot;
+}
+
+export interface ApiProductChange {
+  path: string;
+  kind: 'ajoute' | 'supprime' | 'modifie';
+  before: unknown;
+  after: unknown;
+}
+
+export interface ApiProductComparison {
+  from: ApiProductVersion;
+  to: ApiProductVersion;
+  changes: ApiProductChange[];
+}
+
+/** Historique des versions d'un produit, de la plus récente à la plus ancienne. */
+export async function fetchProductVersions(id: string): Promise<ApiProductVersion[]> {
+  const res = await apiFetch<{ versions: ApiProductVersion[] }>(`/api/v1/products/${id}/versions`);
+  return res.versions;
+}
+
+/** Différences entre deux versions (from → to). */
+export async function fetchProductComparison(
+  id: string,
+  from: number,
+  to: number
+): Promise<ApiProductComparison> {
+  const res = await apiFetch<{ comparison: ApiProductComparison }>(
+    `/api/v1/products/${id}/versions/compare?from=${from}&to=${to}`
+  );
+  return res.comparison;
+}
+
+const CHANGE_LABELS: Record<string, string> = {
+  name: 'Nom',
+  type: 'Type',
+  status: 'Statut',
+  currencies: 'Devises',
+};
+
+/** Libellé lisible du chemin d'un changement (`parameters.taux` → « Paramètre taux »). */
+export function describeChangePath(path: string): string {
+  if (path.startsWith('parameters.')) return `Paramètre ${path.slice('parameters.'.length)}`;
+  if (path.startsWith('fees.')) return `Frais ${path.slice('fees.'.length)}`;
+  return CHANGE_LABELS[path] ?? path;
+}
+
+/** Valeur d'un changement sous forme de texte court (null → « — »). */
+export function formatChangeValue(value: unknown): string {
+  if (value === null || value === undefined) return '—';
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value) && value.every(v => typeof v === 'string')) return value.join(', ');
+  return JSON.stringify(value);
 }

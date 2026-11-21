@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 
 import { useSession } from '../../../components/auth/AuthGate';
+import { TontineDetailModal } from '../../../components/tontines/TontineDetailModal';
 import {
   Badge,
   Button,
@@ -14,17 +15,13 @@ import {
   Input,
   Modal,
   PageHeader,
+  Select,
   StatCard,
   type Column,
 } from '../../../components/ui';
 import { DetailGrid } from '../../../components/ui/DetailGrid';
 import { ApiError } from '../../../lib/api';
-import {
-  createTontineApi,
-  fetchTontines,
-  levyTontineApi,
-  type ApiTontine,
-} from '../../../lib/tontines';
+import { createTontineApi, fetchTontines, type ApiTontine } from '../../../lib/tontines';
 
 interface TontineRow {
   id: string;
@@ -85,7 +82,16 @@ const STATUS_META: Record<
 };
 
 export default function TontinesPage() {
-  const { isDemo } = useSession();
+  const { isDemo, permissions } = useSession();
+  const can = (action: string) =>
+    permissions.some(p => p.module === 'tontines' && p.action === action);
+  const canCreate = can('creer');
+  const canExecute = can('executer');
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [createSessions, setCreateSessions] = useState('12');
+  const [createPeriodicity, setCreatePeriodicity] = useState('mensuelle');
+  const [createPenalty, setCreatePenalty] = useState('');
+  const [createGrace, setCreateGrace] = useState('');
   const [tontines, setTontines] = useState<TontineRow[]>(DEMO_TONTINES);
   const [liveLoaded, setLiveLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,22 +104,31 @@ export default function TontinesPage() {
   const [selected, setSelected] = useState<TontineRow | null>(null);
   const [levySent, setLevySent] = useState(false);
 
+  const toRows = (list: ApiTontine[]): TontineRow[] =>
+    list.map(t => ({
+      id: t.id,
+      nom: t.name,
+      cycle: `${t.periodicity} · ${t.cycleLength} levées`,
+      membres: t.members,
+      cotisation: Number(t.contribution),
+      prochaineLevee: '—',
+      statut: t.status === 'actif' ? 'en_cours' : t.status === 'cloture' ? 'complete' : 'paused',
+    }));
+
+  const refresh = async () => {
+    try {
+      setTontines(toRows(await fetchTontines()));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Impossible de charger les tontines.');
+    }
+  };
+
   useEffect(() => {
     if (isDemo) return;
     void (async () => {
       try {
         const list: ApiTontine[] = await fetchTontines();
-        setTontines(
-          list.map(t => ({
-            id: t.id,
-            nom: t.name,
-            cycle: `${t.periodicity} · ${t.cycleLength} levées`,
-            membres: t.members,
-            cotisation: Number(t.contribution),
-            prochaineLevee: '—',
-            statut: t.status === 'actif' ? 'en_cours' : 'paused',
-          }))
-        );
+        setTontines(toRows(list));
         setLiveLoaded(true);
         setError(null);
       } catch (err) {
@@ -129,19 +144,15 @@ export default function TontinesPage() {
     setCreateError(null);
     try {
       if (!isDemo) {
-        await createTontineApi({ name: createNom, contribution: cotisation });
-        const list = await fetchTontines();
-        setTontines(
-          list.map(t => ({
-            id: t.id,
-            nom: t.name,
-            cycle: `${t.periodicity} · ${t.cycleLength} levées`,
-            membres: t.members,
-            cotisation: Number(t.contribution),
-            prochaineLevee: '—',
-            statut: t.status === 'actif' ? 'en_cours' : 'paused',
-          }))
-        );
+        await createTontineApi({
+          name: createNom,
+          contribution: cotisation,
+          cycleLength: Number(createSessions) || 12,
+          periodicity: createPeriodicity,
+          penaltyAmount: Number(createPenalty) || 0,
+          graceDays: Number(createGrace) || 0,
+        });
+        await refresh();
       } else {
         setTontines(prev => [
           ...prev,
@@ -165,14 +176,8 @@ export default function TontinesPage() {
     }
   };
 
-  const closeLevy = async (row: TontineRow) => {
-    if (!isDemo && liveLoaded) {
-      try {
-        await levyTontineApi(row.id, 1);
-      } catch {
-        // levée refusée (session absente) — rien
-      }
-    }
+  const closeLevy = (row: TontineRow) => {
+    void row;
     setLevySent(true);
     setTimeout(() => {
       setSelected(null);
@@ -227,9 +232,11 @@ export default function TontinesPage() {
           </>
         }
         actions={
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            Nouveau cycle
-          </Button>
+          isDemo || canCreate ? (
+            <Button size="sm" onClick={() => setCreateOpen(true)}>
+              Nouveau cycle
+            </Button>
+          ) : null
         }
       />
 
@@ -272,13 +279,13 @@ export default function TontinesPage() {
 
       <Card
         title="Cycles en cours"
-        subtitle={`${tontines.length} tontine(s) — clic sur une ligne pour clôturer une levée`}
+        subtitle={`${tontines.length} tontine(s) — clic sur une ligne pour gérer membres, sessions et cotisations`}
       >
         <DataTable
           columns={columns}
           data={tontines}
           rowKey={r => r.id}
-          onRowClick={row => setSelected(row)}
+          onRowClick={row => (isDemo ? setSelected(row) : setDetailId(row.id))}
         />
       </Card>
 
@@ -322,7 +329,7 @@ export default function TontinesPage() {
               role="status"
               className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
             >
-              Cycle créé — 12 sessions planifiées, première levée ouverte.
+              Cycle créé — ajoutez les membres puis planifiez les sessions depuis la fiche.
             </p>
           ) : null}
           <Input
@@ -332,17 +339,59 @@ export default function TontinesPage() {
             onChange={e => setCreateNom(e.target.value)}
           />
           <Input
-            label="Cotisation mensuelle"
+            label="Cotisation par session"
             type="number"
             min={0}
             prefix="FCFA"
             value={createCotisation}
             onChange={e => setCreateCotisation(e.target.value)}
           />
+          <Select
+            label="Périodicité"
+            value={createPeriodicity}
+            onChange={e => setCreatePeriodicity(e.target.value)}
+            options={[
+              { label: 'Hebdomadaire', value: 'hebdomadaire' },
+              { label: 'Quinzaine', value: 'quinzienne' },
+              { label: 'Mensuelle', value: 'mensuelle' },
+              { label: 'Trimestrielle', value: 'trimestrielle' },
+            ]}
+          />
+          <Input
+            label="Nombre de sessions (= nombre de membres)"
+            type="number"
+            min={2}
+            value={createSessions}
+            onChange={e => setCreateSessions(e.target.value)}
+          />
+          <Input
+            label="Pénalité de retard"
+            type="number"
+            min={0}
+            prefix="FCFA"
+            value={createPenalty}
+            onChange={e => setCreatePenalty(e.target.value)}
+          />
+          <Input
+            label="Délai de grâce (jours)"
+            type="number"
+            min={0}
+            value={createGrace}
+            onChange={e => setCreateGrace(e.target.value)}
+          />
         </div>
       </Modal>
 
-      {/* Clôture d'une levée */}
+      <TontineDetailModal
+        key={detailId ?? 'none'}
+        tontineId={detailId}
+        canCreate={canCreate}
+        canExecute={canExecute}
+        onClose={() => setDetailId(null)}
+        onChanged={() => void refresh()}
+      />
+
+      {/* Levée (démonstration) */}
       <Modal
         open={selected !== null}
         onClose={() => setSelected(null)}

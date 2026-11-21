@@ -1,50 +1,21 @@
-// Comptabilité (SC-BO-24 → 27 — US-O-14 → 18) : balance générale et journal
-// des écritures branchés sur /api/v1/accounting (comptabilite.lire). Les
-// clôtures de fin de période restent en démo (étiqueté).
+// Comptabilité (SC-BO-24 → 31 — US-O-14 → 23) : journal et saisie manuelle,
+// contre-passation, balance / grand livre / états / FEC, rapprochement bancaire,
+// clôtures, immobilisations et provisions, branchés sur /api/v1/accounting.
+// « Explorer la démo » garde un aperçu statique étiqueté.
 'use client';
 
 import { useEffect, useState } from 'react';
 
 import { useSession } from '../../../components/auth/AuthGate';
-import {
-  Badge,
-  Card,
-  DataTable,
-  PageHeader,
-  StatCard,
-  Tabs,
-  type Column,
-} from '../../../components/ui';
-import {
-  fetchBalance,
-  fetchJournal,
-  type ApiBalanceRow,
-  type ApiJournalEntry,
-} from '../../../lib/accounting';
-import { ApiError } from '../../../lib/api';
-
-const DEMO_JOURNAL: ApiJournalEntry[] = [
-  {
-    id: 'EC-1',
-    journal: 'Caisse',
-    entryNo: 'EC-caisse-20260812-0001',
-    entryDate: '2026-08-12',
-    sourceType: 'repayment',
-    status: 'validee',
-    totalDebit: 120_000,
-    totalCredit: 0,
-  },
-  {
-    id: 'EC-2',
-    journal: 'Banque',
-    entryNo: 'EC-banque-20260811-0001',
-    entryDate: '2026-08-11',
-    sourceType: 'depot_banque',
-    status: 'validee',
-    totalDebit: 0,
-    totalCredit: 600_000,
-  },
-];
+import { AssetsTab } from '../../../components/comptabilite/AssetsTab';
+import { BankTab } from '../../../components/comptabilite/BankTab';
+import { ClosingTab } from '../../../components/comptabilite/ClosingTab';
+import { fmt } from '../../../components/comptabilite/common';
+import { JournalTab } from '../../../components/comptabilite/JournalTab';
+import { ProvisionsTab } from '../../../components/comptabilite/ProvisionsTab';
+import { ReportsTab } from '../../../components/comptabilite/ReportsTab';
+import { Card, DataTable, PageHeader, StatStrip, Tabs, type Column } from '../../../components/ui';
+import { fetchBalance, type ApiBalance, type ApiBalanceRow } from '../../../lib/accounting';
 
 const DEMO_BALANCE: ApiBalanceRow[] = [
   {
@@ -70,224 +41,121 @@ const DEMO_BALANCE: ApiBalanceRow[] = [
     label: 'Emprunts',
     type: 'passif',
     debit: 0,
-    credit: 4_500_000,
+    credit: 6_450_000,
     soldeDebiteur: 0,
-    soldeCrediteur: 4_500_000,
+    soldeCrediteur: 6_450_000,
   },
 ];
 
-function fmt(n: number): string {
-  return n.toLocaleString('fr-FR') + ' FCFA';
-}
+const demoColumns: Column<ApiBalanceRow>[] = [
+  {
+    key: 'code',
+    header: 'Compte',
+    render: r => <span className="font-mono text-sm">{r.code}</span>,
+  },
+  { key: 'label', header: 'Libellé', render: r => r.label },
+  { key: 'debit', header: 'Débit', align: 'right', render: r => fmt(r.debit) },
+  { key: 'credit', header: 'Crédit', align: 'right', render: r => fmt(r.credit) },
+];
 
 export default function ComptabilitePage() {
-  const { isDemo } = useSession();
-  const [balance, setBalance] = useState<{
-    accounts: ApiBalanceRow[];
-    totalDebit: number;
-    totalCredit: number;
-    balanced: boolean;
-  } | null>(null);
-  const [journal, setJournal] = useState<ApiJournalEntry[]>(isDemo ? DEMO_JOURNAL : []);
-  const [liveLoaded, setLiveLoaded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { isDemo, permissions } = useSession();
+  const can = (action: string) =>
+    permissions.some(p => p.module === 'comptabilite' && p.action === action);
+  const canCreate = can('creer');
+  const canModify = can('modifier');
+  const canExport = can('exporter');
+
+  const [balance, setBalance] = useState<ApiBalance | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     if (isDemo) return;
-    void (async () => {
-      try {
-        const b = await fetchBalance();
-        const j = await fetchJournal();
+    void fetchBalance()
+      .then(b => {
         setBalance(b);
-        setJournal(
-          (j.entries ?? []).map(e => ({
-            ...e,
-            totalDebit: Number((e as unknown as { totalDebit?: unknown }).totalDebit ?? 0),
-            totalCredit: Number((e as unknown as { totalCredit?: unknown }).totalCredit ?? 0),
-          }))
-        );
-        setLiveLoaded(true);
-        setError(null);
-      } catch (err) {
-        setError(err instanceof ApiError ? err.message : 'Impossible de charger la comptabilité.');
-      }
-    })();
-  }, [isDemo]);
+        setLoadError(false);
+      })
+      .catch(() => setLoadError(true));
+  }, [isDemo, refreshKey]);
+
+  const changed = () => setRefreshKey(k => k + 1);
+
+  if (isDemo) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="Comptabilité"
+          description="Aperçu de démonstration — les écrans réels (saisie, rapprochement, clôtures) sont disponibles avec un compte."
+        />
+        <Card title="Balance générale — démo">
+          <DataTable columns={demoColumns} data={DEMO_BALANCE} rowKey={r => r.code} />
+        </Card>
+      </div>
+    );
+  }
 
   const balanced = balance?.balanced ?? true;
-  const totalDebit =
-    balance?.totalDebit ?? (isDemo ? DEMO_BALANCE.reduce((s, r) => s + r.debit, 0) : 0);
-  const totalCredit =
-    balance?.totalCredit ?? (isDemo ? DEMO_BALANCE.reduce((s, r) => s + r.credit, 0) : 0);
-
-  const balanceColumns: Column<ApiBalanceRow>[] = [
-    {
-      key: 'code',
-      header: 'Compte',
-      render: row => <span className="font-mono text-sm">{row.code}</span>,
-    },
-    { key: 'label', header: 'Libellé', render: row => row.label },
-    { key: 'type', header: 'Type', render: row => row.type },
-    { key: 'debit', header: 'Débit', align: 'right', render: row => fmt(row.debit) },
-    { key: 'credit', header: 'Crédit', align: 'right', render: row => fmt(row.credit) },
-    {
-      key: 'soldeDebiteur',
-      header: 'Solde débiteur',
-      align: 'right',
-      render: row => (row.soldeDebiteur > 0 ? fmt(row.soldeDebiteur) : '—'),
-    },
-    {
-      key: 'soldeCrediteur',
-      header: 'Solde créditeur',
-      align: 'right',
-      render: row => (row.soldeCrediteur > 0 ? fmt(row.soldeCrediteur) : '—'),
-    },
-  ];
-
-  const journalColumns: Column<ApiJournalEntry>[] = [
-    {
-      key: 'entryNo',
-      header: 'Pièce',
-      render: row => <span className="font-mono text-sm">{row.entryNo}</span>,
-    },
-    {
-      key: 'entryDate',
-      header: 'Date',
-      render: row => new Date(row.entryDate).toLocaleDateString('fr-FR'),
-    },
-    { key: 'journal', header: 'Journal', render: row => row.journal },
-    { key: 'sourceType', header: 'Source', render: row => row.sourceType ?? '—' },
-    { key: 'totalDebit', header: 'Débit', align: 'right', render: row => fmt(row.totalDebit ?? 0) },
-    {
-      key: 'totalCredit',
-      header: 'Crédit',
-      align: 'right',
-      render: row => fmt(row.totalCredit ?? 0),
-    },
-    {
-      key: 'status',
-      header: 'Statut',
-      align: 'center',
-      render: row => (
-        <Badge tone={row.status === 'validee' ? 'success' : 'warning'}>{row.status}</Badge>
-      ),
-    },
-  ];
-
-  const journalEntries = journal.length;
-
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Back-office · Finances"
         title="Comptabilité"
-        description="Balance générale, journal des écritures et clôtures (US-O-14 → 23)."
+        description="Journal, saisie, états financiers, rapprochement bancaire, clôtures, immobilisations et provisions."
       />
-
-      {error ? (
-        <p
-          role="alert"
-          className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
-        >
-          {error}
-        </p>
-      ) : null}
-
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard
-          label="Écritures"
-          value={String(journalEntries)}
-          hint={liveLoaded ? 'API' : 'démo'}
-          tone="brand"
-        />
-        <StatCard label="Total débit" value={fmt(totalDebit)} tone="neutral" />
-        <StatCard label="Total crédit" value={fmt(totalCredit)} tone="neutral" />
-        <StatCard
-          label="Balance"
-          value={balanced ? 'Équilibrée' : 'Déséquilibrée'}
-          tone={balanced ? 'success' : 'danger'}
-        />
-      </div>
-
+      <StatStrip
+        ariaLabel="Indicateurs comptables"
+        items={[
+          {
+            label: 'Total débit',
+            value: balance ? balance.totalDebit.toLocaleString('fr-FR') : '—',
+            unit: 'FCFA',
+          },
+          {
+            label: 'Total crédit',
+            value: balance ? balance.totalCredit.toLocaleString('fr-FR') : '—',
+            unit: 'FCFA',
+          },
+          {
+            label: 'Balance',
+            value: loadError ? 'Indisponible' : balanced ? 'Équilibrée' : 'Déséquilibrée',
+            tone: balanced && !loadError ? 'default' : 'alert',
+          },
+          { label: 'Comptes mouvementés', value: balance ? String(balance.accounts.length) : '—' },
+        ]}
+      />
       <Tabs
         ariaLabel="Comptabilité"
         tabs={[
           {
-            id: 'balance',
-            label: 'Balance',
-            content: (
-              <Card
-                title="Balance générale"
-                subtitle={liveLoaded ? 'Données API' : 'Démonstration'}
-              >
-                {balanced ? (
-                  <p className="mb-3 text-sm font-medium text-emerald-600">Balance équilibrée</p>
-                ) : (
-                  <p
-                    role="alert"
-                    className="border-danger/20 bg-danger-bg text-danger mb-3 rounded-xl border px-3 py-2 text-sm font-medium"
-                  >
-                    Balance déséquilibrée — écart : {fmt(Math.abs(totalDebit - totalCredit))}
-                  </p>
-                )}
-                <DataTable
-                  columns={balanceColumns}
-                  data={balance?.accounts ?? (isDemo ? DEMO_BALANCE : [])}
-                  rowKey={r => r.code}
-                  emptyMessage="Aucune écriture — la balance est vide et équilibrée."
-                />
-              </Card>
-            ),
-          },
-          {
             id: 'journal',
             label: 'Journal',
-            content: (
-              <Card
-                title="Journal des écritures"
-                subtitle={liveLoaded ? 'Données API' : 'Démonstration'}
-              >
-                <DataTable
-                  columns={journalColumns}
-                  data={journal}
-                  rowKey={r => r.id}
-                  emptyMessage="Aucune écriture comptable."
-                />
-              </Card>
-            ),
+            content: <JournalTab canCreate={canCreate} canModify={canModify} onChanged={changed} />,
+          },
+          {
+            id: 'etats',
+            label: 'États et grand livre',
+            content: <ReportsTab canExport={canExport} refreshKey={refreshKey} />,
+          },
+          {
+            id: 'banque',
+            label: 'Banque',
+            content: <BankTab canCreate={canCreate} canModify={canModify} />,
           },
           {
             id: 'clotures',
             label: 'Clôtures',
-            content: (
-              <Card
-                title={isDemo ? 'Clôtures de fin de période — démo' : 'Clôtures de fin de période'}
-              >
-                {isDemo ? (
-                  <>
-                    <p className="text-muted text-sm">
-                      Clôture du mois d&apos;août 2026 — arrêté des comptes, provisions et report à
-                      nouveau (démonstration).
-                    </p>
-                    <div className="mt-4 space-y-3 text-sm">
-                      <div className="bg-elevated flex justify-between rounded-xl px-4 py-3">
-                        <span className="text-muted">Dernière clôture</span>
-                        <span className="text-ink font-medium">31/07/2026 · approuvée</span>
-                      </div>
-                      <div className="bg-elevated flex justify-between rounded-xl px-4 py-3">
-                        <span className="text-muted">Période ouverte</span>
-                        <span className="text-ink font-medium">août 2026</span>
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <p className="text-muted text-sm">
-                    Les clôtures de fin de période ne sont pas exposées par l&apos;API du
-                    back-office.
-                  </p>
-                )}
-              </Card>
-            ),
+            content: <ClosingTab canModify={canModify} onChanged={changed} />,
+          },
+          {
+            id: 'immobilisations',
+            label: 'Immobilisations',
+            content: <AssetsTab canCreate={canCreate} canModify={canModify} onChanged={changed} />,
+          },
+          {
+            id: 'provisions',
+            label: 'Provisions',
+            content: <ProvisionsTab canModify={canModify} onChanged={changed} />,
           },
         ]}
       />

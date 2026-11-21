@@ -20,6 +20,14 @@ export const MENU_DEFINITION: MenuEntry[] = [
   { module: 'parametrage', label: 'Agences', route: '/bo/agences', group: 'Configuration' },
   { module: 'parametrage', label: 'Paramètres', route: '/bo/parametrage', group: 'Configuration' },
   { module: 'parametrage', label: 'Portail', route: '/bo/portail', group: 'Configuration' },
+  { module: 'clients', label: 'Imports', route: '/bo/imports', group: 'Clients' },
+  {
+    module: 'parametrage',
+    label: 'Intégrations',
+    route: '/bo/integrations',
+    group: 'Configuration',
+  },
+  { module: 'parametrage', label: 'Sauvegardes', route: '/bo/sauvegardes', group: 'Configuration' },
   {
     module: 'utilisateurs',
     label: 'Utilisateurs',
@@ -52,6 +60,7 @@ export const MENU_DEFINITION: MenuEntry[] = [
     route: '/bo/notifications',
     group: 'Suivi',
   },
+  { module: 'notifications', label: 'Campagnes', route: '/bo/campagnes', group: 'Suivi' },
 ];
 
 /** Filtre le menu par les permissions (module → action 'lire' requis). */

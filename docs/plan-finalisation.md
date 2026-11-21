@@ -1,4 +1,4 @@
-# Plan de finalisation — de ~59 % à une application totalement fonctionnelle
+# Plan de finalisation — de ~69 % à une application totalement fonctionnelle
 
 **Rédigé le 2026-11-20** à partir d'un audit du code (pas seulement des documents de suivi,
 qui marquent presque tout comme fait). Complète `etat-systeme.md` (état du système),
@@ -8,7 +8,9 @@ qui marquent presque tout comme fait). Complète `etat-systeme.md` (état du sys
 > tontines, groupes, caisse, recouvrement, comptabilité) a montré que le back-office est
 > moins avancé qu'estimé : 97 routes API sur 175 n'ont aucun appel côté web, et plusieurs
 > cycles de vie sont incomplets. La phase D est réécrite en conséquence (§ Phase D) et
-> l'avancement global passe de ~65 % à ~59 %.
+> l'avancement global passe de ~65 % à ~59 %. **Mise à jour du 2026-11-21 (soir)** : les
+> chantiers D1 à D9 et D10a/c/d sont livrés (API 328 tests verts, web 92) : avancement global
+> réévalué à ~69 %, avec la réserve que les écrans n'ont pas été vérifiés dans un navigateur.
 
 > **Méthode des pourcentages.** Estimation pondérée, pas une mesure : back-office 40 %,
 > espace client 30 %, utilisateurs et sous-utilisateurs 20 %, transversal 10 %. Les
@@ -36,7 +38,7 @@ Définition de fini, vérifiable pour chaque chantier ci-dessous :
 
 | Pilier                                                                   | Avancement | Reste principal                                                                   |
 | ------------------------------------------------------------------------ | ---------- | --------------------------------------------------------------------------------- |
-| 1. Back-office : produits, processus, caisse, comptabilité, recouvrement | ~65 %      | 97 routes API sans écran, épargne et tontines incomplètes, recouvrement inerte    |
+| 1. Back-office : produits, processus, caisse, comptabilité, recouvrement | ~88 %      | Règles et versions à brancher, écrans à valider en navigateur, D10b, D11          |
 | 2. Espace client : voir, souscrire, suivre                               | ~40 %      | Catalogue, demande en ligne, suivi d'étapes, pièces, notifications, mobile client |
 | 3. Utilisateurs et sous-utilisateurs                                     | ~75 %      | Rattachement hiérarchique d'un utilisateur, arbre d'équipe, périmètre hérité      |
 | Transversal : sécurité, conformité, apps Flutter, exploitation           | ~60 %      | Passerelle SMS, conformité RGPD/LCB-FT, apps branchées sur l'API, production      |
@@ -287,6 +289,8 @@ détachés de `super_admin` à dessein.
 
 ### D1. Circuit de crédit et de remboursement à l'écran — 6–8 j-h (priorité 1)
 
+> **Statut (2026-11-21) : livré, écrans non vérifiés en navigateur.** Routes détail/brouillon/soumission/annulation/compléments/contrat+amortissement/garanties, crédit de groupe (`group_id`), écrans demandes, crédits, remboursements, simulateur ; 27 tests API, 3 web. **Reste** : moratoire jamais réactivé, garde d'élévation de privilège absente du circuit, `getProductSnapshot` non utilisé, rééchelonnement seulement demandé ici (approbation côté recouvrement).
+
 - **Constat.** `evaluate`, `vote`, `decide`, `guarantees`, `grant`, `disburse`, `simulate` ne
   sont appelés par aucun écran ; remboursement anticipé, moratoire et rééchelonnement non plus.
   Les statuts `soumise`, `complements` et `annulee` existent mais aucune route ne permet de les
@@ -301,6 +305,8 @@ détachés de `super_admin` à dessein.
   visible dans l'historique.
 
 ### D2. Épargne complète — 6–8 j-h (priorité 1)
+
+> **Statut (2026-11-21) : livré, écrans non vérifiés en navigateur.** Ouverture, dépôt, retrait comptabilisé et passant par la caisse, transfert, intérêts mensuels idempotents (planifiés le 1er du mois), blocage, clôture ; 17 tests API, 4 web. **Reste** : saisie OTP du second validateur à l'écran (au-delà du plafond de caisse), intérêts sur solde à l'exécution (pas de solde quotidien), permission `epargne.executer` du rôle caissier à décider.
 
 - **Constat.** Aucun code ne crée un compte d'épargne (ni API, ni écran). Le **retrait**
   (`POST savings/accounts/:id/withdraw`) met à jour le solde et l'audit mais ne génère **aucune
@@ -318,6 +324,8 @@ détachés de `super_admin` à dessein.
 
 ### D3. Recouvrement vivant — 6–8 j-h (priorité 1)
 
+> **Statut (2026-11-21) : livré, écrans non vérifiés en navigateur.** Planificateur (registre, verrou, traces `scheduled_job_runs`), scan quotidien 02:00 UTC, provisions en brouillon le 1er du mois, écrans de relance, contentieux, rééchelonnement, radiation à double validation ; 27 tests API, 2 web. **Reste** : écran des exécutions planifiées, provisions sans structure.
+
 - **Constat.** `scanArrears` n'est appelé que par `POST collections/scan`, que ni un écran ni
   une planification ne déclenchent : la liste des impayés reste vide. Aucun traitement
   automatique n'existe (provisions, amortissements, intérêts, relances). Les 17 routes de
@@ -330,6 +338,8 @@ détachés de `super_admin` à dessein.
   relance et une radiation se font à l'écran, avec double validation et traces.
 
 ### D4. Tontines et groupes de bout en bout — 5–6 j-h (priorité 2)
+
+> **Statut (2026-11-21) : livré, écrans non vérifiés en navigateur.** Services extraits, cycle complet comptabilisé (dette 418000) et passant par la caisse, défauts, pénalités, clôture, retrait de membre ; 17 tests API, 3 web. **Reste** : saisie OTP à l'écran pour une levée au-delà du plafond.
 
 - **Constat.** Les écrans de tontine créent une tontine et enregistrent une levée ; l'ajout de
   membres, la planification des sessions et les cotisations n'ont pas d'écran, donc la
@@ -345,6 +355,8 @@ détachés de `super_admin` à dessein.
 
 ### D5. Écrans de comptabilité — 8–10 j-h (priorité 2)
 
+> **Statut (2026-11-21) : livré, écrans non vérifiés en navigateur.** Onglets journal (saisie, validation, contre-passation), états et grand livre, FEC, banque (import, lettrage automatique), clôtures, immobilisations, provisions ; correctif `postInternalTransferEntry`. **Reste** : lettrage manuel d'une ligne de relevé, motif de contre-passation stocké seulement dans l'audit, rendu mobile non contrôlé.
+
 - 27 routes sur 29 sans écran : saisie manuelle (brouillon puis validation), contre-passation,
   grand livre, états financiers, export FEC, comptes bancaires et import de relevés,
   rapprochement avec lettrage, clôtures mensuelle et annuelle, immobilisations, provisions.
@@ -353,16 +365,22 @@ détachés de `super_admin` à dessein.
 
 ### D6. Caisse : clôture, validation, transferts — 3–4 j-h
 
+> **Statut (2026-11-21) : livré, écrans non vérifiés en navigateur.** `GET /cash/closures`, clôture avec comptage et écart, validation superviseur, transferts, validation au-delà du plafond ; 25 tests API, 7 web. **Reste** : réception d'un transfert côté destinataire, procès-verbal en texte (pas PDF).
+
 - Écrans de clôture de journée (comptage par coupures, écart, procès-verbal), validation par un
   superviseur avec OTP, transferts entre caisses, validation des opérations au-delà du
   plafond ; route de **liste des clôtures** (absente).
 
 ### D7. Règles métier persistées — 4–5 j-h
 
+> **Statut (2026-11-21) : service livré, branchements à faire.** Table `business_rules` + historique, API, écran, `getRuleValue` ; 10 tests API. **Reste** : brancher les règles dans la caisse (arbitrage `op_cap` / règle), le retrait d'épargne, l'escalade de relance (`ESCALATION_STEPS`), les seuils de délégation de crédit, le plafond de rééchelonnements.
+
 - Table et API de règles (plafonds, relances, escalade) avec historique ; branchement des
   services concernés (caisse, recouvrement) ; remplacement de la fenêtre simulée.
 
 ### D8. Reporting, imports et intégrations à l'écran — 6–8 j-h
+
+> **Statut (2026-11-21) : livré, écrans non vérifiés en navigateur.** Reporting complet, pages imports (aperçu, doublons), intégrations, campagnes, sauvegardes, facturation (module serveur créé). **Reste** : e-mails des rapports programmés, montage de `BACKUP_DIR` en production, contexte transactionnel des tâches campagnes/rapports à valider en conditions réelles.
 
 - Rapports programmés, exécutions archivées, export, rapport réglementaire et social ;
   assistant d'import (téléversement, aperçu, erreurs ligne à ligne) ; gestion des
@@ -370,11 +388,15 @@ détachés de `super_admin` à dessein.
 
 ### D9. Versionnage réel des produits — 3–4 j-h
 
+> **Statut (2026-11-21) : livré côté données, branchement à faire.** `product_versions` immuable, version épinglée sur demandes et contrats, historique et comparaison à l'écran ; 8 tests API. **Reste** : utiliser `getProductSnapshot` dans les calculs sur dossiers existants (crédits, remboursements).
+
 - Table d'historique des versions ; la version du produit est **épinglée** sur la demande et
   le contrat (un changement de taux ne modifie pas un contrat en cours) ; écran d'historique
   et de comparaison.
 
 ### D10. Reprises de l'ancien plan — 13–18 j-h
+
+> **Statut (2026-11-21) :** D10a (campagnes), D10c (supervision des sauvegardes) et D10d (facturation) livrés avec D8. **Restent** D10b (rapprochement automatique mobile money) et D11 (audit des replis démo).
 
 | Réf. | Manque                                                                 | Charge  |
 | ---- | ---------------------------------------------------------------------- | ------- |

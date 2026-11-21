@@ -1,11 +1,16 @@
-// File des demandes de crédit (SC-BO-09 — Sprint 5-6) : pipeline de la demande
-// (soumise → en_evaluation → en_comite → approuvée/refusée) branché sur
-// /api/v1/credits/applications (credits.lire). Démo en repli.
+// File des demandes de crédit (SC-BO-09) : liste filtrable, détail de demande
+// (frise, évaluation, comité, décision, octroi, décaissement, garanties) et saisie
+// d'une demande ou d'un brouillon — branchés sur /api/v1/credits/applications.
+// Démo en repli pour « Explorer la démo » uniquement.
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useSession } from '../../../components/auth/AuthGate';
+import { ApplicationDetail } from '../../../components/credits/ApplicationDetail';
+import { CreditSimulator } from '../../../components/credits/CreditSimulator';
+import { STATUS_LABEL, STATUS_TONE, fmt, fmtDate } from '../../../components/credits/format';
 import {
   Badge,
   Button,
@@ -15,264 +20,222 @@ import {
   Modal,
   PageHeader,
   Select,
-  StatCard,
+  StatStrip,
   type Column,
 } from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
 import { fetchApplications, submitApplicationApi, type ApiApplication } from '../../../lib/credits';
+import { fetchGroups, type ApiGroup } from '../../../lib/groups';
 import { fetchClients, type ApiKycRow } from '../../../lib/kyc';
 import { fetchProducts, type ApiProduct } from '../../../lib/products';
 
-interface Application {
-  id: string;
-  client: string;
-  produit: string;
-  montant: number;
-  duree: number;
-  statut: string;
-  date: string;
-}
-
-const DEMO_APPLICATIONS: Application[] = [
+const DEMO_APPLICATIONS: ApiApplication[] = [
   {
     id: 'D-2301',
-    client: 'Awa Diallo',
-    produit: 'Crédit commerce',
-    montant: 1_500_000,
-    duree: 12,
-    statut: 'en_comite',
-    date: '12/08/2026',
+    clientName: 'Awa Diallo',
+    productName: 'Crédit commerce',
+    amount: 1_500_000,
+    duration: 12,
+    status: 'en_comite',
+    submittedAt: '2026-08-12',
+    createdAt: '2026-08-12',
   },
   {
     id: 'D-2300',
-    client: 'Moussa Sarr',
-    produit: 'Crédit micro-entreprise',
-    montant: 2_000_000,
-    duree: 18,
-    statut: 'en_evaluation',
-    date: '12/08/2026',
+    clientName: 'Moussa Sarr',
+    productName: 'Crédit micro-entreprise',
+    amount: 2_000_000,
+    duration: 18,
+    status: 'en_evaluation',
+    submittedAt: '2026-08-12',
+    createdAt: '2026-08-12',
   },
   {
     id: 'D-2299',
-    client: 'Fatou Ndiaye',
-    produit: 'Crédit équipement',
-    montant: 800_000,
-    duree: 9,
-    statut: 'approuvee',
-    date: '11/08/2026',
+    clientName: 'Fatou Ndiaye',
+    productName: 'Crédit équipement',
+    amount: 800_000,
+    duration: 9,
+    status: 'approuvee',
+    submittedAt: '2026-08-11',
+    createdAt: '2026-08-11',
   },
   {
     id: 'D-2298',
-    client: 'Ousmane Ba',
-    produit: 'Crédit commerce',
-    montant: 600_000,
-    duree: 6,
-    statut: 'refusee',
-    date: '10/08/2026',
+    clientName: 'Ousmane Ba',
+    productName: 'Crédit commerce',
+    amount: 600_000,
+    duration: 6,
+    status: 'refusee',
+    submittedAt: '2026-08-10',
+    createdAt: '2026-08-10',
   },
 ];
 
-const STATUS_TONE: Record<string, 'neutral' | 'success' | 'warning' | 'danger'> = {
-  brouillon: 'neutral',
-  soumise: 'neutral',
-  en_evaluation: 'warning',
-  en_comite: 'warning',
-  approuvee: 'success',
-  refusee: 'danger',
-  complements: 'warning',
-  annulee: 'neutral',
-};
-
-const STATUS_LABEL: Record<string, string> = {
-  brouillon: 'Brouillon',
-  soumise: 'Soumise',
-  en_evaluation: 'En évaluation',
-  en_comite: 'En comité',
-  approuvee: 'Approuvée',
-  refusee: 'Refusée',
-  complements: 'Compléments',
-  annulee: 'Annulée',
-};
-
-const PIPELINE_STEPS = ['soumise', 'en_evaluation', 'en_comite', 'approuvee'];
-
 export default function DemandesPage() {
   const { isDemo, permissions } = useSession();
+  const router = useRouter();
   const canCreer = isDemo || permissions.some(p => p.module === 'credits' && p.action === 'creer');
-  const [applications, setApplications] = useState<Application[]>(DEMO_APPLICATIONS);
-  const [liveLoaded, setLiveLoaded] = useState(false);
+  const [applications, setApplications] = useState<ApiApplication[]>(
+    isDemo ? DEMO_APPLICATIONS : []
+  );
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<Application | null>(null);
+  const [filter, setFilter] = useState('');
+  const [query, setQuery] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  // Nouvelle demande (US-C-13) — client KYC validé + produit actif.
   const [createOpen, setCreateOpen] = useState(false);
-  const [clientsList, setClientsList] = useState<{ id: string; nom: string }[]>([]);
-  const [productsList, setProductsList] = useState<{ id: string; name: string }[]>([]);
+  const [clients, setClients] = useState<{ id: string; nom: string }[]>([]);
+  const [products, setProducts] = useState<ApiProduct[]>([]);
+  const [groups, setGroups] = useState<ApiGroup[]>([]);
   const [cClientId, setCClientId] = useState('');
   const [cProductId, setCProductId] = useState('');
+  const [cGroupId, setCGroupId] = useState('');
   const [cAmount, setCAmount] = useState('');
   const [cDuration, setCDuration] = useState('');
   const [cBusy, setCBusy] = useState(false);
   const [cError, setCError] = useState<string | null>(null);
 
+  const reload = useCallback(async (): Promise<void> => {
+    if (isDemo) return;
+    try {
+      setApplications(await fetchApplications());
+      setError(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Impossible de charger les demandes.');
+    } finally {
+      setLoaded(true);
+    }
+  }, [isDemo]);
+
+  useEffect(() => {
+    void Promise.resolve().then(reload);
+  }, [reload]);
+
   useEffect(() => {
     if (isDemo) return;
-    void (async () => {
-      try {
-        const list: ApiApplication[] = await fetchApplications();
-        setApplications(
-          list.map(a => ({
-            id: a.id,
-            client: a.clientName ?? '—',
-            produit: a.productName ?? '—',
-            montant: Number(a.amount),
-            duree: a.duration,
-            statut: a.status,
-            date: new Date(a.submittedAt).toLocaleDateString('fr-FR'),
-          }))
-        );
-        setLiveLoaded(true);
-        setError(null);
-      } catch (err) {
-        setError(err instanceof ApiError ? err.message : 'Impossible de charger les demandes.');
-      }
-    })();
+    fetchProducts()
+      .then(list => setProducts(list.filter(p => p.status === 'actif')))
+      .catch(() => undefined); // produits : droit parametrage.lire éventuellement absent
   }, [isDemo]);
+
+  const productType = products.find(p => p.id === cProductId)?.type;
+  const isGroupProduct = productType === 'credit_groupe';
 
   const openCreate = async (): Promise<void> => {
     setCClientId('');
     setCProductId('');
+    setCGroupId('');
     setCAmount('');
     setCDuration('');
     setCError(null);
     setCreateOpen(true);
     if (isDemo) return;
     try {
-      if (clientsList.length === 0) {
+      if (clients.length === 0) {
         const rows: ApiKycRow[] = await fetchClients();
-        setClientsList(
-          rows
-            .filter(c => c.status === 'client' || c.kycStatus === 'valide')
-            .map(c => ({
-              id: c.id,
-              nom: `${c.firstName ?? ''} ${c.lastName ?? ''}`.trim() || c.phone || c.id,
-            }))
+        setClients(
+          rows.map(c => ({
+            id: c.id,
+            nom: `${c.firstName ?? ''} ${c.lastName ?? ''}`.trim() || c.phone || c.id,
+          }))
         );
       }
-      if (productsList.length === 0) {
-        const products: ApiProduct[] = await fetchProducts();
-        setProductsList(
-          products
-            .filter(p => p.status === 'actif')
-            .map(p => ({ id: p.id, name: `${p.name} (${p.code})` }))
-        );
+      if (products.length === 0) {
+        setProducts((await fetchProducts()).filter(p => p.status === 'actif'));
       }
+      if (groups.length === 0) setGroups((await fetchGroups()).filter(g => g.status === 'actif'));
     } catch {
-      // les selects resteront vides — le serveur validera de toute façon
+      // listes facultatives : le serveur valide la saisie
     }
   };
 
-  const submitCreate = async (): Promise<void> => {
-    if (!cClientId) {
-      setCError('Choisissez le client.');
-      return;
-    }
-    if (!cProductId) {
-      setCError('Choisissez le produit.');
-      return;
-    }
+  const submitCreate = async (draft: boolean): Promise<void> => {
+    if (!cClientId) return setCError('Choisissez le client.');
+    if (!cProductId) return setCError('Choisissez le produit.');
+    if (isGroupProduct && !cGroupId)
+      return setCError('Un crédit de groupe exige le groupe emprunteur.');
     const amount = Number(cAmount.replace(/\s/g, ''));
     const duration = Number(cDuration);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setCError('Montant invalide.');
-      return;
-    }
-    if (!Number.isFinite(duration) || duration <= 0) {
-      setCError('Durée invalide (en mois).');
-      return;
-    }
+    if (!Number.isFinite(amount) || amount <= 0) return setCError('Montant invalide.');
+    if (!Number.isInteger(duration) || duration <= 0) return setCError('Durée invalide (en mois).');
     setCBusy(true);
     setCError(null);
     try {
-      if (!isDemo) {
-        await submitApplicationApi({
-          clientId: cClientId,
-          productId: cProductId,
-          amount,
-          duration,
-        });
-        const list: ApiApplication[] = await fetchApplications();
-        setApplications(
-          list.map(a => ({
-            id: a.id,
-            client: a.clientName ?? '—',
-            produit: a.productName ?? '—',
-            montant: Number(a.amount),
-            duree: a.duration,
-            statut: a.status,
-            date: new Date(a.submittedAt).toLocaleDateString('fr-FR'),
-          }))
-        );
-      } else {
-        setApplications(prev => [
-          {
-            id: `DEM-${prev.length + 106}`,
-            client: clientsList.find(c => c.id === cClientId)?.nom ?? 'Client démo',
-            produit: productsList.find(p => p.id === cProductId)?.name ?? 'MCI',
-            montant: amount,
-            duree: duration,
-            statut: 'soumise',
-            date: new Date().toLocaleDateString('fr-FR'),
-          },
-          ...prev,
-        ]);
-      }
+      const id = await submitApplicationApi({
+        clientId: cClientId,
+        productId: cProductId,
+        amount,
+        duration,
+        groupId: isGroupProduct ? cGroupId : undefined,
+        draft,
+      });
       setCreateOpen(false);
+      await reload();
+      setSelectedId(id);
     } catch (err) {
-      setCError(err instanceof ApiError ? err.message : 'Soumission impossible.');
+      setCError(err instanceof ApiError ? err.message : 'Enregistrement impossible.');
     } finally {
       setCBusy(false);
     }
   };
 
-  const byStatus = (s: string) => applications.filter(a => a.statut === s).length;
-  const enAttente = byStatus('en_evaluation') + byStatus('en_comite');
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return applications.filter(
+      a =>
+        (!filter || a.status === filter) &&
+        (!q ||
+          `${a.clientName ?? ''} ${a.productName ?? ''} ${a.groupName ?? ''}`
+            .toLowerCase()
+            .includes(q))
+    );
+  }, [applications, filter, query]);
 
-  const columns: Column<Application>[] = [
+  const count = (s: string): number => applications.filter(a => a.status === s).length;
+
+  const columns: Column<ApiApplication>[] = [
     {
-      key: 'id',
-      header: 'N° demande',
-      render: row => <span className="text-ink font-medium">{row.id}</span>,
+      key: 'client',
+      header: 'Client',
+      render: r => <span className="text-ink font-medium">{r.clientName ?? '—'}</span>,
     },
-    { key: 'client', header: 'Client', render: row => row.client },
-    { key: 'produit', header: 'Produit', render: row => row.produit },
     {
-      key: 'montant',
-      header: 'Montant',
-      align: 'right',
-      render: row => row.montant.toLocaleString('fr-FR') + ' FCFA',
+      key: 'produit',
+      header: 'Produit',
+      render: r => (r.groupName ? `${r.productName} · ${r.groupName}` : (r.productName ?? '—')),
     },
-    { key: 'duree', header: 'Durée', render: row => `${row.duree} mois` },
+    { key: 'montant', header: 'Montant', align: 'right', render: r => fmt(Number(r.amount)) },
+    { key: 'duree', header: 'Durée', render: r => `${r.duration} mois` },
     {
       key: 'statut',
       header: 'Statut',
-      render: row => (
-        <Badge tone={STATUS_TONE[row.statut] ?? 'neutral'}>
-          {STATUS_LABEL[row.statut] ?? row.statut}
+      render: r => (
+        <Badge tone={STATUS_TONE[r.status] ?? 'neutral'}>
+          {STATUS_LABEL[r.status] ?? r.status}
         </Badge>
       ),
     },
-    { key: 'date', header: 'Déposée le', render: row => row.date },
+    { key: 'date', header: 'Déposée le', render: r => fmtDate(r.submittedAt ?? r.createdAt) },
   ];
 
-  const pipelineIndex = selected ? PIPELINE_STEPS.indexOf(selected.statut) : -1;
+  if (selectedId && !isDemo) {
+    return (
+      <ApplicationDetail
+        id={selectedId}
+        onBack={() => setSelectedId(null)}
+        onChanged={() => void reload()}
+        onOpenContract={cid => router.push(`/bo/credits?contrat=${cid}`)}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Back-office · Crédits"
         title="Demandes de crédit"
-        description="File des demandes — de la soumission à la décision (US-C-13 → 22)."
+        description="De la saisie au décaissement : évaluation, comité, décision, octroi."
         actions={
           canCreer ? (
             <Button size="sm" onClick={() => void openCreate()}>
@@ -291,99 +254,82 @@ export default function DemandesPage() {
         </p>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard
-          label="Demandes totales"
-          value={String(applications.length)}
-          hint={liveLoaded ? 'API' : 'démo'}
-          tone="brand"
-        />
-        <StatCard label="En évaluation" value={String(byStatus('en_evaluation'))} tone="warning" />
-        <StatCard label="En comité" value={String(byStatus('en_comite'))} tone="warning" />
-        <StatCard label="Approuvées" value={String(byStatus('approuvee'))} tone="success" />
-      </div>
+      <StatStrip
+        ariaLabel="Indicateurs des demandes"
+        items={[
+          {
+            label: 'Demandes',
+            value: String(applications.length),
+            hint: isDemo ? 'démo' : undefined,
+          },
+          { label: 'En évaluation', value: String(count('en_evaluation')) },
+          { label: 'En comité', value: String(count('en_comite')) },
+          { label: 'Compléments attendus', value: String(count('complements')) },
+        ]}
+      />
 
-      <Card title="File des demandes" subtitle={liveLoaded ? 'Données API' : 'Démonstration'}>
-        <DataTable
-          columns={columns}
-          data={applications}
-          rowKey={r => r.id}
-          emptyMessage="Aucune demande de crédit."
-          onRowClick={row => setSelected(row)}
-        />
+      <Card title="File des demandes">
+        <div className="mb-4 grid gap-3 sm:grid-cols-2">
+          <Input
+            label="Rechercher"
+            placeholder="Client, produit, groupe"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+          />
+          <Select
+            label="Statut"
+            value={filter}
+            onChange={e => setFilter(e.target.value)}
+            options={[
+              { value: '', label: 'Tous les statuts' },
+              ...Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label })),
+            ]}
+          />
+        </div>
+        {loaded && !isDemo && applications.length === 0 ? (
+          <div className="text-muted px-2.5 py-6 text-center text-sm">
+            Aucune demande pour le moment.
+            {canCreer ? (
+              <div className="mt-3">
+                <Button size="sm" onClick={() => void openCreate()}>
+                  Saisir la première demande
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <DataTable
+            columns={columns}
+            data={visible}
+            rowKey={r => r.id}
+            emptyMessage="Aucune demande ne correspond au filtre."
+            onRowClick={row => (isDemo ? undefined : setSelectedId(row.id))}
+          />
+        )}
       </Card>
 
-      <Modal
-        open={selected !== null}
-        onClose={() => setSelected(null)}
-        title={selected ? `Demande ${selected.id}` : ''}
-        description={selected ? `${selected.client} · ${selected.produit}` : ''}
-        footer={
-          <button
-            type="button"
-            onClick={() => setSelected(null)}
-            className="bg-elevated text-ink hover:bg-subtle rounded-xl px-4 py-2 text-sm font-medium"
-          >
-            Fermer
-          </button>
-        }
-      >
-        <div className="space-y-4">
-          {selected ? (
-            <>
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div className="bg-elevated rounded-xl px-3 py-2">
-                  <p className="text-muted">Montant</p>
-                  <p className="text-ink font-semibold">
-                    {selected.montant.toLocaleString('fr-FR')} FCFA
-                  </p>
-                </div>
-                <div className="bg-elevated rounded-xl px-3 py-2">
-                  <p className="text-muted">Durée</p>
-                  <p className="text-ink font-semibold">{selected.duree} mois</p>
-                </div>
-              </div>
-              <div>
-                <p className="text-muted mb-2 text-xs font-semibold">Parcours</p>
-                <ol className="flex items-center gap-1">
-                  {PIPELINE_STEPS.map((step, i) => (
-                    <li key={step} className="flex flex-1 flex-col items-center gap-1">
-                      <span
-                        className={`h-2 w-full rounded-full ${
-                          i < pipelineIndex
-                            ? 'bg-emerald-500'
-                            : i === pipelineIndex
-                              ? 'bg-primary-500'
-                              : 'bg-subtle'
-                        }`}
-                      />
-                      <span className="text-muted text-[10px]">{STATUS_LABEL[step]}</span>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-              <p className="text-muted text-xs">
-                Statut actuel : {STATUS_LABEL[selected.statut] ?? selected.statut} — {enAttente}{' '}
-                demande(s) en attente de traitement.
-              </p>
-            </>
-          ) : null}
-        </div>
-      </Modal>
+      {!isDemo ? (
+        <CreditSimulator
+          isDemo={isDemo}
+          products={(products.length ? products : []).map(p => ({ id: p.id, name: p.name }))}
+        />
+      ) : null}
 
-      {/* Nouvelle demande de crédit */}
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         title="Nouvelle demande"
-        description="Client éligible (KYC validé + pièce d'identité) et produit actif requis."
+        description="Le contrôle d'éligibilité (KYC validé, pièce d'identité valide) a lieu à la soumission."
         footer={
           <>
             <Button variant="secondary" onClick={() => setCreateOpen(false)}>
               Annuler
             </Button>
-            <Button isLoading={cBusy} disabled={cBusy} onClick={() => void submitCreate()}>
-              Soumettre la demande
+            <Button variant="secondary" disabled={cBusy} onClick={() => void submitCreate(true)}>
+              Enregistrer en brouillon
+            </Button>
+            <Button isLoading={cBusy} disabled={cBusy} onClick={() => void submitCreate(false)}>
+              Soumettre
             </Button>
           </>
         }
@@ -401,14 +347,11 @@ export default function DemandesPage() {
             label="Client"
             value={cClientId}
             onChange={e => setCClientId(e.target.value)}
-            placeholder={isDemo ? 'Démo : sélection simulée' : 'Choisir un client éligible'}
+            placeholder={isDemo ? 'Démo : sélection simulée' : 'Choisir un client'}
             options={
               isDemo
-                ? [
-                    { value: 'demo-client', label: 'Awa Diallo (KYC validé)' },
-                    { value: 'demo-client-2', label: 'Oumar Sarr (KYC validé)' },
-                  ]
-                : clientsList.map(c => ({ value: c.id, label: c.nom }))
+                ? [{ value: 'demo-client', label: 'Awa Diallo' }]
+                : clients.map(c => ({ value: c.id, label: c.nom }))
             }
           />
           <Select
@@ -418,13 +361,20 @@ export default function DemandesPage() {
             placeholder={isDemo ? 'Démo : sélection simulée' : 'Choisir un produit'}
             options={
               isDemo
-                ? [
-                    { value: 'demo-mci', label: 'Microcrédit individu MCI' },
-                    { value: 'demo-epg', label: 'Épargne groupe EPG' },
-                  ]
-                : productsList.map(p => ({ value: p.id, label: p.name }))
+                ? [{ value: 'demo-mci', label: 'Microcrédit individuel' }]
+                : products.map(p => ({ value: p.id, label: `${p.name} (${p.code})` }))
             }
           />
+          {isGroupProduct ? (
+            <Select
+              label="Groupe emprunteur"
+              value={cGroupId}
+              onChange={e => setCGroupId(e.target.value)}
+              placeholder="Choisir un groupe actif"
+              hint="Le demandeur doit être membre actif du groupe."
+              options={groups.map(g => ({ value: g.id, label: g.name }))}
+            />
+          ) : null}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
               label="Montant"
@@ -433,7 +383,6 @@ export default function DemandesPage() {
               prefix="FCFA"
               value={cAmount}
               onChange={e => setCAmount(e.target.value)}
-              placeholder="500 000"
             />
             <Input
               label="Durée"
@@ -442,7 +391,6 @@ export default function DemandesPage() {
               suffix="mois"
               value={cDuration}
               onChange={e => setCDuration(e.target.value)}
-              placeholder="12"
             />
           </div>
         </div>
