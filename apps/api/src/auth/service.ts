@@ -2,6 +2,7 @@
 //  - login, OTP, sessions, impersonation, password reset, invitation.
 // Le login a lieu AVANT la pose du tenant — Prisma est utilisé avec
 // $queryRaw/$executeRaw pour les SQL functions SECURITY DEFINER.
+import { normalizePhone } from '../common/phone.js';
 import { pool } from '../db/client.js';
 import { getPrisma } from '../db/context.js';
 import { pgErrorCode, pgErrorMessage } from '../db/pg-errors.js';
@@ -53,8 +54,18 @@ interface UserRow {
   locked_until: Date | null;
 }
 
+/** Identifiant de connexion canonique : un email reste tel quel, un numéro est
+ *  ramené au format E.164 (les téléphones sont stockés normalisés, migration 0066). */
+function canonicalIdentifier(identifier: string): string {
+  const trimmed = identifier.trim();
+  if (trimmed.includes('@')) return trimmed;
+  return normalizePhone(trimmed) ?? trimmed;
+}
+
 async function findUser(identifier: string): Promise<AuthUser | null> {
-  const res = await pool.query<UserRow>('SELECT * FROM app_auth_find_user($1)', [identifier]);
+  const res = await pool.query<UserRow>('SELECT * FROM app_auth_find_user($1)', [
+    canonicalIdentifier(identifier),
+  ]);
   const r = res.rows[0];
   if (!r) return null;
   return {

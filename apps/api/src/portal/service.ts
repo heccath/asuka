@@ -6,6 +6,7 @@ import { randomBytes } from 'crypto';
 import { eq, sql } from 'drizzle-orm';
 
 import { hashPassword } from '../auth/password.js';
+import { normalizePhone } from '../common/phone.js';
 import { auditWrite } from '../db/audit.js';
 import { getDb } from '../db/context.js';
 import { isUniqueViolation } from '../db/pg-errors.js';
@@ -255,6 +256,17 @@ export async function createUser(_actor: string, input: CreateUserInput): Promis
   const db = getDb();
   if (!input.phone && !input.email)
     throw new HttpError('Téléphone ou email requis.', 400, 'bad_request');
+  let phone = input.phone;
+  if (phone) {
+    const normalized = normalizePhone(phone);
+    if (!normalized)
+      throw new HttpError(
+        'Téléphone invalide : saisissez le numéro avec son indicatif.',
+        400,
+        'bad_request'
+      );
+    phone = normalized;
+  }
   if (input.roleCodes.length === 0)
     throw new HttpError('Au moins un rôle requis.', 400, 'bad_request');
   const isInvite = !input.password || input.password.length === 0;
@@ -300,7 +312,7 @@ export async function createUser(_actor: string, input: CreateUserInput): Promis
         structureId: input.structureId,
         level: 'operateur',
         email: input.email ?? null,
-        phone: input.phone,
+        phone,
         firstName: input.firstName,
         lastName: input.lastName,
         passwordHash,
@@ -456,7 +468,16 @@ export async function updateUserProfile(
   if (input.firstName !== undefined) patch.firstName = input.firstName;
   if (input.lastName !== undefined) patch.lastName = input.lastName;
   if (input.email !== undefined) patch.email = input.email.toLowerCase().trim();
-  if (input.phone !== undefined) patch.phone = input.phone;
+  if (input.phone !== undefined) {
+    const normalized = input.phone ? normalizePhone(input.phone) : null;
+    if (input.phone && !normalized)
+      throw new HttpError(
+        'Téléphone invalide : saisissez le numéro avec son indicatif.',
+        400,
+        'bad_request'
+      );
+    patch.phone = normalized ?? input.phone;
+  }
   await db.update(users).set(patch).where(eq(users.id, userId));
   const full = await db.select().from(users).where(eq(users.id, userId)).limit(1);
   const uRoles = await db

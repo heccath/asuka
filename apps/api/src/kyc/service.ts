@@ -3,10 +3,25 @@
 // bloque les INSERT/UPDATE sur les tables scopées tenant (42501).
 import { eq, inArray, sql } from 'drizzle-orm';
 
+import { normalizePhone } from '../common/phone.js';
 import { auditWrite } from '../db/audit.js';
 import { getDb } from '../db/context.js';
 import { clients, kycRefusals, structures } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
+
+/** Téléphone au format E.164, ou 400 : une saisie illisible est refusée plutôt
+ *  que stockée sous une forme qui contournerait l'unicité (V-02). */
+function requirePhone(raw: string): string {
+  const phone = normalizePhone(raw);
+  if (!phone) {
+    throw new HttpError(
+      'Téléphone invalide : saisissez le numéro avec son indicatif (ex. +221 77 123 45 67).',
+      400,
+      'bad_request'
+    );
+  }
+  return phone;
+}
 
 export interface AmlCheckResult {
   status: 'ok' | 'gel';
@@ -36,6 +51,7 @@ export interface RegisterProspectInput {
 
 export async function registerProspect(input: RegisterProspectInput): Promise<{ id: string }> {
   const db = getDb();
+  const phone = requirePhone(input.phone);
 
   const fullName = `${input.firstName} ${input.lastName}`.trim();
   const aml = await checkAml(fullName);
@@ -59,7 +75,7 @@ export async function registerProspect(input: RegisterProspectInput): Promise<{ 
       type: 'personne_physique',
       firstName: input.firstName,
       lastName: input.lastName,
-      phone: input.phone,
+      phone,
       email: input.email ?? null,
       status: 'prospect',
       kycStatus: 'a_valider',
@@ -73,7 +89,7 @@ export async function registerProspect(input: RegisterProspectInput): Promise<{ 
     action: 'clients.register_prospect',
     entityType: 'clients',
     entityId: inserted[0].id,
-    after: { phone: input.phone, amlStatus: aml.status, structureId },
+    after: { phone, amlStatus: aml.status, structureId },
   });
 
   return { id: inserted[0].id };
@@ -110,7 +126,8 @@ export async function updateClient(
   const patch: Record<string, unknown> = {};
   if (input.firstName !== undefined) patch.firstName = input.firstName;
   if (input.lastName !== undefined) patch.lastName = input.lastName;
-  if (input.phone !== undefined) patch.phone = input.phone;
+  const phone = input.phone !== undefined ? requirePhone(input.phone) : undefined;
+  if (phone !== undefined) patch.phone = phone;
   if (input.email !== undefined) patch.email = input.email;
   if (input.structureId !== undefined) patch.structureId = input.structureId;
 
@@ -132,7 +149,7 @@ export async function updateClient(
     after: {
       firstName: input.firstName,
       lastName: input.lastName,
-      phone: input.phone,
+      phone,
       email: input.email,
       structureId: input.structureId,
     },
@@ -222,14 +239,37 @@ export interface DecideKycInput {
 export async function decideKyc(input: DecideKycInput): Promise<{ id: string }> {
   const db = getDb();
   const clientRow = await db
-    .select({ id: clients.id, kycStatus: clients.kycStatus })
+    .select({
+      id: clients.id,
+      kycStatus: clients.kycStatus,
+      amlStatus: clients.amlStatus,
+      firstName: clients.firstName,
+      lastName: clients.lastName,
+    })
     .from(clients)
     .where(eq(clients.id, input.clientId))
     .limit(1);
   if (!clientRow[0]) throw new HttpError('Dossier client introuvable.', 404, 'not_found');
   if (clientRow[0].kycStatus === 'valide') throw new HttpError('KYC déjà validé.', 409, 'conflict');
 
+  // Statut LCB-FT réellement porté par le dossier (C-04) : il est inscrit dans
+  // l'historique des décisions, plus un « ok » codé en dur.
+  const amlOnFile = clientRow[0].amlStatus;
+
   if (input.decision === 'valide') {
+    // Gel des avoirs (C-03) : un dossier gelé ne peut pas être validé. On re-vérifie
+    // aussi la liste maintenant : une personne ajoutée aux sanctions APRÈS
+    // l'inscription est bloquée au moment de la décision.
+    const fresh = await checkAml(
+      `${clientRow[0].firstName ?? ''} ${clientRow[0].lastName ?? ''}`.trim()
+    );
+    if (amlOnFile === 'gel' || fresh.status === 'gel') {
+      throw new HttpError(
+        'Gel des avoirs : la validation est impossible tant que la mesure n’est pas levée par la conformité.',
+        409,
+        'aml_gel'
+      );
+    }
     const expired = await db.execute<{ n: number }>(sql`
       SELECT count(*)::int AS n FROM client_documents
       WHERE client_id = ${input.clientId}::uuid
@@ -290,7 +330,7 @@ export async function decideKyc(input: DecideKycInput): Promise<{ id: string }> 
   await db.execute(sql`
     INSERT INTO kyc_checks (client_id, checked_by, decision, motif, aml_status, decision_at)
     VALUES (${input.clientId}::uuid, ${actor}::uuid, ${input.decision},
-            ${input.motif ?? null}, 'ok', ${decisionAt.toISOString()})
+            ${input.motif ?? null}, ${amlOnFile}::aml_status, ${decisionAt.toISOString()})
   `);
 
   await auditWrite({
@@ -306,11 +346,24 @@ export async function decideKyc(input: DecideKycInput): Promise<{ id: string }> 
 export async function convertToClient(clientId: string): Promise<{ id: string }> {
   const db = getDb();
   const row = await db
-    .select({ id: clients.id, status: clients.status, kycStatus: clients.kycStatus })
+    .select({
+      id: clients.id,
+      status: clients.status,
+      kycStatus: clients.kycStatus,
+      amlStatus: clients.amlStatus,
+    })
     .from(clients)
     .where(eq(clients.id, clientId))
     .limit(1);
   if (!row[0]) throw new HttpError('Dossier client introuvable.', 404, 'not_found');
+  // Gel des avoirs (C-03) : aucune conversion en client sous mesure de gel.
+  if (row[0].amlStatus === 'gel') {
+    throw new HttpError(
+      'Gel des avoirs : la conversion en client est impossible tant que la mesure n’est pas levée.',
+      409,
+      'aml_gel'
+    );
+  }
   if (row[0].status === 'client')
     throw new HttpError('Dossier déjà converti en client.', 409, 'conflict');
   if (row[0].status !== 'prospect_qualifie' || row[0].kycStatus !== 'valide') {

@@ -5,6 +5,7 @@
 //
 // HYBRIDE Drizzle/Prisma : Prisma pour le CRUD, Drizzle pour les SQL functions RLS.
 
+import { normalizePhone } from '../common/phone.js';
 import { auditWrite } from '../db/audit.js';
 import { getPrisma } from '../db/context.js';
 import { HttpError } from '../http-errors.js';
@@ -83,7 +84,7 @@ function validateClientRow(row: ParsedRow): RowError[] {
   for (const col of REQUIRED_CLIENT_COLUMNS) {
     if (!d[col]) errors.push({ column: col, message: 'Colonne requise manquante.' });
   }
-  if (d.phone && !/^\+?[0-9]{6,15}$/.test(d.phone)) {
+  if (d.phone && !normalizePhone(d.phone)) {
     errors.push({ column: 'phone', message: `Téléphone invalide : « ${d.phone} ».` });
   }
   if (!d.first_name && !d.last_name && !d.legal_name) {
@@ -151,7 +152,7 @@ export async function importClients(input: {
           firstName: row.data.first_name || null,
           lastName: row.data.last_name || null,
           legalName: row.data.legal_name || null,
-          phone: row.data.phone || null,
+          phone: row.data.phone ? normalizePhone(row.data.phone) : null,
           email: row.data.email || null,
           status: 'prospect',
           kycStatus: 'a_valider',

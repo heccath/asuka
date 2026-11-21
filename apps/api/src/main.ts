@@ -15,6 +15,8 @@ import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 
 import { AppModule } from './app.module.js';
+import { setOtpSender } from './auth/otp.js';
+import { buildOtpSender } from './auth/sms-sender.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 import { pool } from './db/client.js';
 import { metricsAuth, metricsHandler, metricsMiddleware } from './metrics/metrics.js';
@@ -33,6 +35,11 @@ async function bootstrap(): Promise<void> {
   // Transport des notifications : SMTP si `SMTP_*` / `MAIL_FROM` sont
   // renseignés, console sinon (l'app démarre dans les deux cas).
   setNotificationSender(buildNotificationSender());
+
+  // Canal des codes OTP : SMS si `SMS_PROVIDER_URL` est renseignée, console sinon
+  // (développement ; en production la console ne livre rien, cf. auth/otp.ts).
+  const otpSender = buildOtpSender();
+  if (otpSender) setOtpSender(otpSender);
 
   const nestApp = await NestFactory.create<NestExpressApplication>(AppModule, {
     // Les parsers de corps sont montés ci-dessous (express.json limit 1 Mo —

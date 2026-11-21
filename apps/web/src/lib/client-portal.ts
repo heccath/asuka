@@ -72,12 +72,49 @@ export async function clientVerifyOtp(phone: string, code: string): Promise<void
   setClientToken(result.token);
 }
 
+// Renouvellement du jeton d'accès (30 min) : une seule requête de renouvellement à
+// la fois, partagée par tous les appels qui reçoivent un 401 en même temps.
+let refreshInFlight: Promise<boolean> | null = null;
+
+async function refreshClientToken(): Promise<boolean> {
+  const token = getClientToken();
+  if (!token) return false;
+  try {
+    const res = await fetch(`${API_URL}/api/v1/client/auth/refresh`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return false;
+    const body = (await res.json().catch(() => null)) as { token?: unknown } | null;
+    if (typeof body?.token !== 'string' || !body.token) return false;
+    setClientToken(body.token);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** GET authentifié ; sur 401, renouvelle le jeton une fois puis rejoue la requête.
+ *  Si le renouvellement échoue (session révoquée ou échue), la session locale est
+ *  effacée : l'utilisateur doit se reconnecter avec un nouveau code. */
+async function clientGet(path: string): Promise<Response> {
+  const call = () =>
+    fetch(`${API_URL}${path}`, {
+      headers: { Authorization: `Bearer ${getClientToken() ?? ''}` },
+    });
+  const res = await call();
+  if (res.status !== 401) return res;
+  refreshInFlight ??= refreshClientToken().finally(() => {
+    refreshInFlight = null;
+  });
+  if (await refreshInFlight) return call();
+  clearClientSession();
+  return res;
+}
+
 /** Portefeuille du client connecté (contrats, échéances, épargne). */
 export async function clientPortfolio(): Promise<ClientPortfolio> {
-  const token = getClientToken();
-  const res = await fetch(`${API_URL}/api/v1/client/me`, {
-    headers: { Authorization: `Bearer ${token ?? ''}` },
-  });
+  const res = await clientGet('/api/v1/client/me');
   const body = (await res.json().catch(() => null)) as unknown;
   if (!res.ok) throw errorFrom(body, `API ${res.status} sur /api/v1/client/me`);
   return body as ClientPortfolio;

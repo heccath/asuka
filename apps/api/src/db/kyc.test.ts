@@ -297,4 +297,112 @@ describe('Parcours KYC (SP3–4 — US-C-01 → 07)', () => {
     );
     expect(audit.rows[0].n).toBe(1);
   });
+
+  it('C-03 : un dossier sous gel des avoirs ne peut ni être validé ni converti', async () => {
+    if (!reachable) return;
+    await admin.query(
+      `INSERT INTO sanctioned_persons (source, name, document_no)
+       VALUES ('manuel', 'GELE AUDIT', 'CNI-GEL-1')`
+    );
+    let id = '';
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
+      const p = await registerProspect({
+        firstName: 'Gele',
+        lastName: 'Audit',
+        phone: '+221774440001',
+        zone: 'Dakar',
+      });
+      id = p.id;
+      await addClientDocument({
+        clientId: p.id,
+        documentType: 'cni',
+        storageRef: 's3://kyc/cni-gele.jpg',
+        validUntil: '2030-12-31',
+      });
+    });
+    expect((await getClient(id)).aml).toBe('gel');
+
+    // La validation est refusée par la règle de gel (409, code aml_gel).
+    await expect(
+      asRequest({ structureId: agenceId, userId: agentId }, async () => {
+        await decideKyc({ clientId: id, decision: 'valide' });
+      })
+    ).rejects.toMatchObject({ status: 409, code: 'aml_gel' });
+    expect((await getClient(id)).kyc).toBe('a_valider');
+
+    // Même contournement par la conversion directe : refusé.
+    await expect(
+      asRequest({ structureId: agenceId, userId: agentId }, async () => {
+        await convertToClient(id);
+      })
+    ).rejects.toMatchObject({ code: 'aml_gel' });
+
+    // Un refus motivé reste possible, et l'historique porte le VRAI statut LCB-FT (C-04).
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
+      await decideKyc({ clientId: id, decision: 'refuse', motif: 'Personne sous gel des avoirs.' });
+    });
+    const check = await admin.query<{ aml: string }>(
+      `SELECT aml_status::text AS aml FROM kyc_checks WHERE client_id = $1::uuid ORDER BY decision_at DESC LIMIT 1`,
+      [id]
+    );
+    expect(check.rows[0].aml).toBe('gel');
+  });
+
+  it('C-03 : une personne ajoutée aux sanctions APRÈS l’inscription est bloquée à la décision', async () => {
+    if (!reachable) return;
+    let id = '';
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
+      const p = await registerProspect({
+        firstName: 'Tardif',
+        lastName: 'Sanction',
+        phone: '+221774440002',
+        zone: 'Dakar',
+      });
+      id = p.id;
+    });
+    expect((await getClient(id)).aml).toBe('ok');
+    await admin.query(
+      `INSERT INTO sanctioned_persons (source, name, document_no)
+       VALUES ('manuel', 'TARDIF SANCTION', 'CNI-GEL-2')`
+    );
+    await expect(
+      asRequest({ structureId: agenceId, userId: agentId }, async () => {
+        await decideKyc({ clientId: id, decision: 'valide' });
+      })
+    ).rejects.toMatchObject({ code: 'aml_gel' });
+  });
+
+  it('C-04 : l’historique KYC enregistre le statut LCB-FT réel (pas un « ok » fixe)', async () => {
+    if (!reachable) return;
+    await admin.query(
+      `UPDATE sanctioned_persons SET name = name || ' (purgé)' WHERE name = 'TARDIF SANCTION'`
+    );
+    let id = '';
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
+      const p = await registerProspect({
+        firstName: 'Vigilance',
+        lastName: 'Renforcee',
+        phone: '+221774440003',
+        zone: 'Dakar',
+      });
+      id = p.id;
+      await addClientDocument({
+        clientId: p.id,
+        documentType: 'cni',
+        storageRef: 's3://kyc/cni-vig.jpg',
+        validUntil: '2030-12-31',
+      });
+    });
+    await admin.query(`UPDATE clients SET aml_status = 'vigilance_renforcee' WHERE id = $1::uuid`, [
+      id,
+    ]);
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
+      await decideKyc({ clientId: id, decision: 'valide' });
+    });
+    const check = await admin.query<{ aml: string }>(
+      `SELECT aml_status::text AS aml FROM kyc_checks WHERE client_id = $1::uuid ORDER BY decision_at DESC LIMIT 1`,
+      [id]
+    );
+    expect(check.rows[0].aml).toBe('vigilance_renforcee');
+  });
 });

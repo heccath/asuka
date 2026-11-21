@@ -15,7 +15,7 @@
 //  - V-04 : code généré par crypto.randomInt (generateOtpCode) ;
 //  - V-05 : plus de code en clair dans les journaux (canal OtpSender) ;
 //  - V-02 : un numéro ambigu est refusé, jamais résolu « au hasard ».
-import { Body, Controller, Get, Headers, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Logger, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
@@ -26,14 +26,22 @@ import {
   OTP_MAX_ATTEMPTS,
   OTP_TTL_SECONDS,
 } from '../auth/otp.js';
+import { normalizePhone } from '../common/phone.js';
 import { pool } from '../db/client.js';
 
-import { CLIENT_TTL_SECONDS, signClientToken, verifyClientToken } from './client-tokens.js';
+import {
+  CLIENT_ACCESS_TTL_SECONDS,
+  CLIENT_SESSION_MAX_SECONDS,
+  signClientToken,
+  verifyClientToken,
+} from './client-tokens.js';
 
 /** Fenêtre de comptage (tentatives de saisie, demandes de code). */
 const WINDOW_MINUTES = 15;
 /** Demandes de code autorisées par client sur la fenêtre. */
 const MAX_REQUESTS_PER_WINDOW = 3;
+
+const logger = new Logger('ClientPortal');
 
 export interface SessionMeta {
   ip?: string;
@@ -44,7 +52,11 @@ export class ClientPortalService {
   /** Résout le client d'un numéro. Un numéro ambigu (plusieurs fiches actives)
    *  est refusé : une résolution silencieuse sur un identifiant
    *  d'authentification mènerait au portefeuille d'un tiers (V-02). */
-  private async findClient(phone: string): Promise<string | null> {
+  private async findClient(rawPhone: string): Promise<string | null> {
+    // Numéro ramené au format E.164 : « 77 123 45 67 » et « +221771234567 »
+    // désignent le même client. Illisible = inconnu (réponse identique).
+    const phone = normalizePhone(rawPhone);
+    if (!phone) return null;
     const rows = await pool.query<{ id: string }>(`SELECT id FROM app_client_find_by_phone($1)`, [
       phone,
     ]);
@@ -78,12 +90,29 @@ export class ClientPortalService {
        VALUES ($1, 'client_login', $2, now() + make_interval(secs => $3))`,
       [clientId, hashOtpCode(code), OTP_TTL_SECONDS]
     );
-    await getOtpSender().send({ recipient: phone, purpose: 'client_login', code });
+    try {
+      await getOtpSender().send({
+        recipient: normalizePhone(phone) ?? phone,
+        purpose: 'client_login',
+        code,
+      });
+    } catch (err) {
+      // Réponse identique en cas d'échec d'envoi : une erreur visible uniquement pour
+      // les numéros connus révélerait quels clients existent (anti-énumération).
+      // Le code n'est jamais journalisé ; seul le motif de l'échec l'est.
+      logger.error(
+        `Livraison du code client impossible : ${err instanceof Error ? err.message : 'erreur inconnue'}`
+      );
+    }
     return response;
   }
 
   /** Vérifie le code et délivre un jeton client lié à une session serveur. */
-  async verifyOtp(phone: string, code: string, meta: SessionMeta = {}): Promise<{ token: string }> {
+  async verifyOtp(
+    phone: string,
+    code: string,
+    meta: SessionMeta = {}
+  ): Promise<{ token: string; expiresIn: number }> {
     const clientId = await this.findClient(phone);
     if (!clientId) {
       throw new AuthError('invalid_credentials', 'Code incorrect.');
@@ -142,12 +171,15 @@ export class ClientPortalService {
        RETURNING jti`,
       [
         clientId,
-        CLIENT_TTL_SECONDS,
+        CLIENT_SESSION_MAX_SECONDS,
         meta.userAgent?.slice(0, 255) ?? null,
         meta.ip?.slice(0, 64) ?? null,
       ]
     );
-    return { token: await signClientToken(clientId, session.rows[0].jti) };
+    return {
+      token: await signClientToken(clientId, session.rows[0].jti, CLIENT_ACCESS_TTL_SECONDS),
+      expiresIn: CLIENT_ACCESS_TTL_SECONDS,
+    };
   }
 
   /** Authentifie un jeton : signature valide ET session serveur active. */
@@ -160,6 +192,42 @@ export class ClientPortalService {
       [payload.jti, payload.cid]
     );
     return session.rowCount === 1 ? payload : null;
+  }
+
+  /** Renouvelle un jeton sans nouveau code : l'ancienne session est révoquée et
+   *  une nouvelle (nouveau `jti`) la remplace, en CONSERVANT l'expiration absolue
+   *  d'origine — renouveler ne prolonge jamais la session au-delà de 8 h.
+   *  Un jeton déjà échu est accepté (jusqu'à l'expiration de la session). */
+  async refresh(
+    token: string,
+    meta: SessionMeta = {}
+  ): Promise<{ token: string; expiresIn: number } | null> {
+    const payload = await verifyClientToken(token, { allowExpired: true });
+    if (!payload) return null;
+    // Une seule instruction : la révocation de l'ancienne session et la création
+    // de la nouvelle sont atomiques (un double renouvellement concurrent ne
+    // produit qu'une session).
+    const rotated = await pool.query<{ jti: string; expires_at: Date }>(
+      `WITH old AS (
+         UPDATE client_sessions SET revoked_at = now()
+          WHERE jti = $1 AND client_id = $2 AND revoked_at IS NULL AND expires_at > now()
+          RETURNING client_id, expires_at
+       )
+       INSERT INTO client_sessions (client_id, expires_at, user_agent, ip)
+       SELECT client_id, expires_at, $3, $4 FROM old
+       RETURNING jti, expires_at`,
+      [
+        payload.jti,
+        payload.cid,
+        meta.userAgent?.slice(0, 255) ?? null,
+        meta.ip?.slice(0, 64) ?? null,
+      ]
+    );
+    if (rotated.rowCount !== 1) return null;
+    const remaining = Math.floor((rotated.rows[0].expires_at.getTime() - Date.now()) / 1000);
+    const ttl = Math.min(CLIENT_ACCESS_TTL_SECONDS, remaining);
+    if (ttl < 1) return null;
+    return { token: await signClientToken(payload.cid, rotated.rows[0].jti, ttl), expiresIn: ttl };
   }
 
   /** Révoque la session courante. */
@@ -222,6 +290,16 @@ export class ClientPortalController {
       ip: req.ip,
       userAgent: req.headers['user-agent'],
     });
+  }
+
+  @Post('auth/refresh')
+  async refresh(@Headers('authorization') authorization: string | undefined, @Req() req: Request) {
+    const renewed = await service.refresh(bearer(authorization), {
+      ip: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+    if (!renewed) throw new AuthError('unauthorized', 'Session client expirée.');
+    return renewed;
   }
 
   @Post('auth/logout')

@@ -70,19 +70,23 @@ sain, ce qui est fragile, et ce qui est en cours.
 
 **Variables d'environnement utilisées par l'API** (extraites du code) :
 
-| Variable                                                                | Rôle                                                                                                                               |
-| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                          | Compte `postgres` — DDL, migrations, seeds, administration                                                                         |
-| `APP_DATABASE_URL`                                                      | Compte `asuka_app` — runtime applicatif (**RLS active**)                                                                           |
-| `JWT_SECRET`                                                            | **Obligatoire en production** (`auth/tokens.ts:14-15` lève sinon)                                                                  |
-| `CLIENT_JWT_SECRET`                                                     | **Obligatoire en production** — secret des jetons de l'espace client, **distinct** de `JWT_SECRET` (V-03/V-06, `client-tokens.ts`) |
-| `PORT`                                                                  | Défaut `4004`                                                                                                                      |
-| `CORS_ORIGINS`                                                          | Origines autorisées                                                                                                                |
-| `METRICS_TOKEN`                                                         | Protège `/metrics` s'il est exposé publiquement                                                                                    |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `MAIL_FROM` | Envoi d'emails ; sinon repli console                                                                                               |
-| `INTEGRATION_SECRET_KEY`                                                | Connecteurs d'intégration / synchronisation                                                                                        |
-| `LOG_FORMAT`                                                            | Format des logs structurés                                                                                                         |
-| `NODE_ENV`                                                              | `test` forcé par `apps/api/vitest.config.ts:36`                                                                                    |
+| Variable                                                                 | Rôle                                                                                                                               |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                           | Compte `postgres` — DDL, migrations, seeds, administration                                                                         |
+| `APP_DATABASE_URL`                                                       | Compte `asuka_app` — runtime applicatif (**RLS active**)                                                                           |
+| `JWT_SECRET`                                                             | **Obligatoire en production** (`auth/tokens.ts:14-15` lève sinon)                                                                  |
+| `CLIENT_JWT_SECRET`                                                      | **Obligatoire en production** — secret des jetons de l'espace client, **distinct** de `JWT_SECRET` (V-03/V-06, `client-tokens.ts`) |
+| `SMS_PROVIDER_URL` / `SMS_API_KEY` / `SMS_AUTH_HEADER` / `SMS_SENDER_ID` | Passerelle SMS des codes OTP (`auth/sms-sender.ts`). Sans `SMS_PROVIDER_URL`, aucun code n'est livré en production                 |
+| `SMS_TIMEOUT_MS` / `SMS_MAX_RETRIES`                                     | Délai par tentative (5000) et reprises (2) de l'envoi SMS                                                                          |
+| `DEFAULT_PHONE_COUNTRY_CODE`                                             | Indicatif des numéros saisis en format national (défaut `221`) ; aligner avec `app_normalize_phone` (migration 0066)               |
+| `MAINTENANCE_DISABLED` / `MAINTENANCE_INTERVAL_MS`                       | Désactive ou cadence l'entretien périodique (purge OTP > 24 h, sessions clientes > 90 j) ; défaut : toutes les heures              |
+| `PORT`                                                                   | Défaut `4004`                                                                                                                      |
+| `CORS_ORIGINS`                                                           | Origines autorisées                                                                                                                |
+| `METRICS_TOKEN`                                                          | Protège `/metrics` s'il est exposé publiquement                                                                                    |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `MAIL_FROM`  | Envoi d'emails ; sinon repli console                                                                                               |
+| `INTEGRATION_SECRET_KEY`                                                 | Connecteurs d'intégration / synchronisation                                                                                        |
+| `LOG_FORMAT`                                                             | Format des logs structurés                                                                                                         |
+| `NODE_ENV`                                                               | `test` forcé par `apps/api/vitest.config.ts:36`                                                                                    |
 
 > ✅ **Résolu (migration 0065)** : l'espace client utilise `CLIENT_JWT_SECRET` (distinct, obligatoire en production) et ses jetons sont liés à une session serveur révocable (`client_sessions`).
 
@@ -234,15 +238,15 @@ RGPD de conservation.
 
 ### 5.1 Deux populations distinctes
 
-|                | Utilisateurs internes          | Client final                                                                         |
-| -------------- | ------------------------------ | ------------------------------------------------------------------------------------ |
-| Stockage       | `users`                        | `clients` (n'est **pas** un `users`)                                                 |
-| Mot de passe   | oui (bcrypt 12 rounds)         | **non**                                                                              |
-| Facteur        | email/téléphone + OTP          | téléphone + OTP (6 chiffres, 5 min)                                                  |
-| Table de codes | `otp_codes`                    | `client_otps` (migration 0023)                                                       |
-| Jeton          | JWT, claim `sub`               | JWT, claim **`cid`**, TTL **8 h** (`client-tokens.ts:6`)                             |
-| TTL session    | géré par `auth/tokens.ts`      | non renouvelable ; **révocable** (`client_sessions`, logout, « tous mes appareils ») |
-| Routes         | `/api/v1/*` (auth obligatoire) | `/api/v1/client/*` (**publiques**, hors middleware tenant)                           |
+|                | Utilisateurs internes          | Client final                                                                                                                                              |
+| -------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stockage       | `users`                        | `clients` (n'est **pas** un `users`)                                                                                                                      |
+| Mot de passe   | oui (bcrypt 12 rounds)         | **non**                                                                                                                                                   |
+| Facteur        | email/téléphone + OTP          | téléphone + OTP (6 chiffres, 5 min)                                                                                                                       |
+| Table de codes | `otp_codes`                    | `client_otps` (migration 0023)                                                                                                                            |
+| Jeton          | JWT, claim `sub`               | JWT, claim **`cid`**, TTL **8 h** (`client-tokens.ts:6`)                                                                                                  |
+| TTL session    | géré par `auth/tokens.ts`      | jeton d'accès 30 min, renouvelable (`POST /client/auth/refresh`), session absolue 8 h ; **révocable** (`client_sessions`, logout, « tous mes appareils ») |
+| Routes         | `/api/v1/*` (auth obligatoire) | `/api/v1/client/*` (**publiques**, hors middleware tenant)                                                                                                |
 
 > 🔴 **Conséquence de conception à connaître** : l'espace client contourne volontairement
 > le `tenantMiddleware`. Son accès aux données passe **exclusivement** par les fonctions

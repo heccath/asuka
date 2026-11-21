@@ -9,7 +9,11 @@
 // (cf. ClientPortalService.authenticate).
 import { jwtVerify, SignJWT } from 'jose';
 
-export const CLIENT_TTL_SECONDS = 8 * 60 * 60;
+/** Durée de vie d'un jeton d'accès : courte, le client le renouvelle sans nouveau
+ *  code (POST /client/auth/refresh). Un jeton volé est donc exploitable peu de temps. */
+export const CLIENT_ACCESS_TTL_SECONDS = 30 * 60;
+/** Durée ABSOLUE d'une session, renouvellements compris : au-delà, nouveau code OTP. */
+export const CLIENT_SESSION_MAX_SECONDS = 8 * 60 * 60;
 
 if (process.env.NODE_ENV === 'production' && !process.env.CLIENT_JWT_SECRET) {
   throw new Error('CLIENT_JWT_SECRET est obligatoire en production.');
@@ -24,20 +28,32 @@ export interface ClientTokenPayload {
   jti: string;
 }
 
-export async function signClientToken(clientId: string, jti: string): Promise<string> {
+export async function signClientToken(
+  clientId: string,
+  jti: string,
+  ttlSeconds: number = CLIENT_ACCESS_TTL_SECONDS
+): Promise<string> {
   return new SignJWT({ cid: clientId })
     .setProtectedHeader({ alg: 'HS256' })
     .setJti(jti)
     .setIssuedAt()
-    .setExpirationTime(Math.floor(Date.now() / 1000) + CLIENT_TTL_SECONDS)
+    .setExpirationTime(Math.floor(Date.now() / 1000) + Math.max(1, Math.floor(ttlSeconds)))
     .sign(getClientSecret());
 }
 
 /** Vérifie signature + expiration + forme. Ne consulte PAS la base : la
  *  révocation est contrôlée par ClientPortalService.authenticate. */
-export async function verifyClientToken(token: string): Promise<ClientTokenPayload | null> {
+export async function verifyClientToken(
+  token: string,
+  options: { allowExpired?: boolean } = {}
+): Promise<ClientTokenPayload | null> {
   try {
-    const { payload } = await jwtVerify(token, getClientSecret());
+    // `allowExpired` sert UNIQUEMENT au renouvellement : un jeton d'accès échu de
+    // moins de 8 h reste signé et lié à une session ; c'est la session serveur
+    // (non révoquée, non expirée) qui fait foi, pas l'horloge du jeton.
+    const { payload } = await jwtVerify(token, getClientSecret(), {
+      clockTolerance: options.allowExpired ? CLIENT_SESSION_MAX_SECONDS : 0,
+    });
     if (typeof payload.cid !== 'string' || !payload.cid) return null;
     if (typeof payload.jti !== 'string' || !payload.jti) return null;
     return { cid: payload.cid, jti: payload.jti };

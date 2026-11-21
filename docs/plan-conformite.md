@@ -66,6 +66,8 @@ mauvais sens** : là où la documentation promet une restriction, le code n'en m
 | C-05 | Pas de registre des sous-traitants, pas de registre des traitements               | **Élevée**   | RGPD art. 30                  |
 
 > **Mise à jour — migration 0065 (corrigé et testé) :** V-01, V-02, V-03 (révocation, logout, secret distinct ; TTL 8 h conservé, renouvellement non fait), V-04, V-05, V-06, V-10. Les index uniques `clients_phone_key`, `users_email_key`, `users_phone_key` sont posés après un rapport de doublons bloquant ; la normalisation E.164 du téléphone reste à faire. V-07/08/09 étaient déjà corrigés (CH-1/CH-2).
+>
+> **Mise à jour — migration 0066 et phase A du plan de finalisation :** C-03 (le gel des avoirs bloque la validation KYC et la conversion, avec re-vérification de la liste à la décision) et C-04 (`kyc_checks.aml_status` porte le statut réel) corrigés et testés ; V-03 complété (jeton d'accès 30 min, renouvellement avec rotation, session absolue 8 h) ; normalisation E.164 des téléphones (écriture, recherche, connexion). Restent : C-01 (consentement), C-02 (purge KYC 5 ans), C-05 (registres).
 
 **Verdict** : le **back-office** n'est pas conforme à un déploiement réel (V-07, V-08, V-09) et
 le **parcours client** non plus (V-01 à V-05). Aucune des trois dispositions structurantes de

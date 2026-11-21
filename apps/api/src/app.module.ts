@@ -16,6 +16,7 @@ import { HealthModule } from './health/health.module.js';
 import { ImportsModule } from './imports/imports.module.js';
 import { IntegrationsModule } from './integrations/integrations.module.js';
 import { KycModule } from './kyc/kyc.module.js';
+import { MaintenanceModule } from './maintenance/maintenance.module.js';
 import { MeModule } from './me/me.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { PortalModule } from './portal/portal.module.js';
@@ -54,6 +55,7 @@ import { TontinesModule } from './tontines/tontines.module.js';
     RolesModule,
     DelegationsModule,
     GroupsModule,
+    MaintenanceModule,
   ],
   controllers: [ClientPortalController],
 })

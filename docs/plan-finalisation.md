@@ -64,6 +64,8 @@ Rien de ce qui suit ne doit partir en production avant que cette phase soit term
 
 ### A1. Passerelle SMS réelle — 4–6 j-h
 
+> **Statut (2026-11-20) :** adaptateur HTTP générique livré et testé (`auth/sms-sender.ts` : reprises, délai, aucune fuite du code ; un échec d'envoi ne change pas la réponse de l'API). **Reste** : choisir le fournisseur, ajuster `buildRequest` à son format, recette avec un vrai numéro.
+
 - **Constat.** `ConsoleOtpSender` n'écrit plus le code en production (V-05 corrigé) mais ne
   livre rien : sans passerelle, aucun client ne peut se connecter en production.
 - **À faire.** Implémenter `OtpSender` pour un fournisseur SMS (choix à confirmer : un
@@ -74,6 +76,8 @@ Rien de ce qui suit ne doit partir en production avant que cette phase soit term
 
 ### A2. Session client courte avec renouvellement — 2–3 j-h
 
+> **Statut (2026-11-20) : fait.** Jeton d'accès 30 min, `POST /client/auth/refresh` avec rotation du `jti`, session absolue 8 h non prolongeable, renouvellement automatique côté web ; 8 tests.
+
 - **Constat.** La session client dure 8 h (V-03 partiellement traité : révocation faite).
 - **À faire.** Jeton de 15 à 30 minutes, route `POST /client/auth/refresh` qui fait tourner le
   jeton (révoque l'ancien `jti`), renouvellement automatique côté web ; durée absolue maximale.
@@ -81,6 +85,8 @@ Rien de ce qui suit ne doit partir en production avant que cette phase soit term
   session est active ; une session révoquée ne se renouvelle pas.
 
 ### A3. Téléphones : normalisation E.164 et reprise des doublons — 2–3 j-h
+
+> **Statut (2026-11-20) : fait, hors procédure de fusion.** `normalizePhone` (API) et `app_normalize_phone` (migration 0066) ; appliqués à l'inscription, la mise à jour client, la création et le profil utilisateur, les imports, la connexion et l'espace client. **Reste** : l'outil de résolution des doublons (fusion de fiches / mandataire) est une décision métier, la migration s'arrête en les listant.
 
 - **Constat.** L'index unique existe mais compare les numéros tels que saisis : `+221 77…`
   et `+22177…` sont deux valeurs. La migration 0065 s'arrête sur les doublons exacts.
@@ -92,6 +98,8 @@ Rien de ce qui suit ne doit partir en production avant que cette phase soit term
 
 ### A4. Conformité LCB-FT et RGPD — 4–5 j-h (C-01 à C-05 de `plan-conformite.md`)
 
+> **Statut (2026-11-20) :** C-03 et C-04 faits et testés. **Restent** : C-01 (consentement), C-02 (purge KYC à 5 ans), C-05 (registres).
+
 - **C-01** Consentement client tracé, versionné, daté.
 - **C-02** Purge KYC à 5 ans, programmée et auditée.
 - **C-03** Le gel des avoirs (`aml_status = 'gel'`) doit **empêcher** la conversion en client.
@@ -100,6 +108,8 @@ Rien de ce qui suit ne doit partir en production avant que cette phase soit term
 - **Fini quand.** Chaque point a un test de non-régression et une ligne dans le registre.
 
 ### A5. Durcissement restant — 1–2 j-h
+
+> **Statut (2026-11-20) :** purge périodique faite (`maintenance/`, verrou consultatif, 3 tests) ; variables d'environnement documentées dans `etat-systeme.md`. **Reste** : limiteur par numéro au niveau du proxy.
 
 - `/api/v1/client/auth/*` : limiteur **par numéro** en plus du limiteur par IP (aujourd'hui,
   le plafond par client est en base ; ajouter une protection au niveau du proxy).

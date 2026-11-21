@@ -254,3 +254,141 @@ describe('espace client — durcissement (0065)', () => {
     await admin.query(`DELETE FROM users WHERE email = 'unique.cp@asuka.test'`);
   });
 });
+
+describe('espace client — session courte et numéros E.164 (0066)', () => {
+  const PHONE3 = '+221770000026';
+  let client3: string;
+  const sent: string[] = [];
+
+  beforeAll(async () => {
+    if (!reachable) return;
+    setOtpSender({
+      send: ({ code }) => {
+        sent.push(code);
+        return Promise.resolve();
+      },
+    });
+    const c = await admin.query<{ id: string }>(
+      `INSERT INTO clients (structure_id, last_name, phone, status)
+       VALUES ($1, 'Sow', $2, 'client') RETURNING id`,
+      [structureId, PHONE3]
+    );
+    client3 = c.rows[0].id;
+  });
+
+  const login = async (): Promise<string> => {
+    await admin.query(`DELETE FROM client_otps WHERE client_id = $1::uuid`, [client3]);
+    sent.length = 0;
+    await service.requestOtp(PHONE3);
+    return (await service.verifyOtp(PHONE3, sent[0])).token;
+  };
+
+  it.skipIf(!reachable)(
+    'A3 : le même client est trouvé quelle que soit l’écriture du numéro',
+    async () => {
+      for (const written of ['77 000 00 26', '+221 77 000 00 26', '00221770000026', '0770000026']) {
+        await admin.query(`DELETE FROM client_otps WHERE client_id = $1::uuid`, [client3]);
+        sent.length = 0;
+        await service.requestOtp(written);
+        expect(sent, `écriture ${written}`).toHaveLength(1);
+        await expect(service.verifyOtp(written, sent[0])).resolves.toHaveProperty('token');
+      }
+    }
+  );
+
+  it.skipIf(!reachable)(
+    'A3 : un numéro illisible se comporte comme un numéro inconnu',
+    async () => {
+      await expect(service.requestOtp('pas-un-numero')).resolves.toEqual({ expiresIn: 300 });
+      await expect(service.verifyOtp('pas-un-numero', '123456')).rejects.toThrow(/Code incorrect/);
+    }
+  );
+
+  it.skipIf(!reachable)('A2 : le jeton d’accès dure 30 minutes, pas 8 heures', async () => {
+    const token = await login();
+    const { jwtVerify } = await import('jose');
+    const { payload } = await jwtVerify(
+      token,
+      new TextEncoder().encode('dev-client-secret-change-me')
+    );
+    const ttl = (payload.exp ?? 0) - (payload.iat ?? 0);
+    expect(ttl).toBe(30 * 60);
+  });
+
+  it.skipIf(!reachable)(
+    'A2 : refresh fait tourner la session et révoque l’ancien jeton',
+    async () => {
+      const old = await login();
+      const renewed = await service.refresh(old);
+      expect(renewed).not.toBeNull();
+      expect(renewed!.token).not.toBe(old);
+      expect(renewed!.expiresIn).toBeLessThanOrEqual(30 * 60);
+
+      await expect(service.authenticate(renewed!.token)).resolves.toMatchObject({ cid: client3 });
+      // L'ancien jeton (volé ?) ne fonctionne plus, ni pour lire ni pour se renouveler.
+      await expect(service.authenticate(old)).resolves.toBeNull();
+      await expect(service.refresh(old)).resolves.toBeNull();
+    }
+  );
+
+  it.skipIf(!reachable)(
+    'A2 : un jeton échu se renouvelle tant que la session est active',
+    async () => {
+      const token = await login();
+      const session = await service.authenticate(token);
+      // Jeton d'accès déjà échu (signé il y a plus de 30 min), session serveur intacte.
+      const { signClientToken } = await import('./client-tokens.js');
+      const { SignJWT } = await import('jose');
+      const expired = await new SignJWT({ cid: client3 })
+        .setProtectedHeader({ alg: 'HS256' })
+        .setJti(session!.jti)
+        .setIssuedAt(Math.floor(Date.now() / 1000) - 3600)
+        .setExpirationTime(Math.floor(Date.now() / 1000) - 1800)
+        .sign(new TextEncoder().encode('dev-client-secret-change-me'));
+      expect(signClientToken).toBeTypeOf('function');
+      await expect(service.authenticate(expired)).resolves.toBeNull(); // échu : refusé en lecture
+      await expect(service.refresh(expired)).resolves.not.toBeNull(); // mais renouvelable
+    }
+  );
+
+  it.skipIf(!reachable)(
+    'A2 : le renouvellement ne prolonge jamais la session au-delà de 8 h',
+    async () => {
+      const token = await login();
+      const session = await service.authenticate(token);
+      // Session qui expire dans 10 minutes : le nouveau jeton ne peut pas dépasser ce plafond.
+      await admin.query(
+        `UPDATE client_sessions SET expires_at = now() + interval '10 minutes' WHERE jti = $1::uuid`,
+        [session!.jti]
+      );
+      const renewed = await service.refresh(token);
+      expect(renewed!.expiresIn).toBeLessThanOrEqual(600);
+      // Session échue : plus de renouvellement, il faut un nouveau code.
+      await admin.query(
+        `UPDATE client_sessions SET expires_at = now() - interval '1 second' WHERE client_id = $1::uuid`,
+        [client3]
+      );
+      await expect(service.refresh(renewed!.token)).resolves.toBeNull();
+    }
+  );
+
+  it.skipIf(!reachable)('A2 : une session révoquée ne se renouvelle pas', async () => {
+    const token = await login();
+    const session = await service.authenticate(token);
+    await service.logout(session!.jti);
+    await expect(service.refresh(token)).resolves.toBeNull();
+  });
+});
+
+describe('espace client — échec de livraison SMS (A1)', () => {
+  it.skipIf(!reachable)(
+    'la réponse reste identique que l’envoi réussisse ou échoue (anti-énumération)',
+    async () => {
+      setOtpSender({ send: () => Promise.reject(new Error('fournisseur indisponible')) });
+      const known = await service.requestOtp(PHONE);
+      const unknown = await service.requestOtp('+22199999998');
+      expect(known).toEqual(unknown);
+      expect(known).toEqual({ expiresIn: 300 });
+    }
+  );
+});
