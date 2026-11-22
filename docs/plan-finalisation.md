@@ -289,7 +289,7 @@ détachés de `super_admin` à dessein.
 
 ### D1. Circuit de crédit et de remboursement à l'écran — 6–8 j-h (priorité 1)
 
-> **Statut (2026-11-21) : livré, écrans non vérifiés en navigateur.** Routes détail/brouillon/soumission/annulation/compléments/contrat+amortissement/garanties, crédit de groupe (`group_id`), écrans demandes, crédits, remboursements, simulateur ; 27 tests API, 3 web. **Reste** : moratoire jamais réactivé, garde d'élévation de privilège absente du circuit, `getProductSnapshot` non utilisé, rééchelonnement seulement demandé ici (approbation côté recouvrement).
+> **Statut (2026-11-21) : livré, écrans non vérifiés en navigateur.** Routes détail/brouillon/soumission/annulation/compléments/contrat+amortissement/garanties, crédit de groupe (`group_id`), écrans demandes, crédits, remboursements, simulateur ; 27 tests API, 3 web. **Corrigé ensuite** : le moratoire réactive ses échéances à la fin de la grâce (tâche planifiée quotidienne, 2 tests). **Reste** : garde d'élévation de privilège absente du circuit, `getProductSnapshot` non utilisé, rééchelonnement seulement demandé ici (approbation côté recouvrement).
 
 - **Constat.** `evaluate`, `vote`, `decide`, `guarantees`, `grant`, `disburse`, `simulate` ne
   sont appelés par aucun écran ; remboursement anticipé, moratoire et rééchelonnement non plus.
