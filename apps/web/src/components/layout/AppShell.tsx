@@ -104,7 +104,7 @@ export function AppShell({
           >
             {crumb ? (
               <>
-                {crumb.group ? (
+                {crumb.group && crumb.group !== crumb.label ? (
                   <>
                     <span className="text-muted hidden truncate lg:inline">{crumb.group}</span>
                     <span aria-hidden className="text-faint hidden lg:inline">

@@ -18,6 +18,9 @@ import {
   Select,
   StatCard,
   type Column,
+  ActionGroup,
+  FactRow,
+  RecordPanel,
 } from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
 import { createCashRegisterApi, fetchCashRegisters, type ApiCashRegister } from '../../../lib/cash';
@@ -397,190 +400,246 @@ export default function AgencesPage() {
         />
       </Card>
 
-      {/* Détail + actions */}
-      <Modal
-        open={selected !== null}
-        onClose={() => setSelected(null)}
-        title={selected ? selected.nom : ''}
-        description={
-          selected
-            ? `${TYPE_LABEL[selected.type] ?? selected.type} · ${selected.zone} · ${STATUS_META[selected.statut].label}`
-            : ''
-        }
-        footer={
-          action === 'fermeture' ? (
-            <>
-              <Button variant="secondary" onClick={() => setAction(null)}>
-                Annuler
-              </Button>
-              <Button
-                variant="danger"
-                isLoading={busy}
-                disabled={busy}
-                onClick={() => void runFermeture()}
-              >
-                Confirmer la fermeture
-              </Button>
-            </>
-          ) : action === 'transfert' ? (
-            <>
-              <Button variant="secondary" onClick={() => setAction(null)}>
-                Annuler
-              </Button>
-              <Button
-                isLoading={busy}
-                disabled={busy || (!isDemo && !userId)}
-                onClick={() => void runTransfert()}
-              >
-                Rattacher le membre
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button variant="secondary" onClick={() => setSelected(null)}>
-                Fermer
-              </Button>
-              {(isDemo || canConfigure) && selected?.statut === 'active' && (
-                <>
-                  <Button variant="secondary" onClick={() => void openTransfert(selected)}>
-                    Transférer un membre
-                  </Button>
-                  <Button variant="danger" onClick={() => setAction('fermeture')}>
-                    Fermer l’agence
-                  </Button>
-                </>
-              )}
-            </>
-          )
-        }
-      >
-        <div className="space-y-3">
-          {actionError ? (
-            <p
-              role="alert"
-              className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
-            >
-              {actionError}
-            </p>
-          ) : null}
-          {actionDone ? (
-            <p
-              role="status"
-              className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
-            >
-              {actionDone}
-            </p>
-          ) : null}
-          {action === 'transfert' ? (
-            <Select
-              label="Utilisateur à rattacher"
-              value={userId}
-              onChange={e => setUserId(e.target.value)}
-              placeholder={isDemo ? 'Démo : sélection non requise' : 'Choisir un utilisateur'}
-              options={
-                isDemo
-                  ? [
-                      { label: 'Agent de crédit (demo)', value: 'u1' },
-                      { label: 'Caissier (demo)', value: 'u2' },
-                    ]
-                  : users.map(u => ({
-                      label: `${u.email ?? u.phone ?? u.id} · ${u.structure ?? '—'}`,
-                      value: u.id,
-                    }))
-              }
-            />
-          ) : null}
-          {action === 'fermeture' ? (
-            <Input
-              label="Motif de fermeture (obligatoire)"
-              value={motif}
-              onChange={e => setMotif(e.target.value)}
-              placeholder="Ex. fusion avec l’agence X"
-            />
-          ) : null}
-          {action === null ? (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <p className="text-ink text-sm font-semibold">Caisses de l’agence</p>
-                {(isDemo || canCreateCaisse) && !caisseForm && selected?.statut === 'active' && (
-                  <Button size="sm" variant="secondary" onClick={() => setCaisseForm(true)}>
-                    Nouvelle caisse
-                  </Button>
-                )}
-              </div>
-              {caisseError ? (
-                <p
-                  role="alert"
-                  className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
-                >
-                  {caisseError}
-                </p>
-              ) : null}
-              {caisseDone ? (
-                <p
-                  role="status"
-                  className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
-                >
-                  {caisseDone}
-                </p>
-              ) : null}
-              {caisses.length === 0 && !caisseForm ? (
-                <p className="text-muted text-sm">Aucune caisse rattachée.</p>
-              ) : null}
-              {caisses.length > 0 ? (
-                <ul className="divide-hairline border-hairline divide-y rounded-xl border">
-                  {caisses.map(c => (
-                    <li key={c.id} className="flex items-center justify-between px-3 py-2">
-                      <p className="text-ink text-sm font-medium">{c.name}</p>
-                      <span className="text-muted text-xs">
-                        {c.status === 'ouverte' ? 'Ouverte' : 'Fermée'} · plafond{' '}
-                        {Number(c.cashCap).toLocaleString('fr-FR')} FCFA
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {caisseForm ? (
-                <div className="border-hairline space-y-3 rounded-xl border p-3">
-                  <Input
-                    label="Nom de la caisse"
-                    value={caisseName}
-                    onChange={e => setCaisseName(e.target.value)}
-                    placeholder="Caisse principale"
-                  />
-                  <div className="grid grid-cols-2 gap-3">
-                    <Input
-                      label="Fond de caisse (FCFA)"
-                      type="number"
-                      value={caisseFloor}
-                      onChange={e => setCaisseFloor(e.target.value)}
-                    />
-                    <Input
-                      label="Plafond de caisse (FCFA)"
-                      type="number"
-                      value={caisseCap}
-                      onChange={e => setCaisseCap(e.target.value)}
-                    />
+      {/* Fiche d'une agence : informations, caisses et gestion séparées */}
+      {selected ? (
+        <RecordPanel
+          open
+          onClose={() => setSelected(null)}
+          title={selected.nom}
+          subtitle={`${TYPE_LABEL[selected.type] ?? selected.type} · ${selected.zone} · ${STATUS_META[selected.statut].label}`}
+          tabs={[
+            {
+              id: 'apercu',
+              label: 'Aperçu',
+              content: (
+                <dl>
+                  <FactRow label="Type">{TYPE_LABEL[selected.type] ?? selected.type}</FactRow>
+                  <FactRow label="Zone">{selected.zone}</FactRow>
+                  <FactRow label="Statut">
+                    <Badge tone={STATUS_META[selected.statut].tone}>
+                      {STATUS_META[selected.statut].label}
+                    </Badge>
+                  </FactRow>
+                </dl>
+              ),
+            },
+            {
+              id: 'caisses',
+              label: 'Caisses',
+              content: (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-ink text-sm font-semibold">Caisses de l’agence</p>
+                    {(isDemo || canCreateCaisse) && !caisseForm && selected.statut === 'active' ? (
+                      <Button size="sm" variant="secondary" onClick={() => setCaisseForm(true)}>
+                        Nouvelle caisse
+                      </Button>
+                    ) : null}
                   </div>
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      isLoading={caisseBusy}
-                      disabled={caisseBusy}
-                      onClick={() => void createCaisse()}
+                  {caisseError ? (
+                    <p
+                      role="alert"
+                      className="bg-danger-bg text-danger rounded-lg px-3 py-2 text-sm font-medium"
                     >
-                      Créer la caisse
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setCaisseForm(false)}>
-                      Annuler
-                    </Button>
-                  </div>
+                      {caisseError}
+                    </p>
+                  ) : null}
+                  {caisseDone ? (
+                    <p
+                      role="status"
+                      className="bg-success-bg text-success rounded-lg px-3 py-2 text-sm font-medium"
+                    >
+                      {caisseDone}
+                    </p>
+                  ) : null}
+                  {caisses.length === 0 && !caisseForm ? (
+                    <p className="text-muted text-sm">Aucune caisse rattachée.</p>
+                  ) : null}
+                  {caisses.length > 0 ? (
+                    <ul className="divide-hairline border-hairline divide-y rounded-lg border">
+                      {caisses.map(c => (
+                        <li key={c.id} className="flex items-center justify-between px-3 py-2.5">
+                          <p className="text-ink text-sm font-medium">{c.name}</p>
+                          <span className="text-muted text-xs">
+                            {c.status === 'ouverte' ? 'Ouverte' : 'Fermée'} · plafond{' '}
+                            {Number(c.cashCap).toLocaleString('fr-FR')} FCFA
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {caisseForm ? (
+                    <div className="border-hairline space-y-3 rounded-lg border p-3">
+                      <Input
+                        label="Nom de la caisse"
+                        value={caisseName}
+                        onChange={e => setCaisseName(e.target.value)}
+                        placeholder="Caisse principale"
+                      />
+                      <div className="grid grid-cols-2 gap-3">
+                        <Input
+                          label="Fond de caisse (FCFA)"
+                          type="number"
+                          value={caisseFloor}
+                          onChange={e => setCaisseFloor(e.target.value)}
+                        />
+                        <Input
+                          label="Plafond de caisse (FCFA)"
+                          type="number"
+                          value={caisseCap}
+                          onChange={e => setCaisseCap(e.target.value)}
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          isLoading={caisseBusy}
+                          disabled={caisseBusy}
+                          onClick={() => void createCaisse()}
+                        >
+                          Créer la caisse
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setCaisseForm(false)}>
+                          Annuler
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      </Modal>
+              ),
+            },
+            {
+              id: 'gerer',
+              label: 'Gérer',
+              content: (
+                <div className="space-y-6">
+                  {actionError ? (
+                    <p
+                      role="alert"
+                      className="bg-danger-bg text-danger rounded-lg px-3 py-2 text-sm font-medium"
+                    >
+                      {actionError}
+                    </p>
+                  ) : null}
+                  {actionDone ? (
+                    <p
+                      role="status"
+                      className="bg-success-bg text-success rounded-lg px-3 py-2 text-sm font-medium"
+                    >
+                      {actionDone}
+                    </p>
+                  ) : null}
+
+                  {action === 'transfert' ? (
+                    <div className="border-hairline space-y-4 rounded-xl border p-4">
+                      <p className="text-ink text-sm font-semibold">Transférer un membre</p>
+                      <Select
+                        label="Utilisateur à rattacher"
+                        value={userId}
+                        onChange={e => setUserId(e.target.value)}
+                        placeholder={
+                          isDemo ? 'Démo : sélection non requise' : 'Choisir un utilisateur'
+                        }
+                        options={
+                          isDemo
+                            ? [
+                                { label: 'Agent de crédit (demo)', value: 'u1' },
+                                { label: 'Caissier (demo)', value: 'u2' },
+                              ]
+                            : users.map(u => ({
+                                label: `${u.email ?? u.phone ?? u.id} · ${u.structure ?? '—'}`,
+                                value: u.id,
+                              }))
+                        }
+                      />
+                      <div className="flex justify-end gap-2">
+                        <Button variant="secondary" size="sm" onClick={() => setAction(null)}>
+                          Annuler
+                        </Button>
+                        <Button
+                          size="sm"
+                          isLoading={busy}
+                          disabled={busy || (!isDemo && !userId)}
+                          onClick={() => void runTransfert()}
+                        >
+                          Rattacher le membre
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {action === 'fermeture' ? (
+                    <div className="border-danger/30 space-y-4 rounded-xl border p-4">
+                      <p className="text-danger text-sm font-semibold">Fermer l’agence</p>
+                      <p className="text-muted text-sm">
+                        La fermeture est tracée. Les caisses et les membres doivent être réaffectés
+                        avant.
+                      </p>
+                      <Input
+                        label="Motif de fermeture (obligatoire)"
+                        value={motif}
+                        onChange={e => setMotif(e.target.value)}
+                        placeholder="Ex. fusion avec l’agence X"
+                      />
+                      <div className="flex justify-end gap-2">
+                        <Button variant="secondary" size="sm" onClick={() => setAction(null)}>
+                          Annuler
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          isLoading={busy}
+                          disabled={busy}
+                          onClick={() => void runFermeture()}
+                        >
+                          Confirmer la fermeture
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {action === null ? (
+                    <div className="space-y-8">
+                      <ActionGroup
+                        title="Membres"
+                        empty="Aucune action sur les membres pour cette agence."
+                        items={
+                          (isDemo || canConfigure) && selected.statut === 'active'
+                            ? [
+                                {
+                                  label: 'Transférer un membre',
+                                  description: 'Rattacher un utilisateur à une autre agence.',
+                                  onClick: () => void openTransfert(selected),
+                                },
+                              ]
+                            : []
+                        }
+                      />
+                      <ActionGroup
+                        title="Cycle de vie"
+                        empty="L’agence est déjà fermée."
+                        items={
+                          (isDemo || canConfigure) && selected.statut === 'active'
+                            ? [
+                                {
+                                  label: 'Fermer l’agence',
+                                  description:
+                                    'Arrête l’activité de l’agence. Un motif est obligatoire.',
+                                  tone: 'danger',
+                                  onClick: () => setAction('fermeture'),
+                                },
+                              ]
+                            : []
+                        }
+                      />
+                    </div>
+                  ) : null}
+                </div>
+              ),
+            },
+          ]}
+        />
+      ) : null}
 
       {/* Création */}
       <Modal

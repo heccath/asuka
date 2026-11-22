@@ -19,6 +19,8 @@ import {
   StatCard,
   isValidPhone,
   type Column,
+  ActionGroup,
+  RecordPanel,
 } from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
 import { startImpersonation } from '../../../lib/auth';
@@ -749,174 +751,208 @@ export default function UtilisateursPage() {
         </div>
       </Modal>
 
-      {/* Détail : rôles + statut */}
-      <Modal
-        open={selected !== null}
-        onClose={() => setSelected(null)}
-        title={
-          selected
-            ? [selected.lastName, selected.firstName].filter(Boolean).join(' ') ||
-              selected.identifiant
-            : ''
-        }
-        description={
-          selected
-            ? `${selected.identifiant} · ${selected.structure} · ${selected.roles || 'aucun rôle'}`
-            : ''
-        }
-        footer={
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button variant="secondary" onClick={() => setSelected(null)}>
-              Fermer
-            </Button>
-            {selected?.statut === 'en_attente' && (isDemo || canApprove) && (
-              <>
-                <Button
-                  variant="danger"
-                  isLoading={detailBusy}
-                  disabled={detailBusy}
-                  onClick={() => setRejectOpen(true)}
-                >
-                  Refuser
-                </Button>
-                <Button
-                  variant="primary"
-                  isLoading={detailBusy}
-                  disabled={detailBusy}
-                  onClick={() => void confirmApprove()}
-                >
-                  Approuver
-                </Button>
-              </>
-            )}
-            {(isDemo || canConfigure) && selected?.statut !== 'en_attente' && (
-              <>
-                <Button
-                  variant="secondary"
-                  isLoading={detailBusy}
-                  disabled={detailBusy}
-                  onClick={() => void saveProfile()}
-                >
-                  Enregistrer le profil
-                </Button>
-                <Button
-                  variant="secondary"
-                  isLoading={detailBusy}
-                  disabled={detailBusy}
-                  onClick={() => void saveRoles()}
-                >
-                  Enregistrer les rôles
-                </Button>
-                <Button
-                  variant={selected?.statut === 'actif' ? 'danger' : 'primary'}
-                  isLoading={detailBusy}
-                  disabled={detailBusy}
-                  onClick={() => void toggleStatus()}
-                >
-                  {selected?.statut === 'actif' ? 'Désactiver' : 'Réactiver'}
-                </Button>
-              </>
-            )}
-          </div>
-        }
-      >
-        <div className="space-y-3">
-          {detailError ? (
-            <p
-              role="alert"
-              className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
-            >
-              {detailError}
-            </p>
-          ) : null}
-          {detailDone ? (
-            <p
-              role="status"
-              className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
-            >
-              {detailDone}
-            </p>
-          ) : null}
-          {isDemo || canConfigure ? (
-            <div className="flex gap-2">
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  if (selected) openImpersonation(selected);
-                }}
-              >
-                Se connecter en tant que
-              </Button>
-              <Button variant="secondary" size="sm" onClick={() => void openAudit()}>
-                Journal d&apos;audit
-              </Button>
-            </div>
-          ) : null}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              label="Nom (famille)"
-              value={selectedLastName}
-              onChange={e => setSelectedLastName(e.target.value)}
-              placeholder="ex. Ndiaye"
-              autoComplete="family-name"
-            />
-            <Input
-              label="Prénom(s)"
-              value={selectedFirstName}
-              onChange={e => setSelectedFirstName(e.target.value)}
-              placeholder="ex. Mamadou"
-              autoComplete="given-name"
-            />
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              label="Email"
-              type="email"
-              value={selectedEmail}
-              onChange={e => setSelectedEmail(e.target.value)}
-              placeholder="caissier@imf.sn"
-            />
-            <PhoneInput
-              label="Téléphone"
-              value={selectedPhone}
-              onChange={setSelectedPhone}
-              error={
-                selectedPhone.trim() && !isValidPhone(selectedPhone.trim())
-                  ? 'Numéro incomplet pour le pays choisi.'
-                  : undefined
-              }
-            />
-          </div>
-          <div className="border-hairline bg-elevated rounded-xl border px-3 py-2 text-sm">
-            <p className="text-muted">
-              Statut :{' '}
-              <Badge tone={STATUS_META[selected?.statut ?? 'actif'].tone}>
-                {STATUS_META[selected?.statut ?? 'actif'].label}
-              </Badge>
-            </p>
-          </div>
-          <div>
-            <p className="text-ink mb-1.5 text-sm font-medium">Rôles</p>
-            <div className="flex flex-wrap gap-2">
-              {roleOptions.map(o => (
-                <label
-                  key={o.value}
-                  className="has-checked:border-primary-400 has-checked:bg-accent-soft border-hairline text-ink flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedRoleCodes.includes(o.value)}
-                    onChange={() => toggleRole(o.value, selectedRoleCodes, setSelectedRoleCodes)}
-                    className="accent-primary-600"
-                  />
-                  {o.label}
-                </label>
-              ))}
-            </div>
-          </div>
-        </div>
-      </Modal>
+      {/* Fiche d'un utilisateur : profil, rôles et gestion séparés */}
+      {selected ? (
+        <RecordPanel
+          open
+          onClose={() => setSelected(null)}
+          title={
+            [selected.lastName, selected.firstName].filter(Boolean).join(' ') ||
+            selected.identifiant
+          }
+          subtitle={`${selected.identifiant} · ${selected.structure}`}
+          tabs={[
+            {
+              id: 'profil',
+              label: 'Profil',
+              content: (
+                <div className="space-y-5">
+                  {detailError ? (
+                    <p
+                      role="alert"
+                      className="bg-danger-bg text-danger rounded-lg px-3 py-2 text-sm font-medium"
+                    >
+                      {detailError}
+                    </p>
+                  ) : null}
+                  {detailDone ? (
+                    <p
+                      role="status"
+                      className="bg-success-bg text-success rounded-lg px-3 py-2 text-sm font-medium"
+                    >
+                      {detailDone}
+                    </p>
+                  ) : null}
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Input
+                      label="Nom (famille)"
+                      value={selectedLastName}
+                      onChange={e => setSelectedLastName(e.target.value)}
+                      placeholder="ex. Ndiaye"
+                      autoComplete="family-name"
+                    />
+                    <Input
+                      label="Prénom(s)"
+                      value={selectedFirstName}
+                      onChange={e => setSelectedFirstName(e.target.value)}
+                      placeholder="ex. Mamadou"
+                      autoComplete="given-name"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Input
+                      label="Email"
+                      type="email"
+                      value={selectedEmail}
+                      onChange={e => setSelectedEmail(e.target.value)}
+                      placeholder="caissier@imf.sn"
+                    />
+                    <PhoneInput
+                      label="Téléphone"
+                      value={selectedPhone}
+                      onChange={setSelectedPhone}
+                      error={
+                        selectedPhone.trim() && !isValidPhone(selectedPhone.trim())
+                          ? 'Numéro incomplet pour le pays choisi.'
+                          : undefined
+                      }
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-muted text-sm">
+                      Statut{' '}
+                      <Badge tone={STATUS_META[selected.statut ?? 'actif'].tone}>
+                        {STATUS_META[selected.statut ?? 'actif'].label}
+                      </Badge>
+                    </p>
+                    {(isDemo || canConfigure) && selected.statut !== 'en_attente' ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        isLoading={detailBusy}
+                        disabled={detailBusy}
+                        onClick={() => void saveProfile()}
+                      >
+                        Enregistrer le profil
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              ),
+            },
+            {
+              id: 'roles',
+              label: 'Rôles',
+              content: (
+                <div className="space-y-5">
+                  <p className="text-muted text-sm">
+                    Les rôles déterminent les écrans et les actions accessibles.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {roleOptions.map(o => (
+                      <label
+                        key={o.value}
+                        className="has-checked:border-accent has-checked:bg-accent-soft border-border text-ink flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedRoleCodes.includes(o.value)}
+                          onChange={() =>
+                            toggleRole(o.value, selectedRoleCodes, setSelectedRoleCodes)
+                          }
+                          className="accent-primary-600"
+                        />
+                        {o.label}
+                      </label>
+                    ))}
+                  </div>
+                  {(isDemo || canConfigure) && selected.statut !== 'en_attente' ? (
+                    <div className="flex justify-end">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        isLoading={detailBusy}
+                        disabled={detailBusy}
+                        onClick={() => void saveRoles()}
+                      >
+                        Enregistrer les rôles
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              ),
+            },
+            {
+              id: 'gerer',
+              label: 'Gérer',
+              content: (
+                <div className="space-y-8">
+                  {selected.statut === 'en_attente' && (isDemo || canApprove) ? (
+                    <ActionGroup
+                      title="Demande d'accès"
+                      items={[
+                        {
+                          label: 'Approuver le compte',
+                          description: 'L’utilisateur peut se connecter immédiatement.',
+                          disabled: detailBusy,
+                          onClick: () => void confirmApprove(),
+                        },
+                        {
+                          label: 'Refuser le compte',
+                          description: 'Un motif est obligatoire. Le compte n’est pas créé.',
+                          tone: 'danger',
+                          disabled: detailBusy,
+                          onClick: () => setRejectOpen(true),
+                        },
+                      ]}
+                    />
+                  ) : null}
+                  {(isDemo || canConfigure) && selected.statut !== 'en_attente' ? (
+                    <ActionGroup
+                      title="Accès"
+                      items={[
+                        selected.statut === 'actif'
+                          ? {
+                              label: 'Désactiver le compte',
+                              description:
+                                'L’utilisateur ne peut plus se connecter. Ses données restent.',
+                              tone: 'danger',
+                              disabled: detailBusy,
+                              onClick: () => void toggleStatus(),
+                            }
+                          : {
+                              label: 'Réactiver le compte',
+                              description: 'L’utilisateur retrouve l’accès à ses écrans.',
+                              disabled: detailBusy,
+                              onClick: () => void toggleStatus(),
+                            },
+                        {
+                          label: 'Se connecter en tant que',
+                          description:
+                            'Agir à la place de cet utilisateur. Motif obligatoire, tracé dans le journal.',
+                          onClick: () => openImpersonation(selected),
+                        },
+                      ]}
+                    />
+                  ) : null}
+                  {isDemo || canConfigure ? (
+                    <ActionGroup
+                      title="Traçabilité"
+                      items={[
+                        {
+                          label: 'Journal d’audit',
+                          description: 'Toutes les actions faites sur ce compte.',
+                          onClick: () => void openAudit(),
+                        },
+                      ]}
+                    />
+                  ) : null}
+                </div>
+              ),
+            },
+          ]}
+        />
+      ) : null}
 
       {/* Impersonation (migration 0036) — agir en tant que la cible */}
       <Modal

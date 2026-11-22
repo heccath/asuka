@@ -9,15 +9,17 @@ import { ClientEditModal } from '../../../components/dossiers/ClientEditModal';
 import {
   Badge,
   Button,
-  Card,
   DataTable,
+  ActionGroup,
+  FactRow,
+  ListSummary,
+  ListToolbar,
+  RecordPanel,
   Modal,
   PageHeader,
   Select,
-  StatCard,
   type Column,
 } from '../../../components/ui';
-import { RowAction } from '../../../components/ui/DetailGrid';
 import { ApiError } from '../../../lib/api';
 import { fetchClients, convertClientApi, fetchProspects, type ApiKycRow } from '../../../lib/kyc';
 
@@ -72,6 +74,8 @@ export default function ClientsPage() {
     !isDemo && permissions.some(p => p.module === 'clients' && p.action === 'modifier');
   const [clients, setClients] = useState<ClientRow[]>(DEMO_CLIENTS);
   const [liveLoaded, setLiveLoaded] = useState(false);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<'tous' | 'valide' | 'a_valider'>('tous');
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<ClientRow | null>(null);
   // Données brutes de l'API — préremplissage de la modale d'édition.
@@ -217,22 +221,6 @@ export default function ClientsPage() {
       },
     },
     { key: 'date', header: 'Enregistré le', render: row => row.date },
-    {
-      key: 'actions',
-      header: '',
-      align: 'right',
-      render: row =>
-        canModifier ? (
-          <RowAction
-            label="Modifier"
-            onClick={() => setEditRaw(rawRows.find(r => r.id === row.id) ?? null)}
-          >
-            <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
-              <path d="m5.43 12.26 7.24-7.24a1.5 1.5 0 0 1 2.12 0l1.19 1.19a1.5 1.5 0 0 1 0 2.12l-7.24 7.24a1.5 1.5 0 0 1-.9.44l-2.8.46a.5.5 0 0 1-.58-.58l.46-2.8c.04-.34.18-.65.4-.9l.11.07Z" />
-            </svg>
-          </RowAction>
-        ) : null,
-    },
   ];
 
   return (
@@ -259,117 +247,167 @@ export default function ClientsPage() {
         </p>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard
-          label="Clients"
-          value={String(clients.length)}
-          hint={liveLoaded ? 'API' : 'démo'}
-          tone="brand"
-        />
-        <StatCard
-          label="KYC validé"
-          value={String(clients.filter(c => c.kyc === 'valide').length)}
-          tone="success"
-        />
-        <StatCard
-          label="À valider"
-          value={String(clients.filter(c => c.kyc === 'a_valider').length)}
-          tone="warning"
-        />
-        <StatCard
-          label="Structures"
-          value={String(new Set(clients.map(c => c.structure)).size)}
-          tone="neutral"
-        />
-      </div>
+      <ListSummary
+        items={[
+          { value: clients.length, label: clients.length > 1 ? 'clients' : 'client' },
+          {
+            value: clients.filter(c => c.kyc === 'a_valider').length,
+            label: 'à valider',
+            alert: clients.some(c => c.kyc === 'a_valider'),
+          },
+          { value: new Set(clients.map(c => c.structure)).size, label: 'structures' },
+        ]}
+      />
 
-      <Card title="Clients" subtitle={liveLoaded ? 'Données API' : 'Démonstration'}>
+      <section className="border-hairline bg-surface overflow-hidden rounded-xl border">
+        <ListToolbar
+          search={{
+            value: query,
+            onChange: setQuery,
+            placeholder: 'Rechercher par nom, téléphone ou agence',
+          }}
+          filters={[
+            { value: 'tous', label: 'Tous', count: clients.length },
+            {
+              value: 'valide',
+              label: 'KYC validé',
+              count: clients.filter(c => c.kyc === 'valide').length,
+            },
+            {
+              value: 'a_valider',
+              label: 'À valider',
+              count: clients.filter(c => c.kyc === 'a_valider').length,
+            },
+          ]}
+          active={filter}
+          onFilter={v => setFilter(v as typeof filter)}
+        />
         <DataTable
           columns={columns}
-          data={clients}
+          data={clients.filter(
+            c =>
+              (filter === 'tous' || c.kyc === filter) &&
+              (query.trim() === '' ||
+                `${c.nom} ${c.telephone} ${c.structure}`
+                  .toLowerCase()
+                  .includes(query.trim().toLowerCase()))
+          )}
           rowKey={r => r.id}
-          emptyMessage="Aucun client — le premier client est créé après validation KYC d'un prospect."
+          emptyMessage={
+            query || filter !== 'tous'
+              ? 'Aucun client ne correspond à ces critères.'
+              : 'Aucun client pour le moment.'
+          }
+          emptyAction={
+            query || filter !== 'tous' ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setQuery('');
+                  setFilter('tous');
+                }}
+              >
+                Effacer les filtres
+              </Button>
+            ) : null
+          }
           onRowClick={row => {
             setConvError(null);
             setSelected(row);
           }}
         />
-      </Card>
+      </section>
 
-      <Modal
-        open={selected !== null}
-        onClose={() => setSelected(null)}
-        title={selected ? selected.nom : ''}
-        description={selected ? `Client ${selected.id.slice(0, 8)}` : ''}
-        footer={
-          selected && canConvertir(selected) ? (
-            <>
-              <Button variant="secondary" onClick={() => setSelected(null)}>
-                Fermer
-              </Button>
-              <Button isLoading={convBusy} disabled={convBusy} onClick={() => void submitConvert()}>
-                Convertir en client
-              </Button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setSelected(null)}
-              className="bg-elevated text-ink hover:bg-subtle rounded-xl px-4 py-2 text-sm font-medium"
-            >
-              Fermer
-            </button>
-          )
-        }
-      >
-        {selected ? (
-          <div className="space-y-2 text-sm">
-            {convError ? (
-              <p
-                role="alert"
-                className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
-              >
-                {convError}
-              </p>
-            ) : null}
-            <p>
-              <span className="text-muted">Téléphone :</span> {selected.telephone}
-            </p>
-            {selected.email ? (
-              <p>
-                <span className="text-muted">Email :</span> {selected.email}
-              </p>
-            ) : null}
-            <p>
-              <span className="text-muted">Agence :</span> {selected.structure}
-            </p>
-            <p>
-              <span className="text-muted">KYC :</span>{' '}
-              <Badge tone={KYC_META[selected.kyc]?.tone ?? 'neutral'}>
-                {KYC_META[selected.kyc]?.label ?? selected.kyc}
-              </Badge>
-            </p>
-            <p>
-              <span className="text-muted">Statut :</span>{' '}
-              <Badge
-                tone={
-                  selected.status === 'actif' || selected.status === 'client' ? 'success' : 'danger'
-                }
-              >
-                {selected.status}
-              </Badge>
-            </p>
-            <p>
-              <span className="text-muted">Enregistré :</span> {selected.date}
-            </p>
-            {canCreer && selected.status === 'prospect_qualifie' && selected.kyc !== 'valide' ? (
-              <p className="bg-elevated text-muted rounded-xl px-3 py-2 text-xs">
-                Conversion en client possible dès que le KYC est validé (US-C-08).
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-      </Modal>
+      {selected ? (
+        <RecordPanel
+          open
+          onClose={() => setSelected(null)}
+          title={selected.nom}
+          subtitle={`Client ${selected.id.slice(0, 8)} · ${selected.structure}`}
+          tabs={[
+            {
+              id: 'apercu',
+              label: 'Aperçu',
+              content: (
+                <div className="space-y-6">
+                  <dl>
+                    <FactRow label="Téléphone">{selected.telephone}</FactRow>
+                    {selected.email ? <FactRow label="Email">{selected.email}</FactRow> : null}
+                    <FactRow label="Agence">{selected.structure}</FactRow>
+                    <FactRow label="Enregistré le">{selected.date}</FactRow>
+                    <FactRow label="KYC">
+                      <Badge tone={KYC_META[selected.kyc]?.tone ?? 'neutral'}>
+                        {KYC_META[selected.kyc]?.label ?? selected.kyc}
+                      </Badge>
+                    </FactRow>
+                    <FactRow label="Statut">
+                      <Badge
+                        tone={
+                          selected.status === 'actif' || selected.status === 'client'
+                            ? 'success'
+                            : 'neutral'
+                        }
+                      >
+                        {selected.status}
+                      </Badge>
+                    </FactRow>
+                  </dl>
+                  {canModifier ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setEditRaw(rawRows.find(r => r.id === selected.id) ?? null)}
+                    >
+                      Modifier les informations
+                    </Button>
+                  ) : null}
+                </div>
+              ),
+            },
+            {
+              id: 'gerer',
+              label: 'Gérer',
+              content: (
+                <div className="space-y-8">
+                  <ActionGroup
+                    title="Parcours"
+                    items={[
+                      {
+                        label: 'Convertir en client',
+                        description: canConvertir(selected)
+                          ? 'Le dossier passe au statut client et ouvre l’accès à l’espace client.'
+                          : 'Disponible une fois le prospect qualifié et le KYC validé.',
+                        disabled: !canConvertir(selected) || convBusy,
+                        onClick: () => void submitConvert(),
+                      },
+                    ]}
+                  />
+                  <ActionGroup
+                    title="Dossier"
+                    items={[
+                      {
+                        label: 'Modifier les informations',
+                        description: 'Nom, téléphone, email et agence de rattachement.',
+                        disabled: !canModifier,
+                        onClick: () => setEditRaw(rawRows.find(r => r.id === selected.id) ?? null),
+                      },
+                    ]}
+                  />
+                  {convError ? (
+                    <p
+                      role="alert"
+                      className="bg-danger-bg text-danger rounded-lg px-3 py-2 text-sm font-medium"
+                    >
+                      {convError}
+                    </p>
+                  ) : null}
+                </div>
+              ),
+            },
+          ]}
+        />
+      ) : null}
 
       {/* Modification d'un dossier (identité + agence) */}
       <ClientEditModal

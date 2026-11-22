@@ -5,6 +5,7 @@ import { computeProvisions } from '../accounting/closing.js';
 import { runDueCampaigns } from '../campaigns/service.js';
 import { runArrearsScan } from '../collections/service.js';
 import { getDb } from '../db/context.js';
+import { reactivateExpiredMoratoria } from '../repayments/moratorium.js';
 import { runDueReports } from '../reporting/service.js';
 import { accrueMonthlyInterest } from '../savings/interest.js';
 
@@ -15,6 +16,7 @@ export const JOB_PROVISIONS = 'comptabilite.provisions_brouillon';
 export const JOB_SAVINGS_INTEREST = 'epargne.interets_mensuels';
 export const JOB_CAMPAIGNS = 'campagnes.relances';
 export const JOB_REPORTS = 'reporting.programmes';
+export const JOB_MORATORIA = 'contrats.moratoires_echus';
 
 /** Premier jour du mois courant (AAAA-MM-01, UTC). */
 export function currentPeriod(now = new Date()): string {
@@ -76,4 +78,11 @@ registerJob({
   name: JOB_REPORTS,
   schedule: { daily: { hour: 5, minute: 0 } },
   run: () => runDueReports(),
+});
+
+// Chaque nuit à 01:30 UTC : échéances suspendues dont la grâce est passée.
+registerJob({
+  name: JOB_MORATORIA,
+  schedule: { daily: { hour: 1, minute: 30 } },
+  run: () => reactivateExpiredMoratoria(),
 });

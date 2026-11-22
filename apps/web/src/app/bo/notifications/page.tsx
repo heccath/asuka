@@ -17,6 +17,8 @@ import {
   Select,
   StatCard,
   type Column,
+  FactRow,
+  RecordPanel,
 } from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
 import {
@@ -242,43 +244,37 @@ export default function NotificationsPage() {
         />
       </Card>
 
-      <Modal
-        open={selected !== null}
-        onClose={() => setSelected(null)}
-        title={selected ? `Notification ${selected.id}` : ''}
-        description={selected ? selected.recipient : ''}
-        footer={
-          <Button variant="secondary" onClick={() => setSelected(null)}>
-            Fermer
-          </Button>
-        }
-      >
-        {selected ? (
-          <div className="space-y-2 text-sm">
-            <p>
-              <span className="text-muted">Destinataire :</span> {selected.recipient}
-            </p>
-            <p>
-              <span className="text-muted">Type :</span> {selected.recipientType}
-            </p>
-            {selected.templateId ? (
-              <p>
-                <span className="text-muted">Template :</span>{' '}
-                <span className="font-mono">{selected.templateId}</span>
-              </p>
-            ) : null}
-            <p>
-              <span className="text-muted">Statut :</span>{' '}
-              <Badge tone={statusTone[selected.status] ?? 'neutral'}>
-                {statusLabel[selected.status] ?? selected.status}
-              </Badge>
-            </p>
-            <p>
-              <span className="text-muted">Envoyé le :</span> {selected.sentAt}
-            </p>
-          </div>
-        ) : null}
-      </Modal>
+      {selected ? (
+        <RecordPanel
+          open
+          onClose={() => setSelected(null)}
+          title={`Notification ${selected.id}`}
+          subtitle={selected.recipient}
+          tabs={[
+            {
+              id: 'detail',
+              label: 'Détail',
+              content: (
+                <dl>
+                  <FactRow label="Destinataire">{selected.recipient}</FactRow>
+                  <FactRow label="Type">{selected.recipientType}</FactRow>
+                  {selected.templateId ? (
+                    <FactRow label="Modèle">
+                      <span className="font-mono">{selected.templateId}</span>
+                    </FactRow>
+                  ) : null}
+                  <FactRow label="Statut">
+                    <Badge tone={statusTone[selected.status] ?? 'neutral'}>
+                      {statusLabel[selected.status] ?? selected.status}
+                    </Badge>
+                  </FactRow>
+                  <FactRow label="Envoyée le">{selected.sentAt}</FactRow>
+                </dl>
+              ),
+            },
+          ]}
+        />
+      ) : null}
 
       {/* Envoi manuel */}
       <Modal

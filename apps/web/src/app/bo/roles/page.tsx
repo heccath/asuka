@@ -16,8 +16,10 @@ import {
   PageHeader,
   Select,
   type Column,
+  ActionGroup,
+  FactRow,
+  RecordPanel,
 } from '../../../components/ui';
-import { DetailGrid, RowAction } from '../../../components/ui/DetailGrid';
 import { ApiError } from '../../../lib/api';
 import {
   fetchDelegations,
@@ -318,31 +320,6 @@ export default function RolesPage() {
       header: 'Permissions',
       render: row => <span className="tabular text-muted text-xs">{row.permissions.length}</span>,
     },
-    {
-      key: 'actions',
-      header: '',
-      align: 'right',
-      render: row => (
-        <span className="flex items-center justify-end gap-1.5">
-          <RowAction label="Permissions" onClick={() => openEditor(row)}>
-            <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
-              <path d="m5.43 12.26 7.24-7.24a1.5 1.5 0 0 1 2.12 0l1.19 1.19a1.5 1.5 0 0 1 0 2.12l-7.24 7.24a1.5 1.5 0 0 1-.9.44l-2.8.46a.5.5 0 0 1-.58-.58l.46-2.8c.04-.34.18-.65.4-.9l.11.07Z" />
-            </svg>
-          </RowAction>
-          {!row.template && row.membres === 0 ? (
-            <RowAction label="Supprimer" tone="danger" onClick={() => void removeRole(row)}>
-              <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
-                <path
-                  fillRule="evenodd"
-                  d="M7.5 3.75A1.5 1.5 0 0 1 9 2.25h2a1.5 1.5 0 0 1 1.5 1.5v.75H16a.75.75 0 0 1 0 1.5h-.75l-.72 10.1a2.25 2.25 0 0 1-2.25 2.15h-6.56a2.25 2.25 0 0 1-2.25-2.15l-.72-10.1H4a.75.75 0 0 1 0-1.5h3.5v-.75ZM9.75 6.75a.75.75 0 0 1 .75.75v6a.75.75 0 0 1-1.5 0v-6a.75.75 0 0 1 .75-.75Zm2.25.75v6a.75.75 0 0 0 1.5 0v-6a.75.75 0 0 0-1.5 0Z"
-                  clipRule="evenodd"
-                />
-              </svg>
-            </RowAction>
-          ) : null}
-        </span>
-      ),
-    },
   ];
 
   return (
@@ -628,65 +605,90 @@ export default function RolesPage() {
       </Modal>
 
       {/* Détail du rôle */}
-      <Modal
-        open={detail !== null}
-        onClose={() => setDetail(null)}
-        title={detail?.nom ?? 'Rôle'}
-        description={
-          detail ? `${detail.code} · ${detail.template ? 'template' : 'personnalisé'}` : undefined
-        }
-        footer={
-          detail ? (
-            <Button variant="secondary" onClick={() => setDetail(null)}>
-              Fermer
-            </Button>
-          ) : null
-        }
-      >
-        {detail ? (
-          <div className="space-y-4">
-            <DetailGrid
-              items={[
-                ['Code', detail.code],
-                ['Nom', detail.nom],
-                ['Origine', detail.template ? 'Template' : 'Personnalisé'],
-                ['Membres', String(detail.membres)],
-              ]}
-            />
-            <div>
-              <p className="text-ink text-sm font-medium">
-                Permissions ({detail.permissions.length})
-              </p>
-              {detail.permissions.length === 0 ? (
-                <p className="text-muted mt-1 text-xs">Aucune permission attribuée.</p>
-              ) : (
-                <div className="mt-2 space-y-2">
-                  {Object.entries(
-                    detail.permissions.reduce<Record<string, string[]>>((acc, p) => {
-                      (acc[p.module] ??= []).push(p.action);
-                      return acc;
-                    }, {})
-                  ).map(([mod, acts]) => (
-                    <div
-                      key={mod}
-                      className="border-hairline bg-elevated rounded-xl border px-3 py-2"
-                    >
-                      <p className="text-muted text-xs font-semibold">{mod}</p>
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        {acts.map(a => (
-                          <Badge key={a} tone="success">
-                            {a}
-                          </Badge>
+      {detail ? (
+        <RecordPanel
+          open
+          onClose={() => setDetail(null)}
+          title={detail.nom}
+          subtitle={`${detail.code} · ${detail.template ? 'modèle' : 'personnalisé'}`}
+          tabs={[
+            {
+              id: 'apercu',
+              label: 'Aperçu',
+              content: (
+                <div className="space-y-6">
+                  <dl>
+                    <FactRow label="Code">{detail.code}</FactRow>
+                    <FactRow label="Origine">{detail.template ? 'Modèle' : 'Personnalisé'}</FactRow>
+                    <FactRow label="Membres">{detail.membres}</FactRow>
+                    <FactRow label="Permissions">{detail.permissions.length}</FactRow>
+                  </dl>
+                  <div>
+                    <p className="text-ink text-sm font-semibold">Permissions accordées</p>
+                    {detail.permissions.length === 0 ? (
+                      <p className="text-muted mt-2 text-sm">Aucune permission attribuée.</p>
+                    ) : (
+                      <div className="mt-3 space-y-2">
+                        {Object.entries(
+                          detail.permissions.reduce<Record<string, string[]>>((acc, p) => {
+                            (acc[p.module] ??= []).push(p.action);
+                            return acc;
+                          }, {})
+                        ).map(([mod, acts]) => (
+                          <div key={mod} className="flex flex-wrap items-center gap-2 text-sm">
+                            <span className="text-ink w-32 shrink-0 font-medium">{mod}</span>
+                            <div className="flex flex-wrap gap-1">
+                              {acts.map(a => (
+                                <Badge key={a} tone="success">
+                                  {a}
+                                </Badge>
+                              ))}
+                            </div>
+                          </div>
                         ))}
                       </div>
-                    </div>
-                  ))}
+                    )}
+                  </div>
                 </div>
-              )}
-            </div>
-          </div>
-        ) : null}
-      </Modal>
+              ),
+            },
+            {
+              id: 'gerer',
+              label: 'Gérer',
+              content: (
+                <ActionGroup
+                  title="Rôle"
+                  items={[
+                    {
+                      label: 'Modifier les permissions',
+                      description: 'Choisir ce que ce rôle peut lire, créer, modifier ou valider.',
+                      onClick: () => {
+                        const target = detail;
+                        setDetail(null);
+                        openEditor(target);
+                      },
+                    },
+                    {
+                      label: 'Supprimer le rôle',
+                      description:
+                        detail.template || detail.membres > 0
+                          ? 'Indisponible : un modèle ou un rôle attribué à des utilisateurs ne se supprime pas.'
+                          : 'Le rôle est retiré. Action définitive.',
+                      tone: 'danger',
+                      disabled: detail.template || detail.membres > 0,
+                      onClick: () => {
+                        const target = detail;
+                        setDetail(null);
+                        void removeRole(target);
+                      },
+                    },
+                  ]}
+                />
+              ),
+            },
+          ]}
+        />
+      ) : null}
     </div>
   );
 }

@@ -7,20 +7,22 @@ import { useEffect, useState } from 'react';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ClientEditModal } from '../../../components/dossiers/ClientEditModal';
 import {
+  ActionGroup,
   Badge,
   Button,
   Card,
   DataTable,
+  FactRow,
   Input,
   Modal,
   PageHeader,
   PhoneInput,
+  RecordPanel,
   Select,
   StatCard,
   isValidPhone,
   type Column,
 } from '../../../components/ui';
-import { RowAction } from '../../../components/ui/DetailGrid';
 import { ApiError } from '../../../lib/api';
 import { convertClientApi, fetchProspects, openDossierApi, type ApiKycRow } from '../../../lib/kyc';
 import { fetchStructures } from '../../../lib/structures';
@@ -261,40 +263,6 @@ export default function ProspectsPage() {
       },
     },
     { key: 'date', header: 'Inscrit le', render: row => row.date },
-    {
-      key: 'actions',
-      header: '',
-      align: 'right',
-      render: row => (
-        <span className="flex items-center justify-end gap-1.5">
-          {canConvertir(row) ? (
-            <RowAction
-              label="Qualifier en client"
-              disabled={convBusy && convId !== row.id}
-              onClick={() => void convertRow(row)}
-            >
-              <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
-                <path
-                  fillRule="evenodd"
-                  d="M16.7 5.3a1 1 0 0 1 0 1.4l-7.5 7.5a1 1 0 0 1-1.4 0l-3.5-3.5a1 1 0 1 1 1.4-1.4l2.8 2.79 6.8-6.8a1 1 0 0 1 1.4 0Z"
-                  clipRule="evenodd"
-                />
-              </svg>
-            </RowAction>
-          ) : null}
-          {canModifier ? (
-            <RowAction
-              label="Modifier"
-              onClick={() => setEditRaw(rawRows.find(r => r.id === row.id) ?? null)}
-            >
-              <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
-                <path d="m5.43 12.26 7.24-7.24a1.5 1.5 0 0 1 2.12 0l1.19 1.19a1.5 1.5 0 0 1 0 2.12l-7.24 7.24a1.5 1.5 0 0 1-.9.44l-2.8.46a.5.5 0 0 1-.58-.58l.46-2.8c.04-.34.18-.65.4-.9l.11.07Z" />
-              </svg>
-            </RowAction>
-          ) : null}
-        </span>
-      ),
-    },
   ];
 
   const aValider = prospects.filter(p => p.kyc === 'a_valider').length;
@@ -356,84 +324,97 @@ export default function ProspectsPage() {
         />
       </Card>
 
-      <Modal
-        open={selected !== null}
-        onClose={() => setSelected(null)}
-        title={selected ? selected.nom : ''}
-        description={selected ? `Prospect ${selected.id.slice(0, 8)}` : ''}
-        footer={
-          selected && canConvertir(selected) ? (
-            <>
-              <Button variant="secondary" onClick={() => setSelected(null)}>
-                Fermer
-              </Button>
-              <Button isLoading={convBusy} disabled={convBusy} onClick={() => void submitConvert()}>
-                Convertir en client
-              </Button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setSelected(null)}
-              className="bg-elevated text-ink hover:bg-subtle rounded-xl px-4 py-2 text-sm font-medium"
-            >
-              Fermer
-            </button>
-          )
-        }
-      >
-        {selected ? (
-          <div className="space-y-2 text-sm">
-            {convError ? (
-              <p
-                role="alert"
-                className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
-              >
-                {convError}
-              </p>
-            ) : null}
-            <p>
-              <span className="text-muted">Téléphone :</span> {selected.phone}
-            </p>
-            {selected.email ? (
-              <p>
-                <span className="text-muted">Email :</span> {selected.email}
-              </p>
-            ) : null}
-            <p>
-              <span className="text-muted">Structure :</span> {selected.structure}
-            </p>
-            <p>
-              <span className="text-muted">Statut :</span>{' '}
-              <Badge
-                tone={
-                  selected.statut === 'prospect_qualifie'
-                    ? 'success'
-                    : selected.statut === 'refuse'
-                      ? 'danger'
-                      : 'neutral'
-                }
-              >
-                {STATUS_LABEL[selected.statut] ?? selected.statut}
-              </Badge>
-            </p>
-            <p>
-              <span className="text-muted">KYC :</span>{' '}
-              <Badge tone={KYC_LABEL[selected.kyc]?.tone ?? 'neutral'}>
-                {KYC_LABEL[selected.kyc]?.label ?? selected.kyc}
-              </Badge>
-            </p>
-            <p>
-              <span className="text-muted">Inscrit le :</span> {selected.date}
-            </p>
-            {canCreer && selected.statut === 'prospect_qualifie' && selected.kyc !== 'valide' ? (
-              <p className="bg-elevated text-muted rounded-xl px-3 py-2 text-xs">
-                Conversion en client possible dès que le KYC est validé (US-C-08).
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-      </Modal>
+      {selected ? (
+        <RecordPanel
+          open
+          onClose={() => setSelected(null)}
+          title={selected.nom}
+          subtitle={`Prospect ${selected.id.slice(0, 8)} · ${selected.structure}`}
+          tabs={[
+            {
+              id: 'apercu',
+              label: 'Aperçu',
+              content: (
+                <div className="space-y-6">
+                  <dl>
+                    <FactRow label="Téléphone">{selected.phone}</FactRow>
+                    {selected.email ? <FactRow label="Email">{selected.email}</FactRow> : null}
+                    <FactRow label="Structure">{selected.structure}</FactRow>
+                    <FactRow label="Inscrit le">{selected.date}</FactRow>
+                    <FactRow label="KYC">
+                      <Badge tone={KYC_LABEL[selected.kyc]?.tone ?? 'neutral'}>
+                        {KYC_LABEL[selected.kyc]?.label ?? selected.kyc}
+                      </Badge>
+                    </FactRow>
+                    <FactRow label="Statut">
+                      <Badge
+                        tone={
+                          selected.statut === 'prospect_qualifie'
+                            ? 'success'
+                            : selected.statut === 'refuse'
+                              ? 'danger'
+                              : 'neutral'
+                        }
+                      >
+                        {STATUS_LABEL[selected.statut] ?? selected.statut}
+                      </Badge>
+                    </FactRow>
+                  </dl>
+                  {canModifier ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setEditRaw(rawRows.find(r => r.id === selected.id) ?? null)}
+                    >
+                      Modifier les informations
+                    </Button>
+                  ) : null}
+                </div>
+              ),
+            },
+            {
+              id: 'gerer',
+              label: 'Gérer',
+              content: (
+                <div className="space-y-8">
+                  <ActionGroup
+                    title="Parcours"
+                    items={[
+                      {
+                        label: 'Qualifier en client',
+                        description: canConvertir(selected)
+                          ? 'Le prospect devient client. Possible seulement KYC validé.'
+                          : 'Disponible une fois le prospect qualifié et le KYC validé.',
+                        disabled: !canConvertir(selected) || convBusy,
+                        onClick: () => void submitConvert(),
+                      },
+                    ]}
+                  />
+                  <ActionGroup
+                    title="Dossier"
+                    items={[
+                      {
+                        label: 'Modifier les informations',
+                        description: 'Nom, téléphone, email et structure de rattachement.',
+                        disabled: !canModifier,
+                        onClick: () => setEditRaw(rawRows.find(r => r.id === selected.id) ?? null),
+                      },
+                    ]}
+                  />
+                  {convError ? (
+                    <p
+                      role="alert"
+                      className="bg-danger-bg text-danger rounded-lg px-3 py-2 text-sm font-medium"
+                    >
+                      {convError}
+                    </p>
+                  ) : null}
+                </div>
+              ),
+            },
+          ]}
+        />
+      ) : null}
 
       {/* Modification d'un dossier (identité + agence) */}
       <ClientEditModal

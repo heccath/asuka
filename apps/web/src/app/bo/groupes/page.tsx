@@ -18,6 +18,9 @@ import {
   Select,
   StatCard,
   type Column,
+  ActionGroup,
+  FactRow,
+  RecordPanel,
 } from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
 import {
@@ -380,68 +383,105 @@ export default function GroupesPage() {
         </div>
       </Modal>
 
-      {/* Détail du groupe */}
-      <Modal
-        open={selected !== null}
-        onClose={() => setSelected(null)}
-        title={selected ? `Groupe ${selected.nom}` : ''}
-        description={selected ? `${selected.membres} membre(s) · caution solidaire` : ''}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setSelected(null)}>
-              Fermer
-            </Button>
-            {!isDemo && canModify && selected?.statut === 'actif' && (
-              <Button variant="danger" onClick={() => void closeGroup()}>
-                Clôturer le groupe
-              </Button>
-            )}
-          </>
-        }
-      >
-        <div className="space-y-3">
-          {detailError ? (
-            <p
-              role="alert"
-              className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
-            >
-              {detailError}
-            </p>
-          ) : null}
-          {detail ? (
-            <>
-              <p className="text-muted text-xs">{detail.cycles} cycle(s)</p>
-              {isDemo ? (
-                <ul className="divide-hairline border-hairline divide-y rounded-xl border">
-                  {detail.members.map(m => (
-                    <li key={m.id} className="flex items-center justify-between px-3 py-2">
-                      <div>
-                        <p className="text-ink text-sm font-medium">
-                          {m.lastName} {m.firstName}
-                        </p>
-                        <p className="text-muted text-xs">{m.phone}</p>
-                      </div>
-                      <span className="text-muted text-xs">
-                        {ROLE_LABELS[m.role ?? ''] ?? 'Membre'}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : selected ? (
-                <GroupMembersPanel
-                  groupId={selected.id}
-                  members={detail.members}
-                  canModify={canModify}
-                  editable={selected.statut === 'actif'}
-                  onChanged={() => void refreshDetail()}
+      {/* Fiche d'un groupe : aperçu, membres et gestion séparés */}
+      {selected ? (
+        <RecordPanel
+          open
+          onClose={() => setSelected(null)}
+          title={`Groupe ${selected.nom}`}
+          subtitle={`${selected.membres} membre(s) · caution solidaire`}
+          tabs={[
+            {
+              id: 'apercu',
+              label: 'Aperçu',
+              content: (
+                <dl>
+                  <FactRow label="Membres">{selected.membres}</FactRow>
+                  <FactRow label="Cycles">{detail ? detail.cycles : '—'}</FactRow>
+                  <FactRow label="Statut">
+                    {selected.statut === 'actif' ? 'Actif' : 'Clôturé'}
+                  </FactRow>
+                </dl>
+              ),
+            },
+            {
+              id: 'membres',
+              label: 'Membres',
+              content: (
+                <div className="space-y-3">
+                  {detailError ? (
+                    <p
+                      role="alert"
+                      className="bg-danger-bg text-danger rounded-xl px-3 py-2 text-sm font-medium"
+                    >
+                      {detailError}
+                    </p>
+                  ) : null}
+                  {detail ? (
+                    <>
+                      <p className="text-muted text-xs">{detail.cycles} cycle(s)</p>
+                      {isDemo ? (
+                        <ul className="divide-hairline border-hairline divide-y rounded-xl border">
+                          {detail.members.map(m => (
+                            <li key={m.id} className="flex items-center justify-between px-3 py-2">
+                              <div>
+                                <p className="text-ink text-sm font-medium">
+                                  {m.lastName} {m.firstName}
+                                </p>
+                                <p className="text-muted text-xs">{m.phone}</p>
+                              </div>
+                              <span className="text-muted text-xs">
+                                {ROLE_LABELS[m.role ?? ''] ?? 'Membre'}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : selected ? (
+                        <GroupMembersPanel
+                          groupId={selected.id}
+                          members={detail.members}
+                          canModify={canModify}
+                          editable={selected.statut === 'actif'}
+                          onChanged={() => void refreshDetail()}
+                        />
+                      ) : null}
+                    </>
+                  ) : (
+                    <p className="text-muted text-sm">Chargement du détail…</p>
+                  )}
+                </div>
+              ),
+            },
+            {
+              id: 'gerer',
+              label: 'Gérer',
+              content: (
+                <ActionGroup
+                  title="Cycle de vie"
+                  empty={
+                    isDemo
+                      ? 'Disponible avec des données réelles.'
+                      : 'Le groupe est déjà clôturé, ou vous n’avez pas la permission.'
+                  }
+                  items={
+                    !isDemo && canModify && selected.statut === 'actif'
+                      ? [
+                          {
+                            label: 'Clôturer le groupe',
+                            description:
+                              'Le groupe ne reçoit plus de membres ni de crédits. Action tracée.',
+                            tone: 'danger',
+                            onClick: () => void closeGroup(),
+                          },
+                        ]
+                      : []
+                  }
                 />
-              ) : null}
-            </>
-          ) : (
-            <p className="text-muted text-sm">Chargement du détail…</p>
-          )}
-        </div>
-      </Modal>
+              ),
+            },
+          ]}
+        />
+      ) : null}
     </div>
   );
 }

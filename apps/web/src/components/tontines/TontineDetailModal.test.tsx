@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as cash from '../../lib/cash';
@@ -109,6 +109,12 @@ describe('paymentState', () => {
   });
 });
 
+/** Ouvre un onglet de la fiche (Aperçu, Membres, Sessions, Gérer). */
+async function openTab(name: string): Promise<void> {
+  await waitFor(() => expect(screen.getByRole('tab', { name })).toBeInTheDocument());
+  fireEvent.click(screen.getByRole('tab', { name }));
+}
+
 describe('TontineDetailModal', () => {
   beforeEach(() => {
     vi.mocked(tontines.fetchTontineDetail).mockResolvedValue(detail);
@@ -137,8 +143,10 @@ describe('TontineDetailModal', () => {
         onChanged={() => undefined}
       />
     );
+    await openTab('Membres');
     await waitFor(() => expect(screen.getByText('Membres (2/2)')).toBeInTheDocument());
-    expect(screen.getByText('Payée')).toBeInTheDocument();
+    await openTab('Sessions');
+    await waitFor(() => expect(screen.getByText('Payée')).toBeInTheDocument());
     expect(screen.getByText('Défaut')).toBeInTheDocument();
     expect(screen.getByText('Motif : Absente')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Lever la session' })).toBeInTheDocument();
@@ -154,7 +162,8 @@ describe('TontineDetailModal', () => {
         onChanged={() => undefined}
       />
     );
-    await waitFor(() => expect(screen.getByText('Membres (2/2)')).toBeInTheDocument());
+    await openTab('Sessions');
+    await waitFor(() => expect(screen.getByText('Payée')).toBeInTheDocument());
     expect(screen.queryByRole('button', { name: 'Lever la session' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Encaisser' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Ajouter' })).toBeNull();

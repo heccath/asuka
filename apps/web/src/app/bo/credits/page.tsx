@@ -2,22 +2,22 @@
 // portefeuille (GET /api/v1/credits/contracts). Mode démo : repli local.
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { useSession } from '../../../components/auth/AuthGate';
 import { ContractDetailPanel } from '../../../components/credits/ContractDetailPanel';
 import {
   Badge,
-  Button,
   Card,
   DataTable,
-  Modal,
   PageHeader,
   StatCard,
-  Tabs,
   type Column,
+  ActionGroup,
+  FactRow,
+  RecordPanel,
 } from '../../../components/ui';
-import { DetailGrid } from '../../../components/ui/DetailGrid';
 import { ApiError } from '../../../lib/api';
 import { fetchContracts, type ApiContract } from '../../../lib/credits';
 
@@ -72,6 +72,7 @@ function formatDate(d: string | null): string {
 }
 
 export default function CreditsPage() {
+  const router = useRouter();
   const { isDemo } = useSession();
   const [contracts, setContracts] = useState<ApiContract[]>([]);
   const [summary, setSummary] = useState({
@@ -221,106 +222,131 @@ export default function CreditsPage() {
         )}
       </Card>
 
-      {/* Détail du contrat — échéancier intégré (onglet) */}
-      <Modal
-        open={selected !== null || (deepLinkId !== null && !isDemo)}
-        onClose={() => {
-          setSelected(null);
-          setDeepLinkId(null);
-        }}
-        size="lg"
-        title={selected ? `Contrat ${selected.contractNo}` : 'Contrat'}
-        description={
-          selected
-            ? `${'clientName' in selected ? (selected.clientName ?? '') : selected.client} · ${'status' in selected ? (selected.status === 'actif' ? 'en cours' : 'soldé') : selected.statut === 'actif' ? 'en cours' : 'soldé'}`
-            : undefined
-        }
-        footer={
-          selected ? (
-            <Button variant="secondary" onClick={() => setSelected(null)}>
-              Fermer
-            </Button>
-          ) : null
-        }
-      >
-        {!isDemo && (selected || deepLinkId) ? (
-          <ContractDetailPanel contractId={selected ? selected.id : (deepLinkId ?? '')} />
-        ) : selected ? (
-          <Tabs
-            ariaLabel="Détails du contrat"
-            tabs={[
-              {
-                id: 'details',
-                label: 'Détails',
-                content: (
-                  <DetailGrid
-                    items={
-                      'status' in selected
-                        ? [
-                            ['Contrat', selected.contractNo],
-                            ['Client', selected.clientName ?? '—'],
-                            ['Montant', fmt(selected.amount)],
-                            [
-                              'Taux',
-                              selected.interestRate == null ? '—' : fmtPct(selected.interestRate),
-                            ],
-                            ['Prochaine échéance', formatDate(selected.nextDueDate)],
-                            ['Montant à venir', fmt(selected.nextAmount ?? 0)],
-                            ['Échéances restantes', String(selected.remaining)],
-                            ['Statut', selected.status === 'actif' ? 'Actif' : 'Soldé'],
-                          ]
-                        : [
-                            ['Contrat', selected.contractNo],
-                            ['Client', selected.client],
-                            ['Montant', fmt(selected.montant)],
-                            ['Taux', selected.taux],
-                            ['Prochaine échéance', selected.prochaineEcheance],
-                            ['Échéances restantes', selected.statut === 'actif' ? '4' : '0'],
-                            ['Statut', selected.statut === 'actif' ? 'Actif' : 'Soldé'],
-                          ]
-                    }
+      {/* Fiche d'un contrat : consultation et actions de gestion séparées */}
+      {selected !== null || (deepLinkId !== null && !isDemo) ? (
+        <RecordPanel
+          open
+          onClose={() => {
+            setSelected(null);
+            setDeepLinkId(null);
+          }}
+          title={selected ? `Contrat ${selected.contractNo}` : 'Contrat'}
+          subtitle={
+            selected
+              ? `${'clientName' in selected ? (selected.clientName ?? '') : selected.client} · ${'status' in selected ? (selected.status === 'actif' ? 'en cours' : 'soldé') : selected.statut === 'actif' ? 'en cours' : 'soldé'}`
+              : undefined
+          }
+          tabs={[
+            {
+              id: 'contrat',
+              label: 'Contrat',
+              content:
+                !isDemo && (selected || deepLinkId) ? (
+                  <ContractDetailPanel contractId={selected ? selected.id : (deepLinkId ?? '')} />
+                ) : selected ? (
+                  <div className="space-y-6">
+                    <dl>
+                      {'status' in selected ? (
+                        <>
+                          <FactRow label="Client">{selected.clientName ?? '—'}</FactRow>
+                          <FactRow label="Montant">{fmt(selected.amount)}</FactRow>
+                          <FactRow label="Taux">
+                            {selected.interestRate == null ? '—' : fmtPct(selected.interestRate)}
+                          </FactRow>
+                          <FactRow label="Prochaine échéance">
+                            {formatDate(selected.nextDueDate)}
+                          </FactRow>
+                          <FactRow label="Montant à venir">{fmt(selected.nextAmount ?? 0)}</FactRow>
+                          <FactRow label="Échéances restantes">
+                            {String(selected.remaining)}
+                          </FactRow>
+                          <FactRow label="Statut">
+                            {selected.status === 'actif' ? 'Actif' : 'Soldé'}
+                          </FactRow>
+                        </>
+                      ) : (
+                        <>
+                          <FactRow label="Client">{selected.client}</FactRow>
+                          <FactRow label="Montant">{fmt(selected.montant)}</FactRow>
+                          <FactRow label="Taux">{selected.taux}</FactRow>
+                          <FactRow label="Prochaine échéance">{selected.prochaineEcheance}</FactRow>
+                          <FactRow label="Statut">
+                            {selected.statut === 'actif' ? 'Actif' : 'Soldé'}
+                          </FactRow>
+                        </>
+                      )}
+                    </dl>
+                    {isDemo && 'statut' in selected && selected.statut === 'actif' ? (
+                      <div className="space-y-2">
+                        <p className="text-ink text-sm font-semibold">Échéancier</p>
+                        {[
+                          ['1', '15 sept. 2026', '150 000', '30 000', '180 000', 'Payée'],
+                          ['2', '15 oct. 2026', '150 000', '30 000', '180 000', 'Payée'],
+                          ['3', '15 nov. 2026', '150 000', '30 000', '180 000', 'À venir'],
+                          ['4', '15 déc. 2026', '150 000', '30 000', '180 000', 'À venir'],
+                        ].map(([num, date, principal, interets, total, statut]) => (
+                          <div
+                            key={num}
+                            className="border-hairline flex items-center justify-between rounded-lg border px-3 py-2.5 text-sm"
+                          >
+                            <span className="tabular text-muted w-8">{num}</span>
+                            <span className="text-ink w-28">{date}</span>
+                            <span className="tabular text-muted hidden sm:block">
+                              P {principal}
+                            </span>
+                            <span className="tabular text-muted hidden sm:block">I {interets}</span>
+                            <span className="tabular w-24 text-right font-medium">
+                              {total} FCFA
+                            </span>
+                            <Badge tone={statut === 'Payée' ? 'success' : 'neutral'}>
+                              {statut}
+                            </Badge>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null,
+            },
+            {
+              id: 'gerer',
+              label: 'Gérer',
+              content: (
+                <div className="space-y-8">
+                  <ActionGroup
+                    title="Remboursements"
+                    items={[
+                      {
+                        label: 'Enregistrer un remboursement',
+                        description:
+                          'Encaisser une échéance, anticiper ou demander un moratoire depuis la page des remboursements.',
+                        disabled: isDemo,
+                        onClick: () => router.push('/bo/remboursements'),
+                      },
+                    ]}
                   />
-                ),
-              },
-              {
-                id: 'echeancier',
-                label: 'Échéancier',
-                content:
-                  isDemo && 'statut' in selected && selected.statut === 'actif' ? (
-                    <div className="space-y-2">
-                      {[
-                        ['1', '15 sept. 2026', '150 000', '30 000', '180 000', 'Payée'],
-                        ['2', '15 oct. 2026', '150 000', '30 000', '180 000', 'Payée'],
-                        ['3', '15 nov. 2026', '150 000', '30 000', '180 000', 'À venir'],
-                        ['4', '15 déc. 2026', '150 000', '30 000', '180 000', 'À venir'],
-                      ].map(([num, date, principal, interets, total, statut]) => (
-                        <div
-                          key={num}
-                          className="border-hairline flex items-center justify-between rounded-xl border px-3 py-2.5 text-[13px]"
-                        >
-                          <span className="tabular text-muted w-8">{num}</span>
-                          <span className="text-ink w-28">{date}</span>
-                          <span className="tabular text-muted hidden sm:block">P {principal}</span>
-                          <span className="tabular text-muted hidden sm:block">I {interets}</span>
-                          <span className="tabular w-24 text-right font-medium">{total} FCFA</span>
-                          <Badge tone={statut === 'Payée' ? 'success' : 'neutral'}>{statut}</Badge>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
+                  <ActionGroup
+                    title="Dossier"
+                    items={[
+                      {
+                        label: 'Ouvrir la demande d’origine',
+                        description: 'Historique de l’octroi, garanties, évaluation et décision.',
+                        disabled: isDemo,
+                        onClick: () => router.push('/bo/demandes'),
+                      },
+                    ]}
+                  />
+                  {isDemo ? (
                     <p className="text-muted text-sm">
-                      {'status' in selected && selected.status === 'solde'
-                        ? 'Contrat soldé — aucun remboursement en cours.'
-                        : isDemo
-                          ? 'Contrat soldé — aucun remboursement en cours.'
-                          : `Prochaine échéance ${formatDate(('status' in selected ? selected : null)?.nextDueDate ?? null)} — ${fmt(('status' in selected ? selected : null)?.nextAmount ?? 0)} (${('status' in selected ? selected : null)?.remaining ?? 0} restantes). Le détail complet est consultable dans la demande d'origine.`}
+                      Les actions sont disponibles avec des données réelles.
                     </p>
-                  ),
-              },
-            ]}
-          />
-        ) : null}
-      </Modal>
+                  ) : null}
+                </div>
+              ),
+            },
+          ]}
+        />
+      ) : null}
     </div>
   );
 }

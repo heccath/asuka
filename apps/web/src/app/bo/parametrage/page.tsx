@@ -21,8 +21,11 @@ import {
   PageHeader,
   Select,
   type Column,
+  ActionGroup,
+  FactRow,
+  RecordPanel,
 } from '../../../components/ui';
-import { DetailGrid, RowAction } from '../../../components/ui/DetailGrid';
+import { DetailGrid } from '../../../components/ui/DetailGrid';
 import { COUNTRIES } from '../../../components/ui/PhoneInput';
 import { ApiError } from '../../../lib/api';
 import {
@@ -201,6 +204,8 @@ export default function ParametragePage() {
     p => p.module === 'parametrage' && p.action === 'configurer'
   );
   const [versionsFor, setVersionsFor] = useState<ProduitRow | null>(null);
+  const [produitFiche, setProduitFiche] = useState<ProduitRow | null>(null);
+  const [structureFiche, setStructureFiche] = useState<StructureRow | null>(null);
 
   const [produits, setProduits] = useState<ProduitRow[]>(isDemo ? PRODUITS_DEMO : []);
   const [structures, setStructures] = useState<StructureRow[]>(isDemo ? STRUCTURES_INITIALES : []);
@@ -681,53 +686,6 @@ export default function ParametragePage() {
         </Badge>
       ),
     },
-    {
-      key: 'actions',
-      header: '',
-      align: 'right',
-      render: row => (
-        <span className="flex items-center justify-end gap-1.5">
-          <RowAction label="Modifier" onClick={() => openProductModal({ mode: 'edit', row })}>
-            <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
-              <path d="m5.43 12.26 7.24-7.24a1.5 1.5 0 0 1 2.12 0l1.19 1.19a1.5 1.5 0 0 1 0 2.12l-7.24 7.24a1.5 1.5 0 0 1-.9.44l-2.8.46a.5.5 0 0 1-.58-.58l.46-2.8c.04-.34.18-.65.4-.9l.11.07Z" />
-            </svg>
-          </RowAction>
-          <RowAction
-            label={row.statut === 'actif' ? 'Suspendre' : 'Réactiver'}
-            tone={row.statut === 'actif' ? 'danger' : 'neutral'}
-            onClick={() => void toggleProduit(row)}
-          >
-            <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
-              <path
-                fillRule="evenodd"
-                d="M10 2a.75.75 0 0 1 .75.75v6.94l1.97-1.97a.75.75 0 1 1 1.06 1.06l-3.25 3.25a.75.75 0 0 1-1.06 0L6.22 8.78a.75.75 0 1 1 1.06-1.06l1.97 1.97V2.75A.75.75 0 0 1 10 2ZM4 13.25a.75.75 0 0 1 .75.75v1.25c0 .14.11.25.25.25h10a.25.25 0 0 0 .25-.25V14a.75.75 0 0 1 1.5 0v1.25A1.75 1.75 0 0 1 15 17H5a1.75 1.75 0 0 1-1.75-1.75V14A.75.75 0 0 1 4 13.25Z"
-                clipRule="evenodd"
-              />
-            </svg>
-          </RowAction>
-          {!isDemo ? (
-            <RowAction label="Historique des versions" onClick={() => setVersionsFor(row)}>
-              <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
-                <path
-                  fillRule="evenodd"
-                  d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm.75-13a.75.75 0 0 0-1.5 0v5c0 .2.08.39.22.53l3 3a.75.75 0 1 0 1.06-1.06l-2.78-2.78V5Z"
-                  clipRule="evenodd"
-                />
-              </svg>
-            </RowAction>
-          ) : null}
-          <RowAction label="Versionner" onClick={() => openProductModal({ mode: 'version', row })}>
-            <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
-              <path
-                fillRule="evenodd"
-                d="M12.23 5.31a4.75 4.75 0 1 1 2.46 6.6v.34a1.75 1.75 0 0 1-3.5 0v-.34a4.75 4.75 0 0 1 1.04-6.6ZM7.77 5.31A4.75 4.75 0 1 1 5.31 11.9 4.75 4.75 0 0 1 7.77 5.3ZM10 3.75a.75.75 0 0 0-.75-.75H3a.75.75 0 0 0 0 1.5h6.25a.75.75 0 0 0 .75-.75Zm0 9.5a.75.75 0 0 0-.75-.75H3a.75.75 0 0 0 0 1.5h6.25a.75.75 0 0 0 .75-.75Zm7.75 0a.75.75 0 0 0-.75-.75h-2.1a.75.75 0 0 0 0 1.5h2.1a.75.75 0 0 0 .75-.75Z"
-                clipRule="evenodd"
-              />
-            </svg>
-          </RowAction>
-        </span>
-      ),
-    },
   ];
 
   const structureColumns: Column<StructureRow>[] = [
@@ -744,29 +702,6 @@ export default function ParametragePage() {
       header: 'Équipe',
       align: 'center',
       render: row => (row.equipe > 0 ? row.equipe + ' pers.' : '—'),
-    },
-    {
-      key: 'actions',
-      header: '',
-      align: 'right',
-      render: row => (
-        <span className="flex items-center justify-end gap-1.5">
-          <RowAction label="Modifier" onClick={() => openStructureModal(row)}>
-            <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
-              <path d="m5.43 12.26 7.24-7.24a1.5 1.5 0 0 1 2.12 0l1.19 1.19a1.5 1.5 0 0 1 0 2.12l-7.24 7.24a1.5 1.5 0 0 1-.9.44l-2.8.46a.5.5 0 0 1-.58-.58l.46-2.8c.04-.34.18-.65.4-.9l.11.07Z" />
-            </svg>
-          </RowAction>
-          <RowAction label="Fermer" tone="danger" onClick={() => void closeStructure(row)}>
-            <svg aria-hidden className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
-              <path
-                fillRule="evenodd"
-                d="M7.5 3.75A1.5 1.5 0 0 1 9 2.25h2a1.5 1.5 0 0 1 1.5 1.5v.75H16a.75.75 0 0 1 0 1.5h-.75l-.72 10.1a2.25 2.25 0 0 1-2.25 2.15h-6.56a2.25 2.25 0 0 1-2.25-2.15l-.72-10.1H4a.75.75 0 0 1 0-1.5h3.5v-.75ZM9.75 6.75a.75.75 0 0 1 .75.75v6a.75.75 0 0 1-1.5 0v-6a.75.75 0 0 1 .75-.75Zm2.25.75v6a.75.75 0 0 0 1.5 0v-6a.75.75 0 0 0-1.5 0Z"
-                clipRule="evenodd"
-              />
-            </svg>
-          </RowAction>
-        </span>
-      ),
     },
   ];
 
@@ -835,7 +770,12 @@ export default function ParametragePage() {
             </Button>
           }
         >
-          <DataTable columns={produitColumns} data={produits} rowKey={r => r.id} />
+          <DataTable
+            columns={produitColumns}
+            data={produits}
+            rowKey={r => r.id}
+            onRowClick={row => setProduitFiche(row)}
+          />
         </Card>
 
         <Card
@@ -847,9 +787,179 @@ export default function ParametragePage() {
             </Button>
           }
         >
-          <DataTable columns={structureColumns} data={structures} rowKey={r => r.id} />
+          <DataTable
+            columns={structureColumns}
+            data={structures}
+            rowKey={r => r.id}
+            onRowClick={row => setStructureFiche(row)}
+          />
         </Card>
       </div>
+
+      {produitFiche ? (
+        <RecordPanel
+          open
+          onClose={() => setProduitFiche(null)}
+          title={produitFiche.nom}
+          subtitle={`${produitFiche.code} · version ${produitFiche.version}`}
+          tabs={[
+            {
+              id: 'apercu',
+              label: 'Aperçu',
+              content: (
+                <dl>
+                  <FactRow label="Code">{produitFiche.code}</FactRow>
+                  <FactRow label="Type">
+                    {TYPE_OPTIONS.find(o => o.value === produitFiche.type)?.label ??
+                      produitFiche.type}
+                  </FactRow>
+                  <FactRow label="Taux">
+                    {produitFiche.tauxValeur == null ? '—' : `${produitFiche.tauxValeur} %`}
+                  </FactRow>
+                  <FactRow label="Durée">
+                    {produitFiche.dureeMin} à {produitFiche.dureeMax} mois
+                  </FactRow>
+                  <FactRow label="Statut">
+                    <Badge tone={produitFiche.statut === 'actif' ? 'success' : 'neutral'}>
+                      {produitFiche.statut === 'actif' ? 'Actif' : 'Suspendu'}
+                    </Badge>
+                  </FactRow>
+                </dl>
+              ),
+            },
+            {
+              id: 'versions',
+              label: 'Versions',
+              content: (
+                <div className="space-y-4">
+                  <p className="text-muted text-sm">
+                    Chaque modification crée une version. Les contrats en cours gardent la version
+                    qui les a créés.
+                  </p>
+                  {!isDemo ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        const target = produitFiche;
+                        setProduitFiche(null);
+                        setVersionsFor(target);
+                      }}
+                    >
+                      Ouvrir l’historique des versions
+                    </Button>
+                  ) : (
+                    <p className="text-muted text-sm">
+                      Historique disponible avec des données réelles.
+                    </p>
+                  )}
+                </div>
+              ),
+            },
+            {
+              id: 'gerer',
+              label: 'Gérer',
+              content: (
+                <ActionGroup
+                  title="Produit"
+                  items={[
+                    {
+                      label: 'Modifier les paramètres',
+                      description: 'Taux, durées, frais. Enregistré comme nouvelle version.',
+                      onClick: () => {
+                        const target = produitFiche;
+                        setProduitFiche(null);
+                        openProductModal({ mode: 'edit', row: target });
+                      },
+                    },
+                    {
+                      label: 'Créer une version',
+                      description: 'Prépare un changement sans l’appliquer aux contrats existants.',
+                      onClick: () => {
+                        const target = produitFiche;
+                        setProduitFiche(null);
+                        openProductModal({ mode: 'version', row: target });
+                      },
+                    },
+                    {
+                      label:
+                        produitFiche.statut === 'actif'
+                          ? 'Suspendre le produit'
+                          : 'Réactiver le produit',
+                      description:
+                        produitFiche.statut === 'actif'
+                          ? 'Le produit n’est plus proposé aux nouvelles demandes.'
+                          : 'Le produit est de nouveau proposé aux demandes.',
+                      tone: produitFiche.statut === 'actif' ? 'danger' : 'neutral',
+                      onClick: () => {
+                        const target = produitFiche;
+                        setProduitFiche(null);
+                        void toggleProduit(target);
+                      },
+                    },
+                  ]}
+                />
+              ),
+            },
+          ]}
+        />
+      ) : null}
+
+      {structureFiche ? (
+        <RecordPanel
+          open
+          onClose={() => setStructureFiche(null)}
+          title={structureFiche.nom}
+          subtitle={`${STRUCTURE_TYPE_LABEL[structureFiche.type] ?? structureFiche.type} · ${structureFiche.zone}`}
+          tabs={[
+            {
+              id: 'apercu',
+              label: 'Aperçu',
+              content: (
+                <dl>
+                  <FactRow label="Type">
+                    {STRUCTURE_TYPE_LABEL[structureFiche.type] ?? structureFiche.type}
+                  </FactRow>
+                  <FactRow label="Zone">{structureFiche.zone}</FactRow>
+                  <FactRow label="Équipe">
+                    {structureFiche.equipe > 0 ? `${structureFiche.equipe} personne(s)` : 'Aucune'}
+                  </FactRow>
+                </dl>
+              ),
+            },
+            {
+              id: 'gerer',
+              label: 'Gérer',
+              content: (
+                <ActionGroup
+                  title="Structure"
+                  items={[
+                    {
+                      label: 'Modifier la structure',
+                      description: 'Nom, type, zone et responsable.',
+                      onClick: () => {
+                        const target = structureFiche;
+                        setStructureFiche(null);
+                        openStructureModal(target);
+                      },
+                    },
+                    {
+                      label: 'Fermer la structure',
+                      description: 'La structure n’accepte plus de dossiers. Un motif est demandé.',
+                      tone: 'danger',
+                      onClick: () => {
+                        const target = structureFiche;
+                        setStructureFiche(null);
+                        void closeStructure(target);
+                      },
+                    },
+                  ]}
+                />
+              ),
+            },
+          ]}
+        />
+      ) : null}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card
