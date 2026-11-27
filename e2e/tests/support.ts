@@ -12,8 +12,19 @@ import { createHash } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { Client } from 'pg';
 
-export const ADMIN_URL =
-  process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/asuka';
+import { assertTestDatabase } from '../../scripts/assert-test-database.mjs';
+
+// Pas de repli : ce fixture PURGE des données. Sans base de test dédiée (*_test,
+// port local explicite hors 5432), la suite refuse de démarrer.
+assertTestDatabase({
+  env: process.env,
+  urls: {
+    DATABASE_URL: process.env.DATABASE_URL,
+    APP_DATABASE_URL: process.env.APP_DATABASE_URL,
+  },
+});
+
+export const ADMIN_URL = process.env.DATABASE_URL as string;
 
 /** Mot de passe des comptes E2E (politique : 8+, majuscule, minuscule, chiffre). */
 export const E2E_PASSWORD = process.env.E2E_PASSWORD ?? 'E2ePass2026!';

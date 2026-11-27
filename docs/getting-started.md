@@ -133,6 +133,62 @@ NODE_ENV=development
 Chaque app peut avoir ses propres variables (`apps/web/.env.local`, `apps/api/.env`).
 Un modèle committé `.env.example` est recommandé pour documenter les variables requises.
 
+### Base de test dédiée (API)
+
+Les tests d'intégration de l'API **purgent les données métier** de la base avant chaque
+suite. Ils ne doivent donc **jamais** viser la base de recette (`asuka`) ni la base d'un
+autre projet (port 5432 sur certaines machines).
+
+- `apps/api/vitest.config.ts` charge `apps/api/.env.test` en priorité (il écrase les
+  variables du shell) puis `apps/api/.env`.
+- Une garde refuse de lancer les tests si `DATABASE_URL` ou `APP_DATABASE_URL` pointe
+  sur le port 5432 ou sur une base dont le nom ne finit pas par `_test`. En CI
+  (`CI` définie), la base est celle du service éphémère du job, la garde ne s'applique pas.
+- `apps/api/.env.test` n'est pas versionné ; son modèle est `apps/api/.env.test.example`.
+- La garde est partagée (`scripts/assert-test-database.mjs`) : elle encadre les suites API,
+  l'E2E (`e2e/`, qui exige `DATABASE_URL` et `APP_DATABASE_URL` exportées) et la config
+  racine, qui n'exécute plus les suites API ni E2E.
+- Les scripts de base (`migrate`, `seed`, `seed-otp`) n'ont plus de repli : `DATABASE_URL`
+  doit être définie, avec un port explicite différent de 5432 hors CI, sans paramètre
+  `host`/`port`/`dbname` dans l'URL.
+- La réinitialisation du schéma (`db:reset`, `migrate --reset`) est destructive : elle exige
+  la confirmation du nom de la base, par exemple pour la recette :
+
+```powershell
+$env:RESET_CONFIRM = "asuka"
+yarn workspace @repo/database db:reset
+```
+
+- Le bypass de la garde n'existe que sous GitHub Actions (`CI=true` ET `GITHUB_ACTIONS=true`).
+  Une variable `CI` exportée dans un shell ne suffit pas.
+- L'E2E ne réutilise jamais une API déjà lancée (`reuseExistingServer: false`) : elle lance
+  la sienne, avec les variables validées par la garde.
+
+Mise en place locale (une fois) :
+
+```powershell
+# 1. Créer la base de test sur le conteneur local (port 5433)
+docker exec asuka-postgres psql -U postgres -d postgres -c "CREATE DATABASE asuka_test"
+
+# 2. Migrer et seeder la base de test (sans toucher à asuka)
+Set-Location D:\workspace\naxxao.corp\asuka\packages\database
+$env:DATABASE_URL = "postgres://postgres:<MOT_DE_PASSE_POSTGRES>@localhost:5433/asuka_test"
+node scripts/migrate.mjs
+node scripts/seed.mjs
+
+# 3. Créer apps/api/.env.test à partir de apps/api/.env.test.example
+```
+
+Lancer les tests API ensuite :
+
+```powershell
+Set-Location D:\workspace\naxxao.corp\asuka\apps\api
+yarn vitest run
+```
+
+Pour la recette manuelle, garder `asuka` (port 5433) comme base de travail : les suites
+API ne la touchent plus.
+
 ## 9. Committer
 
 Les commits sont validés par **commitlint** (conventions conventionnelles) :

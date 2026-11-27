@@ -7,6 +7,18 @@
 // base `asuka` locale doit être migrée/seeddée (voir docs/getting-started.md).
 import { defineConfig, devices } from '@playwright/test';
 
+import { assertTestDatabase } from '../scripts/assert-test-database.mjs';
+
+// Garde avant tout démarrage : le webServer (API) hérite de ces variables et
+// les écrit ; `apps/api/dev.mjs` ne charge `.env` que pour les variables absentes.
+assertTestDatabase({
+  env: process.env,
+  urls: {
+    DATABASE_URL: process.env.DATABASE_URL,
+    APP_DATABASE_URL: process.env.APP_DATABASE_URL,
+  },
+});
+
 const API_URL = process.env.API_URL ?? 'http://localhost:4004';
 const WEB_URL = process.env.WEB_URL ?? 'http://localhost:3004';
 const RUN_WEB = process.env.E2E_WEB === '1';
@@ -20,7 +32,9 @@ const webServer: {
   {
     command: 'yarn workspace @repo/api dev',
     url: `${API_URL}/health`,
-    reuseExistingServer: true,
+    // Jamais réutiliser une API déjà lancée : elle pourrait pointer une autre base
+    // que celle que la garde vient de valider. Une API occupant le port échoue.
+    reuseExistingServer: false,
     timeout: 90_000,
   },
 ];

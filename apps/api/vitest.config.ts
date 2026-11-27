@@ -1,8 +1,11 @@
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 import { config } from 'dotenv';
 import { defineConfig } from 'vitest/config';
+
+import { assertTestDatabase } from '../../scripts/assert-test-database.mjs';
 
 // Les tests d'intégration lisent DATABASE_URL / APP_DATABASE_URL (et JWT_*).
 // Sans ce chargement, ils retombent sur leurs valeurs par défaut et se mettent
@@ -16,7 +19,25 @@ import { defineConfig } from 'vitest/config';
 // `override: false` : les variables déjà présentes dans l'environnement
 // (CI, appel en ligne de commande) gardent la priorité sur le .env.
 const here = dirname(fileURLToPath(import.meta.url));
+
+// BASE DE TEST DÉDIÉE (en local). Les suites purgent les données métier en
+// `beforeAll` : elles ne doivent JAMAIS viser la base de recette (`asuka`) ni la
+// base d'un autre projet (le `.env` pointe sur le port 5432 d'un autre projet).
+// `apps/api/.env.test` (non versionné, voir `.env.test.example`) force donc la
+// base `asuka_test` et écrase les variables déjà présentes dans le shell.
+// En CI, aucun `.env.test` : la base est celle du service éphémère fourni par le job.
+const testEnv = join(here, '.env.test');
+if (existsSync(testEnv)) config({ path: testEnv, override: true });
 config({ path: join(here, '.env'), override: false });
+
+// Garde partagée (règles et bypass CI=true documentés dans le fichier).
+assertTestDatabase({
+  env: process.env,
+  urls: {
+    DATABASE_URL: process.env.DATABASE_URL,
+    APP_DATABASE_URL: process.env.APP_DATABASE_URL,
+  },
+});
 
 export default defineConfig({
   test: {

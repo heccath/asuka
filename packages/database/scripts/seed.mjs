@@ -6,10 +6,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
+import { requireExplicitDatabase } from '../../../scripts/assert-test-database.mjs';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SEEDS_DIR = path.join(__dirname, '..', 'seeds');
-const DATABASE_URL =
-  process.env.DATABASE_URL || 'postgres://postgres:postgres@localhost:5432/asuka';
+// Pas de repli : la cible doit être explicite (DATABASE_URL), jamais le 5432 hors CI.
+const DATABASE_URL = requireExplicitDatabase({
+  url: process.env.DATABASE_URL,
+  name: 'DATABASE_URL',
+});
 
 const client = new pg.Client({ connectionString: DATABASE_URL });
 

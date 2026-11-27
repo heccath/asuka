@@ -7,7 +7,10 @@ const [, , who, purpose, code = '000000'] = process.argv;
 const hash = createHash('sha256').update(code).digest('hex');
 
 (async () => {
-  const c = new Client({ connectionString: 'postgres://postgres:postgres@localhost:5432/asuka' });
+  // Pas de repli codé en dur : la cible vient de DATABASE_URL (garde partagée).
+  const { requireExplicitDatabase } = await import('../../scripts/assert-test-database.mjs');
+  const url = requireExplicitDatabase({ url: process.env.DATABASE_URL, name: 'DATABASE_URL' });
+  const c = new Client({ connectionString: url });
   await c.connect();
   const isUuid = /^[0-9a-f-]{36}$/i.test(who);
   const uid = isUuid

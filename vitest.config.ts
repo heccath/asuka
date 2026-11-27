@@ -12,7 +12,11 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['**/*.{test,spec}.{ts,tsx}'],
-    exclude: ['**/node_modules/**', '**/dist/**'],
+    // Les suites qui purgent une base ne tournent PAS depuis la racine : l'API
+    // (apps/api, garde + base *_test) et l'E2E (e2e/, garde + base *_test) ont
+    // leurs propres configurations. Sans cette exclusion, `yarn vitest run` depuis
+    // la racine ramassait les suites DB et les lançait sur le 5432 du `.env` racine.
+    exclude: ['**/node_modules/**', '**/dist/**', 'apps/api/**', 'e2e/**'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],

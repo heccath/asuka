@@ -24,8 +24,14 @@
  */
 import pg from 'pg';
 
-const URL =
-  process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/asuka';
+import { requireExplicitDatabase } from '../../../../scripts/assert-test-database.mjs';
+
+// Pas de repli vers le 5432 : la cible doit être explicite (garde partagée).
+const URL = requireExplicitDatabase({
+  env: process.env,
+  url: process.env.DATABASE_URL,
+  name: 'DATABASE_URL',
+});
 
 export async function auditClientPhones(): Promise<void> {
   const c = new pg.Client({ connectionString: URL, options: '-c timezone=UTC' });
@@ -37,7 +43,7 @@ export async function auditClientPhones(): Promise<void> {
     `SELECT conname, pg_get_constraintdef(oid) AS def FROM pg_constraint
       WHERE conrelid = 'clients'::regclass AND contype IN ('u','p')`
   );
-  say("=== 1. CONTRAINTES SUR clients ===");
+  say('=== 1. CONTRAINTES SUR clients ===');
   for (const r of cons.rows) say(`  ${r.conname} : ${r.def}`);
 
   const vol = await c.query<{ vivants: number; avec_tel: number; sans_tel: number }>(
@@ -48,7 +54,9 @@ export async function auditClientPhones(): Promise<void> {
   );
   const v = vol.rows[0];
   say(`\n=== 2. VOLUMETRIE ===`);
-  say(`  clients vivants ${v.vivants} | avec telephone ${v.avec_tel} | sans telephone ${v.sans_tel}`);
+  say(
+    `  clients vivants ${v.vivants} | avec telephone ${v.avec_tel} | sans telephone ${v.sans_tel}`
+  );
 
   const dup = await c.query<{ phone: string; n: number; ids: string[] }>(
     `SELECT phone, count(*)::int AS n, array_agg(id::text) AS ids
@@ -61,8 +69,11 @@ export async function auditClientPhones(): Promise<void> {
   for (const r of dup.rows) say(`  ${r.phone} x${r.n} -> ${r.ids.join(', ')}`);
 
   const fmt = await c.query<{
-    avec_plus: number; que_chiffres: number; avec_spaces: number;
-    avec_ponctuation: number; trop_court: number;
+    avec_plus: number;
+    que_chiffres: number;
+    avec_spaces: number;
+    avec_ponctuation: number;
+    trop_court: number;
   }>(
     `SELECT count(*) FILTER (WHERE phone LIKE '+%')::int AS avec_plus,
             count(*) FILTER (WHERE phone ~ '^[0-9]+$')::int AS que_chiffres,
@@ -74,7 +85,9 @@ export async function auditClientPhones(): Promise<void> {
   const f = fmt.rows[0];
   say(`\n=== 4. FORMATS HETEROGENES ===`);
   say(`  debut '+' : ${f.avec_plus} | que des chiffres : ${f.que_chiffres}`);
-  say(`  espaces : ${f.avec_spaces} | ponctuation : ${f.avec_ponctuation} | longueur < 8 : ${f.trop_court}`);
+  say(
+    `  espaces : ${f.avec_spaces} | ponctuation : ${f.avec_ponctuation} | longueur < 8 : ${f.trop_court}`
+  );
 
   // Normalisation E.164 « best effort », SANS déduire l'indicatif pays :
   // on retire les séparateurs puis on compare l'indicatif + les 8 premiers

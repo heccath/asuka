@@ -6,10 +6,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
+import { assertResetConfirmed, requireExplicitDatabase } from '../../../scripts/assert-test-database.mjs';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = path.join(__dirname, '..', 'migrations');
-const DATABASE_URL =
-  process.env.DATABASE_URL || 'postgres://postgres:postgres@localhost:5432/asuka';
+// Pas de repli : la cible doit être explicite (DATABASE_URL), jamais le 5432 hors CI.
+const DATABASE_URL = requireExplicitDatabase({
+  url: process.env.DATABASE_URL,
+  name: 'DATABASE_URL',
+});
 
 const client = new pg.Client({ connectionString: DATABASE_URL });
 
@@ -17,7 +22,9 @@ async function run() {
   await client.connect();
   try {
     if (process.argv.includes('--reset')) {
-      console.log('⚠️  Reset du schéma public (dev)…');
+      // Destructif : exige RESET_CONFIRM=<nom de la base> (ex. RESET_CONFIRM=asuka).
+      const target = assertResetConfirmed({ url: DATABASE_URL, name: 'DATABASE_URL' });
+      console.log(`⚠️  Reset du schéma public de « ${target} » (dev)…`);
       await client.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
     }
     await client.query(`
