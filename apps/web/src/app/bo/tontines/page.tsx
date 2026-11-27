@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 
 import { useSession } from '../../../components/auth/AuthGate';
+import { TontineDemoPanel } from '../../../components/tontines/TontineDemoPanel';
 import { TontineDetailModal } from '../../../components/tontines/TontineDetailModal';
 import {
   Badge,
@@ -19,7 +20,6 @@ import {
   StatCard,
   type Column,
 } from '../../../components/ui';
-import { DetailGrid } from '../../../components/ui/DetailGrid';
 import { ApiError } from '../../../lib/api';
 import { createTontineApi, fetchTontines, type ApiTontine } from '../../../lib/tontines';
 
@@ -101,8 +101,7 @@ export default function TontinesPage() {
   const [createBusy, setCreateBusy] = useState(false);
   const [createSent, setCreateSent] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<TontineRow | null>(null);
-  const [levySent, setLevySent] = useState(false);
+  const [demoRow, setDemoRow] = useState<TontineRow | null>(null);
 
   const toRows = (list: ApiTontine[]): TontineRow[] =>
     list.map(t => ({
@@ -174,15 +173,6 @@ export default function TontinesPage() {
     } finally {
       setCreateBusy(false);
     }
-  };
-
-  const closeLevy = (row: TontineRow) => {
-    void row;
-    setLevySent(true);
-    setTimeout(() => {
-      setSelected(null);
-      setLevySent(false);
-    }, 1400);
   };
 
   const columns: Column<TontineRow>[] = [
@@ -285,7 +275,7 @@ export default function TontinesPage() {
           columns={columns}
           data={tontines}
           rowKey={r => r.id}
-          onRowClick={row => (isDemo ? setSelected(row) : setDetailId(row.id))}
+          onRowClick={row => (isDemo ? setDemoRow(row) : setDetailId(row.id))}
         />
       </Card>
 
@@ -391,51 +381,8 @@ export default function TontinesPage() {
         onChanged={() => void refresh()}
       />
 
-      {/* Levée (démonstration) */}
-      <Modal
-        open={selected !== null}
-        onClose={() => setSelected(null)}
-        title={selected ? `Levée — ${selected.nom}` : 'Levée'}
-        description={
-          selected
-            ? `Cotisation ${selected.cotisation.toLocaleString('fr-FR')} FCFA · ${selected.membres} membre(s).`
-            : undefined
-        }
-        footer={
-          selected ? (
-            <>
-              <Button variant="secondary" onClick={() => setSelected(null)}>
-                Annuler
-              </Button>
-              <Button onClick={() => void closeLevy(selected)}>Clôturer la levée</Button>
-            </>
-          ) : null
-        }
-      >
-        {selected ? (
-          <div className="space-y-4">
-            {levySent ? (
-              <p
-                role="status"
-                className="bg-success-bg text-success rounded-xl px-3 py-2 text-sm font-medium"
-              >
-                Levée clôturée — pot versé au gagnant, session suivante ouverte.
-              </p>
-            ) : null}
-            <DetailGrid
-              items={[
-                ['Cycle', selected.cycle],
-                ['Membres', String(selected.membres)],
-                ['Cotisation', selected.cotisation.toLocaleString('fr-FR') + ' FCFA'],
-                [
-                  'Pot estimé',
-                  (selected.cotisation * selected.membres).toLocaleString('fr-FR') + ' FCFA',
-                ],
-              ]}
-            />
-          </div>
-        ) : null}
-      </Modal>
+      {/* Fiche démo : même structure que la fiche réelle, données fictives */}
+      <TontineDemoPanel tontine={demoRow} onClose={() => setDemoRow(null)} />
     </div>
   );
 }

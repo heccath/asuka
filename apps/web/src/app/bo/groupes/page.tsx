@@ -21,6 +21,7 @@ import {
   ActionGroup,
   FactRow,
   RecordPanel,
+  StatStrip,
 } from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
 import {
@@ -38,14 +39,83 @@ interface GroupeRow {
   nom: string;
   membres: number;
   statut: 'actif' | 'cloture';
+  /** Renseignés en démo ; l'API ne les expose pas dans la liste. */
+  agence?: string;
+  encours?: number;
+  prochaineReunion?: string;
 }
 
 const DEMO_GROUPES: GroupeRow[] = [
-  { id: 'GR-201', nom: 'Solidarité Médina', membres: 8, statut: 'actif' },
-  { id: 'GR-202', nom: 'Femmes de Pikine', membres: 10, statut: 'actif' },
-  { id: 'GR-203', nom: 'Entrepreneurs Guédiawaye', membres: 6, statut: 'actif' },
-  { id: 'GR-204', nom: 'Tisserands Thiès', membres: 7, statut: 'cloture' },
+  {
+    id: 'GR-201',
+    nom: 'Solidarité Médina',
+    membres: 8,
+    statut: 'actif',
+    agence: 'Agence Dakar — Médina',
+    encours: 2_400_000,
+    prochaineReunion: 'Lundi 24 nov.',
+  },
+  {
+    id: 'GR-202',
+    nom: 'Femmes de Pikine',
+    membres: 10,
+    statut: 'actif',
+    agence: 'Agence Pikine',
+    encours: 3_150_000,
+    prochaineReunion: 'Mardi 25 nov.',
+  },
+  {
+    id: 'GR-203',
+    nom: 'Entrepreneurs Guédiawaye',
+    membres: 6,
+    statut: 'actif',
+    agence: 'Siège — Dakar Plateau',
+    encours: 1_200_000,
+    prochaineReunion: 'Jeudi 27 nov.',
+  },
+  {
+    id: 'GR-204',
+    nom: 'Tisserands Thiès',
+    membres: 7,
+    statut: 'cloture',
+    agence: 'Agence Thiès',
+    encours: 0,
+    prochaineReunion: '—',
+  },
 ];
+
+const DEMO_MEMBER_NAMES = [
+  ['DIALLO', 'Awa'],
+  ['SARR', 'Aïssatou'],
+  ['FALL', 'Ibrahima'],
+  ['NDIAYE', 'Fatou'],
+  ['BA', 'Ousmane'],
+  ['SOW', 'Mariama'],
+  ['GUEYE', 'Cheikh'],
+  ['DIOP', 'Khady'],
+  ['MBAYE', 'Moussa'],
+  ['THIAM', 'Ndèye'],
+];
+
+/** Membres fictifs d'un groupe : autant que `count`, rôles de bureau sur les deux premiers. */
+function demoMembers(count: number): ApiGroupMember[] {
+  return Array.from({ length: count }, (_, i) => {
+    const [lastName, firstName] = DEMO_MEMBER_NAMES[i % DEMO_MEMBER_NAMES.length] ?? ['', ''];
+    return {
+      id: `m${i + 1}`,
+      clientId: `c${i + 1}`,
+      role: i === 0 ? 'president' : i === 1 ? 'tresorier' : null,
+      joinedAt: '2026-01-05',
+      status: 'actif',
+      lastName,
+      firstName,
+      phone: `+221 77 ${String(100 + i).padStart(3, '0')} ${String(10 + i).padStart(2, '0')} ${String(20 + i).padStart(2, '0')}`,
+    };
+  });
+}
+
+const fmtM = (v: number): string =>
+  (v / 1_000_000).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 
 const STATUS_META: Record<GroupeRow['statut'], { label: string; tone: 'success' | 'neutral' }> = {
   actif: { label: 'Actif', tone: 'success' },
@@ -173,41 +243,7 @@ export default function GroupesPage() {
     setDetail(null);
     setDetailError(null);
     if (isDemo) {
-      setDetail({
-        members: [
-          {
-            id: 'm1',
-            clientId: 'c1',
-            role: 'president',
-            joinedAt: '2026-01-05',
-            status: 'actif',
-            lastName: 'DIALLO',
-            firstName: 'Awa',
-            phone: '+221 77 111 11 11',
-          },
-          {
-            id: 'm2',
-            clientId: 'c2',
-            role: 'tresorier',
-            joinedAt: '2026-01-05',
-            status: 'actif',
-            lastName: 'SARR',
-            firstName: 'Aïssatou',
-            phone: '+221 77 222 22 22',
-          },
-          {
-            id: 'm3',
-            clientId: 'c3',
-            role: null,
-            joinedAt: '2026-01-05',
-            status: 'actif',
-            lastName: 'FALL',
-            firstName: 'Ibrahima',
-            phone: '+221 77 333 33 33',
-          },
-        ],
-        cycles: 1,
-      });
+      setDetail({ members: demoMembers(row.membres), cycles: row.statut === 'cloture' ? 2 : 1 });
       return;
     }
     try {
@@ -266,7 +302,14 @@ export default function GroupesPage() {
       sortable: true,
       render: row => <span className="font-medium">{row.nom}</span>,
     },
+    { key: 'agence', header: 'Agence', render: row => row.agence ?? '—' },
     { key: 'membres', header: 'Membres', align: 'center', render: row => row.membres },
+    {
+      key: 'encours',
+      header: 'Encours',
+      align: 'right',
+      render: row => (row.encours === undefined ? '—' : `${fmtM(row.encours)} M FCFA`),
+    },
     {
       key: 'statut',
       header: 'Statut',
@@ -395,13 +438,41 @@ export default function GroupesPage() {
               id: 'apercu',
               label: 'Aperçu',
               content: (
-                <dl>
-                  <FactRow label="Membres">{selected.membres}</FactRow>
-                  <FactRow label="Cycles">{detail ? detail.cycles : '—'}</FactRow>
-                  <FactRow label="Statut">
-                    {selected.statut === 'actif' ? 'Actif' : 'Clôturé'}
-                  </FactRow>
-                </dl>
+                <div className="space-y-6">
+                  <StatStrip
+                    ariaLabel="Indicateurs du groupe"
+                    items={[
+                      {
+                        label: 'Membres',
+                        value: String(selected.membres),
+                        hint: 'entre 3 et 20 permis',
+                      },
+                      {
+                        label: 'Encours',
+                        value: selected.encours === undefined ? '—' : fmtM(selected.encours),
+                        unit: selected.encours === undefined ? undefined : 'M FCFA',
+                        hint: 'crédits du groupe en cours',
+                      },
+                      {
+                        label: 'Cycles',
+                        value: detail ? String(detail.cycles) : '—',
+                        hint: 'depuis la constitution',
+                      },
+                      {
+                        label: 'Caution solidaire',
+                        value: 'Oui',
+                        hint: 'chaque membre répond des autres',
+                      },
+                    ]}
+                  />
+                  <dl>
+                    <FactRow label="Agence">{selected.agence ?? '—'}</FactRow>
+                    <FactRow label="Prochaine réunion">{selected.prochaineReunion ?? '—'}</FactRow>
+                    <FactRow label="Statut">
+                      {selected.statut === 'actif' ? 'Actif' : 'Clôturé'}
+                    </FactRow>
+                  </dl>
+                </div>
               ),
             },
             {

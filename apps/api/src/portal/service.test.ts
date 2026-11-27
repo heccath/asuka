@@ -34,6 +34,7 @@ import {
   setFeatureFlag,
   setUserRoles,
   setUserStatus,
+  setUserStructure,
   updateBranding,
   updateSettings,
 } from './service.js';
@@ -423,5 +424,43 @@ describe('portail self-service (SP18)', () => {
         await setUserRoles(userId, targetId, []);
       })
     ).rejects.toThrow(/Au moins un rôle/);
+  });
+
+  it.skipIf(!reachable)('change l’agence de rattachement d’un utilisateur (audité)', async () => {
+    const agenceId = await createStructureRow(
+      admin,
+      'Agence Rattachement',
+      'agence',
+      structureId,
+      'Pikine'
+    );
+    const targetId = await createTestUser(admin, 'rattache@test.test', 'hash', structureId);
+
+    await asRequest({ structureId, userId }, async () => {
+      await setUserStructure(userId, targetId, agenceId);
+    });
+    const row = await admin.query<{ structure_id: string }>(
+      `SELECT structure_id FROM users WHERE id = $1::uuid`,
+      [targetId]
+    );
+    expect(row.rows[0].structure_id).toBe(agenceId);
+
+    // Structure inconnue refusée.
+    await expect(
+      asRequest({ structureId, userId }, async () => {
+        await setUserStructure(userId, targetId, '00000000-0000-4000-8000-000000000000');
+      })
+    ).rejects.toThrow(/Structure introuvable/);
+
+    // Niveau opérateur (sans structure de rattachement) : tout le tenant est dans le périmètre.
+    const siegeId = await createStructureRow(admin, 'Siège Opérateur', 'siege', undefined, 'Dakar');
+    await asRequest({ structureId: null as unknown as string, userId }, async () => {
+      await setUserStructure(userId, targetId, siegeId);
+    });
+    const moved = await admin.query<{ structure_id: string }>(
+      `SELECT structure_id FROM users WHERE id = $1::uuid`,
+      [targetId]
+    );
+    expect(moved.rows[0].structure_id).toBe(siegeId);
   });
 });

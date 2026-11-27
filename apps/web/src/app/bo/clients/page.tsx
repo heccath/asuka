@@ -12,6 +12,7 @@ import {
   DataTable,
   ActionGroup,
   FactRow,
+  LinkButton,
   ListSummary,
   ListToolbar,
   RecordPanel,
@@ -353,15 +354,26 @@ export default function ClientsPage() {
                       </Badge>
                     </FactRow>
                   </dl>
-                  {canModifier ? (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setEditRaw(rawRows.find(r => r.id === selected.id) ?? null)}
-                    >
-                      Modifier les informations
-                    </Button>
-                  ) : null}
+                  <div className="border-hairline flex flex-wrap items-center gap-3 border-t pt-5">
+                    {isDemo ? (
+                      <p className="text-muted text-sm">
+                        Le dossier complet (crédits, épargne, tontines, documents) est disponible
+                        connecté à l’API.
+                      </p>
+                    ) : (
+                      <>
+                        <LinkButton
+                          href={`/bo/clients/${encodeURIComponent(selected.id)}`}
+                          size="sm"
+                        >
+                          Ouvrir le dossier complet
+                        </LinkButton>
+                        <p className="text-muted text-xs">
+                          Crédits, épargne, tontines et documents du client.
+                        </p>
+                      </>
+                    )}
+                  </div>
                 </div>
               ),
             },

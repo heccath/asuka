@@ -62,8 +62,11 @@ export async function listStructures(): Promise<StructureView[]> {
 
 export async function structureInScope(structureId: string): Promise<boolean> {
   const db = getDb();
+  // Aligné sur la RLS (migration 0005) : sans structure de rattachement (niveau opérateur),
+  // aucune restriction — le périmètre est tout le tenant. Sinon, l'arbre de la structure.
   const res = await db.execute<{ ok: boolean }>(
-    sql`SELECT EXISTS (SELECT 1 FROM unnest(app_visible_structures()) s WHERE s = ${structureId}::uuid) AS ok`
+    sql`SELECT (app_current_structure() IS NULL)
+             OR EXISTS (SELECT 1 FROM unnest(app_visible_structures()) s WHERE s = ${structureId}::uuid) AS ok`
   );
   return res.rows[0]?.ok === true;
 }

@@ -27,6 +27,14 @@ export async function updateUserProfileApi(
   });
 }
 
+/** Change l'agence ou le siège de rattachement (utilisateurs.configurer). */
+export async function setUserStructureApi(userId: string, structureId: string): Promise<void> {
+  await apiFetch(`/api/v1/portal/users/${userId}/structure`, {
+    method: 'PATCH',
+    body: JSON.stringify({ structureId }),
+  });
+}
+
 /** Comptes en attente d'approbation (BUG-3-002) — gate utilisateurs.approuver. */
 export async function fetchPendingUsers(): Promise<ApiTenantUser[]> {
   const res = await apiFetch<{ users: ApiTenantUser[] }>('/api/v1/portal/users/pending');

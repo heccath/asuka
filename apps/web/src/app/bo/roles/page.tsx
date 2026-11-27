@@ -18,7 +18,9 @@ import {
   type Column,
   ActionGroup,
   FactRow,
+  RecordList,
   RecordPanel,
+  StatStrip,
 } from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
 import {
@@ -50,7 +52,15 @@ const DEMO_ROLES: RoleRow[] = [
     nom: 'Directeur général',
     template: true,
     membres: 1,
-    permissions: [{ module: 'parametrage', action: 'configurer' }],
+    permissions: [
+      ...['tableau_de_bord', 'clients', 'credits', 'epargne', 'comptabilite', 'reporting'].map(
+        module => ({ module, action: 'lire' })
+      ),
+      { module: 'credits', action: 'approuver' },
+      { module: 'recouvrement', action: 'approuver' },
+      { module: 'parametrage', action: 'configurer' },
+      { module: 'utilisateurs', action: 'creer' },
+    ],
   },
   {
     id: 'R2',
@@ -58,7 +68,13 @@ const DEMO_ROLES: RoleRow[] = [
     nom: 'Comptable',
     template: true,
     membres: 1,
-    permissions: [{ module: 'comptabilite', action: 'lire' }],
+    permissions: [
+      { module: 'comptabilite', action: 'lire' },
+      { module: 'comptabilite', action: 'creer' },
+      { module: 'comptabilite', action: 'exporter' },
+      { module: 'reporting', action: 'lire' },
+      { module: 'reporting', action: 'exporter' },
+    ],
   },
   {
     id: 'R3',
@@ -66,7 +82,12 @@ const DEMO_ROLES: RoleRow[] = [
     nom: 'Caissier',
     template: true,
     membres: 2,
-    permissions: [{ module: 'caisse', action: 'encaisser' }],
+    permissions: [
+      { module: 'caisse', action: 'lire' },
+      { module: 'caisse', action: 'encaisser' },
+      { module: 'remboursements', action: 'executer' },
+      { module: 'clients', action: 'lire' },
+    ],
   },
   {
     id: 'R4',
@@ -74,8 +95,21 @@ const DEMO_ROLES: RoleRow[] = [
     nom: 'Agent de terrain',
     template: true,
     membres: 2,
-    permissions: [{ module: 'clients', action: 'lire' }],
+    permissions: [
+      { module: 'prospects', action: 'creer' },
+      { module: 'prospects', action: 'lire' },
+      { module: 'clients', action: 'creer' },
+      { module: 'clients', action: 'lire' },
+      { module: 'demandes', action: 'creer' },
+      { module: 'demandes', action: 'lire' },
+      { module: 'credits', action: 'lire' },
+    ],
   },
+];
+
+const DEMO_DELEGATIONS = [
+  { id: 'D1', roleId: 'R1', action: 'credits.decider', maxAmount: '5000000' },
+  { id: 'D2', roleId: 'R3', action: 'caisse.encaisser', maxAmount: '250000' },
 ];
 
 const MODULES = [
@@ -387,13 +421,7 @@ export default function RolesPage() {
       >
         {delegations.length > 0 || isDemo ? (
           <ul className="divide-hairline divide-y">
-            {(isDemo
-              ? [
-                  { id: 'D1', roleId: 'R4', action: 'credits.decider', maxAmount: '500000' },
-                  { id: 'D2', roleId: 'R3', action: 'caisse.encaisser', maxAmount: '250000' },
-                ]
-              : delegations
-            ).map(d => {
+            {(isDemo ? DEMO_DELEGATIONS : delegations).map(d => {
               const role = roles.find(r => r.id === d.roleId);
               const action = DELEGATION_ACTIONS.find(a => a.value === d.action);
               return (
@@ -617,12 +645,54 @@ export default function RolesPage() {
               label: 'Aperçu',
               content: (
                 <div className="space-y-6">
+                  <StatStrip
+                    ariaLabel="Indicateurs du rôle"
+                    items={[
+                      {
+                        label: 'Permissions',
+                        value: String(detail.permissions.length),
+                        hint: `sur ${MODULES.length * ACTIONS.length} possibles`,
+                      },
+                      {
+                        label: 'Modules',
+                        value: String(new Set(detail.permissions.map(p => p.module)).size),
+                        hint: 'domaines accessibles',
+                      },
+                      {
+                        label: 'Validations',
+                        value: String(
+                          detail.permissions.filter(p =>
+                            ['approuver', 'executer'].includes(p.action)
+                          ).length
+                        ),
+                        hint: 'approuver ou exécuter',
+                      },
+                      { label: 'Membres', value: String(detail.membres), hint: 'utilisateurs' },
+                    ]}
+                  />
                   <dl>
                     <FactRow label="Code">{detail.code}</FactRow>
                     <FactRow label="Origine">{detail.template ? 'Modèle' : 'Personnalisé'}</FactRow>
-                    <FactRow label="Membres">{detail.membres}</FactRow>
-                    <FactRow label="Permissions">{detail.permissions.length}</FactRow>
                   </dl>
+                  <div>
+                    <p className="text-ink mb-2 text-sm font-semibold">Délégations de validation</p>
+                    <RecordList
+                      ariaLabel="Délégations du rôle"
+                      empty="Aucune délégation : les validations suivent les règles par défaut."
+                      items={(isDemo ? DEMO_DELEGATIONS : delegations)
+                        .filter(d => d.roleId === detail.id)
+                        .map(d => ({
+                          key: d.id,
+                          title:
+                            DELEGATION_ACTIONS.find(a => a.value === d.action)?.label ?? d.action,
+                          trailing: (
+                            <Badge tone="brand">
+                              {Number(d.maxAmount).toLocaleString('fr-FR')} FCFA
+                            </Badge>
+                          ),
+                        }))}
+                    />
+                  </div>
                   <div>
                     <p className="text-ink text-sm font-semibold">Permissions accordées</p>
                     {detail.permissions.length === 0 ? (

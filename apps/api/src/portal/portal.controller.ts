@@ -18,6 +18,7 @@ import {
   listUsers,
   setFeatureFlag,
   setUserRoles,
+  setUserStructure,
   setUserStatus,
   updateBranding,
   updateUserProfile,
@@ -196,6 +197,20 @@ export class PortalController {
       phone: typeof body.phone === 'string' ? body.phone : undefined,
     });
     return { user };
+  }
+
+  // Changement d'agence ou de siège de rattachement (utilisateurs.configurer).
+  @Patch('users/:id/structure')
+  async setUserStructureHandler(
+    @Req() req: Request,
+    @Param('id') userId: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const sub = await gate(req, 'utilisateurs', 'configurer');
+    const structureId = str(body.structureId);
+    if (!structureId) throw new HttpError('structureId est requis.', 400, 'bad_request');
+    await setUserStructure(sub, userId, structureId);
+    return { changed: true };
   }
 
   // Changement de rôles (utilisateurs.configurer) — remplacement complet.

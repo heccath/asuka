@@ -17,7 +17,7 @@ import {
   recordTontineDefaultApi,
   type ApiTontineDetail,
 } from '../../lib/tontines';
-import { ActionGroup, Badge, Button, FactRow, Input, RecordPanel, Select } from '../ui';
+import { ActionGroup, Badge, Button, FactRow, Input, RecordPanel, Select, StatStrip } from '../ui';
 
 export interface TontineDetailModalProps {
   tontineId: string | null;
@@ -31,6 +31,10 @@ const fcfa = (v: string | number | null | undefined): string =>
   `${Number(v ?? 0).toLocaleString('fr-FR')} FCFA`;
 
 const fmtDate = (d: string): string => new Date(d).toLocaleDateString('fr-FR', { timeZone: 'UTC' });
+
+/** Montant en millions, lisible dans une case d'indicateur (2 400 000 → « 2,4 »). */
+const millions = (v: number): string =>
+  (v / 1_000_000).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 
 function errMessage(err: unknown): string {
   return err instanceof ApiError ? err.message : 'Action impossible — réessayez.';
@@ -154,6 +158,15 @@ export function TontineDetailModal({
   const registerOptions = registers.map(r => ({ label: r.name, value: r.id }));
   const beneficiary = session ? members.find(m => m.rotationOrder === session.sessionNo) : null;
   const memberName = (m: { lastName: string; firstName: string }) => `${m.lastName} ${m.firstName}`;
+  const sessionsLevied = (detail?.sessions ?? []).filter(s => s.status === 'cloturee').length;
+  const lateCount = (detail?.contributions ?? []).filter(c => c.late).length;
+  const nextSession =
+    [...(detail?.sessions ?? [])]
+      .filter(s => s.status !== 'cloturee')
+      .sort((a, b) => a.sessionNo - b.sessionNo)[0] ?? null;
+  const nextBeneficiary = nextSession
+    ? (members.find(m => m.rotationOrder === nextSession.sessionNo) ?? null)
+    : null;
 
   const alerts = (
     <>
@@ -194,14 +207,57 @@ export function TontineDetailModal({
         {
           id: 'apercu',
           label: 'Aperçu',
-          content: (
-            <dl>
-              <FactRow label="Cotisation">{t ? fcfa(t.contribution) : '—'}</FactRow>
-              <FactRow label="Périodicité">{t?.periodicity ?? '—'}</FactRow>
-              <FactRow label="Membres">{`${members.length} / ${t?.cycleLength ?? '—'}`}</FactRow>
-              <FactRow label="Sessions">{detail ? String(detail.sessions.length) : '—'}</FactRow>
-              <FactRow label="Cycle">{closed ? 'Clôturé' : 'En cours'}</FactRow>
-            </dl>
+          content: !detail ? (
+            <p className="text-muted text-sm">{error ?? 'Chargement…'}</p>
+          ) : (
+            <div className="space-y-6">
+              <StatStrip
+                ariaLabel="Indicateurs de la tontine"
+                items={[
+                  {
+                    label: 'Levées faites',
+                    value: `${sessionsLevied} / ${detail.sessions.length || (t?.cycleLength ?? 0)}`,
+                    hint: allLevied ? 'toutes levées' : 'sessions closes',
+                  },
+                  {
+                    label: 'Pot par levée',
+                    value: millions(Number(t?.contribution ?? 0) * members.length),
+                    unit: 'M FCFA',
+                    hint: 'cotisation × membres',
+                  },
+                  {
+                    label: 'Versé à ce jour',
+                    value: millions(sessionsLevied * Number(t?.contribution ?? 0) * members.length),
+                    unit: 'M FCFA',
+                    hint: 'pots des levées closes',
+                  },
+                  {
+                    label: 'Retards',
+                    value: String(lateCount),
+                    tone: lateCount > 0 ? 'alert' : 'default',
+                    hint: 'cotisations payées en retard',
+                  },
+                ]}
+              />
+              <dl>
+                <FactRow label="Cotisation par session">{t ? fcfa(t.contribution) : '—'}</FactRow>
+                <FactRow label="Périodicité">{t?.periodicity ?? '—'}</FactRow>
+                <FactRow label="Membres">{`${members.length} / ${t?.cycleLength ?? '—'}`}</FactRow>
+                <FactRow label="Pénalité de retard">{t ? fcfa(t.penaltyAmount) : '—'}</FactRow>
+                <FactRow label="Délai de grâce">{t ? `${t.graceDays} j` : '—'}</FactRow>
+                <FactRow label="Prochaine session">
+                  {nextSession
+                    ? `Session ${nextSession.sessionNo} · ${fmtDate(nextSession.date)}`
+                    : closed
+                      ? '—'
+                      : 'Non planifiée'}
+                </FactRow>
+                <FactRow label="Bénéficiaire suivant">
+                  {nextBeneficiary ? memberName(nextBeneficiary) : '—'}
+                </FactRow>
+                <FactRow label="Cycle">{closed ? 'Clôturé' : 'En cours'}</FactRow>
+              </dl>
+            </div>
           ),
         },
         {

@@ -21,6 +21,7 @@ import {
   ActionGroup,
   FactRow,
   RecordPanel,
+  StatStrip,
 } from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
 import { createCashRegisterApi, fetchCashRegisters, type ApiCashRegister } from '../../../lib/cash';
@@ -40,13 +41,51 @@ interface AgenceRow {
   type: string;
   zone: string;
   statut: 'active' | 'fermee';
+  /** Indicateurs fictifs en démo ; l'API ne les expose pas encore. */
+  clients?: number;
+  encours?: number;
+  equipe?: number;
+  responsable?: string;
 }
 
 const DEMO_AGENCES: AgenceRow[] = [
-  { id: 'st-1', nom: 'Siège Dakar', type: 'siege', zone: 'Dakar', statut: 'active' },
-  { id: 'st-2', nom: 'Agence Pikine', type: 'agence', zone: 'Pikine', statut: 'active' },
-  { id: 'st-3', nom: 'Agence Thiès', type: 'agence', zone: 'Thiès', statut: 'fermee' },
+  {
+    id: 'st-1',
+    nom: 'Siège Dakar',
+    type: 'siege',
+    zone: 'Dakar',
+    statut: 'active',
+    clients: 412,
+    encours: 18_600_000,
+    equipe: 9,
+    responsable: 'Direction générale',
+  },
+  {
+    id: 'st-2',
+    nom: 'Agence Pikine',
+    type: 'agence',
+    zone: 'Pikine',
+    statut: 'active',
+    clients: 238,
+    encours: 9_400_000,
+    equipe: 5,
+    responsable: 'Ousmane Sarr',
+  },
+  {
+    id: 'st-3',
+    nom: 'Agence Thiès',
+    type: 'agence',
+    zone: 'Thiès',
+    statut: 'fermee',
+    clients: 0,
+    encours: 0,
+    equipe: 0,
+    responsable: '—',
+  },
 ];
+
+const fmtM = (v: number): string =>
+  (v / 1_000_000).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 
 const DEMO_CAISSES: ApiCashRegister[] = [
   {
@@ -412,15 +451,44 @@ export default function AgencesPage() {
               id: 'apercu',
               label: 'Aperçu',
               content: (
-                <dl>
-                  <FactRow label="Type">{TYPE_LABEL[selected.type] ?? selected.type}</FactRow>
-                  <FactRow label="Zone">{selected.zone}</FactRow>
-                  <FactRow label="Statut">
-                    <Badge tone={STATUS_META[selected.statut].tone}>
-                      {STATUS_META[selected.statut].label}
-                    </Badge>
-                  </FactRow>
-                </dl>
+                <div className="space-y-6">
+                  <StatStrip
+                    ariaLabel="Indicateurs de l'agence"
+                    items={[
+                      {
+                        label: 'Clients',
+                        value: selected.clients === undefined ? '—' : String(selected.clients),
+                        hint: 'rattachés à la structure',
+                      },
+                      {
+                        label: 'Encours',
+                        value: selected.encours === undefined ? '—' : fmtM(selected.encours),
+                        unit: selected.encours === undefined ? undefined : 'M FCFA',
+                        hint: 'crédits décaissés',
+                      },
+                      {
+                        label: 'Caisses',
+                        value: String(caisses.length),
+                        hint: caisses.length > 0 ? 'rattachées' : 'aucune caisse',
+                      },
+                      {
+                        label: 'Équipe',
+                        value: selected.equipe === undefined ? '—' : String(selected.equipe),
+                        hint: 'utilisateurs rattachés',
+                      },
+                    ]}
+                  />
+                  <dl>
+                    <FactRow label="Type">{TYPE_LABEL[selected.type] ?? selected.type}</FactRow>
+                    <FactRow label="Zone">{selected.zone}</FactRow>
+                    <FactRow label="Responsable">{selected.responsable ?? '—'}</FactRow>
+                    <FactRow label="Statut">
+                      <Badge tone={STATUS_META[selected.statut].tone}>
+                        {STATUS_META[selected.statut].label}
+                      </Badge>
+                    </FactRow>
+                  </dl>
+                </div>
               ),
             },
             {

@@ -34,6 +34,7 @@ import {
   rejectTenantUserApi,
   setTenantUserRolesApi,
   setTenantUserStatusApi,
+  setUserStructureApi,
   updateUserProfileApi,
   type ApiTenantUser,
 } from '../../../lib/utilisateurs';
@@ -48,6 +49,8 @@ interface UserRow {
   roles: string;
   structure: string;
   roleCodes: string[];
+  /** Structure de rattachement (agence ou siège). Absent en démo : déduit du nom. */
+  structureId?: string | null;
   statut: 'actif' | 'desactive' | 'en_attente' | 'refusee';
 }
 
@@ -156,6 +159,10 @@ export default function UtilisateursPage() {
   const [selectedLastName, setSelectedLastName] = useState('');
   const [selectedEmail, setSelectedEmail] = useState('');
   const [selectedPhone, setSelectedPhone] = useState('');
+  const [selectedStructureId, setSelectedStructureId] = useState('');
+  const [structBusy, setStructBusy] = useState(false);
+  const [structError, setStructError] = useState<string | null>(null);
+  const [structDone, setStructDone] = useState<string | null>(null);
   const [detailBusy, setDetailBusy] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detailDone, setDetailDone] = useState<string | null>(null);
@@ -196,6 +203,7 @@ export default function UtilisateursPage() {
           fullName: [fName, lName].filter(Boolean).join(' ') || '—',
           roles: u.roles.length > 0 ? u.roles.join(', ') : '—',
           structure: u.structure ?? '—',
+          structureId: u.structureId ?? null,
           roleCodes: u.roles,
           statut:
             u.status === 'actif'
@@ -320,10 +328,20 @@ export default function UtilisateursPage() {
     setSelectedLastName(row.lastName ?? '');
     setSelectedEmail(row.identifiant);
     setSelectedPhone(row.phone ?? '');
+    setSelectedStructureId(
+      row.structureId ?? structureOptions.find(o => o.label === row.structure)?.value ?? ''
+    );
+    setStructError(null);
+    setStructDone(null);
     setDetailError(null);
     setDetailDone(null);
     setRejectMotif('');
     setRejectOpen(false);
+    if (!isDemo && structures.length === 0) {
+      fetchStructures()
+        .then(setStructures)
+        .catch(() => setStructError('Impossible de charger les agences.'));
+    }
   };
 
   const confirmApprove = async () => {
@@ -459,6 +477,44 @@ export default function UtilisateursPage() {
     }
   };
 
+  /** Nom affiché d'une structure, pour la fiche et la liste. */
+  const structureLabel = (id: string): string =>
+    structureOptions.find(o => o.value === id)?.label.split(' · ')[0] ?? '—';
+
+  const saveStructure = async () => {
+    if (!selected || !selectedStructureId) return;
+    const label = structureLabel(selectedStructureId);
+    if (isDemo) {
+      setUsers(prev =>
+        prev.map(u =>
+          u.id === selected.id ? { ...u, structureId: selectedStructureId, structure: label } : u
+        )
+      );
+      setSelected(prev =>
+        prev ? { ...prev, structureId: selectedStructureId, structure: label } : prev
+      );
+      setStructDone(`Rattaché à ${label} (démo).`);
+      return;
+    }
+    setStructBusy(true);
+    setStructError(null);
+    setStructDone(null);
+    try {
+      await setUserStructureApi(selected.id, selectedStructureId);
+      setSelected(prev =>
+        prev ? { ...prev, structureId: selectedStructureId, structure: label } : prev
+      );
+      setStructDone(`Rattaché à ${label}. Les droits de consultation suivent ce périmètre.`);
+      await reload();
+    } catch (err) {
+      setStructError(
+        err instanceof ApiError ? err.message : 'Changement de rattachement impossible.'
+      );
+    } finally {
+      setStructBusy(false);
+    }
+  };
+
   const openImpersonation = (row: UserRow) => {
     setImpTarget(row);
     setImpMotif('');
@@ -575,10 +631,12 @@ export default function UtilisateursPage() {
         { label: 'Agence Dakar — Médina', value: 'st-dakar' },
         { label: 'Agence Pikine', value: 'st-pikine' },
       ]
-    : structures.map(s => ({
-        label: `${s.name} · ${s.type === 'siege' ? 'Siège' : 'Agence'}`,
-        value: s.id,
-      }));
+    : structures
+        .filter(s => s.active)
+        .map(s => ({
+          label: `${s.name} · ${s.type === 'siege' ? 'Siège' : 'Agence'}`,
+          value: s.id,
+        }));
 
   const toggleRole = (code: string, list: string[], set: (v: string[]) => void) => {
     set(list.includes(code) ? list.filter(c => c !== code) : [...list, code]);
@@ -837,6 +895,66 @@ export default function UtilisateursPage() {
                       </Button>
                     ) : null}
                   </div>
+                  {(isDemo || canConfigure) && selected.statut !== 'en_attente' ? (
+                    <section
+                      aria-labelledby="user-structure"
+                      className="border-hairline space-y-3 border-t pt-5"
+                    >
+                      <div>
+                        <h3 id="user-structure" className="text-ink text-sm font-semibold">
+                          Agence ou siège de rattachement
+                        </h3>
+                        <p className="text-muted mt-0.5 text-xs">
+                          Actuellement : {selected.structure}. Le changement déplace le compte vers
+                          la nouvelle structure ; les données visibles suivent ce périmètre.
+                        </p>
+                      </div>
+                      {structError ? (
+                        <p
+                          role="alert"
+                          className="bg-danger-bg text-danger rounded-lg px-3 py-2 text-sm font-medium"
+                        >
+                          {structError}
+                        </p>
+                      ) : null}
+                      {structDone ? (
+                        <p
+                          role="status"
+                          className="bg-success-bg text-success rounded-lg px-3 py-2 text-sm font-medium"
+                        >
+                          {structDone}
+                        </p>
+                      ) : null}
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                        <div className="flex-1">
+                          <Select
+                            label="Nouvelle structure"
+                            value={selectedStructureId}
+                            onChange={e => setSelectedStructureId(e.target.value)}
+                            placeholder="Choisir une agence ou un siège"
+                            options={structureOptions}
+                          />
+                        </div>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          isLoading={structBusy}
+                          disabled={
+                            structBusy ||
+                            !selectedStructureId ||
+                            selectedStructureId ===
+                              (selected.structureId ??
+                                structureOptions.find(o => o.label === selected.structure)
+                                  ?.value) ||
+                            (!isDemo && structureOptions.length === 0)
+                          }
+                          onClick={() => void saveStructure()}
+                        >
+                          Changer de rattachement
+                        </Button>
+                      </div>
+                    </section>
+                  ) : null}
                 </div>
               ),
             },

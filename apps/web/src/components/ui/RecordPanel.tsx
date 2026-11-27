@@ -194,3 +194,53 @@ export function FactRow({ label, children }: { label: string; children: ReactNod
     </div>
   );
 }
+
+export interface RecordListItem {
+  key: string;
+  title: ReactNode;
+  /** Ligne secondaire : rang, date, montant, motif… */
+  meta?: ReactNode;
+  /** Badge ou montant aligné à droite. */
+  trailing?: ReactNode;
+}
+
+/**
+ * Liste de lignes liées à l'élément (membres, sessions, mouvements). Chaque ligne
+ * porte son détail : on lit l'information sans ouvrir une seconde fenêtre.
+ */
+export function RecordList({
+  items,
+  empty,
+  ariaLabel,
+}: {
+  items: RecordListItem[];
+  empty: string;
+  ariaLabel: string;
+}) {
+  if (items.length === 0) return <p className="text-muted text-sm">{empty}</p>;
+  return (
+    <ul
+      aria-label={ariaLabel}
+      className="divide-hairline border-hairline divide-y rounded-xl border"
+    >
+      {items.map(item => (
+        <li key={item.key} className="flex items-center justify-between gap-3 px-3 py-2.5">
+          <div className="min-w-0">
+            <p className="text-ink truncate text-sm font-medium">{item.title}</p>
+            {item.meta ? <p className="text-muted mt-0.5 text-xs">{item.meta}</p> : null}
+          </div>
+          {item.trailing ? <div className="shrink-0">{item.trailing}</div> : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Bandeau de mode démo : dit pourquoi les actions de la fiche sont désactivées. */
+export function DemoNotice({ children }: { children: ReactNode }) {
+  return (
+    <p role="note" className="bg-warning-bg text-warning rounded-lg px-3 py-2 text-sm font-medium">
+      {children}
+    </p>
+  );
+}

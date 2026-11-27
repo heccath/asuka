@@ -17,7 +17,7 @@ import {
   isClient,
   PROSPECT_STATUS_LABEL,
 } from '../../../../lib/demo-data';
-import { fetchClients, type ApiKycRow } from '../../../../lib/kyc';
+import { fetchClients, fetchProspects, type ApiKycRow } from '../../../../lib/kyc';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -57,10 +57,11 @@ export default function ClientDetailPage({ params }: PageProps) {
   useEffect(() => {
     if (isDemo) return;
     let cancelled = false;
-    fetchClients()
-      .then(rows => {
+    // Le dossier peut être un client ou un prospect (la fiche prospect renvoie ici aussi).
+    Promise.all([fetchClients(), fetchProspects()])
+      .then(([clientRows, prospectRows]) => {
         if (!cancelled) {
-          const found = rows.find(r => r.id === id) ?? null;
+          const found = [...clientRows, ...prospectRows].find(r => r.id === id) ?? null;
           setLiveDossier(found);
           setLiveFound(found !== null);
         }

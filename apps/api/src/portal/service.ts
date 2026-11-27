@@ -14,6 +14,7 @@ import { operator, roles, structures, userRoles, users } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
 import { inviteUrl, loginUrl } from '../notifications/links.js';
 import { sendNotification } from '../notifications/service.js';
+import { structureInScope } from '../structures/service.js';
 
 export interface TenantConfig {
   branding?: Record<string, unknown>;
@@ -39,6 +40,8 @@ export interface UserView {
   phone: string | null;
   firstName: string | null;
   lastName: string | null;
+  /** Identifiant de la structure de rattachement (agence ou siège). */
+  structureId?: string | null;
   structure: string | null;
   roles: string[];
   status: string;
@@ -210,6 +213,7 @@ export async function listUsers(): Promise<UserView[]> {
       phone: r.phone,
       firstName: r.firstName,
       lastName: r.lastName,
+      structureId: r.structureId ?? null,
       structure: struct[0]?.name ?? null,
       roles: uRoles.map(x => x.code),
       status: r.status,
@@ -497,6 +501,48 @@ export async function updateUserProfile(
   };
 }
 
+/**
+ * Change l'agence ou le siège de rattachement d'un utilisateur. La structure cible doit
+ * être visible par l'acteur (périmètre RLS) et ouverte. Tracé dans l'audit avec l'ancienne
+ * et la nouvelle structure.
+ */
+export async function setUserStructure(
+  _actor: string,
+  userId: string,
+  structureId: string
+): Promise<void> {
+  const db = getDb();
+  const row = await db
+    .select({ id: users.id, structureId: users.structureId })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  if (!row[0]) throw new HttpError('Utilisateur introuvable.', 404, 'not_found');
+  const target = await db
+    .select({ id: structures.id, deletedAt: structures.deletedAt })
+    .from(structures)
+    .where(eq(structures.id, structureId))
+    .limit(1);
+  if (!target[0]) throw new HttpError('Structure introuvable.', 404, 'not_found');
+  if (target[0].deletedAt !== null)
+    throw new HttpError(
+      'Structure fermée : impossible d’y rattacher un utilisateur.',
+      409,
+      'structure_fermee'
+    );
+  if (!(await structureInScope(structureId)))
+    throw new HttpError('Structure hors de votre périmètre de consultation.', 400, 'bad_request');
+  if (row[0].structureId === structureId) return;
+  await db.update(users).set({ structureId, updatedAt: new Date() }).where(eq(users.id, userId));
+  await auditWrite({
+    action: 'portal.user_structure_changed',
+    entityType: 'users',
+    entityId: userId,
+    before: { structureId: row[0].structureId },
+    after: { structureId },
+  });
+}
+
 export async function setUserStatus(
   actor: string,
   userId: string,
@@ -569,6 +615,7 @@ export async function listPendingUsers(): Promise<UserView[]> {
       phone: r.phone,
       firstName: r.firstName,
       lastName: r.lastName,
+      structureId: r.structureId ?? null,
       structure: struct[0]?.name ?? null,
       roles: uRoles.map(x => x.code),
       status: r.status,

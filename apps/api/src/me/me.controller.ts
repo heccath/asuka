@@ -45,7 +45,6 @@ const MENU_DEFINITION: MenuEntry[] = [
   { module: 'parametrage', label: 'Sauvegardes', route: '/bo/sauvegardes', group: 'Configuration' },
   { module: 'utilisateurs', label: 'Utilisateurs', route: '/bo/utilisateurs', group: 'Équipe' },
   { module: 'roles', label: 'Rôles & permissions', route: '/bo/roles', group: 'Équipe' },
-  { module: 'roles', label: 'Profils', route: '/bo/profils', group: 'Équipe' },
   { module: 'prospects', label: 'Prospects', route: '/bo/prospects', group: 'Clients' },
   { module: 'clients', label: 'Clients', route: '/bo/clients', group: 'Clients' },
   { module: 'demandes', label: 'Demandes de crédit', route: '/bo/demandes', group: 'Crédits' },
