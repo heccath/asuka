@@ -4,6 +4,8 @@ export { Badge, StatusBadge, statusIcons } from './Badge';
 export type { BadgeProps, BadgeTone } from './Badge';
 export { Button, LinkButton } from './Button';
 export type { ButtonProps, LinkButtonProps } from './Button';
+export { Calendar } from './Calendar';
+export type { CalendarEvent, CalendarProps, CalendarTone } from './Calendar';
 export { Card } from './Card';
 export type { CardProps } from './Card';
 export { DataTable } from './DataTable';

@@ -93,6 +93,58 @@ async function loadRegister(
 }
 
 // --- Lecture ----------------------------------------------------------------
+/** Une session de tontine, vue calendrier (toutes tontines confondues). */
+export interface TontineCalendarItem {
+  sessionId: string;
+  tontineId: string;
+  tontineName: string;
+  sessionNo: number;
+  date: string;
+  status: string;
+  contribution: string;
+  potAmount: string | null;
+  members: number;
+  beneficiary: string | null;
+}
+
+/** Sessions dont la date tombe dans la période (inclusive). Bénéficiaire = rang de rotation = n° de session. */
+export async function listTontineCalendar(range: {
+  from: string;
+  to: string;
+}): Promise<TontineCalendarItem[]> {
+  const rows = await getDb().execute<Record<string, unknown>>(sql`
+    SELECT s.id AS "sessionId",
+           t.id AS "tontineId",
+           t.name AS "tontineName",
+           s.session_no AS "sessionNo",
+           to_char(s.date, 'YYYY-MM-DD') AS date,
+           s.status,
+           t.contribution::text AS contribution,
+           s.pot_amount::text AS "potAmount",
+           (SELECT count(*) FROM tontine_members m WHERE m.tontine_id = t.id)::int AS members,
+           (SELECT (c.last_name || ' ' || c.first_name)
+              FROM tontine_members m JOIN clients c ON c.id = m.client_id
+             WHERE m.tontine_id = t.id AND m.rotation_order = s.session_no
+             LIMIT 1) AS beneficiary
+    FROM tontine_sessions s
+    JOIN tontines t ON t.id = s.tontine_id
+    WHERE s.date BETWEEN ${range.from}::date AND ${range.to}::date
+    ORDER BY s.date ASC, t.name ASC
+  `);
+  return rows.rows.map(r => ({
+    sessionId: String(r.sessionId),
+    tontineId: String(r.tontineId),
+    tontineName: String(r.tontineName),
+    sessionNo: Number(r.sessionNo),
+    date: String(r.date),
+    status: String(r.status),
+    contribution: String(r.contribution),
+    potAmount: r.potAmount == null ? null : String(r.potAmount),
+    members: Number(r.members),
+    beneficiary: r.beneficiary == null ? null : String(r.beneficiary).trim(),
+  }));
+}
+
 export async function listTontines(): Promise<Record<string, unknown>[]> {
   const r = await getDb().execute(sql`
     SELECT t.*, (SELECT count(*) FROM tontine_members m WHERE m.tontine_id = t.id)::int AS members,

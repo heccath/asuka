@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { useSession } from '../../../components/auth/AuthGate';
+import { CreditCalendar } from '../../../components/calendars/CreditCalendar';
 import { ContractDetailPanel } from '../../../components/credits/ContractDetailPanel';
 import {
   Badge,
@@ -220,6 +221,14 @@ export default function CreditsPage() {
             onRowClick={row => setSelected(row)}
           />
         )}
+      </Card>
+
+      <Card
+        title="Calendrier des échéances"
+        subtitle="Toutes les échéances des contrats, mois par mois"
+        padded
+      >
+        <CreditCalendar live={!isDemo} />
       </Card>
 
       {/* Fiche d'un contrat : consultation et actions de gestion séparées */}

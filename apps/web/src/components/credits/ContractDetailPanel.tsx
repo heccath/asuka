@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { ApiError } from '../../lib/api';
 import { fetchContractDetail, type ContractDetail } from '../../lib/credits';
+import { ContractCalendar } from '../calendars/ContractCalendar';
 import { Badge, LoadingPanel, Tabs } from '../ui';
 
 import { AmortizationTable } from './AmortizationTable';
@@ -72,6 +73,11 @@ export function ContractDetailPanel({ contractId }: { contractId: string }) {
           id: 'amortissement',
           label: 'Amortissement',
           content: <AmortizationTable schedule={detail.schedule} totals={t} />,
+        },
+        {
+          id: 'calendrier',
+          label: 'Calendrier',
+          content: <ContractCalendar schedule={detail.schedule} />,
         },
         {
           id: 'garanties',

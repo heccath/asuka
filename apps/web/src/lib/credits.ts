@@ -478,3 +478,28 @@ export async function simulateCreditApi(input: {
   });
   return res.simulation;
 }
+
+/** Une échéance de contrat, vue calendrier (API /credits/calendar). */
+export interface ApiCreditCalendarItem {
+  installmentId: string;
+  contractId: string;
+  contractNo: string;
+  clientName: string | null;
+  dueDate: string;
+  total: string;
+  paidAmount: string;
+  remaining: string;
+  status: string;
+  overdue: boolean;
+}
+
+/** Échéances de tous les contrats entre deux dates (AAAA-MM-JJ, bornes incluses). */
+export async function fetchCreditCalendar(
+  from: string,
+  to: string
+): Promise<ApiCreditCalendarItem[]> {
+  const res = await apiFetch<{ installments: ApiCreditCalendarItem[] }>(
+    `/api/v1/credits/calendar?from=${from}&to=${to}`
+  );
+  return res.installments;
+}

@@ -6,6 +6,7 @@ import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
 import { gatePermission } from '../common/auth/permissions.js';
+import { parseCalendarRange } from '../common/date-range.js';
 import { HttpError } from '../http-errors.js';
 
 import { accrueMonthlyInterest } from './interest.js';
@@ -16,6 +17,7 @@ import {
   getAccount,
   listAccounts,
   listEvents,
+  listSavingsCalendar,
   listSavingsProducts,
   listTransactions,
   openAccount,
@@ -61,6 +63,18 @@ export class SavingsController {
   async account(@Req() req: Request, @Param('id') id: string): Promise<Record<string, unknown>> {
     await gate(req, 'lire');
     return { account: await getAccount(id) };
+  }
+
+  // Calendrier des mouvements d'épargne sur une période — lire (même gate que les comptes).
+  @Get('calendar')
+  async calendar(
+    @Req() req: Request,
+    @Query('from') from?: string,
+    @Query('to') to?: string
+  ): Promise<Record<string, unknown>> {
+    await gate(req, 'lire');
+    const range = parseCalendarRange(from, to);
+    return { range, movements: await listSavingsCalendar(range) };
   }
 
   @Get('accounts/:id/transactions')

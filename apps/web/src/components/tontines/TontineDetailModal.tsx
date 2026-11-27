@@ -17,6 +17,7 @@ import {
   recordTontineDefaultApi,
   type ApiTontineDetail,
 } from '../../lib/tontines';
+import { TontineSessionsCalendar } from '../calendars/TontineSessionsCalendar';
 import { ActionGroup, Badge, Button, FactRow, Input, RecordPanel, Select, StatStrip } from '../ui';
 
 export interface TontineDetailModalProps {
@@ -500,6 +501,23 @@ export function TontineDetailModal({
                 </>
               ) : null}
             </div>
+          ),
+        },
+        {
+          id: 'calendrier',
+          label: 'Calendrier',
+          content: !detail ? (
+            <p className="text-muted text-sm">{error ?? 'Chargement…'}</p>
+          ) : (
+            <TontineSessionsCalendar
+              sessions={detail.sessions}
+              beneficiaryOf={n => {
+                const m = members.find(x => x.rotationOrder === n);
+                return m ? memberName(m) : null;
+              }}
+              contribution={Number(t?.contribution ?? 0)}
+              memberCount={members.length}
+            />
           ),
         },
         {

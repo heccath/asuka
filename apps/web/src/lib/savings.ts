@@ -208,3 +208,27 @@ export async function runSavingsInterestApi(
   );
   return res.interest;
 }
+
+/** Un mouvement d'épargne, vue calendrier (API /savings/calendar). */
+export interface ApiSavingsCalendarItem {
+  transactionId: string;
+  accountId: string;
+  accountNo: string;
+  clientName: string | null;
+  productName: string | null;
+  date: string;
+  type: string;
+  amount: string;
+  channel: string;
+}
+
+/** Mouvements d'épargne entre deux dates (AAAA-MM-JJ, bornes incluses). */
+export async function fetchSavingsCalendar(
+  from: string,
+  to: string
+): Promise<ApiSavingsCalendarItem[]> {
+  const res = await apiFetch<{ movements: ApiSavingsCalendarItem[] }>(
+    `/api/v1/savings/calendar?from=${from}&to=${to}`
+  );
+  return res.movements;
+}

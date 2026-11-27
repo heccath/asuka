@@ -180,6 +180,54 @@ export async function getAccount(accountId: string): Promise<Record<string, unkn
   return all;
 }
 
+/** Un mouvement d'épargne, vu calendrier (dépôt, retrait, intérêts, transfert). */
+export interface SavingsCalendarItem {
+  transactionId: string;
+  accountId: string;
+  accountNo: string;
+  clientName: string | null;
+  productName: string | null;
+  date: string;
+  type: string;
+  amount: string;
+  channel: string;
+}
+
+/** Mouvements d'épargne dont la date tombe dans la période (inclusive), tous comptes confondus. */
+export async function listSavingsCalendar(range: {
+  from: string;
+  to: string;
+}): Promise<SavingsCalendarItem[]> {
+  const rows = await getDb().execute<Record<string, unknown>>(sql`
+    SELECT t.id AS "transactionId",
+           a.id AS "accountId",
+           a.account_no AS "accountNo",
+           COALESCE(c.legal_name, c.first_name || ' ' || c.last_name) AS "clientName",
+           p.name AS "productName",
+           to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS date,
+           t.type::text AS type,
+           t.amount::text AS amount,
+           t.channel::text AS channel
+    FROM savings_transactions t
+    JOIN savings_accounts a ON a.id = t.account_id
+    LEFT JOIN clients c ON c.id = a.client_id
+    LEFT JOIN products p ON p.id = a.product_id
+    WHERE (t.created_at AT TIME ZONE 'UTC')::date BETWEEN ${range.from}::date AND ${range.to}::date
+    ORDER BY t.created_at ASC
+  `);
+  return rows.rows.map(r => ({
+    transactionId: String(r.transactionId),
+    accountId: String(r.accountId),
+    accountNo: String(r.accountNo),
+    clientName: r.clientName == null ? null : String(r.clientName),
+    productName: r.productName == null ? null : String(r.productName),
+    date: String(r.date),
+    type: String(r.type),
+    amount: String(r.amount),
+    channel: String(r.channel),
+  }));
+}
+
 export async function listTransactions(accountId: string): Promise<unknown[]> {
   await loadAccount(accountId);
   return getDb()

@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 
 import { useSession } from '../../../components/auth/AuthGate';
+import { TontineCalendar } from '../../../components/calendars/TontineCalendar';
 import { TontineDemoPanel } from '../../../components/tontines/TontineDemoPanel';
 import { TontineDetailModal } from '../../../components/tontines/TontineDetailModal';
 import {
@@ -380,6 +381,14 @@ export default function TontinesPage() {
         onClose={() => setDetailId(null)}
         onChanged={() => void refresh()}
       />
+
+      <Card
+        title="Calendrier des sessions"
+        subtitle="Levées prévues et closes, toutes tontines confondues"
+        padded
+      >
+        <TontineCalendar live={!isDemo} />
+      </Card>
 
       {/* Fiche démo : même structure que la fiche réelle, données fictives */}
       <TontineDemoPanel tontine={demoRow} onClose={() => setDemoRow(null)} />

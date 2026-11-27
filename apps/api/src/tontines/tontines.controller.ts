@@ -1,9 +1,10 @@
 // Controller tontines : routes HTTP minces, la logique est dans `service.ts`.
-import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
 import { gatePermission } from '../common/auth/permissions.js';
+import { parseCalendarRange } from '../common/date-range.js';
 
 import * as svc from './service.js';
 
@@ -22,6 +23,18 @@ export class TontinesController {
   async list(@Req() req: Request): Promise<Record<string, unknown>> {
     await gate(req, 'lire');
     return { tontines: await svc.listTontines() };
+  }
+
+  // Calendrier des sessions de toutes les tontines — déclaré AVANT ':id' (sinon « calendar » serait pris pour un id).
+  @Get('calendar')
+  async calendar(
+    @Req() req: Request,
+    @Query('from') from?: string,
+    @Query('to') to?: string
+  ): Promise<Record<string, unknown>> {
+    await gate(req, 'lire');
+    const range = parseCalendarRange(from, to);
+    return { range, sessions: await svc.listTontineCalendar(range) };
   }
 
   @Get(':id')

@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { useSession } from '../../../components/auth/AuthGate';
+import { SavingsCalendar } from '../../../components/calendars/SavingsCalendar';
 import {
   AccountActionModal,
   fcfa,
@@ -334,6 +335,14 @@ export default function EpargnePage() {
             ) : undefined
           }
         />
+      </Card>
+
+      <Card
+        title="Calendrier des mouvements"
+        subtitle="Dépôts, retraits, intérêts crédités et transferts, jour par jour"
+        padded
+      >
+        <SavingsCalendar live={!isDemo} />
       </Card>
 
       {statementAccount && !isDemo ? (

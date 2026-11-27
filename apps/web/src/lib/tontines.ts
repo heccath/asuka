@@ -137,3 +137,28 @@ export async function closeTontineCycleApi(tontineId: string): Promise<{ status:
   const res = await post<{ tontine: { status: string } }>(`${base}/${tontineId}/close`);
   return res.tontine;
 }
+
+/** Une session de tontine, vue calendrier (API /tontines/calendar). */
+export interface ApiTontineCalendarItem {
+  sessionId: string;
+  tontineId: string;
+  tontineName: string;
+  sessionNo: number;
+  date: string;
+  status: string;
+  contribution: string;
+  potAmount: string | null;
+  members: number;
+  beneficiary: string | null;
+}
+
+/** Sessions de toutes les tontines entre deux dates (AAAA-MM-JJ, bornes incluses). */
+export async function fetchTontineCalendar(
+  from: string,
+  to: string
+): Promise<ApiTontineCalendarItem[]> {
+  const res = await apiFetch<{ sessions: ApiTontineCalendarItem[] }>(
+    `/api/v1/tontines/calendar?from=${from}&to=${to}`
+  );
+  return res.sessions;
+}

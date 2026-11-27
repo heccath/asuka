@@ -966,6 +966,57 @@ export interface ContractsSummary {
 }
 
 /** Liste des contrats du tenant + agrégats portefeuille (SC-BO-10/13). */
+/** Une échéance d'un contrat, vue calendrier (crédit). */
+export interface CreditCalendarItem {
+  installmentId: string;
+  contractId: string;
+  contractNo: string;
+  clientName: string | null;
+  dueDate: string;
+  total: string;
+  paidAmount: string;
+  remaining: string;
+  status: string;
+  overdue: boolean;
+}
+
+/** Échéances de tous les contrats dont la date d'échéance tombe dans la période (inclusive). */
+export async function listCreditCalendar(range: {
+  from: string;
+  to: string;
+}): Promise<CreditCalendarItem[]> {
+  const rows = await getDb().execute<Record<string, unknown>>(sql`
+    SELECT i.id AS "installmentId",
+           c.id AS "contractId",
+           c.contract_no AS "contractNo",
+           (cl.first_name || ' ' || cl.last_name) AS "clientName",
+           to_char(i.due_date, 'YYYY-MM-DD') AS "dueDate",
+           i.total::text AS total,
+           i.paid_amount::text AS "paidAmount",
+           greatest(i.total - i.paid_amount, 0)::text AS remaining,
+           i.status::text AS status,
+           (i.due_date < CURRENT_DATE AND i.status NOT IN ('payee', 'suspendue')) AS overdue
+    FROM installments i
+    JOIN loan_schedules s ON s.id = i.schedule_id
+    JOIN contracts c ON c.id = s.contract_id
+    JOIN clients cl ON cl.id = c.client_id
+    WHERE i.due_date BETWEEN ${range.from}::date AND ${range.to}::date
+    ORDER BY i.due_date ASC, c.contract_no ASC
+  `);
+  return rows.rows.map(r => ({
+    installmentId: String(r.installmentId),
+    contractId: String(r.contractId),
+    contractNo: String(r.contractNo),
+    clientName: r.clientName == null ? null : String(r.clientName),
+    dueDate: String(r.dueDate),
+    total: String(r.total),
+    paidAmount: String(r.paidAmount),
+    remaining: String(r.remaining),
+    status: String(r.status),
+    overdue: r.overdue === true,
+  }));
+}
+
 export async function listContracts(): Promise<{
   contracts: ContractRow[];
   summary: ContractsSummary;

@@ -10,6 +10,7 @@ import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
 import { gatePermission, requirePermission } from '../common/auth/permissions.js';
+import { parseCalendarRange } from '../common/date-range.js';
 import { loanApplications } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
 
@@ -31,6 +32,7 @@ import {
   disburseCredit,
   evaluateApplication,
   listContracts,
+  listCreditCalendar,
   registerGuarantee,
   simulateCredit,
   submitApplication,
@@ -210,6 +212,19 @@ export class CreditsController {
         pieces: pieces(body.pieces),
       }),
     };
+  }
+
+  // Calendrier des échéances de tous les contrats sur une période — credits.lire.
+  @Get('calendar')
+  async calendar(
+    @Req() req: Request,
+    @Query('from') from?: string,
+    @Query('to') to?: string
+  ): Promise<Record<string, unknown>> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    await gatePermission(req.auth.sub, 'credits', 'lire');
+    const range = parseCalendarRange(from, to);
+    return { range, installments: await listCreditCalendar(range) };
   }
 
   // Contrats + agrégats portefeuille (SC-BO-10/13) — credits.lire.
