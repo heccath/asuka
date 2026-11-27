@@ -171,3 +171,21 @@ export function downloadRunCsv(runId: string): Promise<void> {
     'rapport.csv'
   );
 }
+
+export interface ApiSeriesPoint {
+  month: string;
+  decaisse: number;
+  rembourse: number;
+  epargneNette: number;
+}
+
+export interface ApiSeries {
+  months: ApiSeriesPoint[];
+  hasHistory: boolean;
+}
+
+/** Séries mensuelles sur 12 mois (reporting.lire). */
+export async function fetchSeries(): Promise<ApiSeries> {
+  const res = await apiFetch<{ series: ApiSeries }>('/api/v1/reporting/series');
+  return res.series;
+}

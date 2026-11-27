@@ -22,10 +22,9 @@
   /* Typographie — polices injectées par next/font (variables --font-body /
    * --font-title posées sur <body>), chiffres tabulaires via .tabular */
   --font-sans:
-    var(--font-body), 'Public Sans', ui-sans-serif, system-ui, -apple-system,
-    'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-display:
-    var(--font-title), 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
+    var(--font-body), 'Public Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --font-display: var(--font-title), 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
 
   /* ==========================================================================
    * RÔLES SÉMANTIQUES — ils génèrent les utilitaires bg-, text- et border-.
@@ -95,6 +94,25 @@
   --color-ochre: var(--ochre);
   --color-ochre-bg: var(--ochre-bg);
 
+  /* Graphiques (tableau de bord) — définis par thème ci-dessous. Une couleur de
+   * graphique ne porte jamais seule une information : la valeur est écrite à côté. */
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-grid: var(--chart-grid);
+  --color-card-edge: var(--card-edge);
+
+  /* Barre latérale sombre (identique dans les deux thèmes pour la marque) */
+  --color-side-bg: var(--side-bg);
+  --color-side-fg: var(--side-fg);
+  --color-side-muted: var(--side-muted);
+  --color-side-hover: var(--side-hover);
+  --color-side-active: var(--side-active);
+  --color-side-accent: var(--side-accent);
+  --color-side-line: var(--side-line);
+  --color-hero-mint: var(--hero-mint);
+  --color-hero-mint-ink: var(--hero-mint-ink);
+
   /* Accent terracotta — actions chaudes, mises en garde.
    * Conservé en dur : volontairement identique dans les deux thèmes (c'est
    * une teinte de marque, pas un rôle de surface). */
@@ -144,8 +162,12 @@
  * Choreographie d'entrée (modales) — respectée par prefers-reduced-motion
  * via le garde-fou global de globals.css. */
 @keyframes overlay-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 @keyframes panel-in {
   from {
@@ -158,16 +180,30 @@
   }
 }
 @keyframes fade-in-up {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 @keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
 }
 @keyframes conic-spin {
-  from { --gradient-angle: 0deg; }
-  to { --gradient-angle: 360deg; }
+  from {
+    --gradient-angle: 0deg;
+  }
+  to {
+    --gradient-angle: 360deg;
+  }
 }
 .animate-overlay-in {
   animation: overlay-in 160ms var(--ease-out) both;
@@ -178,10 +214,18 @@
 .animate-fade-in-up {
   animation: fade-in-up 500ms var(--ease-out) both;
 }
-.animate-fade-in-up-1 { animation: fade-in-up 500ms var(--ease-out) 60ms both; }
-.animate-fade-in-up-2 { animation: fade-in-up 500ms var(--ease-out) 120ms both; }
-.animate-fade-in-up-3 { animation: fade-in-up 500ms var(--ease-out) 180ms both; }
-.animate-fade-in-up-4 { animation: fade-in-up 500ms var(--ease-out) 240ms both; }
+.animate-fade-in-up-1 {
+  animation: fade-in-up 500ms var(--ease-out) 60ms both;
+}
+.animate-fade-in-up-2 {
+  animation: fade-in-up 500ms var(--ease-out) 120ms both;
+}
+.animate-fade-in-up-3 {
+  animation: fade-in-up 500ms var(--ease-out) 180ms both;
+}
+.animate-fade-in-up-4 {
+  animation: fade-in-up 500ms var(--ease-out) 240ms both;
+}
 .animate-shimmer {
   background: linear-gradient(90deg, transparent 0%, rgb(15 117 86 / 0.08) 50%, transparent 100%);
   background-size: 200% 100%;
@@ -198,23 +242,43 @@
 
 /* Orbite — rotation continue de l'anneau conique */
 @keyframes loader-orbit {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 /* Respiration — le cœur (marque ou point) pulse doucement */
 @keyframes loader-breathe {
-  0%, 100% { opacity: 0.55; transform: scale(0.85); }
-  50% { opacity: 1; transform: scale(1); }
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 /* Balayage — lumière qui traverse la surface (panneaux + barre) */
 @keyframes loader-sweep {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(300%); }
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
 }
 /* Pulsation du libellé — suit la respiration du cœur */
 @keyframes loader-fade-up {
-  0%, 100% { opacity: 0.45; }
-  50% { opacity: 1; }
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 .animate-loader-orbit {
   animation: loader-orbit 1.6s linear infinite;
@@ -231,11 +295,11 @@
 
 /* Scrollbar invisible (sidebar, panneaux) — conserve le scroll sans barre visuelle */
 .scrollbar-none {
-  scrollbar-width: none;            /* Firefox */
-  -ms-overflow-style: none;         /* IE / Edge legacy */
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE / Edge legacy */
 }
 .scrollbar-none::-webkit-scrollbar {
-  display: none;                    /* Chrome / Safari / Edge */
+  display: none; /* Chrome / Safari / Edge */
 }
 
 /* ============================================================================
@@ -295,6 +359,25 @@
   /* Ocre de monnaie */
   --ochre: #8a5f0c; /* texte : 5.1:1 sur blanc */
   --ochre-bg: #f6e8c6;
+
+  /* Graphiques — clair. Contraste ≥ 3:1 sur --surface (WCAG 1.4.11). */
+  --chart-1: #0f7556; /* série principale (vert malachite) */
+  --chart-2: #8a5f0c; /* série secondaire (ocre) */
+  --chart-3: #51665e; /* série tertiaire (gris-vert) */
+  --chart-grid: rgb(16 36 31 / 0.08);
+  --card-edge: #d5dfd9;
+
+  /* Barre latérale (sombre) */
+  --side-bg: #0c1a16;
+  --side-fg: #e6efea;
+  --side-muted: #7f9a90;
+  --side-hover: rgb(255 255 255 / 0.06);
+  --side-active: #17302a;
+  --side-accent: #35a57f;
+  --side-line: rgb(255 255 255 / 0.08);
+  /* Carte d'accent pâle (indicateur principal) */
+  --hero-mint: #d9efe4;
+  --hero-mint-ink: #0c1a16;
 
   /* Sémantique — assombries pour tenir AA sur blanc. */
   --success: #17703f;
@@ -358,6 +441,23 @@
   --ochre: #e0b252;
   --ochre-bg: #2a2008;
 
+  /* Graphiques — sombre. Contraste ≥ 3:1 sur --surface (WCAG 1.4.11). */
+  --chart-1: #35a57f;
+  --chart-2: #e0b252;
+  --chart-3: #8aa197;
+  --chart-grid: rgb(255 255 255 / 0.08);
+  --card-edge: #1f3a31;
+
+  --side-bg: #07110e;
+  --side-fg: #e6efea;
+  --side-muted: #6f8a80;
+  --side-hover: rgb(255 255 255 / 0.05);
+  --side-active: #12241e;
+  --side-accent: #35a57f;
+  --side-line: rgb(255 255 255 / 0.07);
+  --hero-mint: #15302a;
+  --hero-mint-ink: #e6efea;
+
   --success: #4cc27f;
   --success-bg: #0b2a1a;
   --warning: #e5a93a;
@@ -375,8 +475,14 @@
 /* Entrée de la rosette (login) : un seul mouvement, au chargement — elle se
  * pose en pivotant de quelques degrés. Neutralisé par prefers-reduced-motion. */
 @keyframes rosette-in {
-  from { opacity: 0; transform: rotate(-7deg) scale(0.96); }
-  to { opacity: 1; transform: rotate(0deg) scale(1); }
+  from {
+    opacity: 0;
+    transform: rotate(-7deg) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
 }
 .animate-rosette-in {
   animation: rosette-in 1600ms var(--ease-out) both;

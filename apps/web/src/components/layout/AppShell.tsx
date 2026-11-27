@@ -55,7 +55,7 @@ export function AppShell({
   return (
     <div className="bg-canvas flex min-h-screen">
       {/* Sidebar — desktop */}
-      <aside className="border-hairline sticky top-0 hidden h-screen w-60 shrink-0 border-r lg:block">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 lg:block">
         <Sidebar groups={groups} operatorLabel={operatorLabel} />
       </aside>
 
@@ -68,7 +68,7 @@ export function AppShell({
             className="absolute inset-0 bg-black/50"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="border-hairline absolute inset-y-0 left-0 w-[min(20rem,85vw)] border-r shadow-2xl">
+          <aside className="absolute inset-y-0 left-0 w-[min(20rem,85vw)] shadow-2xl">
             <Sidebar
               groups={groups}
               operatorLabel={operatorLabel}

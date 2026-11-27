@@ -18,6 +18,7 @@ import { AuthError } from '../auth/errors.js';
 import { gatePermission } from '../common/auth/permissions.js';
 import { HttpError } from '../http-errors.js';
 
+import { monthlySeries } from './series.js';
 import {
   consolidatedReport,
   createReportDefinition,
@@ -44,6 +45,14 @@ export class ReportingController {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     await gatePermission(req.auth.sub, 'reporting', 'lire');
     return { kpis: await dashboardKpis() };
+  }
+
+  // Séries mensuelles du tableau de bord (12 mois) — reporting.lire.
+  @Get('series')
+  async series(@Req() req: Request): Promise<Record<string, unknown>> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    await gatePermission(req.auth.sub, 'reporting', 'lire');
+    return { series: await monthlySeries() };
   }
 
   // Rapport consolidé siège (reporting.md §9-5) — reporting.lire.

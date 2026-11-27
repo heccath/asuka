@@ -110,28 +110,31 @@ export function Sidebar({ groups, operatorLabel, onNavigate, header }: SidebarPr
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Navigation principale" className="bg-surface text-ink flex h-full flex-col">
+    <nav
+      aria-label="Navigation principale"
+      className="bg-side-bg text-side-fg flex h-full flex-col"
+    >
       {/* Marque — même hauteur que le header pour que les filets s'alignent */}
-      <div className="border-hairline flex h-14 shrink-0 items-center gap-2.5 border-b px-4">
-        <span className="font-display bg-accent-solid text-on-accent grid size-7 shrink-0 place-items-center rounded-md text-sm font-bold">
+      <div className="border-side-line flex h-14 shrink-0 items-center gap-2.5 border-b px-4">
+        <span className="font-display bg-side-accent grid size-7 shrink-0 place-items-center rounded-md text-sm font-bold text-white">
           A
         </span>
         <div className="min-w-0">
-          <p className="font-display text-ink truncate text-[15px] leading-none font-semibold">
+          <p className="font-display text-side-fg truncate text-[15px] leading-none font-semibold">
             Asuka
           </p>
-          <p className="text-muted mt-1 truncate text-xs leading-none">
+          <p className="text-side-muted mt-1 truncate text-xs leading-none">
             {operatorLabel ?? 'Back-office'}
           </p>
         </div>
       </div>
 
-      {header ? <div className="border-hairline border-b p-3">{header}</div> : null}
+      {header ? <div className="border-side-line border-b p-3">{header}</div> : null}
 
       <div className="min-h-0 flex-1 scrollbar-none space-y-5 overflow-y-auto px-2 py-3">
         {groups.map(group => (
           <div key={group.name} className="min-w-0">
-            <p className="text-muted px-2.5 pb-1 text-xs font-medium">{group.name}</p>
+            <p className="text-side-muted px-2.5 pb-1 text-xs font-medium">{group.name}</p>
             <ul className="space-y-px">
               {group.entries.map(entry => {
                 const active = pathname === entry.route;
@@ -143,11 +146,11 @@ export function Sidebar({ groups, operatorLabel, onNavigate, header }: SidebarPr
                       aria-current={active ? 'page' : undefined}
                       className={`flex h-10 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors lg:h-8 ${
                         active
-                          ? 'bg-subtle text-ink font-semibold'
-                          : 'text-muted hover:bg-subtle hover:text-ink'
+                          ? 'bg-side-active text-side-fg font-semibold'
+                          : 'text-side-muted hover:bg-side-hover hover:text-side-fg'
                       }`}
                     >
-                      <span className={active ? 'text-accent-hover' : 'text-faint'}>
+                      <span className={active ? 'text-side-accent' : 'text-side-muted'}>
                         <ModuleIcon module={entry.module} />
                       </span>
                       <span className="truncate">{entry.label}</span>
@@ -160,8 +163,8 @@ export function Sidebar({ groups, operatorLabel, onNavigate, header }: SidebarPr
         ))}
       </div>
 
-      <div className="border-hairline border-t px-4 py-3">
-        <p className="text-faint text-xs">Asuka · v1.1.4</p>
+      <div className="border-side-line border-t px-4 py-3">
+        <p className="text-side-muted text-xs">Asuka · v1.1.4</p>
       </div>
     </nav>
   );
