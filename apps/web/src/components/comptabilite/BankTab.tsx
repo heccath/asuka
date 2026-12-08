@@ -15,7 +15,7 @@ import {
   type ApiBankStatement,
   type ApiReconItem,
 } from '../../lib/accounting';
-import { Badge, Button, Card, DataTable, Input, Modal, Select, type Column } from '../ui';
+import { Badge, Button, Card, DataTable, Input, Modal, SearchableSelect, type Column } from '../ui';
 
 import { Alert, errMsg, fmt, shortDate, STATUS_LABEL, STICKY_FIRST } from './common';
 
@@ -240,7 +240,7 @@ export function BankTab({ canCreate, canModify }: BankTabProps) {
         >
           <div className="space-y-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              <Select
+              <SearchableSelect
                 label="Compte"
                 value={accountId}
                 onChange={e => setAccountId(e.target.value)}

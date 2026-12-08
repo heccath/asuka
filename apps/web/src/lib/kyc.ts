@@ -5,6 +5,7 @@ import { apiFetch } from './api';
 
 export interface ApiKycRow {
   id: string;
+  clientNo: string;
   firstName: string | null;
   lastName: string | null;
   phone: string | null;

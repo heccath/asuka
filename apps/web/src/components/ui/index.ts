@@ -25,6 +25,8 @@ export type { PageHeaderProps } from './PageHeader';
 export { PhoneInput, isValidPhone, COUNTRIES } from './PhoneInput';
 export type { PhoneInputProps, Country } from './PhoneInput';
 export { Select } from './Select';
+export { SearchableSelect } from './SearchableSelect';
+export type { SearchableSelectProps } from './SearchableSelect';
 export type { SelectOption, SelectProps } from './Select';
 export { StatCard } from './StatCard';
 export type { StatCardProps } from './StatCard';

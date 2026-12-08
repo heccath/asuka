@@ -310,6 +310,7 @@ export default function ClientDetailPage({ params }: PageProps) {
 
   const statutLabel = KYC_LABELS[liveDossier.kycStatus ?? ''] ?? liveDossier.status;
   const identite: [string, string][] = [
+    ['Numéro client', liveDossier.clientNo ?? '—'],
     ['Nom', [liveDossier.firstName, liveDossier.lastName].filter(Boolean).join(' ') || '—'],
     ['Téléphone', liveDossier.phone ?? '—'],
     ['Email', liveDossier.email ?? '—'],
@@ -327,8 +328,8 @@ export default function ClientDetailPage({ params }: PageProps) {
           Dossier {liveDossier.firstName} {liveDossier.lastName}
         </h1>
         <p className="text-muted mt-1 max-w-2xl text-sm">
-          {liveDossier.id} · {liveDossier.structureName ?? 'sans agence'} — {statutLabel} (Données
-          API).
+          {liveDossier.clientNo ?? liveDossier.id} · {liveDossier.structureName ?? 'sans agence'} —{' '}
+          {statutLabel} (Données API).
         </p>
       </section>
 

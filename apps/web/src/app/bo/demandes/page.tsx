@@ -19,7 +19,7 @@ import {
   Input,
   Modal,
   PageHeader,
-  Select,
+  SearchableSelect,
   StatStrip,
   type Column,
 } from '../../../components/ui';
@@ -276,7 +276,7 @@ export default function DemandesPage() {
             value={query}
             onChange={e => setQuery(e.target.value)}
           />
-          <Select
+          <SearchableSelect
             label="Statut"
             value={filter}
             onChange={e => setFilter(e.target.value)}
@@ -343,7 +343,7 @@ export default function DemandesPage() {
               {cError}
             </p>
           ) : null}
-          <Select
+          <SearchableSelect
             label="Client"
             value={cClientId}
             onChange={e => setCClientId(e.target.value)}
@@ -354,7 +354,7 @@ export default function DemandesPage() {
                 : clients.map(c => ({ value: c.id, label: c.nom }))
             }
           />
-          <Select
+          <SearchableSelect
             label="Produit"
             value={cProductId}
             onChange={e => setCProductId(e.target.value)}
@@ -366,7 +366,7 @@ export default function DemandesPage() {
             }
           />
           {isGroupProduct ? (
-            <Select
+            <SearchableSelect
               label="Groupe emprunteur"
               value={cGroupId}
               onChange={e => setCGroupId(e.target.value)}

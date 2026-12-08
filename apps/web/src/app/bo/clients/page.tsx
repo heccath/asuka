@@ -26,6 +26,7 @@ import { fetchClients, convertClientApi, fetchProspects, type ApiKycRow } from '
 
 interface ClientRow {
   id: string;
+  clientNo: string;
   nom: string;
   telephone: string;
   email: string | null;
@@ -38,6 +39,7 @@ interface ClientRow {
 const DEMO_CLIENTS: ClientRow[] = [
   {
     id: 'CL-101',
+    clientNo: 'CL-00000101',
     nom: 'DIALLO Awa',
     telephone: '+221 77 111 11 11',
     email: 'a.diallo@mail.sn',
@@ -48,6 +50,7 @@ const DEMO_CLIENTS: ClientRow[] = [
   },
   {
     id: 'CL-102',
+    clientNo: 'CL-00000102',
     nom: 'SARR Aïssatou',
     telephone: '+221 77 222 22 22',
     email: null,
@@ -122,6 +125,7 @@ export default function ClientsPage() {
     setClients(
       list.map(c => ({
         id: c.id,
+        clientNo: c.clientNo,
         nom: `${c.firstName ?? ''} ${c.lastName ?? ''}`.trim(),
         telephone: c.phone ?? '—',
         email: c.email,
@@ -188,6 +192,7 @@ export default function ClientsPage() {
         setClients(prev => [
           {
             id: `CL-${prev.length + 103}`,
+            clientNo: `CL-${String(prev.length + 103).padStart(8, '0')}`,
             nom: picked?.nom ?? 'Client démo',
             telephone: picked?.phone || '+221 77 000 00 00',
             email: null,
@@ -208,6 +213,12 @@ export default function ClientsPage() {
   };
 
   const columns: Column<ClientRow>[] = [
+    {
+      key: 'clientNo',
+      header: 'N° client',
+      sortable: true,
+      render: row => <span className="font-mono text-sm">{row.clientNo}</span>,
+    },
     {
       key: 'nom',
       header: 'Client',
@@ -288,6 +299,7 @@ export default function ClientsPage() {
           onFilter={v => setFilter(v as typeof filter)}
         />
         <DataTable
+          search={false}
           columns={columns}
           data={clients.filter(
             c =>
@@ -330,7 +342,7 @@ export default function ClientsPage() {
           open
           onClose={() => setSelected(null)}
           title={selected.nom}
-          subtitle={`Client ${selected.id.slice(0, 8)} · ${selected.structure}`}
+          subtitle={`${selected.clientNo} · ${selected.structure}`}
           tabs={[
             {
               id: 'apercu',

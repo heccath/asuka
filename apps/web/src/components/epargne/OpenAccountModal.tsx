@@ -9,7 +9,7 @@ import {
   type ApiSavingsProduct,
   type SavingsChannel,
 } from '../../lib/savings';
-import { Button, Input, Modal, Select } from '../ui';
+import { Button, Input, Modal, SearchableSelect } from '../ui';
 
 import { fcfa, type RegisterOption } from './AccountActionModal';
 
@@ -95,14 +95,14 @@ export function OpenAccountModal({ open, clients, products, registers, onClose, 
             {error}
           </p>
         ) : null}
-        <Select
+        <SearchableSelect
           label="Client"
           value={clientId}
           placeholder="Choisir un client"
           options={clients.map(c => ({ value: c.id, label: c.label }))}
           onChange={e => setClientId(e.target.value)}
         />
-        <Select
+        <SearchableSelect
           label="Produit d’épargne"
           value={productId}
           placeholder={products.length ? 'Choisir un produit' : 'Aucun produit d’épargne actif'}
@@ -135,7 +135,7 @@ export function OpenAccountModal({ open, clients, products, registers, onClose, 
             onChange={e => setDeposit(e.target.value)}
           />
           {amount > 0 ? (
-            <Select
+            <SearchableSelect
               label="Canal"
               value={channel}
               options={[
@@ -148,7 +148,7 @@ export function OpenAccountModal({ open, clients, products, registers, onClose, 
           ) : null}
         </div>
         {needsRegister ? (
-          <Select
+          <SearchableSelect
             label="Caisse du guichet"
             value={registerId}
             placeholder="Choisir une caisse ouverte"

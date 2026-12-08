@@ -14,7 +14,7 @@ import {
   Input,
   Modal,
   PageHeader,
-  Select,
+  SearchableSelect,
   type Column,
   ActionGroup,
   FactRow,
@@ -434,22 +434,31 @@ export default function RolesPage() {
         }
       >
         {delegations.length > 0 || isDemo ? (
-          <ul className="divide-hairline divide-y">
-            {(isDemo ? DEMO_DELEGATIONS : delegations).map(d => {
-              const role = roles.find(r => r.id === d.roleId);
-              const action = DELEGATION_ACTIONS.find(a => a.value === d.action);
-              return (
-                <li
-                  key={d.id}
-                  className="hover:bg-elevated flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5"
-                >
-                  <span className="text-ink text-[13px] font-medium">{role?.nom ?? d.roleId}</span>
-                  <span className="text-muted text-[13px]">{action?.label ?? d.action}</span>
+          <DataTable
+            columns={[
+              {
+                key: 'role',
+                header: 'Rôle',
+                render: d => roles.find(r => r.id === d.roleId)?.nom ?? d.roleId,
+              },
+              {
+                key: 'action',
+                header: 'Action',
+                render: d => DELEGATION_ACTIONS.find(a => a.value === d.action)?.label ?? d.action,
+              },
+              {
+                key: 'max',
+                header: 'Plafond',
+                align: 'right',
+                render: d => (
                   <Badge tone="brand">{Number(d.maxAmount).toLocaleString('fr-FR')} FCFA</Badge>
-                </li>
-              );
-            })}
-          </ul>
+                ),
+              },
+            ]}
+            data={isDemo ? DEMO_DELEGATIONS : delegations}
+            rowKey={d => d.id}
+            pageSize={10}
+          />
         ) : (
           <p className="text-muted text-sm">
             Aucune délégation — les validations suivent les règles par défaut (comité, double
@@ -502,13 +511,13 @@ export default function RolesPage() {
               Délégation enregistrée — audit tracé.
             </p>
           ) : null}
-          <Select
+          <SearchableSelect
             label="Rôle"
             value={delegationRole}
             onChange={e => setDelegationRole(e.target.value)}
             options={roles.map(r => ({ value: r.id, label: r.nom }))}
           />
-          <Select
+          <SearchableSelect
             label="Action"
             value={delegationAction}
             onChange={e => setDelegationAction(e.target.value)}

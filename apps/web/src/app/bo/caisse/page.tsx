@@ -19,7 +19,7 @@ import {
   Input,
   Modal,
   PageHeader,
-  Select,
+  SearchableSelect,
   StatCard,
   Tabs,
   type Column,
@@ -113,6 +113,9 @@ export default function CaissePage() {
   const [liveLoaded, setLiveLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Clôture de journée (ouverte depuis l'en-tête).
+  const [closureOpen, setClosureOpen] = useState(false);
 
   // Ouverture de journée.
   const [openOpen, setOpenOpen] = useState(false);
@@ -332,6 +335,11 @@ export default function CaissePage() {
                 Nouvelle opération
               </Button>
             )}
+            {!isDemo && canCloturer && currentRegister?.statut === 'ouverte' && (
+              <Button variant="secondary" size="sm" onClick={() => setClosureOpen(true)}>
+                Clôturer la caisse
+              </Button>
+            )}
           </>
         }
       />
@@ -355,7 +363,7 @@ export default function CaissePage() {
       ) : null}
 
       <div className="flex flex-wrap items-end gap-4">
-        <Select
+        <SearchableSelect
           label="Caisse"
           value={registerId}
           onChange={e => void selectRegister(e.target.value)}
@@ -517,6 +525,24 @@ export default function CaissePage() {
         />
       )}
 
+      {/* Clôture de journée : même panneau que l'onglet « Clôture », à portée de l'en-tête */}
+      <Modal
+        open={closureOpen}
+        onClose={() => setClosureOpen(false)}
+        title="Clôturer la caisse"
+        description={currentRegister?.name}
+        size="lg"
+      >
+        {currentRegister ? (
+          <ClosurePanel
+            registerId={registerId}
+            registerOpen={currentRegister.statut === 'ouverte'}
+            canClose={canCloturer}
+            onChanged={() => void refreshRegisters()}
+          />
+        ) : null}
+      </Modal>
+
       {/* Ouverture de journée */}
       <Modal
         open={openOpen}
@@ -589,7 +615,7 @@ export default function CaissePage() {
             </p>
           ) : null}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Select
+            <SearchableSelect
               label="Type"
               value={opType}
               onChange={e => setOpType(e.target.value)}
@@ -600,7 +626,7 @@ export default function CaissePage() {
                 { value: 'retrait_banque', label: 'Retrait en banque' },
               ]}
             />
-            <Select
+            <SearchableSelect
               label="Catégorie"
               value={opCategory}
               onChange={e => setOpCategory(e.target.value)}

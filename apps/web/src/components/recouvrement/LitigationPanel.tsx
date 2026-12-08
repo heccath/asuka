@@ -14,7 +14,7 @@ import {
   type LitigationCaseDetail,
   type LitigationCaseRow,
 } from '../../lib/litigation';
-import { Badge, Button, Card, DataTable, Input, Modal, Select, type Column } from '../ui';
+import { Badge, Button, Card, DataTable, Input, Modal, SearchableSelect, type Column } from '../ui';
 
 import { ErrorNote, errorMessage, formatDate, formatFcfa } from './shared';
 import type { ContractOption } from './WriteOffPanel';
@@ -153,7 +153,7 @@ export function LitigationPanel({
       >
         <div className="space-y-4">
           <ErrorNote message={error} />
-          <Select
+          <SearchableSelect
             label="Contrat"
             placeholder="Choisir un contrat"
             options={contracts.map(c => ({ value: c.id, label: c.label }))}

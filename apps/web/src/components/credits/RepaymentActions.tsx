@@ -15,7 +15,7 @@ import {
   type RepaymentChannel,
 } from '../../lib/repayments';
 import { useSession } from '../auth/AuthGate';
-import { Button, Card, Input, Select } from '../ui';
+import { Button, Card, Input, SearchableSelect } from '../ui';
 
 import { CHANNEL_LABEL, fmt } from './format';
 
@@ -153,7 +153,7 @@ export function RepaymentActions({ onDone }: { onDone: () => void }) {
       </div>
       {op ? (
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Select
+          <SearchableSelect
             label="Contrat"
             value={contractId}
             onChange={e => {
@@ -176,7 +176,7 @@ export function RepaymentActions({ onDone }: { onDone: () => void }) {
                 value={f.amount ?? ''}
                 onChange={set('amount')}
               />
-              <Select
+              <SearchableSelect
                 label="Canal"
                 value={f.channel ?? 'mobile_money'}
                 onChange={set('channel')}
@@ -185,7 +185,7 @@ export function RepaymentActions({ onDone }: { onDone: () => void }) {
                   .map(([value, label]) => ({ value, label }))}
               />
               {channel === 'guichet' ? (
-                <Select
+                <SearchableSelect
                   label="Caisse"
                   value={f.registerId ?? ''}
                   onChange={set('registerId')}

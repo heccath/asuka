@@ -252,8 +252,15 @@ export async function importClients(input: {
   let imported = 0;
   if (valid.length > 0) {
     try {
+      // Référence lisible par ligne, distincte de l'UUID interne (migration
+      // 0120) — `createMany` ne peut pas appeler `nextval()` par ligne, donc
+      // on tire un lot de numéros en une seule requête avant l'insertion.
+      const seqRows = await getDb().execute<{ n: string }>(sql`
+        SELECT nextval('client_no_seq')::text AS n FROM generate_series(1, ${valid.length})
+      `);
       await prisma.client.createMany({
-        data: valid.map(row => ({
+        data: valid.map((row, i) => ({
+          clientNo: `CL-${String(seqRows.rows[i].n).padStart(8, '0')}`,
           structureId: input.structureId,
           type: row.data.type === 'personne_morale' ? 'personne_morale' : 'personne_physique',
           firstName: row.data.first_name || null,

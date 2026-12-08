@@ -80,9 +80,17 @@ export async function registerProspect(input: RegisterProspectInput): Promise<{ 
     structureId = zoneRows.rows[0]?.id ?? null;
   }
 
+  // Référence lisible, distincte de l'UUID interne (migration 0120, même
+  // convention que account_no/contract_no).
+  const clientNoRow = await db.execute<{ n: string }>(
+    sql`SELECT nextval('client_no_seq')::text AS n`
+  );
+  const clientNo = `CL-${String(clientNoRow.rows[0].n).padStart(8, '0')}`;
+
   const inserted = await db
     .insert(clients)
     .values({
+      clientNo,
       structureId,
       type: 'personne_physique',
       firstName: input.firstName,
@@ -244,6 +252,7 @@ export async function addClientDocument(input: AddDocumentInput): Promise<{ id: 
 
 export interface KycListRow {
   id: string;
+  clientNo: string;
   firstName: string | null;
   lastName: string | null;
   phone: string | null;
@@ -273,6 +282,7 @@ async function listDossiers(
   const rows = await db
     .select({
       id: clients.id,
+      clientNo: clients.clientNo,
       firstName: clients.firstName,
       lastName: clients.lastName,
       phone: clients.phone,

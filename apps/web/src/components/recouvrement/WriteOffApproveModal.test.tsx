@@ -38,8 +38,8 @@ describe('WriteOffApproveModal', () => {
     const validate = screen.getByRole('button', { name: 'Valider la radiation' });
     expect(validate).toBeDisabled();
 
-    await screen.findByRole('option', { name: 'Fatou Diop' });
-    fireEvent.change(screen.getByLabelText('Second approbateur'), { target: { value: 'u2' } });
+    fireEvent.focus(screen.getByLabelText('Second approbateur'));
+    fireEvent.mouseDown(await screen.findByRole('option', { name: 'Fatou Diop' }));
     fireEvent.click(screen.getByRole('button', { name: 'Envoyer le code' }));
     await waitFor(() => expect(litigation.sendWriteOffOtpApi).toHaveBeenCalledWith('w1', 'u2'));
 
@@ -69,8 +69,8 @@ describe('WriteOffApproveModal', () => {
         onDone={() => undefined}
       />
     );
-    await screen.findByRole('option', { name: 'Fatou Diop' });
-    fireEvent.change(screen.getByLabelText('Second approbateur'), { target: { value: 'u2' } });
+    fireEvent.focus(screen.getByLabelText('Second approbateur'));
+    fireEvent.mouseDown(await screen.findByRole('option', { name: 'Fatou Diop' }));
     fireEvent.change(screen.getByLabelText('Code reçu par le second approbateur'), {
       target: { value: '0000' },
     });

@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { ApiError } from '../../lib/api';
 import { simulateCreditApi, type CreditSimulation } from '../../lib/credits';
-import { Button, Card, Input, Select } from '../ui';
+import { Button, Card, Input, SearchableSelect } from '../ui';
 
 import { fmt, fmtDate } from './format';
 
@@ -48,7 +48,7 @@ export function CreditSimulator({
   return (
     <Card title="Simulateur de crédit" subtitle="Indicatif — aucune demande n'est créée">
       <div className="grid gap-4 sm:grid-cols-3">
-        <Select
+        <SearchableSelect
           label="Produit"
           value={productId}
           onChange={e => setProductId(e.target.value)}

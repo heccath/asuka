@@ -10,7 +10,7 @@ import {
   fetchClientHistory,
   type ClientHistory,
 } from '../../lib/litigation';
-import { Button, Card, Select } from '../ui';
+import { Button, Card, SearchableSelect } from '../ui';
 
 import { ErrorNote, InfoNote, errorMessage, formatDate, formatFcfa } from './shared';
 import type { ContractOption } from './WriteOffPanel';
@@ -55,7 +55,7 @@ export function CyclePanel({
         <div className="space-y-4">
           <ErrorNote message={error} />
           <InfoNote message={info} />
-          <Select
+          <SearchableSelect
             label="Contrat"
             placeholder="Choisir un contrat"
             options={contracts.map(c => ({ value: c.id, label: c.label }))}
@@ -76,7 +76,7 @@ export function CyclePanel({
               Clôturer le contrat
             </Button>
           ) : null}
-          <Select
+          <SearchableSelect
             label="Client"
             placeholder="Choisir un client"
             options={clients.map(c => ({ value: c.id, label: c.label }))}

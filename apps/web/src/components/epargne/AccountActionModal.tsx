@@ -17,7 +17,7 @@ import {
   type ApiSavingsAccount,
   type SavingsChannel,
 } from '../../lib/savings';
-import { Button, Input, Modal, Select } from '../ui';
+import { Button, Input, Modal, SearchableSelect } from '../ui';
 
 export type ActionKind = 'depot' | 'retrait' | 'transfert' | 'blocage' | 'deblocage' | 'cloture';
 
@@ -201,7 +201,7 @@ export function AccountActionModal({ kind, account, accounts, registers, onClose
             />
           ) : null}
           {kind === 'depot' || kind === 'retrait' || payoutNeeded ? (
-            <Select
+            <SearchableSelect
               label={kind === 'cloture' ? 'Reversement du solde' : 'Canal'}
               value={channel}
               options={CHANNELS}
@@ -209,7 +209,7 @@ export function AccountActionModal({ kind, account, accounts, registers, onClose
             />
           ) : null}
           {(needsRegister || (payoutNeeded && channel === 'guichet')) && (
-            <Select
+            <SearchableSelect
               label="Caisse du guichet"
               value={registerId}
               placeholder="Choisir une caisse ouverte"
@@ -223,7 +223,7 @@ export function AccountActionModal({ kind, account, accounts, registers, onClose
             />
           )}
           {kind === 'transfert' ? (
-            <Select
+            <SearchableSelect
               label="Compte bénéficiaire"
               value={target}
               placeholder="Choisir un compte"

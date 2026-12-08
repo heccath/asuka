@@ -11,7 +11,7 @@ import {
   type WriteOffApprover,
   type WriteOffRow,
 } from '../../lib/litigation';
-import { Button, Input, Modal, Select } from '../ui';
+import { Button, Input, Modal, SearchableSelect } from '../ui';
 
 import { ErrorNote, InfoNote, errorMessage, formatFcfa } from './shared';
 
@@ -102,7 +102,7 @@ function ApproveForm({ writeOff, onClose, onDone }: WriteOffApproveModalProps) {
           Vous êtes le premier approbateur. Choisissez un second approbateur : il reçoit un code par
           SMS et vous le communique.
         </p>
-        <Select
+        <SearchableSelect
           label="Second approbateur"
           placeholder="Choisir une personne"
           options={approvers.map(a => ({ value: a.id, label: a.name }))}

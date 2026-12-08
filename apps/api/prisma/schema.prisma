@@ -584,6 +584,7 @@ model UserRole {
 
 model Client {
   id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clientNo          String        @unique @map("client_no") @db.VarChar(40)
   structureId       String?       @map("structure_id") @db.Uuid
   type              String        @default("personne_physique") @db.VarChar(20)
   firstName         String?       @map("first_name") @db.VarChar(80)

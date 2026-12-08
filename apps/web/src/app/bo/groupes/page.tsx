@@ -15,7 +15,7 @@ import {
   Input,
   Modal,
   PageHeader,
-  Select,
+  SearchableSelect,
   StatCard,
   type Column,
   ActionGroup,
@@ -410,7 +410,7 @@ export default function GroupesPage() {
             placeholder="Solidarité Médina"
           />
           {!isDemo && (
-            <Select
+            <SearchableSelect
               label="Produit crédit groupe"
               value={productId}
               onChange={e => setProductId(e.target.value)}

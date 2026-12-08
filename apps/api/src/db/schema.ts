@@ -1,5 +1,6 @@
 // Schéma Drizzle (tables cœur, Phase 0) — correspond au DDL packages/database.
 // Les types d'enum reprennent EXACTEMENT les noms PostgreSQL (migrations/0001).
+import { sql } from 'drizzle-orm';
 import {
   boolean,
   char,
@@ -207,6 +208,12 @@ export const clients = pgTable(
   'clients',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    // Référence lisible, distincte de l'UUID interne (migration 0120,
+    // séquence client_no_seq, même convention que contract_no/account_no).
+    clientNo: varchar('client_no', { length: 40 })
+      .notNull()
+      .default(sql`('CL-' || lpad(nextval('client_no_seq')::text, 8, '0'))`)
+      .unique(),
     // Optionnel — affectation d'agence différée (0038, zone déclarative).
     structureId: uuid('structure_id').references(() => structures.id),
     type: varchar('type', { length: 20 }).notNull().default('personne_physique'),

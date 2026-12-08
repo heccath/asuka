@@ -38,6 +38,25 @@ export interface DataTableProps<T> {
   emptyMessage?: string;
   emptyAction?: ReactNode;
   onRowClick?: (row: T) => void;
+  /** Recherche intégrée, active par défaut (texte des champs de la ligne). `false` la masque
+   *  quand la page fournit déjà sa propre barre ; `getText` précise les champs cherchés. */
+  search?: false | { placeholder?: string; getText?: (row: T) => string };
+  /** Taille de page initiale (10, 25 ou 50). Par défaut 25. */
+  pageSize?: number;
+}
+
+const PAGE_SIZES = [10, 25, 50] as const;
+
+function pageWindow(current: number, total: number): (number | '…')[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages: (number | '…')[] = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) pages.push('…');
+  for (let p = start; p <= end; p++) pages.push(p);
+  if (end < total - 1) pages.push('…');
+  pages.push(total);
+  return pages;
 }
 
 const alignClass = {
@@ -59,16 +78,40 @@ export function DataTable<T>({
   emptyMessage = 'Aucune donnée à afficher.',
   emptyAction,
   onRowClick,
+  search,
+  pageSize: initialPageSize = 25,
 }: DataTableProps<T>) {
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [query, setQuery] = useState('');
+  const [size, setSize] = useState<number>(
+    (PAGE_SIZES as readonly number[]).includes(initialPageSize) ? initialPageSize : 25
+  );
+  const [page, setPage] = useState(1);
+
+  const searchOn = search !== false;
+  const placeholder = (search && search.placeholder) || 'Rechercher dans la liste…';
+  const textOf = (row: T): string =>
+    search && search.getText
+      ? search.getText(row)
+      : Object.values(row as Record<string, unknown>)
+          .filter(v => typeof v === 'string' || typeof v === 'number')
+          .join(' ');
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase('fr');
+    if (!searchOn || !q) return data;
+    return data.filter(row => textOf(row).toLocaleLowerCase('fr').includes(q));
+    // `textOf` dépend de `search` (prop d'objet recréée à chaque rendu) : on suit `query` et `data`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, query, searchOn]);
 
   const sorted = useMemo(() => {
-    if (!sortKey) return data;
+    if (!sortKey) return filtered;
     const col = columns.find(c => c.key === sortKey);
-    if (!col) return data;
+    if (!col) return filtered;
     const dir = sortDir === 'asc' ? 1 : -1;
-    return [...data].sort((a, b) => {
+    return [...filtered].sort((a, b) => {
       const av = a[sortKey as keyof T];
       const bv = b[sortKey as keyof T];
       if (av == null) return 1;
@@ -76,7 +119,16 @@ export function DataTable<T>({
       if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * dir;
       return String(av).localeCompare(String(bv), 'fr') * dir;
     });
-  }, [data, sortKey, sortDir, columns]);
+  }, [filtered, sortKey, sortDir, columns]);
+
+  const pageCount = Math.max(1, Math.ceil(sorted.length / size));
+  const currentPage = Math.min(page, pageCount);
+  const pageRows = useMemo(
+    () => sorted.slice((currentPage - 1) * size, currentPage * size),
+    [sorted, currentPage, size]
+  );
+  const from = sorted.length === 0 ? 0 : (currentPage - 1) * size + 1;
+  const to = Math.min(currentPage * size, sorted.length);
 
   function toggleSort(key: string): void {
     if (sortKey === key) {
@@ -92,6 +144,36 @@ export function DataTable<T>({
 
   return (
     <div>
+      {searchOn && data.length > 0 ? (
+        <div className="border-hairline border-b px-4 py-3 sm:px-5">
+          <label className="relative block w-full sm:w-72">
+            <span className="sr-only">{placeholder}</span>
+            <svg
+              aria-hidden
+              className="text-faint pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+            >
+              <path
+                fillRule="evenodd"
+                d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.45 4.39l3.08 3.08a.75.75 0 1 1-1.06 1.06l-3.08-3.08A7 7 0 0 1 2 9Z"
+                clipRule="evenodd"
+              />
+            </svg>
+            <input
+              type="search"
+              value={query}
+              onChange={e => {
+                setQuery(e.target.value);
+                setPage(1);
+              }}
+              placeholder={placeholder}
+              className="border-border bg-surface text-ink placeholder:text-faint focus:border-accent focus:ring-accent/20 h-9 w-full rounded-lg border pr-3 pl-9 text-sm focus:ring-2 focus:outline-none"
+            />
+          </label>
+        </div>
+      ) : null}
+
       {/* Tableau — à partir de sm */}
       {!compact ? (
         <div className="overflow-x-auto">
@@ -162,7 +244,7 @@ export function DataTable<T>({
                       ))}
                     </tr>
                   ))
-                : sorted.map(row => (
+                : pageRows.map(row => (
                     <tr
                       key={rowKey(row)}
                       onClick={onRowClick ? () => onRowClick(row) : undefined}
@@ -203,7 +285,7 @@ export function DataTable<T>({
                   />
                 </li>
               ))
-            : sorted.map(row => {
+            : pageRows.map(row => {
                 const [head, ...rest] = columns;
                 const open = onRowClick ? () => onRowClick(row) : undefined;
                 const onKey = open
@@ -241,9 +323,80 @@ export function DataTable<T>({
 
       {empty ? (
         <div className="px-5 py-12 text-center sm:py-16">
-          <p className="text-ink text-sm font-medium">{emptyMessage}</p>
+          <p className="text-ink text-sm font-medium">
+            {query && data.length > 0 ? 'Aucun résultat pour cette recherche.' : emptyMessage}
+          </p>
           {emptyAction ? <div className="mt-4 flex justify-center">{emptyAction}</div> : null}
         </div>
+      ) : null}
+
+      {!loading && sorted.length > 0 ? (
+        <nav
+          aria-label="Pagination"
+          className="border-hairline flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-sm sm:px-5"
+        >
+          <p className="text-muted tabular">
+            {from}–{to} sur {sorted.length}
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="text-muted flex items-center gap-2 text-xs">
+              Lignes
+              <select
+                value={size}
+                onChange={e => {
+                  setSize(Number(e.target.value));
+                  setPage(1);
+                }}
+                className="border-border bg-surface text-ink h-8 rounded-md border px-2 text-xs"
+              >
+                {PAGE_SIZES.map(n => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setPage(currentPage - 1)}
+                disabled={currentPage <= 1}
+                className="text-muted hover:bg-subtle hover:text-ink h-8 rounded-md px-2.5 text-xs disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Précédent
+              </button>
+              {pageWindow(currentPage, pageCount).map((p, i) =>
+                p === '…' ? (
+                  <span key={`gap-${i}`} className="text-faint px-1 text-xs">
+                    …
+                  </span>
+                ) : (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setPage(p)}
+                    aria-current={p === currentPage ? 'page' : undefined}
+                    className={`tabular h-8 min-w-8 rounded-md px-2.5 text-xs ${
+                      p === currentPage
+                        ? 'bg-accent-soft text-accent-hover font-semibold'
+                        : 'text-muted hover:bg-subtle hover:text-ink'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                )
+              )}
+              <button
+                type="button"
+                onClick={() => setPage(currentPage + 1)}
+                disabled={currentPage >= pageCount}
+                className="text-muted hover:bg-subtle hover:text-ink h-8 rounded-md px-2.5 text-xs disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Suivant
+              </button>
+            </div>
+          </div>
+        </nav>
       ) : null}
     </div>
   );

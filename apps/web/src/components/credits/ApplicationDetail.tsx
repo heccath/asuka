@@ -21,7 +21,7 @@ import {
 } from '../../lib/credits';
 import { fetchTenantUsers, type ApiTenantUser } from '../../lib/utilisateurs';
 import { useSession } from '../auth/AuthGate';
-import { Badge, Button, Card, Input, LoadingPanel, Modal, Select } from '../ui';
+import { Badge, Button, Card, Input, LoadingPanel, Modal, SearchableSelect } from '../ui';
 
 import { ApplicationTimeline } from './ApplicationTimeline';
 import {
@@ -573,7 +573,7 @@ export function ApplicationDetail({
                 value={f.expenses ?? ''}
                 onChange={set('expenses')}
               />
-              <Select
+              <SearchableSelect
                 label="Avis"
                 value={f.recommendation ?? 'reserve'}
                 onChange={set('recommendation')}
@@ -595,7 +595,7 @@ export function ApplicationDetail({
           ) : null}
           {action === 'vote' ? (
             <>
-              <Select
+              <SearchableSelect
                 label="Votre vote"
                 value={f.vote ?? 'pour'}
                 onChange={set('vote')}
@@ -617,7 +617,7 @@ export function ApplicationDetail({
           ) : null}
           {action === 'decide' ? (
             <>
-              <Select
+              <SearchableSelect
                 label="Décision"
                 value={f.decision ?? 'approuvee'}
                 onChange={set('decision')}
@@ -627,7 +627,7 @@ export function ApplicationDetail({
                   { value: 'complements', label: 'Demander des compléments' },
                 ]}
               />
-              <Select
+              <SearchableSelect
                 label="Seconde personne (double validation)"
                 value={f.approvedBy ?? ''}
                 onChange={set('approvedBy')}
@@ -656,7 +656,7 @@ export function ApplicationDetail({
           ) : null}
           {action === 'guarantee' ? (
             <>
-              <Select
+              <SearchableSelect
                 label="Type"
                 value={f.type ?? 'caution'}
                 onChange={set('type')}
@@ -725,7 +725,7 @@ export function ApplicationDetail({
           ) : null}
           {action === 'disburse' ? (
             <>
-              <Select
+              <SearchableSelect
                 label="Canal"
                 value={f.channel ?? 'mobile_money'}
                 onChange={set('channel')}
@@ -735,7 +735,7 @@ export function ApplicationDetail({
                 ]}
               />
               {f.channel === 'guichet' ? (
-                <Select
+                <SearchableSelect
                   label="Caisse"
                   value={f.registerId ?? ''}
                   onChange={set('registerId')}
