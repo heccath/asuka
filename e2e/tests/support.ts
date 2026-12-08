@@ -70,11 +70,25 @@ export async function seedOtp(admin: Client, userId: string, purpose: string): P
  */
 export async function loginHttp(apiUrl: string, identifier: string): Promise<string> {
   for (let attempt = 1; attempt <= 18; attempt += 1) {
-    const res = await fetch(`${apiUrl}/api/v1/auth/login`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ identifier, password: E2E_PASSWORD }),
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${apiUrl}/api/v1/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ identifier, password: E2E_PASSWORD }),
+      });
+    } catch (err) {
+      // Phase 9 (fin-F1) : `yarn workspace @repo/api dev` (tsc --watch +
+      // node --watch, dev.mjs) peut redémarrer le process juste après que
+      // Playwright a jugé le serveur « prêt » (healthcheck /health passé),
+      // le temps d'une recompilation déclenchée par un fichier touché
+      // juste avant — la toute première vraie requête tombe alors en
+      // ECONNRESET/« fetch failed », jamais rejouée avant cette phase (la
+      // boucle ne retentait que sur 429, pas sur un échec réseau).
+      if (attempt === 18) throw err;
+      await new Promise(r => setTimeout(r, 1_000));
+      continue;
+    }
     if (res.status === 429) {
       await new Promise(r => setTimeout(r, 5_000));
       continue;
@@ -132,16 +146,30 @@ export async function setupOperator(): Promise<OperatorFixture> {
 
   // Utilisateurs (sans MFA — le login E2E passe en une étape ; les OTP des
   // actions sensibles sont injectés en base, cf. seedOtp).
+  // Phase 9 (fin-F1) : la matrice RBAC à 8 rôles (migration 0103) a scindé
+  // les permissions crédit/caisse hors de `agent_portail` (constat fait en
+  // exécutant réellement ce parcours pour la première fois depuis cette
+  // migration — jamais lancé en CI jusqu'ici). `agent_portail` seul ne porte
+  // plus `credits.decider`/`credits.octroyer` (déplacés vers `agent_d1`) ni
+  // aucun `caisse.*` (porté par `caissier`) — un même agent de terrain tient
+  // ici tout le circuit (inscription → décision → décaissement), donc les
+  // DEUX rôles crédit lui sont nécessaires ; les caissiers n'ont besoin que
+  // du rôle caisse.
   const users: {
     key: keyof OperatorFixture['userIds'];
     email: string;
     level: string;
-    role: string;
+    roles: string[];
   }[] = [
-    { key: 'agent', email: 'agent@e2e.test', level: 'organisation', role: 'agent_portail' },
-    { key: 'caissier1', email: 'caissier1@e2e.test', level: 'organisation', role: 'agent_portail' },
-    { key: 'caissier2', email: 'caissier2@e2e.test', level: 'organisation', role: 'agent_portail' },
-    { key: 'dg', email: 'dg@e2e.test', level: 'operateur', role: 'dg' },
+    {
+      key: 'agent',
+      email: 'agent@e2e.test',
+      level: 'organisation',
+      roles: ['agent_portail', 'agent_d1'],
+    },
+    { key: 'caissier1', email: 'caissier1@e2e.test', level: 'organisation', roles: ['caissier'] },
+    { key: 'caissier2', email: 'caissier2@e2e.test', level: 'organisation', roles: ['caissier'] },
+    { key: 'dg', email: 'dg@e2e.test', level: 'operateur', roles: ['dg'] },
   ];
   const userIds = {} as OperatorFixture['userIds'];
   const emails = {} as OperatorFixture['emails'];
@@ -167,10 +195,12 @@ export async function setupOperator(): Promise<OperatorFixture> {
     return hit.id;
   };
   for (const u of users) {
-    await admin.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [
-      userIds[u.key],
-      roleId(u.role),
-    ]);
+    for (const role of u.roles) {
+      await admin.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [
+        userIds[u.key],
+        roleId(role),
+      ]);
+    }
   }
 
   // Produit de crédit (paramètres + frais — cf. crédits.test.ts).
@@ -272,10 +302,21 @@ export async function cleanupOperator(admin: Client): Promise<void> {
   await del(`DELETE FROM loan_evaluations WHERE application_id IN (${applications})`);
   await del(`DELETE FROM committee_votes WHERE application_id IN (${applications})`);
   await del(`DELETE FROM application_decisions WHERE application_id IN (${applications})`);
-  await del(`DELETE FROM loan_applications WHERE client_id IN (${clients})`);
+  // `contracts.application_id` référence `loan_applications.id` (circuit D1)
+  // — le contrat doit être purgé AVANT la demande d'origine, sinon la
+  // contrainte de clé étrangère bloque la suppression de la demande.
   await del(`DELETE FROM contracts WHERE ${s}`);
+  await del(`DELETE FROM loan_applications WHERE client_id IN (${clients})`);
 
   // --- Clients : documents, KYC, groupes solidaires ------------------------
+  // `client_consents` (phase 6, migration 0105) : jamais ajoutée ici avant
+  // la phase 9 — la purge des clients échouait sur sa contrainte de clé
+  // étrangère dès qu'un parcours E2E capturait un consentement (inscription
+  // en ligne, demande de crédit).
+  await del(`DELETE FROM client_consents WHERE client_id IN (${clients})`);
+  // `mobile_money_payments` (phase 7, migration 0108) : même raison — purge
+  // préventive si un futur parcours E2E en vient à exercer le webhook.
+  await del(`DELETE FROM mobile_money_payments WHERE client_id IN (${clients})`);
   await del(`DELETE FROM client_documents WHERE client_id IN (${clients})`);
   await del(`DELETE FROM kyc_refusals WHERE client_id IN (${clients})`);
   await del(`DELETE FROM kyc_checks WHERE client_id IN (${clients})`);
@@ -315,6 +356,18 @@ export async function cleanupOperator(admin: Client): Promise<void> {
   await del(
     `DELETE FROM user_roles WHERE user_id IN
        (SELECT id FROM users WHERE email LIKE '%@e2e.test')`
+  );
+  // `discrepancy_procedures.resolved_by`/`.created_by` (migration 0090) ne
+  // sont PAS en ON DELETE CASCADE sur users — une procédure d'écart laissée
+  // par un run précédent (ex. interrompu avant son propre nettoyage) bloque
+  // alors la suppression des utilisateurs e2e de CE run avec le même e-mail
+  // (`users` n'a aucune contrainte d'unicité sur l'e-mail, voir
+  // db/operator-fixtures.ts) — purge explicite par e-mail plutôt que par
+  // structure courante, pour rattraper aussi les résidus d'un run antérieur.
+  await del(
+    `DELETE FROM discrepancy_procedures WHERE resolved_by IN
+       (SELECT id FROM users WHERE email LIKE '%@e2e.test')
+        OR created_by IN (SELECT id FROM users WHERE email LIKE '%@e2e.test')`
   );
   await del(`DELETE FROM users WHERE email LIKE '%@e2e.test'`);
   await del(`DELETE FROM structures WHERE name = 'Agence E2E'`);

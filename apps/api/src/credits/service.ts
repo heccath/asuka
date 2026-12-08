@@ -5,9 +5,12 @@ import { and, eq, sql } from 'drizzle-orm';
 
 import { postDisbursementEntry } from '../accounting/service.js';
 import { verifyOtp } from '../auth/service.js';
+import { requireNotFrozen } from '../common/aml-guard.js';
+import { notifyClient } from '../common/notify-client.js';
 import { auditWrite } from '../db/audit.js';
 import { getDb, getPrisma } from '../db/context.js';
 import {
+  clientConsents,
   loanApplicationGuarantees,
   productFees,
   productParameters,
@@ -20,6 +23,7 @@ import {
   assertWithinDelegation,
   recordApplicationEvent,
 } from './events.js';
+import { computeTeg } from './teg.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -105,6 +109,13 @@ export interface SimulateResult {
   monthlyPayment: number;
   schedule: { n: number; dueDate: Date; principal: number; interest: number; total: number }[];
   teg: number;
+  // Phase 7 (RG-Q4-SIM) : `computeTeg` (teg.ts) annualise déjà le taux
+  // périodique par composition — c'est la définition même du TAEG (taux
+  // ANNUEL effectif global), pas une notion distincte du TEG ici. Exposé
+  // sous les deux noms plutôt que recalculé en double : le client (et tout
+  // consommateur attendant `taeg`, terminologie la plus répandue côté
+  // réglementation UMOA/CEMAC) lit la même valeur que `teg`.
+  taeg: number;
   indicative: boolean;
 }
 
@@ -183,7 +194,11 @@ export async function simulateCredit(input: SimulateInput): Promise<SimulateResu
   const totalInterest = roundMoney(schedule.reduce((s, e) => s + e.interest, 0));
   const totalRepayable = roundMoney(capital + totalInterest + totalFees);
   const monthlyPayment = roundMoney(totalRepayable / input.duration);
-  const teg = roundMoney(((totalInterest + totalFees) / capital) * (12 / input.duration) * 100);
+  // Méthode actuarielle (DEC-TEG) : les frais sont prélevés à l'avance, donc
+  // déduits du capital effectivement reçu par le client pour le calcul du
+  // coût réel — voir teg.ts pour la justification complète.
+  const netDisbursed = roundMoney(capital - totalFees);
+  const teg = computeTeg(netDisbursed, schedule, 12);
 
   return {
     productId: product.id,
@@ -200,6 +215,7 @@ export async function simulateCredit(input: SimulateInput): Promise<SimulateResu
     monthlyPayment,
     schedule,
     teg,
+    taeg: teg,
     indicative: true,
   };
 }
@@ -225,7 +241,8 @@ export async function assertClientEligible(clientId: string): Promise<void> {
   const rows = await db.execute<Record<string, unknown>>(sql`
     SELECT c.kyc_status,
            EXISTS (SELECT 1 FROM client_documents d
-                   WHERE d.client_id = c.id AND d.document_type = 'piece_identite'
+                   WHERE d.client_id = c.id
+                     AND d.document_type IN ('piece_identite', 'cni', 'passeport')
                      AND d.status = 'valide' AND d.valid_until > now()) AS id_valid
     FROM clients c WHERE c.id = ${clientId}
   `);
@@ -268,7 +285,39 @@ export async function submitApplication(
     );
   }
   await assertWithinProductBounds(input.productId, input.amount, input.duration);
-  if (!input.draft) await assertClientEligible(input.clientId);
+  if (!input.draft) {
+    await assertClientEligible(input.clientId);
+    // Phase 7 (fin-B4) : avant cette phase, `submitApplication` ne faisait
+    // AUCUN contrôle AML (seul `disburseCredit` l'appelait) ni AUCUN
+    // contrôle de doublon — un client pouvait avoir N demandes actives en
+    // parallèle sur le même produit sans qu'aucune règle ne l'empêche.
+    await requireNotFrozen(input.clientId);
+    // Une demande 'approuvee' dont le contrat est déjà cloture/radie ne
+    // bloque plus un nouvel emprunt (BUG B25, campagne de recette) :
+    // `loan_applications.status` ne quitte jamais 'approuvee' après
+    // l'octroi (seul `contracts.status` avance), donc sans cette
+    // exclusion un client ne pouvait plus jamais réemprunter sur le même
+    // produit une fois son 1er crédit intégralement remboursé.
+    const duplicate = await db.execute<{ n: number }>(sql`
+      SELECT count(*)::int AS n FROM loan_applications la
+      WHERE la.client_id = ${input.clientId}::uuid
+        AND la.product_id = ${input.productId}::uuid
+        AND (
+          la.status IN ('soumise', 'en_evaluation', 'en_comite')
+          OR (la.status = 'approuvee' AND NOT EXISTS (
+            SELECT 1 FROM contracts c
+            WHERE c.application_id = la.id AND c.status IN ('cloture', 'radie')
+          ))
+        )
+    `);
+    if (duplicate.rows[0].n > 0) {
+      throw new HttpError(
+        'Une demande est déjà en cours pour ce client sur ce produit (doublon).',
+        409,
+        'duplicate_application'
+      );
+    }
+  }
 
   const status = input.draft ? 'brouillon' : 'soumise';
   const now = new Date();
@@ -293,6 +342,19 @@ export async function submitApplication(
     // tenu jusqu'à la fin de la transaction, et bloquerait les UPDATE Prisma suivants.
     await getPrisma().$executeRaw`
       UPDATE loan_applications SET group_id = ${input.groupId}::uuid WHERE id = ${app.id}::uuid`;
+  }
+  // RGPD (phase 6) : `loan_applications.consent_version/consent_at` étaient
+  // décoratifs (jamais exploités ailleurs) — tracés désormais dans
+  // `client_consents` comme toute autre collecte. Seulement à la soumission
+  // réelle (pas un brouillon, qui n'engage encore rien).
+  if (!input.draft) {
+    await getDb().insert(clientConsents).values({
+      clientId: input.clientId,
+      purpose: 'instruction_dossier_credit',
+      legalBasis: 'execution_contrat',
+      version: input.consentVersion,
+      granted: true,
+    });
   }
   await recordApplicationEvent({
     applicationId: app.id,
@@ -555,6 +617,28 @@ export async function decideApplication(input: DecideInput): Promise<{ status: s
   if (!['en_comite', 'en_evaluation', 'soumise'].includes(app.status)) {
     throw new HttpError(`Décision impossible au statut « ${app.status} ».`, 409, 'invalid_status');
   }
+  // fin-D1b (phase 4) — garde d'élévation de privilège absente du circuit :
+  // rien n'empêchait l'évaluateur du dossier (credits.evaluer) d'être AUSSI
+  // le second validateur indépendant (`approvedBy`) de sa propre décision —
+  // exactement le risque qu'actors.md §8.2 documente (« personne ne monte ET
+  // ne décide seul »). `decidedBy` peut rester l'évaluateur (US-C-20 n'exige
+  // qu'UN second validateur distinct, déjà vérifié ci-dessus pour
+  // `decidedBy !== approvedBy` — resserrer sur `decidedBy` aussi romprait ce
+  // contrat déjà testé) ; c'est `approvedBy`, le second regard indépendant
+  // avec son propre OTP, qui doit être réellement indépendant de l'évaluation.
+  const lastEvaluation = await getDb().execute<{ evaluator_id: string | null }>(sql`
+    SELECT evaluator_id FROM loan_evaluations
+    WHERE application_id = ${input.applicationId}::uuid
+    ORDER BY version DESC LIMIT 1
+  `);
+  const evaluatorId = lastEvaluation.rows[0]?.evaluator_id ?? null;
+  if (evaluatorId && evaluatorId === input.approvedBy) {
+    throw new HttpError(
+      "L'évaluateur du dossier ne peut pas en être aussi l'approbateur indépendant (fin-D1b).",
+      422,
+      'maker_checker'
+    );
+  }
   // Délégations par montant (P5) : un approbateur ne valide pas au-delà de son plafond.
   if (input.decision === 'approuvee') {
     const amount = Number(app.amountRequested);
@@ -615,6 +699,20 @@ export async function decideApplication(input: DecideInput): Promise<{ status: s
     entityId: input.applicationId,
     action: `decided.${input.decision}`,
   });
+  // Phase 7 : avant cette phase, aucun événement crédit ne notifiait jamais
+  // le client — ni dev-stub ni envoi réel. Canal choisi par SA préférence
+  // (clients.notification_channel), jamais imposé.
+  const decisionLabel =
+    input.decision === 'approuvee'
+      ? 'approuvée'
+      : input.decision === 'refusee'
+        ? 'refusée'
+        : 'en attente de compléments';
+  await notifyClient(
+    app.clientId,
+    `Votre demande de crédit est ${decisionLabel}.`,
+    'Décision sur votre demande de crédit'
+  );
   return { status: input.decision };
 }
 
@@ -806,6 +904,10 @@ export async function disburseCredit(
       'not_approved'
     );
   }
+  // LCB-FT (phase 6) : un client gelé APRÈS l'octroi d'un contrat ne doit pas
+  // pouvoir en recevoir le décaissement — seule l'épargne était gardée avant
+  // cette phase (voir common/aml-guard.ts).
+  await requireNotFrozen(contract.clientId);
 
   await verifyOtp(input.requestedBy, 'decaissement', input.otpCode);
 
@@ -939,6 +1041,12 @@ export async function disburseCredit(
     entityId: disb.id,
     action: `disbursed.${input.channel}`,
   });
+  // Phase 7 : notification de décaissement, absente avant cette phase.
+  await notifyClient(
+    contract.clientId,
+    `Votre crédit de ${netAmount} XOF a été décaissé.`,
+    'Décaissement de votre crédit'
+  );
   return { id: disb.id, status: disb.status };
 }
 
@@ -1017,11 +1125,24 @@ export async function listCreditCalendar(range: {
   }));
 }
 
-export async function listContracts(): Promise<{
+// Phase 9 (fin-F3) : avant cette phase, cette liste n'était bornée par
+// AUCUNE limite — un SELECT complet quel que soit le nombre de contrats.
+// Plafond par défaut généreux (200) plutôt qu'une vraie pagination (page/
+// curseur) côté écran, qui reste à construire — ce plafond protège déjà la
+// requête d'un portefeuille qui grossit sans jamais planter l'écran.
+const DEFAULT_LIST_LIMIT = 200;
+const MAX_LIST_LIMIT = 500;
+
+export async function listContracts(opts: { limit?: number; offset?: number } = {}): Promise<{
   contracts: ContractRow[];
   summary: ContractsSummary;
 }> {
   const db = getDb();
+  const limit = Math.min(
+    opts.limit && opts.limit > 0 ? opts.limit : DEFAULT_LIST_LIMIT,
+    MAX_LIST_LIMIT
+  );
+  const offset = opts.offset && opts.offset > 0 ? opts.offset : 0;
   const rows = await db.execute<Record<string, unknown>>(sql`
     SELECT c.id,
            c.contract_no AS "contractNo",
@@ -1044,6 +1165,7 @@ export async function listContracts(): Promise<{
       LIMIT 1
     ) nxt ON true
     ORDER BY c.created_at DESC
+    LIMIT ${limit} OFFSET ${offset}
   `);
   const contracts: ContractRow[] = rows.rows.map(r => ({
     id: String(r.id),

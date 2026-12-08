@@ -15,8 +15,11 @@ import {
   getPortal,
   listFeatureFlags,
   listPendingUsers,
+  listTeam,
   listUsers,
+  reassignTeam,
   setFeatureFlag,
+  setUserManager,
   setUserRoles,
   setUserStructure,
   setUserStatus,
@@ -225,6 +228,55 @@ export class PortalController {
       ? (body.roleCodes as unknown[]).filter((c): c is string => typeof c === 'string')
       : [];
     return setUserRoles(sub, userId, roleCodes);
+  }
+
+  // Sous-utilisateurs (fin-C1/C3, phase 4) — rattachement à un responsable
+  // (utilisateurs.configurer, même gate que les autres écritures sur un
+  // compte). managerId: null détache.
+  @Patch('users/:id/manager')
+  async setUserManagerHandler(
+    @Req() req: Request,
+    @Param('id') userId: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const sub = await gate(req, 'utilisateurs', 'configurer');
+    const managerId = body.managerId === null ? null : str(body.managerId);
+    if (managerId === undefined) {
+      throw new HttpError('managerId est requis (ou null pour détacher).', 400, 'bad_request');
+    }
+    await setUserManager(sub, userId, managerId);
+    return { changed: true };
+  }
+
+  // Équipe d'un responsable (fin-C3) — directs et indirects.
+  @Get('users/:id/team')
+  async teamHandler(
+    @Req() req: Request,
+    @Param('id') managerId: string
+  ): Promise<Record<string, unknown>> {
+    const sub = await gate(req, 'utilisateurs', 'lire');
+    void sub;
+    return { team: await listTeam(managerId) };
+  }
+
+  // Réaffectation en lot (fin-C3/C4) — change le responsable de plusieurs
+  // comptes en une fois (ex. avant de désactiver un responsable sortant).
+  @Post('users/reassign')
+  async reassignHandler(
+    @Req() req: Request,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const sub = await gate(req, 'utilisateurs', 'configurer');
+    const userIds = Array.isArray(body.userIds)
+      ? (body.userIds as unknown[]).filter((c): c is string => typeof c === 'string')
+      : [];
+    if (userIds.length === 0) throw new HttpError('userIds est requis.', 400, 'bad_request');
+    const newManagerId = body.newManagerId === null ? null : str(body.newManagerId);
+    if (newManagerId === undefined) {
+      throw new HttpError('newManagerId est requis (ou null pour détacher).', 400, 'bad_request');
+    }
+    await reassignTeam(sub, userIds, newManagerId);
+    return { reassigned: userIds.length };
   }
 }
 

@@ -427,6 +427,7 @@ model Structure {
   cashRegisters   CashRegister[]
   journalLines    JournalLine[]
   billingLineItems BillingLineItem[]
+  importJobs      ImportJob[]
   @@map("structures")
 }
 
@@ -1584,11 +1585,13 @@ model ImportJob {
   errorRows    Int      @default(0) @map("error_rows")
   importedRows Int      @default(0) @map("imported_rows")
   report       Json     @default("{}")
+  structureId  String?  @map("structure_id") @db.Uuid
   createdBy    String   @map("created_by") @db.Uuid
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
   finishedAt   DateTime? @map("finished_at") @db.Timestamptz
 
-  creator User          @relation(fields: [createdBy], references: [id])
+  creator   User       @relation(fields: [createdBy], references: [id])
+  structure Structure? @relation(fields: [structureId], references: [id])
   errors ImportError[]
   @@map("import_jobs")
 }

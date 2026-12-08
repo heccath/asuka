@@ -3,8 +3,8 @@
 // Le login a lieu AVANT la pose du tenant — Prisma est utilisé avec
 // $queryRaw/$executeRaw pour les SQL functions SECURITY DEFINER.
 import { normalizePhone } from '../common/phone.js';
-import { pool } from '../db/client.js';
 import { getPrisma } from '../db/context.js';
+import { getRequestPool } from '../db/establishment-context.js';
 import { pgErrorCode, pgErrorMessage } from '../db/pg-errors.js';
 
 import { AuthError } from './errors.js';
@@ -63,7 +63,7 @@ function canonicalIdentifier(identifier: string): string {
 }
 
 async function findUser(identifier: string): Promise<AuthUser | null> {
-  const res = await pool.query<UserRow>('SELECT * FROM app_auth_find_user($1)', [
+  const res = await getRequestPool().query<UserRow>('SELECT * FROM app_auth_find_user($1)', [
     canonicalIdentifier(identifier),
   ]);
   const r = res.rows[0];

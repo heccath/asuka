@@ -136,9 +136,17 @@ UPDATE roles SET parent_id = (SELECT id FROM roles WHERE code = 'super_admin')
 --    Le siège est le point de rattachement naturel de l'opérateur (l'admin y
 --    est d'ailleurs rattaché avec `structure_id IS NULL` = périmètre global).
 -- ---------------------------------------------------------------------------
+-- Phase 5 (D11) : `structures` n'a AUCUNE contrainte unique sur (type, name) —
+-- `ON CONFLICT DO NOTHING` ci-dessus ne retenait donc RIEN : chaque replay de
+-- ce seed sur une base déjà seedée insérait un second « Siège » (constaté en
+-- développement : deux lignes identiques, clé React dupliquée sur /bo et
+-- /bo/reporting). `WHERE NOT EXISTS` rend l'insertion réellement idempotente
+-- sans ajouter de contrainte (une contrainte unique est un chantier à part,
+-- qui doit d'abord vérifier qu'aucune installation réelle n'a déjà deux sièges
+-- légitimement nommés pareil).
 INSERT INTO structures (type, name, zone)
-VALUES ('siege', 'Siège', 'Dakar')
-ON CONFLICT DO NOTHING;
+SELECT 'siege', 'Siège', 'Dakar'
+WHERE NOT EXISTS (SELECT 1 FROM structures WHERE type = 'siege');
 
 -- ---------------------------------------------------------------------------
 -- 4. Compte administrateur de l'opérateur

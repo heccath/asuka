@@ -507,9 +507,15 @@ Le socle hors-ligne (`packages/offline_sync`) est testé.
 
 ## 5. Décisions attendues
 
+> **28/11/2026 — tranchées.** Les 5 décisions ci-dessous ont été actées dans
+> [decisions-phase1.md](decisions-phase1.md) (DEC-1 à DEC-5) à l'ouverture de
+> la phase 1 du [plan ERP global](plan-erp-global.md). Le détail et la
+> justification de chacune sont dans ce document ; seule DEC-3 (fournisseurs)
+> reste provisoire (décision d'achat déléguée au responsable administratif).
+
 1. **Souscription en ligne** : revue par un agent pour toutes les demandes, ou libre-service
-   pour certains produits ? (phase B)
-2. **Sous-utilisateur** : rattachement à un responsable avec périmètre hérité ? (phase C)
-3. **Fournisseurs** : SMS et mobile money (phase A1 et B7).
-4. **Reprise de données** : existe-t-il une base ou des fichiers de l'ancien système à importer ?
-5. **Langues et devises** : XOF uniquement et français uniquement au démarrage ?
+   pour certains produits ? (phase B) → **DEC-1** : par un agent pour toutes les demandes au démarrage.
+2. **Sous-utilisateur** : rattachement à un responsable avec périmètre hérité ? (phase C) → **DEC-2** : oui, avec anti-cycle et profondeur limitée.
+3. **Fournisseurs** : SMS et mobile money (phase A1 et B7). → **DEC-3** : agrégateur Sénégal par défaut, choix final à l'achat.
+4. **Reprise de données** : existe-t-il une base ou des fichiers de l'ancien système à importer ? → **DEC-4** : aucun système antérieur identifié, pas de reprise externe prévue.
+5. **Langues et devises** : XOF uniquement et français uniquement au démarrage ? → **DEC-5** : oui.

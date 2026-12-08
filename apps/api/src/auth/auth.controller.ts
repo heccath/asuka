@@ -36,12 +36,17 @@ function stringParam(value: unknown): value is string {
 interface LoginBody {
   identifier?: unknown;
   password?: unknown;
+  /** Slug de l'IMF (PLAN-P4-connexion) — requis en multi-IMF, ignoré sinon.
+   *  Lu directement par establishmentMiddleware (avant ce contrôleur) : ce
+   *  champ documente la forme attendue, il n'est pas relu ici. */
+  est?: unknown;
 }
 
 interface OtpBody {
   identifier?: unknown;
   purpose?: unknown;
   code?: unknown;
+  est?: unknown;
 }
 
 interface ResetBody {

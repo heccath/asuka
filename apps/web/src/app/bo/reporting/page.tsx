@@ -113,10 +113,13 @@ export default function ReportingPage() {
           },
         ]);
         setAsOf(k.asOf ? new Date(k.asOf as string).toLocaleString('fr-FR') : null);
-        setLiveLoaded(true);
         setError(null);
       } catch (err) {
         setError(err instanceof ApiError ? err.message : 'Impossible de charger les indicateurs.');
+      } finally {
+        // Phase 9 (fin-F1/G3) : posé même en cas d'échec — sinon l'onglet
+        // reste indéfiniment en état "chargement".
+        setLiveLoaded(true);
       }
     })();
   }, [isDemo]);
@@ -202,6 +205,7 @@ export default function ReportingPage() {
                 <DataTable
                   columns={kpiColumns}
                   data={kpis}
+                  loading={!isDemo && !liveLoaded}
                   rowKey={r => r.famille + r.indicateur}
                 />
               </Card>
@@ -221,7 +225,7 @@ export default function ReportingPage() {
                 ) : (
                   <DataTable
                     columns={consolidatedColumns}
-                    data={consolidated?.lines ?? []}
+                    data={consolidated?.byStructure ?? []}
                     rowKey={r => r.structureId}
                     loading={consolidated === null}
                     emptyMessage="Aucune agence."

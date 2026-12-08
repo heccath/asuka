@@ -103,7 +103,10 @@ beforeAll(async () => {
     structureId
   );
 
-  const roleDg = await createTestRole(admin, 'dg_groups', 'DG', {
+  // Code `jrole_*` (convention des rôles de test) : dg_groups a été supprimé
+  // en phase 4 (DEC-P4-roles) — réutiliser son ancien code créerait un
+  // conflit avec l'invariant du seed 0012 qui vérifie son absence.
+  const roleDg = await createTestRole(admin, 'jrole_groups_dg', 'DG', {
     permissions: [{ module: 'groupes', action: 'lire' }],
   });
   await assignRole(admin, dgId, roleDg);

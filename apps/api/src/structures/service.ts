@@ -84,11 +84,27 @@ export async function createStructure(input: StructureInput): Promise<StructureV
   if (!input.name.trim()) throw new HttpError('name est requis.', 400, 'bad_request');
   if (!VALID_TYPES.has(input.type))
     throw new HttpError(`Type invalide : ${input.type}`, 400, 'bad_request');
-  const parentId =
+  let parentId =
     input.parentId ??
     (await db.execute<{ id: string | null }>(sql`SELECT app_current_structure()::text AS id`))
       .rows[0]?.id ??
     null;
+
+  // BUG B21 (campagne de recette) : le formulaire « Ajouter une structure »
+  // n'envoie jamais `parentId`, et le seul créateur réaliste (`super_admin`)
+  // n'a par construction aucune structure posée — `parentId` résolvait donc
+  // systématiquement à `null` pour TOUTE agence créée via l'IHM normale,
+  // cassant la cascade `app_visible_structures()` pour tout acteur Siège
+  // (`dg` ne pouvait plus voter/agir sur les demandes de crédit, clients,
+  // caisse ou épargne de ces agences). Seul le siège racine peut
+  // légitimement n'avoir aucun parent (opérateur unique, ADR-007) ; toute
+  // agence/point de service sans parent explicite est rattaché au siège.
+  if (!parentId && input.type !== 'siege') {
+    const siege = await db.execute<{ id: string }>(sql`
+      SELECT id FROM structures WHERE type = 'siege' AND deleted_at IS NULL ORDER BY created_at LIMIT 1
+    `);
+    parentId = siege.rows[0]?.id ?? null;
+  }
 
   const rows = await db
     .insert(structures)

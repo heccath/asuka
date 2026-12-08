@@ -44,6 +44,11 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['src/**/*.{test,spec}.ts'],
+    // src/multi-imf/isolation.test.ts a besoin d'ASUKA_CONTROL_URL/ASUKA_BASE_URL
+    // posées AVANT le chargement du module db/establishments.ts (constante lue
+    // une seule fois à l'import) : il ne peut PAS tourner dans cette suite, qui
+    // ne les pose jamais. Invocation dédiée : scripts/run-multi-imf-isolation-test.mjs.
+    exclude: ['**/node_modules/**', 'src/multi-imf/**'],
 
     // ⚠️ NODE_ENV est forcé à `test`, pas `development`.
     //

@@ -4,9 +4,16 @@
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { createStructureRow, operatorId, resetBusinessData } from '../db/operator-fixtures.js';
+import {
+  createStructureRow,
+  createUser,
+  operatorId,
+  resetBusinessData,
+} from '../db/operator-fixtures.js';
+import { createRule } from '../rules/rules.service.js';
 
 import { reactivateExpiredMoratoria } from './moratorium.js';
+import { requestRescheduling } from './service.js';
 
 const ADMIN_URL = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/asuka';
 
@@ -14,6 +21,7 @@ let admin: Client;
 let reachable = true;
 let contractId: string;
 let scheduleId: string;
+let userId: string;
 
 beforeAll(async () => {
   try {
@@ -27,6 +35,7 @@ beforeAll(async () => {
   await operatorId(admin);
   await resetBusinessData(admin);
   const structureId = await createStructureRow(admin, 'Siège MO', 'siege');
+  userId = await createUser(admin, 'mora@test.test', 'hash', structureId);
   const c = await admin.query<{ id: string }>(
     `INSERT INTO clients (structure_id, last_name, phone, status)
      VALUES ($1, 'Mora', '+221770000046', 'client') RETURNING id`,
@@ -94,4 +103,21 @@ describe('réactivation des échéances après moratoire (D1)', () => {
     const again = await reactivateExpiredMoratoria(new Date('2026-11-22T00:00:00Z'));
     expect(again.reactivated).toBe(0);
   });
+
+  // D7 (phase 5) : credit.reechelonnements_max était figé à 1 (en dur) —
+  // une règle active à 0 doit désormais refuser même la première demande.
+  it.skipIf(!reachable)(
+    'credit.reechelonnements_max à 0 refuse même le premier rééchelonnement',
+    async () => {
+      await createRule(userId, {
+        key: 'credit.reechelonnements_max',
+        scopeType: 'global',
+        value: { max: 0 },
+        status: 'actif',
+      });
+      await expect(
+        requestRescheduling({ contractId, requestedBy: userId, downPayment: 0, months: 3 })
+      ).rejects.toMatchObject({ code: 'max_rescheduling' });
+    }
+  );
 });

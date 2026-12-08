@@ -228,7 +228,7 @@ async function fetchLive(): Promise<{ live: LiveData; scopeName: string | null }
     relances: arrears.filter(a => a.nextAction !== null).length,
     arrearsBuckets: buckets,
     series,
-    structures: c.lines.map(l => ({
+    structures: c.byStructure.map(l => ({
       name: l.name,
       encours: l.encours,
       savings: l.savings,

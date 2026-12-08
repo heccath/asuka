@@ -16,6 +16,7 @@ export function BoShell({ children }: { children: ReactNode }) {
     <AppShell
       groups={groups}
       operatorLabel={operator ? `${operator.name} · ${operator.code}` : undefined}
+      logoUrl={operator?.logoUrl ?? undefined}
       user={
         user ?? {
           name: '—',

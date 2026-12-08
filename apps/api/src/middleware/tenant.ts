@@ -6,12 +6,17 @@
 //   getDb() → Drizzle(poolClient) ✅ RLS
 //   getPrisma() → PrismaClient singleton ⚠️ pas de RLS
 import type { NextFunction, Request, Response } from 'express';
-import type { Pool } from 'pg';
 
 import { requestContext } from '../db/context.js';
+import { getRequestPool } from '../db/establishment-context.js';
 
-export function tenantMiddleware(pool: Pool) {
+// Opérateur unique OU IMF identifiée (establishmentMiddleware, monté avant
+// celui-ci) : getRequestPool() renvoie le pool de l'IMF résolue pour cette
+// requête, ou le pool par défaut sinon — jamais un paramètre fixé au
+// bootstrap, pour que chaque requête puisse viser une base différente.
+export function tenantMiddleware() {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const pool = getRequestPool();
     const client = await pool.connect();
     try {
       await client.query('BEGIN');

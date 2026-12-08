@@ -49,7 +49,13 @@ test.describe('Refonte web — connexion + back-office', () => {
         .fill(process.env.E2E_PASSWORD ?? 'E2ePass2026!');
       await page.getByRole('button', { name: 'Se connecter' }).click();
       await expect(page).toHaveURL(/\/bo$/);
-      await expect(page.getByRole('heading', { name: 'Tableau de bord' })).toBeVisible();
+      // Phase 9 (fin-F1) : le <h1> de /bo est un vœu dépendant de l'heure
+      // (« Bonjour, Prénom » / « Bonsoir, Prénom », apps/web/src/app/bo/page.tsx)
+      // depuis une phase antérieure — jamais remarqué car cette suite n'avait
+      // jamais tourné jusqu'ici. Le fil d'Ariane, stable, confirme la page.
+      await expect(page.getByRole('navigation', { name: "Fil d'Ariane" })).toContainText(
+        'Tableau de bord'
+      );
     });
 
     test('bouton « Explorer la démo » → mode démo (sans backend)', async ({ page }) => {
@@ -57,7 +63,9 @@ test.describe('Refonte web — connexion + back-office', () => {
       await page.goto('/login');
       await page.getByRole('button', { name: 'Explorer la démo' }).click();
       await expect(page).toHaveURL(/\/bo$/);
-      await expect(page.getByRole('heading', { name: 'Tableau de bord' })).toBeVisible();
+      await expect(page.getByRole('navigation', { name: "Fil d'Ariane" })).toContainText(
+        'Tableau de bord'
+      );
       await expect(page.getByText('Mamadou Ndiaye')).toBeVisible();
       // Déconnexion depuis le mode démo → retour à la page de connexion.
       await page.getByRole('button', { name: /Mamadou Ndiaye/ }).click();
@@ -96,7 +104,9 @@ test.describe('Refonte web — connexion + back-office', () => {
 
     test('tableau de bord : indicateurs + navigation', async ({ page }) => {
       await page.goto('/bo');
-      await expect(page.getByRole('heading', { name: 'Tableau de bord' })).toBeVisible();
+      await expect(page.getByRole('navigation', { name: "Fil d'Ariane" })).toContainText(
+        'Tableau de bord'
+      );
       await expect(page.getByText('Portefeuille en cours')).toBeVisible();
       // Navigation par le menu latéral.
       await page.getByRole('link', { name: 'Caisse', exact: true }).click();
@@ -425,8 +435,86 @@ test.describe('Refonte web — connexion + back-office', () => {
       // Web : le sélecteur multi-agences n'apparaît pas pour le chef.
       await page.addInitScript(t => window.localStorage.setItem('asuka.auth.token', t), chefToken);
       await page.goto('/bo');
-      await expect(page.getByRole('heading', { name: 'Tableau de bord' })).toBeVisible();
+      await expect(page.getByRole('navigation', { name: "Fil d'Ariane" })).toContainText(
+        'Tableau de bord'
+      );
       await expect(page.getByLabel('Périmètre de consultation')).toHaveCount(0);
+    });
+
+    test('création déléguée : un porteur de utilisateurs.configurer sans roles.configurer ne peut pas s’attribuer un rôle qui le donne (non-élévation, phase 9 fin-F1)', async ({
+      request,
+    }) => {
+      // Aucun des 8 rôles métier seedés (migration 0103) ne combine
+      // `utilisateurs.configurer` sans `roles.configurer` (seuls dg/
+      // super_admin créent des comptes, et les deux ont déjà roles.configurer)
+      // — le garde-fou d'élévation (fin-C2, DEC-P4-elevation) n'est donc
+      // exercé par AUCUN rôle seedé aujourd'hui. Rôle personnalisé créé en
+      // SQL direct (même patron que les fiches chef_agence plus haut — seule
+      // la vérification d'élévation elle-même doit passer par l'API, pas sa
+      // préparation) : donne `utilisateurs.configurer` SANS `roles.configurer`,
+      // exactement le scénario réel que le garde-fou doit couvrir (un rôle
+      // personnalisé créé après coup par le DG via l'éditeur RBAC).
+      const roleRes = await fixture.admin.query<{ id: string }>(
+        `INSERT INTO roles (code, name) VALUES ($1, 'RH E2E (sans roles.configurer)') RETURNING id`,
+        [`rh_e2e_${Date.now()}`]
+      );
+      const roleId = roleRes.rows[0].id;
+      await fixture.admin.query(
+        `INSERT INTO role_permissions (role_id, module, action) VALUES ($1, 'utilisateurs', 'configurer')`,
+        [roleId]
+      );
+
+      const created = await request.post(`${API_URL}/api/v1/structures`, {
+        headers: { Authorization: `Bearer ${token}` },
+        data: { name: 'Agence E2E NonElevation', type: 'agence', zone: 'Rufisque' },
+      });
+      expect(created.status()).toBe(201);
+      const { structure } = (await created.json()) as { structure: { id: string } };
+      const rhRes = await fixture.admin.query<{ id: string }>(
+        `INSERT INTO users (structure_id, level, email, password_hash, status)
+         VALUES ($1, 'operateur', 'rh-nonelev@e2e.test', $2, 'actif') RETURNING id`,
+        [structure.id, await bcrypt.hash(E2E_PASSWORD, 10)]
+      );
+      await fixture.admin.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [
+        rhRes.rows[0].id,
+        roleId,
+      ]);
+      const rhToken = await loginHttp(API_URL, 'rh-nonelev@e2e.test');
+
+      // Ce rôle donne utilisateurs.configurer (atteint la route) mais PAS
+      // roles.configurer — tenter de créer un compte avec le rôle `dg` (qui
+      // donne roles.configurer) doit être refusé.
+      const escalation = await request.post(`${API_URL}/api/v1/portal/users`, {
+        headers: { Authorization: `Bearer ${rhToken}` },
+        data: {
+          email: 'escalade@e2e.test',
+          password: E2E_PASSWORD,
+          firstName: 'Escalade',
+          lastName: 'Test',
+          structureId: structure.id,
+          roleCodes: ['dg'],
+        },
+      });
+      expect(escalation.status()).toBe(403);
+      const body = (await escalation.json()) as { message?: string };
+      expect(body.message).toMatch(/Élévation de privilège refusée/);
+
+      // Le même utilisateur PEUT créer un compte avec un rôle qu'il ne
+      // détient pas lui-même, tant que ce rôle ne donne pas roles.configurer
+      // (RG-Q5, rôles spécialisés non hiérarchiques — DEC-P4-elevation) :
+      // non régressé par le garde-fou ci-dessus.
+      const allowed = await request.post(`${API_URL}/api/v1/portal/users`, {
+        headers: { Authorization: `Bearer ${rhToken}` },
+        data: {
+          email: 'delegue-ok@e2e.test',
+          password: E2E_PASSWORD,
+          firstName: 'Delegue',
+          lastName: 'Ok',
+          structureId: structure.id,
+          roleCodes: ['caissier'],
+        },
+      });
+      expect(allowed.status()).toBe(201);
     });
 
     test('utilisateurs : le DG crée un caissier rattaché à une agence + change ses rôles (test direction)', async ({

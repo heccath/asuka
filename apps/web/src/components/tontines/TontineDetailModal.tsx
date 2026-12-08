@@ -33,10 +33,6 @@ const fcfa = (v: string | number | null | undefined): string =>
 
 const fmtDate = (d: string): string => new Date(d).toLocaleDateString('fr-FR', { timeZone: 'UTC' });
 
-/** Montant en millions, lisible dans une case d'indicateur (2 400 000 → « 2,4 »). */
-const millions = (v: number): string =>
-  (v / 1_000_000).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-
 function errMessage(err: unknown): string {
   return err instanceof ApiError ? err.message : 'Action impossible — réessayez.';
 }
@@ -222,14 +218,12 @@ export function TontineDetailModal({
                   },
                   {
                     label: 'Pot par levée',
-                    value: millions(Number(t?.contribution ?? 0) * members.length),
-                    unit: 'M FCFA',
+                    value: fcfa(Number(t?.contribution ?? 0) * members.length),
                     hint: 'cotisation × membres',
                   },
                   {
                     label: 'Versé à ce jour',
-                    value: millions(sessionsLevied * Number(t?.contribution ?? 0) * members.length),
-                    unit: 'M FCFA',
+                    value: fcfa(sessionsLevied * Number(t?.contribution ?? 0) * members.length),
                     hint: 'pots des levées closes',
                   },
                   {

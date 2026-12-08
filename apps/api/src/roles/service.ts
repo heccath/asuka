@@ -42,6 +42,54 @@ function assertNotProtected(role: { code: string; isTemplate: boolean }, action:
   }
 }
 
+// RG-Q5-CUMUL (plan-rg-decisions.md §5.4, phase 4) — garde-fou de séparation
+// des tâches. actors.md §8.2 : « personne ne monte, n'approuve et ne
+// décaisse un crédit seul ». Vérifié sur le cumul EFFECTIF d'un COMPTE
+// (toutes ses permissions, tous rôles confondus) — pas sur un rôle isolé :
+// le contournement le plus simple est d'assigner deux rôles complémentaires
+// à un même compte plutôt que d'éditer un seul rôle. Appelé par
+// portal/service.ts à la création et à la modification des rôles d'un
+// utilisateur (decisions-phase4.md : l'emplacement suit explicitement
+// plan-rg-decisions.md §5.9, « dans portal/service.ts, pas le contrôleur »).
+//
+// Portée volontairement plus étroite que la lecture littérale de §5.4
+// (« deux permissions quelconques de la liste de six ») : `dg` cumule tout le
+// cycle PAR CONSTRUCTION (décision de phase 1, seed 0012 — « DG : opérateur
+// entier, seul porteur de l'éditeur RBAC ») et `chef_agence` cumule déjà
+// `credits.decider` et `caisse.encaisser` dans la matrice livrée et testée
+// depuis la phase 1. Élargir la règle à ces deux cas casserait un
+// comportement déjà décidé et testé, sans décision produit nouvelle pour les
+// séparer — documenté comme question ouverte dans decisions-phase4.md,
+// plutôt que tranché unilatéralement ici. La règle ci-dessous cible le risque
+// qu'actors.md §8.2 documente sans ambiguïté : la même personne qui MONTE un
+// dossier de crédit ne doit pas pouvoir, en plus, le DÉCIDER, le DÉCAISSER ou
+// le COMPTABILISER.
+const CREDIT_CYCLE_INSTRUCTION = [
+  { module: 'credits', action: 'creer' },
+  { module: 'credits', action: 'evaluer' },
+];
+const CREDIT_CYCLE_GATEKEEPING = [
+  { module: 'credits', action: 'decider' },
+  { module: 'credits', action: 'octroyer' },
+  { module: 'caisse', action: 'encaisser' },
+  { module: 'comptabilite', action: 'executer' },
+];
+
+export function assertNoCreditCycleCumulation(
+  permissions: { module: string; action: string }[]
+): void {
+  const has = (list: { module: string; action: string }[]): boolean =>
+    list.some(c => permissions.some(p => p.module === c.module && p.action === c.action));
+  if (has(CREDIT_CYCLE_INSTRUCTION) && has(CREDIT_CYCLE_GATEKEEPING)) {
+    throw new HttpError(
+      'Cumul interdit (RG-Q5-CUMUL) : un même compte ne peut pas à la fois instruire ' +
+        '(credits.creer/evaluer) et décider, décaisser ou comptabiliser un crédit.',
+      400,
+      'bad_request'
+    );
+  }
+}
+
 export async function listRoles(): Promise<RoleView[]> {
   const db = getDb();
   const rows = await db.select().from(roles);

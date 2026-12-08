@@ -1,8 +1,11 @@
 # CI — asuka (SP1-T2, deployment.md §5)
 # À chaque Pull Request (dev/main) : gates bloquants.
-#   quality        : yarn lint → typecheck → build
+#   quality        : yarn lint → typecheck → build → tests web → contraste
 #   db-integration : base PostgreSQL 16 jetable → migrate + seeds → tests
-#                    d'intégration (@repo/api : RLS multi-tenant + auth).
+#                    d'intégration (@repo/api : RLS par structure + auth,
+#                    opérateur unique — ADR-007, plus de tenant).
+#   e2e            : parcours Playwright (API réelle + smoke back-office) —
+#                     phase 9 (fin-F1) : absent de CI avant cette phase.
 name: CI
 
 on:
@@ -40,6 +43,12 @@ jobs:
 
       - name: Build
         run: yarn build
+
+      - name: Tests web (composants + lib) — phase 9 (fin-F1)
+        run: yarn workspace @repo/web test
+
+      - name: Contraste WCAG AA (tokens.css) — phase 9 (G3)
+        run: yarn workspace @repo/web check:contrast
 
       - name: Format check (prettier) — informatif, auto-fix par lint-staged
         run: yarn format:check || echo "::warning::531 fichiers non formatés — lancer yarn format"
@@ -120,15 +129,13 @@ jobs:
       - name: Seeds (SYSCOHADA, référence, RBAC, notifications, pilote)
         run: yarn workspace @repo/database seed
 
-      - name: Vérifier le jeu de données pilote (seed 0005)
+      - name: Vérifier le socle opérateur unique (seed 0007 + 0009-0013)
         run: |
           cd packages/database
-          yarn node -e "const{Client}=require('pg');(async()=>{const c=new Client({connectionString:'postgres://postgres:postgres@localhost:5432/asuka'});await c.connect();const r=await c.query(\"SELECT (SELECT count(*)::int FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE t.code='PILOT1') AS users, (SELECT count(*)::int FROM clients cl JOIN tenants t ON t.id=cl.tenant_id WHERE t.code='PILOT1') AS clients, (SELECT count(*)::int FROM contracts ct JOIN tenants t ON t.id=ct.tenant_id WHERE t.code='PILOT1') AS contracts, (SELECT count(*)::int FROM installments i JOIN tenants t ON t.id=i.tenant_id WHERE t.code='PILOT1') AS installments\");console.log('PILOT1:',JSON.stringify(r.rows[0]));if(r.rows[0].users<7||r.rows[0].clients<7||r.rows[0].contracts<3||r.rows[0].installments<22)process.exit(1);await c.end()})()"
+          yarn node -e "const{Client}=require('pg');(async()=>{const c=new Client({connectionString:'postgres://postgres:postgres@localhost:5432/asuka'});await c.connect();const r=await c.query(\"SELECT (SELECT count(*)::int FROM operator) AS operators, (SELECT count(*)::int FROM role_permissions rp JOIN roles r ON r.id=rp.role_id WHERE r.code='super_admin') AS super_admin_perms, (SELECT count(*)::int FROM roles WHERE code IN ('agent','caissier','chef_agence','dg','comptable','recouvrement')) AS roles_metier\");console.log('Socle:',JSON.stringify(r.rows[0]));if(r.rows[0].operators!==1||r.rows[0].super_admin_perms<70||r.rows[0].roles_metier<6)process.exit(1);await c.end()})()"
 
-      - name: Vérifier l'isolation multi-tenant en base
-        run: |
-          cd packages/database
-          yarn node -e "const{Client}=require('pg');(async()=>{const a=new Client({connectionString:'postgres://asuka_app:asuka_dev_app@localhost:5432/asuka'});await a.connect();const r=await a.query(\"SELECT count(*)::int AS n FROM tenants\");console.log('asuka_app sans tenant → tenants:',r.rows[0].n,'(attendu 0)');if(r.rows[0].n!==0)process.exit(1);await a.end()})()"
+      - name: Vérifier l'absence de résidu multi-tenant (ADR-007)
+        run: node packages/database/scripts/single-operator-audit.mjs
 
       - name: Tests d'intégration (RLS + auth)
         run: yarn workspace @repo/api test
@@ -146,6 +153,63 @@ jobs:
           # Endpoint /metrics (SP9-T3) : format Prometheus avec les métriques HTTP
           curl -sf http://localhost:4004/metrics | grep -q 'http_requests_total' && echo 'metrics OK'
           pkill -f 'node dist/main.js' || true
+
+  e2e:
+    # Phase 9 (fin-F1) : absent de CI avant cette phase — jamais exécuté
+    # depuis la migration 0103 (matrice RBAC à 8 rôles), qui avait scindé des
+    # permissions hors du fixture e2e sans que personne ne le remarque
+    # (aucun gate ne l'exécutait). `CI=true` + `GITHUB_ACTIONS=true` lève la
+    # garde `_test` de scripts/assert-test-database.mjs (bypass documenté) —
+    # la base jetable `asuka` du service ci-dessous n'a donc pas besoin de ce
+    # suffixe.
+    name: E2E (parcours API + smoke back-office)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/asuka
+      APP_DATABASE_URL: postgres://asuka_app:asuka_dev_app@localhost:5432/asuka
+      E2E_WEB: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: yarn
+
+      - name: Activer Corepack (Yarn 4)
+        run: corepack enable
+
+      - name: Installer les dépendances (PnP, immutable)
+        run: yarn install --immutable
+
+      - name: Créer la base de test
+        working-directory: packages/database
+        run: |
+          yarn node -e "const{Client}=require('pg');(async()=>{const c=new Client({connectionString:'postgres://postgres:postgres@localhost:5432/postgres'});await c.connect();await c.query('CREATE DATABASE asuka');await c.end()})().catch(e=>{if(e.code!=='42P04')throw e})"
+
+      - name: Migrations (DDL + RLS)
+        run: yarn workspace @repo/database migrate
+
+      - name: Seeds (SYSCOHADA, référence, RBAC, notifications, pilote)
+        run: yarn workspace @repo/database seed
+
+      - name: Installer Chromium (Playwright)
+        run: yarn e2e:install
+
+      - name: E2E (journey-api + web-shell)
+        run: yarn e2e
 
   perf:
     name: Perf budget (web build)

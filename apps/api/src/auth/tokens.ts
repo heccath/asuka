@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 
 import { jwtVerify, SignJWT } from 'jose';
 
-import { pool } from '../db/client.js';
+import { getRequestEstablishmentSlug, getRequestPool } from '../db/establishment-context.js';
 
 export const ACCESS_TOKEN_TTL_SECONDS = 8 * 60 * 60; // 8 h
 
@@ -22,6 +22,7 @@ export interface AccessTokenPayload {
   lvl: string; // user level (user_level)
   jti: string; // id de session (user_sessions.token_jti)
   imp: string | null; // impersonator id (acteur réel — migration 0036)
+  est: string | null; // slug IMF (PLAN-P4-connexion) — null en mono-IMF
 }
 
 export async function createSession(
@@ -32,7 +33,7 @@ export async function createSession(
 ): Promise<{ jti: string; expiresAt: Date }> {
   const jti = randomUUID();
   const expiresAt = new Date(Date.now() + ACCESS_TOKEN_TTL_SECONDS * 1000);
-  await pool.query(
+  await getRequestPool().query(
     `INSERT INTO user_sessions (user_id, token_jti, ip, user_agent, expires_at, impersonator_id)
      VALUES ($1::uuid, $2, $3, $4, $5, $6::uuid)`,
     [userId, jti, ip, userAgent, expiresAt, impersonatorId]
@@ -46,12 +47,17 @@ export async function signAccessToken(payload: {
   level: string;
   jti: string;
   impersonatorId?: string | null;
+  establishmentSlug?: string | null;
 }): Promise<string> {
   return new SignJWT({
     // `tid` (tenant) retiré : il n'y a plus qu'un opérateur (ADR-007).
     sid: payload.structureId,
     lvl: payload.level,
     imp: payload.impersonatorId ?? null,
+    // slug IMF (PLAN-P4-connexion) : explicite si fourni, sinon celui résolu
+    // pour la requête courante (establishmentMiddleware) — un appelant qui ne
+    // sait rien du multi-IMF (code existant) obtient quand même le bon claim.
+    est: payload.establishmentSlug ?? getRequestEstablishmentSlug(),
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(payload.userId)
@@ -73,6 +79,7 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenPaylo
       lvl: typeof payload.lvl === 'string' ? payload.lvl : '',
       jti: payload.jti,
       imp: typeof payload.imp === 'string' ? payload.imp : null,
+      est: typeof payload.est === 'string' ? payload.est : null,
     };
   } catch {
     return null;
@@ -81,7 +88,7 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenPaylo
 
 /** La session du jeton est-elle encore active (non révoquée, non expirée) ? */
 export async function sessionIsValid(jti: string): Promise<boolean> {
-  const res = await pool.query<{ n: number }>(
+  const res = await getRequestPool().query<{ n: number }>(
     `SELECT count(*)::int AS n FROM user_sessions
      WHERE token_jti = $1 AND revoked_at IS NULL AND expires_at > now()`,
     [jti]
@@ -91,13 +98,16 @@ export async function sessionIsValid(jti: string): Promise<boolean> {
 
 /** Révoque une session (logout, ou désactivation d'utilisateur — US-P-12). */
 export async function revokeSession(jti: string): Promise<void> {
-  await pool.query(`UPDATE user_sessions SET revoked_at = now() WHERE token_jti = $1`, [jti]);
+  await getRequestPool().query(`UPDATE user_sessions SET revoked_at = now() WHERE token_jti = $1`, [
+    jti,
+  ]);
 }
 
 /** Révoque toutes les sessions d'un utilisateur (déconnexion globale — §2).
  *  Utilisé à la désactivation d'un compte (US-P-12). */
 export async function revokeAllUserSessions(userId: string): Promise<void> {
-  await pool.query(`UPDATE user_sessions SET revoked_at = now() WHERE user_id = $1::uuid`, [
-    userId,
-  ]);
+  await getRequestPool().query(
+    `UPDATE user_sessions SET revoked_at = now() WHERE user_id = $1::uuid`,
+    [userId]
+  );
 }

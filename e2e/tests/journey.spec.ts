@@ -76,6 +76,7 @@ test('KYC : inscription en ligne → pièce CNI → validation agent (US-C-01→
       email: 'e2e.journey@test.test',
       zone: 'Dakar',
       onboardingChannel: 'en_ligne',
+      consentVersion: 'v1',
     },
   });
   expect(reg.status()).toBe(201);

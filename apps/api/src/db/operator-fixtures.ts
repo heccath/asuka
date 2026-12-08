@@ -114,7 +114,7 @@ export async function createTestRole(
       //
       // Pourquoi cette condition : plusieurs suites construisent des rôles à
       // périmètre volontaire pour tester le REFUS d'une permission (ex.
-      // groups.test.ts : le rôle `dg_groups` ne reçoit que `groupes.lire` et
+      // groups.test.ts : le rôle `jrole_groups_dg` ne reçoit que `groupes.lire` et
       // le test vérifie que `groupes.creer` est bien refusé). Hériter de
       // `super_admin` donnerait 62 permissions à ces rôles et inverserait
       // la restriction testée.

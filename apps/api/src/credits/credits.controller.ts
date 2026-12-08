@@ -228,11 +228,19 @@ export class CreditsController {
   }
 
   // Contrats + agrégats portefeuille (SC-BO-10/13) — credits.lire.
+  // Phase 9 (fin-F3) : limit/offset optionnels, plafonnés côté service.
   @Get('contracts')
-  async contracts(@Req() req: Request): Promise<Record<string, unknown>> {
+  async contracts(
+    @Req() req: Request,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string
+  ): Promise<Record<string, unknown>> {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     await gatePermission(req.auth.sub, 'credits', 'lire');
-    return await listContracts();
+    return await listContracts({
+      limit: limit ? Number(limit) : undefined,
+      offset: offset ? Number(offset) : undefined,
+    });
   }
 
   // Détail d'un contrat + tableau d'amortissement complet — credits.lire.

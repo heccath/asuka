@@ -84,7 +84,10 @@ beforeAll(async () => {
     await hashPassword('Asuka2026!RlDg'),
     structureId
   );
-  const roleId_ = await createTestRole(admin, 'dg_roles', 'Directeur général', {
+  // Code `jrole_*` (convention des rôles de test) : dg_roles a été supprimé
+  // en phase 4 (DEC-P4-roles) — réutiliser son ancien code créerait un
+  // conflit avec l'invariant du seed 0012 qui vérifie son absence.
+  const roleId_ = await createTestRole(admin, 'jrole_roles_dg', 'Directeur général', {
     isTemplate: true,
     permissions: [
       { module: 'roles', action: 'lire' },
@@ -118,7 +121,7 @@ describe('éditeur RBAC (P4)', () => {
       roles = await listRoles();
     });
     // Le catalogue inclut les rôles racine du seed 0007 en plus du rôle de test.
-    const dg = roles.find(r => r.code === 'dg_roles');
+    const dg = roles.find(r => r.code === 'jrole_roles_dg');
     expect(dg).toBeDefined();
     expect(dg?.members).toBe(1);
     expect(dg?.permissions.length).toBeGreaterThan(0);
@@ -157,7 +160,7 @@ describe('éditeur RBAC (P4)', () => {
 
   it.skipIf(!reachable)('refuse de supprimer un rôle template', async () => {
     const dgRole = await admin.query<{ id: string }>(
-      `SELECT id FROM roles WHERE code = 'dg_roles'`
+      `SELECT id FROM roles WHERE code = 'jrole_roles_dg'`
     );
     await expect(
       asRequest({ structureId, userId: dgId }, async () => {
@@ -195,9 +198,7 @@ describe('éditeur RBAC (P4)', () => {
   );
 
   it.skipIf(!reachable)('refuse de supprimer le rôle racine system', async () => {
-    const root = await admin.query<{ id: string }>(
-      `SELECT id FROM roles WHERE code = 'system'`
-    );
+    const root = await admin.query<{ id: string }>(`SELECT id FROM roles WHERE code = 'system'`);
     await expect(
       asRequest({ structureId, userId: dgId }, async () => {
         await removeRole(root.rows[0].id);

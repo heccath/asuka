@@ -157,10 +157,13 @@ export default function GroupesPage() {
             statut: g.status === 'actif' ? 'actif' : 'cloture',
           }))
         );
-        setLiveLoaded(true);
         setError(null);
       } catch (err) {
         setError(err instanceof ApiError ? err.message : 'Impossible de charger les groupes.');
+      } finally {
+        // Phase 9 (fin-F1/G3) : posé même en cas d'échec — sinon l'écran
+        // reste indéfiniment en état "chargement".
+        setLiveLoaded(true);
       }
     })();
   }, [isDemo]);
@@ -363,6 +366,7 @@ export default function GroupesPage() {
         <DataTable
           columns={columns}
           data={groupes}
+          loading={!isDemo && !liveLoaded}
           rowKey={r => r.id}
           emptyMessage="Aucun groupe solidaire."
           onRowClick={row => void openDetail(row)}

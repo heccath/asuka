@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 import { useSession } from '../../../components/auth/AuthGate';
 import { ProductVersionsModal } from '../../../components/parametrage/ProductVersionsModal';
 import { RulesPanel } from '../../../components/parametrage/RulesPanel';
+import { SchedulerRunsPanel } from '../../../components/parametrage/SchedulerRunsPanel';
 import {
   Badge,
   Button,
@@ -981,6 +982,8 @@ export default function ParametragePage() {
           structures={structures.map(st => ({ id: st.id, name: st.nom }))}
         />
       </div>
+
+      <SchedulerRunsPanel isDemo={isDemo} />
 
       {/* Modale produit (créer / modifier / versionner) */}
       <Modal

@@ -1,6 +1,6 @@
 // Controller KYC (SP21, ADR-006) — reproduit routes/kyc.ts (US-C-01 → 07)
 // + listes prospects/clients du back-office (prospects.lire / clients.lire).
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 
 import { AuthError } from '../auth/errors.js';
@@ -10,6 +10,7 @@ import { HttpError } from '../http-errors.js';
 
 import {
   addClientDocument,
+  classifyAmlStatus,
   convertToClient,
   decideKyc,
   listClients,
@@ -53,19 +54,38 @@ function mapRegisterError(err: unknown): Error {
 @Controller('api/v1')
 export class KycController {
   // File prospects du back-office — prospects.lire.
+  // Phase 9 (fin-F3) : limit/offset optionnels, plafonnés côté service.
   @Get('prospects')
-  async prospects(@Req() req: Request): Promise<Record<string, unknown>> {
+  async prospects(
+    @Req() req: Request,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string
+  ): Promise<Record<string, unknown>> {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     await gatePermission(req.auth.sub, 'prospects', 'lire');
-    return { prospects: await listProspects() };
+    return {
+      prospects: await listProspects({
+        limit: limit ? Number(limit) : undefined,
+        offset: offset ? Number(offset) : undefined,
+      }),
+    };
   }
 
   // Liste clients validés — clients.lire.
   @Get('clients')
-  async clients(@Req() req: Request): Promise<Record<string, unknown>> {
+  async clients(
+    @Req() req: Request,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string
+  ): Promise<Record<string, unknown>> {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     await gatePermission(req.auth.sub, 'clients', 'lire');
-    return { clients: await listClients() };
+    return {
+      clients: await listClients({
+        limit: limit ? Number(limit) : undefined,
+        offset: offset ? Number(offset) : undefined,
+      }),
+    };
   }
 
   // Inscription en ligne — publique (US-C-01). Un téléphone déjà enregistré
@@ -76,6 +96,17 @@ export class KycController {
     if (!stringParam(body.firstName) || !stringParam(body.lastName) || !stringParam(body.phone)) {
       throw new HttpError('firstName, lastName et phone sont requis.', 400, 'bad_request');
     }
+    // RGPD (phase 6, fin-A4a) : seul point d'entrée de collecte DIRECTE auprès
+    // de la personne (public, sans agent intermédiaire) — la mention
+    // d'information doit être acceptée avant la collecte.
+    const consentVersion = stringOptional(body.consentVersion);
+    if (!consentVersion) {
+      throw new HttpError(
+        "consentVersion est requis (mention d'information acceptée, RGPD).",
+        400,
+        'bad_request'
+      );
+    }
     try {
       const result = await registerProspect({
         firstName: body.firstName,
@@ -84,6 +115,7 @@ export class KycController {
         email: stringOptional(body.email),
         zone: stringOptional(body.zone),
         onboardingChannel: body.onboardingChannel === 'en_ligne' ? 'en_ligne' : undefined,
+        consentVersion,
       });
       return { prospect: result };
     } catch (err) {
@@ -168,7 +200,40 @@ export class KycController {
       clientId,
       decision: decision as KycDecision,
       motif: stringOptional(body.motif),
+      enhancedReviewConfirmed: body.enhancedReviewConfirmed === true,
     });
+    return { client: result };
+  }
+
+  // Classification LCB-FT (phase 6, CONF-LCB01-05) — clients.approuver : même
+  // niveau d'habilitation que la décision KYC, dont la classification est le
+  // pendant pour le risque anti-blanchiment.
+  @HttpCode(200)
+  @Post('clients/:id/aml')
+  async classifyAml(
+    @Req() req: Request,
+    @Param('id') clientId: string,
+    @Body() body: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
+    await gatePermission(req.auth.sub, 'clients', 'approuver');
+    const status = body.status;
+    if (
+      status !== 'ok' &&
+      status !== 'vigilance_renforcee' &&
+      status !== 'ppe' &&
+      status !== 'gel'
+    ) {
+      throw new HttpError(
+        'status invalide (ok | vigilance_renforcee | ppe | gel).',
+        400,
+        'bad_request'
+      );
+    }
+    if (!stringParam(body.motif)) {
+      throw new HttpError('motif est requis.', 400, 'bad_request');
+    }
+    const result = await classifyAmlStatus({ clientId, status, motif: body.motif });
     return { client: result };
   }
 

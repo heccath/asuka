@@ -5,7 +5,12 @@ import type { AddressInfo } from 'node:net';
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { buildOtpSender, HttpSmsSender, SmsDeliveryError } from './sms-sender.js';
+import {
+  assertSmsGatewayConfigured,
+  buildOtpSender,
+  HttpSmsSender,
+  SmsDeliveryError,
+} from './sms-sender.js';
 
 interface Received {
   headers: IncomingMessage['headers'];
@@ -129,5 +134,37 @@ describe('buildOtpSender', () => {
     expect(
       buildOtpSender({ SMS_PROVIDER_URL: 'https://sms.example/api' } as NodeJS.ProcessEnv)
     ).toBeInstanceOf(HttpSmsSender);
+  });
+});
+
+describe('assertSmsGatewayConfigured (RG-Q1-FAILFAST)', () => {
+  it('refuse le démarrage en production sans passerelle', () => {
+    expect(() =>
+      assertSmsGatewayConfigured({ NODE_ENV: 'production' } as NodeJS.ProcessEnv)
+    ).toThrow(/SMS_PROVIDER_URL est obligatoire en production/);
+  });
+
+  it('démarre en production avec une passerelle configurée', () => {
+    expect(() =>
+      assertSmsGatewayConfigured({
+        NODE_ENV: 'production',
+        SMS_PROVIDER_URL: 'https://sms.example/api',
+      } as NodeJS.ProcessEnv)
+    ).not.toThrow();
+  });
+
+  it('ne bloque jamais en dehors de production (développement, test)', () => {
+    expect(() =>
+      assertSmsGatewayConfigured({ NODE_ENV: 'development' } as NodeJS.ProcessEnv)
+    ).not.toThrow();
+    expect(() =>
+      assertSmsGatewayConfigured({ NODE_ENV: 'test' } as NodeJS.ProcessEnv)
+    ).not.toThrow();
+  });
+
+  it('accepte un booléen explicite indépendant de SMS_PROVIDER_URL (chemin main.ts)', () => {
+    expect(() =>
+      assertSmsGatewayConfigured({ NODE_ENV: 'production' } as NodeJS.ProcessEnv, true)
+    ).not.toThrow();
   });
 });

@@ -14,6 +14,7 @@ import {
   operatorId,
   resetBusinessData,
 } from '../db/operator-fixtures.js';
+import { createRule } from '../rules/rules.service.js';
 
 import { accrueMonthlyInterest } from './interest.js';
 import { SavingsController } from './savings.controller.js';
@@ -361,6 +362,36 @@ describe('épargne — dépôt et retrait comptabilisés', () => {
       );
       expect(res.status).toBe('en_attente_double_validation');
       expect(await dbBalance(accA)).toBe(85_000);
+    }
+  );
+
+  // D7/D2 (phase 5) : `epargne.plafond_retrait` n'était jamais lu — un retrait
+  // ne pouvait être plafonné QUE via la caisse (guichet), jamais sur un canal
+  // sans guichet (mobile money, virement). Ici : rejet net, solde intact.
+  it.skipIf(!reachable)(
+    'epargne.plafond_retrait (par opération) refuse un retrait hors guichet',
+    async () => {
+      const before = await dbBalance(accA);
+      await asRequest(() =>
+        createRule(userId, {
+          key: 'epargne.plafond_retrait',
+          scopeType: 'produit',
+          scopeId: productId,
+          value: { parOperation: 5_000, journalier: null },
+          status: 'actif',
+        })
+      );
+      await expect(
+        asRequest(() =>
+          withdrawFromAccount({
+            accountId: accA,
+            amount: 10_000,
+            channel: 'mobile_money',
+            requestedBy: userId,
+          })
+        )
+      ).rejects.toThrow(/plafond par opération/);
+      expect(await dbBalance(accA)).toBe(before);
     }
   );
 });

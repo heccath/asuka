@@ -8,6 +8,7 @@ import {
   postCashTransferEntry,
   postGenericCashOpEntry,
 } from '../accounting/service.js';
+import { requireNotFrozen } from '../common/aml-guard.js';
 import { auditWrite } from '../db/audit.js';
 import { getDb } from '../db/context.js';
 import {
@@ -16,9 +17,11 @@ import {
   cashOperations,
   cashRegisters,
   cashTransfers,
+  clients,
   discrepancyProcedures,
 } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
+import { getRuleValue } from '../rules/rules.service.js';
 
 function roundMoney(v: number): number {
   return Math.round((v + Number.EPSILON) * 100) / 100;
@@ -108,7 +111,28 @@ export async function recordCashOperation(input: CashOpInput): Promise<CashOpRes
   if (reg[0].status !== 'ouverte')
     throw new HttpError('Caisse fermée : ouvrez la journée (US-O-01).', 409, 'conflict');
 
-  const opCap = Number(reg[0].opCap);
+  // LCB-FT (phase 6) : un client gelé ne doit rien recevoir en sortie de
+  // caisse (décaissement — remboursement, retrait d'épargne au guichet,
+  // décaissement de crédit...). Un encaissement (argent qui ENTRE, ex. un
+  // remboursement payé PAR le client) reste accepté : l'institution n'a pas
+  // à refuser de réduire la créance d'un client sous gel.
+  if (input.clientId && input.type === 'decaissement') {
+    await requireNotFrozen(input.clientId);
+  }
+
+  // D7 (phase 5) — arbitrage opCap / règle : `cash_registers.op_cap` reste la
+  // source quand il est configuré (comportement historique inchangé, aucune
+  // régression sur les caisses déjà paramétrées). Sans lui (0, valeur par
+  // défaut de la colonne), AUCUN plafond ne s'appliquait jamais — la règle
+  // `caisse.plafond_operation` (globale ou par agence) comble ce trou plutôt
+  // que de laisser une caisse non configurée sans double validation possible.
+  let opCap = Number(reg[0].opCap);
+  if (!(opCap > 0)) {
+    const rule = await getRuleValue('caisse.plafond_operation', {
+      structureId: reg[0].structureId,
+    });
+    opCap = rule.montant;
+  }
   const overCap = opCap > 0 && input.amount > opCap;
   if (overCap && !input.otpCode) {
     const pending = await db
@@ -176,6 +200,9 @@ export async function recordCashOperation(input: CashOpInput): Promise<CashOpRes
     entityId: rows[0].id,
     action: `cash.${input.type}`,
   });
+  if (input.clientId) {
+    await maybeDeclareCashOperation(input.clientId, rows[0].id, input.amount);
+  }
   if (input.postAccounting !== false) {
     await postValidatedOperation({
       type: input.type,
@@ -194,6 +221,52 @@ export async function recordCashOperation(input: CashOpInput): Promise<CashOpRes
     receiptNo: rows[0].receiptNo,
     requiresSecondValidation: false,
   };
+}
+
+/**
+ * LCB-FT (phase 6, CONF-LCB01-05) : une opération de caisse au nom d'un client
+ * dont le montant atteint le seuil configuré (`aml.seuil_declaration_especes`,
+ * global ou par agence) crée une alerte ('operation_anormale' — l'enum
+ * `aml_alert_type` n'a pas de valeur dédiée « opération en espèces ») puis la
+ * déclaration qui s'y rattache. `aml_alerts`/`aml_declarations` ne sont PAS
+ * dans le schéma Drizzle (tables historiques, jamais portées) : SQL direct,
+ * comme `reporting/service.ts` qui les LIT déjà.
+ *
+ * Avant ce branchement, rien n'alimentait jamais ces deux tables — l'enum
+ * existait, le rapport réglementaire les lisait, mais aucune opération réelle
+ * n'y était jamais tracée (plan-conformite.md, confirmé toujours vrai en
+ * phase 6).
+ */
+async function maybeDeclareCashOperation(
+  clientId: string,
+  operationId: string,
+  amount: number
+): Promise<void> {
+  const db = getDb();
+  const clientRow = await db
+    .select({ structureId: clients.structureId })
+    .from(clients)
+    .where(eq(clients.id, clientId))
+    .limit(1);
+  const threshold = await getRuleValue('aml.seuil_declaration_especes', {
+    structureId: clientRow[0]?.structureId ?? null,
+  });
+  if (!(amount >= threshold.montant)) return;
+  const alert = await db.execute<{ id: string }>(sql`
+    INSERT INTO aml_alerts (client_id, type, triggering_tx, status)
+    VALUES (${clientId}::uuid, 'operation_anormale', ${operationId}::uuid, 'declaree')
+    RETURNING id
+  `);
+  await db.execute(sql`
+    INSERT INTO aml_declarations (alert_id, declared_to)
+    VALUES (${alert.rows[0].id}::uuid, 'CENTIF')
+  `);
+  await auditWrite({
+    entityType: 'aml_alerts',
+    entityId: alert.rows[0].id,
+    action: 'aml.declaration_auto',
+    after: { clientId, operationId, amount, threshold: threshold.montant },
+  });
 }
 
 async function postValidatedOperation(input: {

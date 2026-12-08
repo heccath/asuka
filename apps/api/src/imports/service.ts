@@ -5,9 +5,11 @@
 //
 // HYBRIDE Drizzle/Prisma : Prisma pour le CRUD, Drizzle pour les SQL functions RLS.
 
+import { sql } from 'drizzle-orm';
+
 import { normalizePhone } from '../common/phone.js';
 import { auditWrite } from '../db/audit.js';
-import { getPrisma } from '../db/context.js';
+import { getDb, getPrisma } from '../db/context.js';
 import { HttpError } from '../http-errors.js';
 
 export type ImportType = 'clients';
@@ -241,6 +243,7 @@ export async function importClients(input: {
       filename: input.filename,
       status: 'en_cours',
       totalRows: rows.length,
+      structureId: input.structureId,
       createdBy: input.actor,
     },
     select: { id: true },
@@ -339,9 +342,28 @@ export async function importClients(input: {
 }
 
 /** Liste des imports du tenant (traçabilité US-P-10). */
+/** BUG B27 (campagne de recette) : `import_jobs` est lu via Prisma, qui ne
+ *  voit JAMAIS le contexte RLS posé par le middleware (voir db/prisma-
+ *  client.ts) — la policy posée en migration 0116 ne protège donc rien sur
+ *  ce chemin précis. Le filtrage par agence doit être fait explicitement
+ *  ici, en lisant la visibilité de l'acteur via `getDb()` (Drizzle, qui lui
+ *  porte bien le contexte RLS), puis en l'appliquant à la requête Prisma —
+ *  même idiome que `structures/service.ts` (`app_current_structure() IS
+ *  NULL` = acteur non restreint). */
+async function visibleStructureIds(): Promise<string[] | null> {
+  const rows = await getDb().execute<{ unrestricted: boolean; visible: string[] | null }>(sql`
+    SELECT (app_current_structure() IS NULL) AS unrestricted, app_visible_structures() AS visible
+  `);
+  const row = rows.rows[0];
+  if (!row || row.unrestricted) return null;
+  return row.visible ?? [];
+}
+
 export async function listImports(): Promise<unknown[]> {
   const prisma = getPrisma();
+  const visible = await visibleStructureIds();
   return prisma.importJob.findMany({
+    where: visible ? { OR: [{ structureId: { in: visible } }, { structureId: null }] } : undefined,
     orderBy: { createdAt: 'desc' },
   });
 }
@@ -349,7 +371,12 @@ export async function listImports(): Promise<unknown[]> {
 /** Détail d'un import + ses erreurs (rapport de contrôle qualité). */
 export async function getImportDetail(jobId: string): Promise<{ job: unknown; errors: unknown[] }> {
   const prisma = getPrisma();
-  const job = await prisma.importJob.findFirst({ where: { id: jobId } });
+  const visible = await visibleStructureIds();
+  const job = await prisma.importJob.findFirst({
+    where: visible
+      ? { id: jobId, OR: [{ structureId: { in: visible } }, { structureId: null }] }
+      : { id: jobId },
+  });
   if (!job) throw new HttpError('Import introuvable.', 404, 'not_found');
   const errors = await prisma.importError.findMany({
     where: { importJobId: jobId },

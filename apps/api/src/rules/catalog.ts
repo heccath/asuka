@@ -43,6 +43,20 @@ export interface CreditReschedulingMax {
   max: number;
 }
 
+export interface AmlCashDeclarationThreshold {
+  /** Montant à partir duquel une opération de caisse déclenche une alerte LCB-FT
+   *  et une déclaration (CONF-LCB01-05, phase 6). Valeur par défaut PLACEHOLDER :
+   *  le seuil réel de déclaration des espèces relève de la réglementation BCEAO/
+   *  CENTIF (ANA-VAL-1, toujours non trouvée — voir decisions-phase6.md), pas
+   *  d'une décision technique. */
+  montant: number;
+}
+
+export interface BillingSubscriptionFee {
+  /** Abonnement plateforme mensuel, hors consommation SMS/e-mail (D10d). */
+  montant: number;
+}
+
 /** Type de la valeur de chaque clé. */
 export interface RuleValues {
   'caisse.plafond_operation': CashOperationCeiling;
@@ -50,6 +64,8 @@ export interface RuleValues {
   'recouvrement.escalade': CollectionsEscalation;
   'credit.seuils_delegation': CreditDelegationThresholds;
   'credit.reechelonnements_max': CreditReschedulingMax;
+  'aml.seuil_declaration_especes': AmlCashDeclarationThreshold;
+  'facturation.abonnement_mensuel': BillingSubscriptionFee;
 }
 
 export type RuleKey = keyof RuleValues;
@@ -59,7 +75,7 @@ export interface RuleDefinition<K extends RuleKey = RuleKey> {
   label: string;
   description: string;
   /** Domaine fonctionnel (regroupement dans l'écran). */
-  domain: 'caisse' | 'epargne' | 'recouvrement' | 'credit';
+  domain: 'caisse' | 'epargne' | 'recouvrement' | 'credit' | 'aml' | 'facturation';
   /** Portées acceptées pour cette clé. */
   scopes: ('global' | 'produit' | 'agence')[];
   defaultValue: RuleValues[K];
@@ -243,6 +259,36 @@ const DEFINITIONS: { [K in RuleKey]: RuleDefinition<K> } = {
         bad('credit.reechelonnements_max : un entier entre 0 et 10 est attendu.');
       }
       return { max };
+    },
+  },
+  'aml.seuil_declaration_especes': {
+    key: 'aml.seuil_declaration_especes',
+    label: 'Seuil de déclaration des opérations en espèces',
+    description:
+      'Au-delà de ce montant, un encaissement ou décaissement de caisse crée une ' +
+      'alerte LCB-FT et une déclaration (CONF-LCB01-05).',
+    domain: 'aml',
+    scopes: ['global', 'agence'],
+    // PLACEHOLDER (voir AmlCashDeclarationThreshold) : seuil réel à confirmer
+    // auprès du régulateur, pas une valeur technique.
+    defaultValue: { montant: 5_000_000 },
+    validate: raw => {
+      const o = record(raw, 'aml.seuil_declaration_especes');
+      rejectUnknown(o, ['montant'], 'aml.seuil_declaration_especes');
+      return { montant: positiveAmount(o.montant, 'montant') };
+    },
+  },
+  'facturation.abonnement_mensuel': {
+    key: 'facturation.abonnement_mensuel',
+    label: 'Abonnement plateforme mensuel',
+    description: 'Montant fixe facturé chaque mois en plus de la consommation SMS/e-mail (D10d).',
+    domain: 'facturation',
+    scopes: ['global'],
+    defaultValue: { montant: 50_000 },
+    validate: raw => {
+      const o = record(raw, 'facturation.abonnement_mensuel');
+      rejectUnknown(o, ['montant'], 'facturation.abonnement_mensuel');
+      return { montant: positiveAmount(o.montant, 'montant') };
     },
   },
 };

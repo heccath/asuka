@@ -1,8 +1,19 @@
 // Planificateur : exécute les tâches du registre (voir registry.ts), avec un verrou
 // consultatif PostgreSQL par tâche et une trace dans `scheduled_job_runs`.
+//
+// Multi-IMF (PLAN-P3-jobs, phase 3) : en mono-IMF (ASUKA_CONTROL_URL absent),
+// comportement historique inchangé — une seule itération sur le pool par
+// défaut, `job.run()` appelé directement (jamais enveloppé dans une
+// transaction : ce n'était déjà pas le cas avant). En multi-IMF, boucle sur
+// chaque IMF active ; `job.run()` s'exécute avec `establishmentContext` posé
+// sur son pool, donc `getDb()` (db/context.ts) cible la bonne base sans
+// changer le comportement transactionnel de la tâche elle-même.
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import type { Pool } from 'pg';
 
-import { pool } from '../db/client.js';
+import { getPool, pool as defaultPool } from '../db/client.js';
+import { establishmentContext } from '../db/establishment-context.js';
+import { isMultiImf, listActiveEstablishments } from '../db/establishments.js';
 
 import { getJob, isDue, listJobs } from './registry.js';
 
@@ -21,13 +32,17 @@ export function schedulerDisabled(): boolean {
 }
 
 /**
- * Exécute une tâche immédiatement (tests, exploitation). Prend le verrou consultatif
- * de la tâche ; s'il est déjà pris, rend `{ ran: false, status: 'ignore' }`.
+ * Exécute une tâche immédiatement sur `targetPool` (par défaut, le pool
+ * mono-IMF). Prend le verrou consultatif de la tâche ; s'il est déjà pris,
+ * rend `{ ran: false, status: 'ignore' }`.
  */
-export async function runJobNow(name: string): Promise<JobRunResult> {
+export async function runJobNow(
+  name: string,
+  targetPool: Pool = defaultPool
+): Promise<JobRunResult> {
   const job = getJob(name);
   if (!job) return { ran: false, status: 'ignore', runId: null, detail: { raison: 'inconnue' } };
-  const conn = await pool.connect();
+  const conn = await targetPool.connect();
   try {
     const lock = await conn.query<{ locked: boolean }>(
       `SELECT pg_try_advisory_lock(hashtext($1)) AS locked`,
@@ -64,11 +79,10 @@ export async function runJobNow(name: string): Promise<JobRunResult> {
   }
 }
 
-/** Lance les tâches échues (appelé à chaque tick). */
-export async function runDueJobs(now = new Date()): Promise<string[]> {
+async function runDueJobsOn(targetPool: Pool, now: Date): Promise<string[]> {
   const launched: string[] = [];
   for (const job of listJobs()) {
-    const r = await pool.query<{ last_success: Date | null; last_attempt: Date | null }>(
+    const r = await targetPool.query<{ last_success: Date | null; last_attempt: Date | null }>(
       `SELECT max(started_at) FILTER (WHERE status = 'succes') AS last_success,
               max(started_at) AS last_attempt
          FROM scheduled_job_runs WHERE job_name = $1 AND deleted_at IS NULL`,
@@ -76,8 +90,30 @@ export async function runDueJobs(now = new Date()): Promise<string[]> {
     );
     const row = r.rows[0];
     if (isDue(job.schedule, row?.last_success ?? null, row?.last_attempt ?? null, now)) {
-      const res = await runJobNow(job.name);
+      const res = await runJobNow(job.name, targetPool);
       if (res.ran) launched.push(job.name);
+    }
+  }
+  return launched;
+}
+
+/** Lance les tâches échues (appelé à chaque tick) — sur chaque IMF active en
+ *  multi-IMF, sur le pool par défaut sinon. Une IMF en échec n'empêche pas
+ *  les autres : chaque itération est indépendante. */
+export async function runDueJobs(now = new Date()): Promise<string[]> {
+  if (!isMultiImf()) {
+    return runDueJobsOn(defaultPool, now);
+  }
+  const launched: string[] = [];
+  for (const est of await listActiveEstablishments()) {
+    try {
+      const p = await getPool(est.slug);
+      const slugLaunched = await establishmentContext.run({ pool: p, slug: est.slug }, () =>
+        runDueJobsOn(p, now)
+      );
+      launched.push(...slugLaunched.map(j => `${est.slug}:${j}`));
+    } catch (err) {
+      launched.push(`${est.slug}:erreur:${err instanceof Error ? err.message : String(err)}`);
     }
   }
   return launched;

@@ -18,7 +18,14 @@
 import { Client, Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { addClientDocument, convertToClient, decideKyc, registerProspect } from '../kyc/service.js';
+import {
+  addClientDocument,
+  classifyAmlStatus,
+  convertToClient,
+  decideKyc,
+  listProspects,
+  registerProspect,
+} from '../kyc/service.js';
 
 import { requestContext } from './context.js';
 import {
@@ -212,6 +219,52 @@ describe('Parcours KYC (SP3–4 — US-C-01 → 07)', () => {
     expect(row.kyc).toBe('a_valider');
   });
 
+  it('addClientDocument : contrôle de type et de taille du fichier (phase 7, fin-B6)', async () => {
+    if (!reachable) return;
+    let prospectId = '';
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
+      const prospect = await registerProspect({
+        firstName: 'Mariam',
+        lastName: 'Sow',
+        phone: '+221774440005',
+        zone: 'Dakar',
+      });
+      prospectId = prospect.id;
+      await expect(
+        addClientDocument({
+          clientId: prospectId,
+          documentType: 'cni',
+          storageRef: 's3://kyc/cni-mariam.exe',
+          mimeType: 'application/x-msdownload',
+          sizeBytes: 1000,
+        })
+      ).rejects.toMatchObject({ code: 'unsupported_media_type' });
+      await expect(
+        addClientDocument({
+          clientId: prospectId,
+          documentType: 'cni',
+          storageRef: 's3://kyc/cni-mariam.jpg',
+          mimeType: 'image/jpeg',
+          sizeBytes: 10 * 1024 * 1024,
+        })
+      ).rejects.toMatchObject({ code: 'payload_too_large' });
+      const ok = await addClientDocument({
+        clientId: prospectId,
+        documentType: 'cni',
+        storageRef: 's3://kyc/cni-mariam.jpg',
+        mimeType: 'image/jpeg',
+        sizeBytes: 500_000,
+      });
+      expect(ok.id).toBeTruthy();
+    });
+    const doc = await admin.query<{ mime_type: string; size_bytes: number }>(
+      `SELECT mime_type, size_bytes FROM client_documents WHERE client_id = $1::uuid`,
+      [prospectId]
+    );
+    expect(doc.rows[0].mime_type).toBe('image/jpeg');
+    expect(doc.rows[0].size_bytes).toBe(500_000);
+  });
+
   it('refus motivé → kyc_refusals tracé + audit (US-C-07)', async () => {
     if (!reachable) return;
     let prospectId = '';
@@ -396,13 +449,61 @@ describe('Parcours KYC (SP3–4 — US-C-01 → 07)', () => {
     await admin.query(`UPDATE clients SET aml_status = 'vigilance_renforcee' WHERE id = $1::uuid`, [
       id,
     ]);
+    // Phase 6 (CONF-LCB01-05) : vigilance renforcée bloque la validation sans
+    // confirmation explicite de la revue renforcée.
     await asRequest({ structureId: agenceId, userId: agentId }, async () => {
-      await decideKyc({ clientId: id, decision: 'valide' });
+      await expect(decideKyc({ clientId: id, decision: 'valide' })).rejects.toMatchObject({
+        code: 'enhanced_review_required',
+      });
+    });
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
+      await decideKyc({ clientId: id, decision: 'valide', enhancedReviewConfirmed: true });
     });
     const check = await admin.query<{ aml: string }>(
       `SELECT aml_status::text AS aml FROM kyc_checks WHERE client_id = $1::uuid ORDER BY decision_at DESC LIMIT 1`,
       [id]
     );
     expect(check.rows[0].aml).toBe('vigilance_renforcee');
+  });
+
+  it('classifyAmlStatus : classification LCB-FT manuelle tracée (phase 6)', async () => {
+    if (!reachable) return;
+    let id = '';
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
+      const p = await registerProspect({
+        firstName: 'Classif',
+        lastName: 'Manuelle',
+        phone: '+221774440004',
+        zone: 'Dakar',
+      });
+      id = p.id;
+    });
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
+      await classifyAmlStatus({ clientId: id, status: 'ppe', motif: 'Mandat électif.' });
+    });
+    expect((await getClient(id)).aml).toBe('ppe');
+    const audit = await admin.query<{ action: string }>(
+      `SELECT action FROM audit_log WHERE entity_id = $1::uuid AND action = 'kyc.aml_classified.ppe'`,
+      [id]
+    );
+    expect(audit.rows.length).toBeGreaterThan(0);
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
+      await expect(classifyAmlStatus({ clientId: id, status: 'ppe', motif: '' })).rejects.toThrow(
+        /motif/
+      );
+    });
+  });
+
+  it('listProspects : limit borne réellement le nombre de lignes renvoyées (phase 9, fin-F3)', async () => {
+    if (!reachable) return;
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
+      for (const phone of ['+221774440010', '+221774440011', '+221774440012']) {
+        await registerProspect({ firstName: 'Pagin', lastName: 'Ation', phone, zone: 'Dakar' });
+      }
+      const capped = await listProspects({ limit: 2 });
+      expect(capped.length).toBe(2);
+      const full = await listProspects();
+      expect(full.length).toBeGreaterThanOrEqual(3);
+    });
   });
 });

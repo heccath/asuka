@@ -9,6 +9,8 @@
 // (cf. ClientPortalService.authenticate).
 import { jwtVerify, SignJWT } from 'jose';
 
+import { getRequestEstablishmentSlug } from '../db/establishment-context.js';
+
 /** Durée de vie d'un jeton d'accès : courte, le client le renouvelle sans nouveau
  *  code (POST /client/auth/refresh). Un jeton volé est donc exploitable peu de temps. */
 export const CLIENT_ACCESS_TTL_SECONDS = 30 * 60;
@@ -26,6 +28,7 @@ function getClientSecret(): Uint8Array {
 export interface ClientTokenPayload {
   cid: string;
   jti: string;
+  est: string | null;
 }
 
 export async function signClientToken(
@@ -33,7 +36,7 @@ export async function signClientToken(
   jti: string,
   ttlSeconds: number = CLIENT_ACCESS_TTL_SECONDS
 ): Promise<string> {
-  return new SignJWT({ cid: clientId })
+  return new SignJWT({ cid: clientId, est: getRequestEstablishmentSlug() })
     .setProtectedHeader({ alg: 'HS256' })
     .setJti(jti)
     .setIssuedAt()
@@ -56,7 +59,11 @@ export async function verifyClientToken(
     });
     if (typeof payload.cid !== 'string' || !payload.cid) return null;
     if (typeof payload.jti !== 'string' || !payload.jti) return null;
-    return { cid: payload.cid, jti: payload.jti };
+    return {
+      cid: payload.cid,
+      jti: payload.jti,
+      est: typeof payload.est === 'string' ? payload.est : null,
+    };
   } catch {
     return null;
   }

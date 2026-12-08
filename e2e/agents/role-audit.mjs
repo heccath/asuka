@@ -206,16 +206,18 @@ async function auditRole(browser, roleCode) {
   return out;
 }
 
+// Phase 4 (decisions-phase4.md DEC-P4-roles) : dg_roles/dg_structures/dg_cash/dg_groups
+// supprimés (variantes de dg sans fonction propre, ADR-007) — retirés de cette liste.
 const all = [
   'super_admin',
   'dg',
-  'dg_roles',
-  'dg_structures',
-  'dg_cash',
-  'dg_groups',
   'chef_agence',
   'agent_portail',
   'agent_groups',
+  'caissier',
+  'agent',
+  'comptable',
+  'recouvrement',
   'system',
 ];
 const targets = process.argv.slice(2).length ? process.argv.slice(2) : all;

@@ -10,6 +10,7 @@ import {
 } from '../accounting/postings-savings.js';
 import { postSavingsDepositEntry } from '../accounting/service.js';
 import { recordCashOperation, validatePendingOperation } from '../cash/service.js';
+import { requireNotFrozen } from '../common/aml-guard.js';
 import { auditWrite } from '../db/audit.js';
 import { getDb } from '../db/context.js';
 import {
@@ -24,6 +25,7 @@ import {
   savingsTransactions,
 } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
+import { getRuleValue } from '../rules/rules.service.js';
 
 export type SavingsChannel = 'guichet' | 'mobile_money' | 'carte' | 'virement';
 
@@ -88,21 +90,6 @@ async function loadAccount(accountId: string): Promise<AccountRow> {
 function requireActive(account: AccountRow): void {
   if (account.status === 'cloture') {
     throw new HttpError('Ce compte est clôturé.', 409, 'conflict');
-  }
-}
-
-async function requireNotFrozen(clientId: string): Promise<void> {
-  const rows = await getDb()
-    .select({ aml: clients.amlStatus })
-    .from(clients)
-    .where(eq(clients.id, clientId))
-    .limit(1);
-  if (rows[0]?.aml === 'gel') {
-    throw new HttpError(
-      'Les avoirs de ce client sont gelés (lutte anti-blanchiment) : opération refusée.',
-      409,
-      'conflict'
-    );
   }
 }
 
@@ -492,6 +479,43 @@ export async function withdrawFromAccount(input: WithdrawInput): Promise<Movemen
       400,
       'bad_request'
     );
+  }
+
+  // D7/D2 (phase 5) : plafond de retrait d'épargne — distinct du plafond de
+  // caisse (qui déclenche la double validation côté guichet, voir
+  // recordCashOperation). Celui-ci est une contrainte MÉTIER de l'épargne
+  // (le produit/l'agence limite le retrait, quel que soit le canal) : rejetée
+  // net plutôt qu'en double validation, faute d'un flux de validation établi
+  // pour les canaux hors guichet (virement, mobile money).
+  if (!input.closing) {
+    const ceiling = await getRuleValue('epargne.plafond_retrait', {
+      productId: account.productId,
+    });
+    if (ceiling.parOperation !== null && amount > ceiling.parOperation) {
+      throw new HttpError(
+        `Retrait refusé : le plafond par opération (${ceiling.parOperation} FCFA) est dépassé.`,
+        400,
+        'bad_request'
+      );
+    }
+    if (ceiling.journalier !== null) {
+      const db = getDb();
+      const todayTotal = await db.execute<{ total: string }>(sql`
+        SELECT COALESCE(SUM(amount), 0)::text AS total
+          FROM savings_transactions
+         WHERE account_id = ${account.id}::uuid
+           AND type = 'retrait'
+           AND created_at >= date_trunc('day', now())
+      `);
+      const already = Number(todayTotal.rows[0]?.total ?? 0);
+      if (already + amount > ceiling.journalier) {
+        throw new HttpError(
+          `Retrait refusé : le plafond journalier (${ceiling.journalier} FCFA) serait dépassé (${already} FCFA déjà retirés aujourd'hui).`,
+          400,
+          'bad_request'
+        );
+      }
+    }
   }
 
   let receiptNo: string | null | undefined;

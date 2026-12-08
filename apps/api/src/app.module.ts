@@ -21,6 +21,7 @@ import { IntegrationsModule } from './integrations/integrations.module.js';
 import { KycModule } from './kyc/kyc.module.js';
 import { MaintenanceModule } from './maintenance/maintenance.module.js';
 import { MeModule } from './me/me.module.js';
+import { MobileMoneyController } from './mobile-money/mobile-money.controller.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { PortalModule } from './portal/portal.module.js';
 import { ProductsModule } from './products/products.module.js';
@@ -31,6 +32,7 @@ import { RulesModule } from './rules/rules.module.js';
 import { SavingsModule } from './savings/savings.module.js';
 import { SchedulerModule } from './scheduler/scheduler.module.js';
 import { StructuresModule } from './structures/structures.module.js';
+import { SyncModule } from './sync/sync.module.js';
 import { TenantSettingsModule } from './tenant-settings/tenant-settings.module.js';
 import { TontinesModule } from './tontines/tontines.module.js';
 
@@ -66,7 +68,8 @@ import { TontinesModule } from './tontines/tontines.module.js';
     GroupsModule,
     MaintenanceModule,
     SchedulerModule,
+    SyncModule,
   ],
-  controllers: [ClientPortalController],
+  controllers: [ClientPortalController, MobileMoneyController],
 })
 export class AppModule {}

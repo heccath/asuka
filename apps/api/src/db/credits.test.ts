@@ -159,6 +159,10 @@ describe('Crédits & Caisse (SP5–6)', () => {
       expect(sim.schedule[0].principal).toBeCloseTo(1_000_000 / 12, 0);
       expect(sim.indicative).toBe(true); // décision humaine (US-C-19)
       expect(sim.totalInterest).toBeGreaterThan(0);
+      // Phase 7 (RG-Q4-SIM) : TAEG exposé (même calcul actuariel annualisé que
+      // le TEG — computeTeg() annualise déjà par composition).
+      expect(sim.taeg).toBe(sim.teg);
+      expect(sim.taeg).toBeGreaterThan(0);
     });
   });
 
@@ -182,6 +186,68 @@ describe('Crédits & Caisse (SP5–6)', () => {
           consentVersion: 'v1',
         })
       ).rejects.toThrow(/KYC|Pièce/i);
+    });
+  });
+
+  it('demande refusée pour un client gelé LCB-FT (phase 7, fin-B4)', async () => {
+    if (!reachable) return;
+    const client = await admin
+      .query<{ id: string }>(
+        `INSERT INTO clients (structure_id, first_name, last_name, phone, kyc_status, aml_status, status)
+         VALUES ($1, 'Gel', 'Demande', '771234503', 'valide', 'gel', 'client') RETURNING id`,
+        [agenceId]
+      )
+      .then(r => r.rows[0].id);
+    await admin.query(
+      `INSERT INTO client_documents (client_id, document_type, status, storage_ref, valid_until)
+       VALUES ($1, 'piece_identite', 'valide', 's3://test/gel-demande.png', now() + interval '1 year')`,
+      [client]
+    );
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
+      await expect(
+        submitApplication({
+          clientId: client,
+          productId,
+          amount: 500_000,
+          duration: 6,
+          consentVersion: 'v1',
+        })
+      ).rejects.toThrow(/gelés/);
+    });
+  });
+
+  it('refuse une seconde demande active sur le même produit (doublon, phase 7 fin-B4)', async () => {
+    if (!reachable) return;
+    const client = await admin
+      .query<{ id: string }>(
+        `INSERT INTO clients (structure_id, first_name, last_name, phone, kyc_status, status)
+         VALUES ($1, 'Doublon', 'Demande', '771234504', 'valide', 'client') RETURNING id`,
+        [agenceId]
+      )
+      .then(r => r.rows[0].id);
+    await admin.query(
+      `INSERT INTO client_documents (client_id, document_type, status, storage_ref, valid_until)
+       VALUES ($1, 'piece_identite', 'valide', 's3://test/doublon-demande.png', now() + interval '1 year')`,
+      [client]
+    );
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
+      const first = await submitApplication({
+        clientId: client,
+        productId,
+        amount: 500_000,
+        duration: 6,
+        consentVersion: 'v1',
+      });
+      expect(first.status).toBe('soumise');
+      await expect(
+        submitApplication({
+          clientId: client,
+          productId,
+          amount: 300_000,
+          duration: 6,
+          consentVersion: 'v1',
+        })
+      ).rejects.toThrow(/doublon/);
     });
   });
 
@@ -336,6 +402,162 @@ describe('Crédits & Caisse (SP5–6)', () => {
     expect(ops.rows[0].type).toBe('decaissement');
     // net = 500 000 − 3 % (dossier 2 % + assurance 1 %)
     expect(Number(ops.rows[0].amount)).toBeCloseTo(485_000, 0);
+
+    // Phase 10 (ANA-P3-13) : prime d'assurance au décaissement — calcul
+    // (1 % de 500 000) ET écriture comptable réellement posées, pas
+    // seulement déduites du net décaissé.
+    const disbursement = await admin.query<{ insurance_premium: string }>(
+      `SELECT insurance_premium FROM disbursements WHERE contract_id = $1`,
+      [contractId]
+    );
+    expect(Number(disbursement.rows[0].insurance_premium)).toBeCloseTo(5_000, 0);
+    const insuranceLine = await admin.query<{ credit: string }>(
+      `SELECT jl.credit FROM journal_lines jl
+       JOIN chart_accounts ca ON ca.id = jl.account_id
+       JOIN journal_entries je ON je.id = jl.entry_id
+       WHERE je.source_type = 'disbursement' AND ca.code = '471000'
+         AND je.source_id = (SELECT id FROM disbursements WHERE contract_id = $1)`,
+      [contractId]
+    );
+    expect(insuranceLine.rows.length).toBeGreaterThan(0);
+    expect(Number(insuranceLine.rows[0].credit)).toBeCloseTo(5_000, 0);
+  });
+
+  it('décaissement refusé si le client est gelé LCB-FT après octroi (phase 6)', async () => {
+    if (!reachable) return;
+    const clientId = await admin
+      .query<{ id: string }>(
+        `INSERT INTO clients (structure_id, first_name, last_name, phone, kyc_status, status)
+         VALUES ($1, 'Moussa', 'Gel', '771234509', 'valide', 'client') RETURNING id`,
+        [agenceId]
+      )
+      .then(r => r.rows[0].id);
+    await admin.query(
+      `INSERT INTO client_documents (client_id, document_type, status, storage_ref, valid_until)
+       VALUES ($1, 'piece_identite', 'valide', 's3://test/moussa.png', now() + interval '1 year')`,
+      [clientId]
+    );
+
+    let applicationId = '';
+    let contractId = '';
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
+      const app = await submitApplication({
+        clientId,
+        productId,
+        amount: 300_000,
+        duration: 6,
+        consentVersion: 'v1',
+      });
+      applicationId = app.id;
+      await evaluateApplication({
+        applicationId,
+        monthlyIncome: 300_000,
+        monthlyExpenses: 120_000,
+        fiveC: { character: 'ok', capacity: 180_000 },
+        recommendation: 'favorable',
+        justification: 'RND positif',
+      });
+      await voteInCommittee(applicationId, agentId, 'pour', 'OK');
+      await admin.query(
+        `INSERT INTO otp_codes (user_id, purpose, code_hash, expires_at)
+         VALUES ($1::uuid, 'decision_credit', $2, now() + interval '5 minutes')`,
+        [caissierId, hashOtpCode('000000')]
+      );
+      await decideApplication({
+        applicationId,
+        decidedBy: agentId,
+        approvedBy: caissierId,
+        otpCode: '000000',
+        decision: 'approuvee',
+      });
+    });
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
+      const res = await createContractAndSchedule({
+        applicationId,
+        structureId: agenceId,
+        contractNo: `TESTL-GEL-0001`,
+        generatedBy: agentId,
+      });
+      contractId = res.contractId;
+    });
+    // Le client est gelé APRÈS l'octroi — le décaissement doit être bloqué.
+    await admin.query(`UPDATE clients SET aml_status = 'gel' WHERE id = $1`, [clientId]);
+    await asRequest({ structureId: agenceId, userId: caissierId }, async () => {
+      await admin.query(
+        `INSERT INTO otp_codes (user_id, purpose, code_hash, expires_at)
+         VALUES ($1::uuid, 'decaissement', $2, now() + interval '5 minutes')`,
+        [caissierId, hashOtpCode('000000')]
+      );
+      await expect(
+        disburseCredit({
+          contractId,
+          channel: 'guichet',
+          registerId,
+          otpCode: '000000',
+          requestedBy: caissierId,
+        })
+      ).rejects.toThrow(/gelés/);
+    });
+    // Nettoyage : ce contrat jamais décaissé ne doit pas fausser le compte de
+    // contrats actifs attendu par le test listContracts plus bas.
+    await admin.query(`UPDATE contracts SET status = 'cloture' WHERE id = $1`, [contractId]);
+  });
+
+  it("fin-D1b : l'évaluateur du dossier ne peut pas être aussi l'approbateur indépendant", async () => {
+    if (!reachable) return;
+    const clientId = await admin
+      .query<{ id: string }>(
+        `INSERT INTO clients (structure_id, first_name, last_name, phone, kyc_status, status)
+           VALUES ($1, 'Fatou', 'Ndiaye', '771234502', 'valide', 'client') RETURNING id`,
+        [agenceId]
+      )
+      .then(r => r.rows[0].id);
+    await admin.query(
+      `INSERT INTO client_documents (client_id, document_type, status, storage_ref, valid_until)
+         VALUES ($1, 'piece_identite', 'valide', 's3://test/fatou.png', now() + interval '1 year')`,
+      [clientId]
+    );
+
+    let applicationId = '';
+    await asRequest({ structureId: agenceId, userId: agentId }, async () => {
+      const app = await submitApplication({
+        clientId,
+        productId,
+        amount: 300_000,
+        duration: 6,
+        consentVersion: 'v1',
+      });
+      applicationId = app.id;
+      // Évalué par agentId — app_current_user() de cette transaction.
+      await evaluateApplication({
+        applicationId,
+        monthlyIncome: 300_000,
+        monthlyExpenses: 120_000,
+        fiveC: { character: 'ok', capacity: 180_000 },
+        recommendation: 'favorable',
+        justification: 'Dossier solide',
+      });
+    });
+
+    await admin.query(
+      `INSERT INTO otp_codes (user_id, purpose, code_hash, expires_at)
+         VALUES ($1::uuid, 'decision_credit', $2, now() + interval '5 minutes')`,
+      [agentId, hashOtpCode('111111')]
+    );
+    await asRequest({ structureId: agenceId, userId: caissierId }, async () => {
+      // decidedBy (caissierId) ≠ approvedBy (agentId) : la garde US-C-20
+      // (deux personnes distinctes) est respectée — mais agentId est
+      // justement l'évaluateur du dossier : fin-D1b doit refuser.
+      await expect(
+        decideApplication({
+          applicationId,
+          decidedBy: caissierId,
+          approvedBy: agentId,
+          otpCode: '111111',
+          decision: 'approuvee',
+        })
+      ).rejects.toThrow(/fin-D1b|évaluateur/);
+    });
   });
 
   it('listContracts : liste + agrégats portefeuille (SC-BO-10/13)', async () => {

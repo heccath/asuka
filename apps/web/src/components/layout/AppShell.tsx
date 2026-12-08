@@ -23,6 +23,8 @@ export interface AppShellProps {
     roles: { code: string; name: string }[];
   };
   operatorLabel?: string;
+  /** Logo opérateur (operator.logo_url) — passé à la Sidebar. */
+  logoUrl?: string | null;
   notificationCount?: number;
   /** Déconnexion (session AuthGate) — affichée dans le menu profil. */
   onLogout?: () => Promise<void> | void;
@@ -36,6 +38,7 @@ export function AppShell({
   children,
   user,
   operatorLabel,
+  logoUrl,
   notificationCount = 0,
   onLogout,
   demoNotice,
@@ -54,9 +57,18 @@ export function AppShell({
 
   return (
     <div className="bg-canvas flex min-h-screen">
+      {/* Phase 9 (G3, accessibilité) : lien d'évitement — invisible tant
+          qu'il n'a pas le focus clavier, seul moyen de sauter la
+          sidebar/l'en-tête avant cette phase. */}
+      <a
+        href="#main-content"
+        className="bg-accent-solid focus-visible:ring-accent sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus-visible:ring-2 focus-visible:outline-none"
+      >
+        Aller au contenu principal
+      </a>
       {/* Sidebar — desktop */}
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 lg:block">
-        <Sidebar groups={groups} operatorLabel={operatorLabel} />
+        <Sidebar groups={groups} operatorLabel={operatorLabel} logoUrl={logoUrl} />
       </aside>
 
       {/* Sidebar — mobile / tablette (tiroir) */}
@@ -72,6 +84,7 @@ export function AppShell({
             <Sidebar
               groups={groups}
               operatorLabel={operatorLabel}
+              logoUrl={logoUrl}
               onNavigate={() => setMobileOpen(false)}
               header={<ScopeSelector variant="drawer" />}
             />
@@ -223,7 +236,10 @@ export function AppShell({
         ) : null}
 
         {/* Contenu */}
-        <main className="mx-auto w-full max-w-[1320px] min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main
+          id="main-content"
+          className="mx-auto w-full max-w-[1320px] min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+        >
           {children}
         </main>
       </div>

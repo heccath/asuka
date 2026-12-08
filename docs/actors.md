@@ -299,3 +299,44 @@ Les choix suivants ont été validés (en attente d'implémentation) :
 | 2   | **Délégation temporaire simple**          | Un utilisateur délègue ses permissions à un collègue pour une période définie, sans validation supplémentaire — tracée et révocable                                                                                                                             |
 | 3   | **Validation hiérarchique selon le rôle** | Les comptes créés pour des **rôles sensibles** (caissier, comptable, responsable…) sont validés par le siège ; les autres sont validés au niveau local                                                                                                          |
 | 4   | **Profils pré-configurés modifiables**    | La plateforme livre des templates de rôles (DG, chef d'agence, chargé de crédit, caissier, agent, client…) que chaque opérateur peut dupliquer et ajuster                                                                                                       |
+
+## 10. Mise à jour phase 4 (28/11/2026) — état réellement implémenté
+
+Les §1 à §9 ci-dessus décrivent une cible multi-niveaux (plateforme/opérateur) et des
+« groupes d'utilisateurs » : ni l'un ni l'autre n'existe dans le code depuis ADR-007
+(opérateur unique) — à lire comme une ambition produit, pas l'état livré. Voici l'état
+réel après la phase 4 ([plan-erp-global.md](plan-erp-global.md)) :
+
+- **Huit rôles métier** (`agent`, `agent_portail`, `agent_groups`, `caissier`,
+  `chef_agence`, `dg`, `comptable`, `recouvrement`), sans héritage (`parent_id`), chacun
+  avec une matrice `module x action` propre — voir
+  `packages/database/seeds/0012_rbac_matrice_metier.sql`. Pas de « groupes
+  d'utilisateurs » : un compte porte un ou plusieurs de ces huit rôles directement.
+- **Socle `super_admin`** : 77 permissions (compte direct du seed
+  `0007_rbac_operateur.sql`, fait foi — corrige la divergence 76/77 des documents
+  antérieurs, `ES-RBAC-77-76`).
+- **Séparation des tâches, deux gardes serveur distincts** (`RG-Q5-CUMUL`, fin-D1b) :
+  1. à la création ou à la modification des rôles d'un compte
+     (`apps/api/src/roles/service.ts:assertNoCreditCycleCumulation`, appelé par
+     `portal/service.ts`), un compte ne peut pas cumuler `credits.creer`/`evaluer`
+     (instruction) avec `credits.decider`/`octroyer`, `caisse.encaisser` ou
+     `comptabilite.executer` (décision/exécution) — sauf `dg` (opérateur entier, par
+     construction) ;
+  2. dans le circuit de décision crédit lui-même
+     (`apps/api/src/credits/service.ts:decideApplication`), l'évaluateur d'un dossier ne
+     peut pas en être aussi l'approbateur indépendant, quelles que soient ses
+     permissions — un garde-fou sur le CIRCUIT, pas seulement sur la matrice.
+- **Élévation RBAC** (fin-C2) : un compte qui ne porte pas `roles.configurer` ne peut
+  pas créer ou faire créer un compte qui le reçoit (sinon un `chef_agence`, qui porte
+  `utilisateurs.configurer`, pourrait créer un `dg` et s'octroyer l'autorité RBAC par ce
+  détour).
+- **Sous-utilisateurs** (fin-C1 à C4) : `users.manager_id` (auto-référence, anti-cycle et
+  profondeur maximale imposés en base par un trigger — `packages/database/migrations
+/0104_users_manager.sql`), équipe directe/indirecte (`app_user_team`), réaffectation en
+  lot, désactivation d'un responsable refusée tant que des sous-utilisateurs actifs lui
+  sont rattachés — voir `apps/api/src/portal/service.ts`
+  (`setUserManager`/`listTeam`/`reassignTeam`).
+- **§7 (matrice indicative)** et **§6.2 (menus par profil)** restent illustratifs : la
+  matrice réelle est dans le seed cité plus haut, pas dans ce document — un futur
+  changement de la matrice ne doit être fait QUE dans le seed, jamais recopié ici
+  (risque exact que la phase 1 a corrigé pour `etat-systeme.md`).

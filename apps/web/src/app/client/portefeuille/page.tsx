@@ -83,7 +83,9 @@ export default function ClientPortfolioPage() {
   }
 
   const active = portfolio.contracts.filter(c => c.status === 'actif');
-  const encours = active.reduce((sum, c) => sum + Number(c.amount), 0);
+  // Capital restant dû, pas le montant initial du contrat (DEC-A14) : sinon
+  // l'encours affiché ne bouge jamais après un remboursement.
+  const encours = active.reduce((sum, c) => sum + Number(c.capitalOutstanding), 0);
   const next = portfolio.installments
     .filter(i => i.status !== 'paye')
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];

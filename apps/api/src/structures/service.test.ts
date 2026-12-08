@@ -90,7 +90,10 @@ beforeAll(async () => {
     siegeId
   );
 
-  const roleId_ = await createTestRole(admin, 'dg_structures', 'Directeur général', {
+  // Code `jrole_*` (convention des rôles de test) : dg_structures a été
+  // supprimé en phase 4 (DEC-P4-roles) — réutiliser son ancien code créerait
+  // un conflit avec l'invariant du seed 0012 qui vérifie son absence.
+  const roleId_ = await createTestRole(admin, 'jrole_structures_dg', 'Directeur général', {
     permissions: [
       { module: 'parametrage', action: 'lire' },
       { module: 'parametrage', action: 'configurer' },

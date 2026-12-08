@@ -144,7 +144,17 @@ const ACTIONS = [
 ];
 
 export default function RolesPage() {
-  const { isDemo } = useSession();
+  const { isDemo, permissions } = useSession();
+  // CH-5-PAGE (phase 4) : les actions d'écriture suivent les mêmes gates que
+  // le serveur (roles.controller.ts / delegations.controller.ts) — avant
+  // cette phase, les boutons étaient toujours affichés et seul le 403 serveur
+  // arrêtait un utilisateur sans droit (`roles.creer`/`configurer`/`supprimer`).
+  const canCreateRole =
+    isDemo || permissions.some(p => p.module === 'roles' && p.action === 'creer');
+  const canConfigureRoles =
+    isDemo || permissions.some(p => p.module === 'roles' && p.action === 'configurer');
+  const canDeleteRole =
+    isDemo || permissions.some(p => p.module === 'roles' && p.action === 'supprimer');
   const [roles, setRoles] = useState<RoleRow[]>(DEMO_ROLES);
   const [liveLoaded, setLiveLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -372,9 +382,11 @@ export default function RolesPage() {
           </>
         }
         actions={
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            Nouveau rôle
-          </Button>
+          canCreateRole ? (
+            <Button size="sm" onClick={() => setCreateOpen(true)}>
+              Nouveau rôle
+            </Button>
+          ) : undefined
         }
       />
 
@@ -404,19 +416,21 @@ export default function RolesPage() {
         title="Délégations de validation"
         subtitle="Plafonds par rôle et par action — au-delà, l'action remonte au comité ou au DG."
         actions={
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              setDelegationOpen(true);
-              setDelegationRole(roles[0]?.id ?? '');
-              setDelegationMontant('');
-              setDelegationSent(false);
-              setDelegationError(null);
-            }}
-          >
-            Ajouter une délégation
-          </Button>
+          canConfigureRoles ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setDelegationOpen(true);
+                setDelegationRole(roles[0]?.id ?? '');
+                setDelegationMontant('');
+                setDelegationSent(false);
+                setDelegationError(null);
+              }}
+            >
+              Ajouter une délégation
+            </Button>
+          ) : undefined
         }
       >
         {delegations.length > 0 || isDemo ? (
@@ -457,6 +471,7 @@ export default function RolesPage() {
             </Button>
             <Button
               disabled={
+                !canConfigureRoles ||
                 !delegationRole ||
                 !delegationMontant ||
                 Number(delegationMontant) <= 0 ||
@@ -522,7 +537,7 @@ export default function RolesPage() {
               Annuler
             </Button>
             <Button
-              disabled={!createCode.trim() || !createNom.trim() || createBusy}
+              disabled={!canCreateRole || !createCode.trim() || !createNom.trim() || createBusy}
               isLoading={createBusy}
               onClick={() => void createRole()}
             >
@@ -568,7 +583,11 @@ export default function RolesPage() {
               <Button variant="secondary" onClick={() => setEditor(null)}>
                 Annuler
               </Button>
-              <Button isLoading={editorBusy} onClick={() => void savePermissions()}>
+              <Button
+                disabled={!canConfigureRoles}
+                isLoading={editorBusy}
+                onClick={() => void savePermissions()}
+              >
                 Enregistrer
               </Button>
             </>
@@ -731,7 +750,10 @@ export default function RolesPage() {
                   items={[
                     {
                       label: 'Modifier les permissions',
-                      description: 'Choisir ce que ce rôle peut lire, créer, modifier ou valider.',
+                      description: canConfigureRoles
+                        ? 'Choisir ce que ce rôle peut lire, créer, modifier ou valider.'
+                        : 'Indisponible : permission roles.configurer requise.',
+                      disabled: !canConfigureRoles,
                       onClick: () => {
                         const target = detail;
                         setDetail(null);
@@ -740,12 +762,13 @@ export default function RolesPage() {
                     },
                     {
                       label: 'Supprimer le rôle',
-                      description:
-                        detail.template || detail.membres > 0
+                      description: !canDeleteRole
+                        ? 'Indisponible : permission roles.supprimer requise.'
+                        : detail.template || detail.membres > 0
                           ? 'Indisponible : un modèle ou un rôle attribué à des utilisateurs ne se supprime pas.'
                           : 'Le rôle est retiré. Action définitive.',
                       tone: 'danger',
-                      disabled: detail.template || detail.membres > 0,
+                      disabled: !canDeleteRole || detail.template || detail.membres > 0,
                       onClick: () => {
                         const target = detail;
                         setDetail(null);

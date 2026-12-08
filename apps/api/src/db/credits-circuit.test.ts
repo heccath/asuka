@@ -283,8 +283,29 @@ describe('Brouillon et soumission', () => {
 
   it('dépôt direct (sans brouillon) : statut soumise, contrat HTTP inchangé', async () => {
     if (!reachable) return;
+    // Phase 7 (fin-B4) : `clientId` porte déjà une demande 'soumise' des tests
+    // précédents de ce describe — avec le contrôle de doublon désormais actif
+    // dans submitApplication, un second dépôt sur le même client/produit est
+    // refusé à bon droit. Client dédié pour isoler ce test du doublon.
+    const freshClientId = (
+      await admin.query<{ id: string }>(
+        `INSERT INTO clients (structure_id, first_name, last_name, phone, kyc_status, status)
+         VALUES ($1, 'Fatou', 'DirectSubmit', '771234699', 'valide', 'client') RETURNING id`,
+        [agenceId]
+      )
+    ).rows[0].id;
+    await admin.query(
+      `INSERT INTO client_documents (client_id, document_type, status, storage_ref, valid_until)
+       VALUES ($1, 'piece_identite', 'valide', 's3://test/fatou-direct.png', now() + interval '1 year')`,
+      [freshClientId]
+    );
     const r = (await as(agentId, () =>
-      credits.submit(req(agentId), { clientId, productId, amount: 500_000, duration: 6 })
+      credits.submit(req(agentId), {
+        clientId: freshClientId,
+        productId,
+        amount: 500_000,
+        duration: 6,
+      })
     )) as Json;
     expect(r.application.status).toBe('soumise');
   });

@@ -23,9 +23,21 @@ export interface ApiConsolidatedLine {
   cashFlowMonth: number;
 }
 
+export interface ApiConsolidatedAlert {
+  type: string;
+  min: { structureId: string; name: string; encoursPerClient: number };
+  max: { structureId: string; name: string; encoursPerClient: number };
+}
+
 export interface ApiConsolidated {
-  lines: ApiConsolidatedLine[];
-  totals: { encours: number; savings: number; cashFlowMonth: number };
+  byStructure: ApiConsolidatedLine[];
+  totals: {
+    encours: number;
+    savings: number;
+    cashFlowMonth: number;
+    encoursPerClient: number;
+  };
+  alerts: ApiConsolidatedAlert[];
 }
 
 export async function fetchConsolidated(): Promise<ApiConsolidated> {

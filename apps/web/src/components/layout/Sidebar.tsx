@@ -9,6 +9,8 @@ import type { MenuGroup } from '../../lib/menu';
 export interface SidebarProps {
   groups: MenuGroup[];
   operatorLabel?: string;
+  /** Logo opérateur (operator.logo_url, /bo/parametrage) — remplace le monogramme par défaut. */
+  logoUrl?: string | null;
   onNavigate?: () => void;
   /** Zone sous la marque (ex. sélecteur d'agence en mobile). */
   header?: ReactNode;
@@ -106,7 +108,7 @@ function ModuleIcon({ module }: { module: string }) {
 /** Barre latérale — plate, une seule colonne (modèle Linear / Primer).
  *  Le rail d'icônes qui doublait le menu a été supprimé : deux navigations
  *  côte à côte coûtaient 48 px et la moitié des icônes n'avaient pas de libellé. */
-export function Sidebar({ groups, operatorLabel, onNavigate, header }: SidebarProps) {
+export function Sidebar({ groups, operatorLabel, logoUrl, onNavigate, header }: SidebarProps) {
   const pathname = usePathname();
 
   return (
@@ -116,9 +118,14 @@ export function Sidebar({ groups, operatorLabel, onNavigate, header }: SidebarPr
     >
       {/* Marque — même hauteur que le header pour que les filets s'alignent */}
       <div className="border-side-line flex h-14 shrink-0 items-center gap-2.5 border-b px-4">
-        <span className="font-display bg-side-accent grid size-7 shrink-0 place-items-center rounded-md text-sm font-bold text-white">
-          A
-        </span>
+        {logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- logo d'opérateur distant (URL arbitraire, hors domaines next/image)
+          <img src={logoUrl} alt="" className="size-7 shrink-0 rounded-md object-contain" />
+        ) : (
+          <span className="font-display bg-side-accent grid size-7 shrink-0 place-items-center rounded-md text-sm font-bold text-white">
+            A
+          </span>
+        )}
         <div className="min-w-0">
           <p className="font-display text-side-fg truncate text-[15px] leading-none font-semibold">
             Asuka

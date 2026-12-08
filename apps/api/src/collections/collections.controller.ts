@@ -41,7 +41,9 @@ export class CollectionsController {
     @Req() req: Request,
     @Query('minDays') minDays?: string,
     @Query('maxDays') maxDays?: string,
-    @Query('structureId') structureId?: string
+    @Query('structureId') structureId?: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string
   ): Promise<Record<string, unknown>> {
     if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     await gatePermission(req.auth.sub, 'recouvrement', 'lire');
@@ -52,6 +54,8 @@ export class CollectionsController {
         minDays: toNum(minDays),
         maxDays: toNum(maxDays),
         structureId: str(structureId),
+        limit: toNum(limit),
+        offset: toNum(offset),
       }),
     };
   }

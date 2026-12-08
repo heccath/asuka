@@ -118,6 +118,12 @@ beforeAll(async () => {
     [clientId, productId, agenceId, agentId]
   );
   contractId = ct.rows[0].id;
+  // BUG B22 (campagne de recette) : `recordRepayment` exige désormais un
+  // décaissement réel avant d'accepter un remboursement.
+  await admin.query(
+    `INSERT INTO disbursements (contract_id, gross_amount, net_amount, status) VALUES ($1, 300000, 300000, 'execute')`,
+    [contractId]
+  );
   const sch = await admin.query<{ id: string }>(
     `INSERT INTO loan_schedules (contract_id, generated_by) VALUES ($1, $2) RETURNING id`,
     [contractId, agentId]
@@ -207,12 +213,22 @@ describe('Remboursements & Recouvrement (SP7–8)', () => {
     expect(Number(rows.rows[1].paid_amount)).toBeGreaterThan(0);
   });
 
-  it('solde d’anticipation calculé (US-C-33)', async () => {
+  it('solde d’anticipation : intérêts imputés d’abord, pas au prorata (DEC-A13)', async () => {
     if (!reachable) return;
     await asRequest({ structureId: agenceId, userId: agentId }, async () => {
       const quote = await quoteEarlyRepayment(contractId);
-      expect(quote.capitalOutstanding).toBeGreaterThan(0);
-      expect(quote.totalDue).toBeGreaterThan(0);
+      // Échéances 1 et 2 soldées en entier par les tests précédents (0 restant
+      // chacune, intérêts-d'abord ou prorata donnent le même résultat sur un
+      // paiement complet). L'échéance 3 (capital 100 000 / intérêts 2 000,
+      // total 102 000) n'a reçu que 96 000 F : intérêts d'abord couvre
+      // entièrement les 2 000 F d'intérêts, puis 94 000 F de capital — il
+      // reste exactement 6 000 F de capital dû et 0 F d'intérêt dû.
+      // L'ancien calcul prorata aurait donné ≈ 5 882,35 F de capital restant
+      // (96 000 × 100000/102000) : un résultat différent qui aurait laissé
+      // des intérêts impayés sans jamais les signaler.
+      expect(quote.capitalOutstanding).toBe(6000);
+      expect(quote.interestToDate).toBe(0);
+      expect(quote.totalDue).toBe(6000);
     });
   });
 

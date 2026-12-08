@@ -7,6 +7,8 @@ import type { NextFunction, Request, Response } from 'express';
 
 import { AuthError } from '../auth/errors.js';
 import { sessionIsValid, verifyAccessToken, type AccessTokenPayload } from '../auth/tokens.js';
+import { getPool } from '../db/client.js';
+import { establishmentContext } from '../db/establishment-context.js';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -38,7 +40,28 @@ export function authenticate(required = false) {
       }
       return;
     }
-    const active = await sessionIsValid(payload.jti);
+    // Vérifie la session sur le pool de L'IMF PORTÉE PAR LE JETON (le claim
+    // `est` n'est pas encore digne de confiance à ce stade, mais c'est
+    // justement ce que cette vérification établit — un jeton visant une IMF
+    // inconnue ou inactive est rejeté comme n'importe quel jeton invalide,
+    // pas différemment). establishmentMiddleware (monté après celui-ci)
+    // résoudra à nouveau le pool pour le reste de la requête, une fois
+    // req.auth posé.
+    let sessionPool;
+    try {
+      sessionPool = await getPool(payload.est);
+    } catch {
+      if (required) {
+        next(new AuthError('unauthorized', 'Jeton invalide ou expiré.'));
+      } else {
+        next();
+      }
+      return;
+    }
+    const active = await establishmentContext.run(
+      { pool: sessionPool, slug: payload.est ?? '' },
+      () => sessionIsValid(payload.jti)
+    );
     if (!active) {
       if (required) {
         next(new AuthError('unauthorized', 'Session révoquée ou expirée.'));

@@ -139,6 +139,10 @@ export const users = pgTable('users', {
   createdBy: uuid('created_by'),
   updatedBy: uuid('updated_by'),
   deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
+  // Sous-utilisateurs (fin-C1, phase 4) : auto-référence, anti-cycle et
+  // profondeur maximale imposées en base par un trigger (migration
+  // 0104_users_manager.sql), pas seulement côté application.
+  managerId: uuid('manager_id').references((): AnyPgColumn => users.id),
 });
 
 export const userSessions = pgTable(
@@ -221,6 +225,10 @@ export const clients = pgTable(
     kycDecidedBy: uuid('kyc_decided_by').references(() => users.id),
     kycDecidedAt: timestamp('kyc_decided_at', { withTimezone: true, mode: 'date' }),
     relationshipEnd: date('relationship_end', { mode: 'date' }),
+    anonymizedAt: timestamp('anonymized_at', { withTimezone: true, mode: 'date' }),
+    // Phase 7 — préférence de canal pour les notifications qui le concernent
+    // (décision crédit, échéance...) ; 'sms' | 'email' | 'les_deux'.
+    notificationChannel: varchar('notification_channel', { length: 10 }).notNull().default('sms'),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
     deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
@@ -248,6 +256,28 @@ export const kycRefusals = pgTable(
   table => [index('idx_kyc_refusals_client').on(table.clientId)]
 );
 
+// Consentement RGPD (phase 6, migration 0105) — fin-A4a/CONF-C01. `purpose` et
+// `legalBasis` sont des chaînes libres à dessein (voir le commentaire de la
+// migration) : leur qualification exacte relève d'une décision de conformité.
+export const clientConsents = pgTable(
+  'client_consents',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => clients.id),
+    purpose: varchar('purpose', { length: 40 }).notNull(),
+    legalBasis: varchar('legal_basis', { length: 40 }).notNull(),
+    version: varchar('version', { length: 20 }).notNull(),
+    granted: boolean('granted').notNull().default(true),
+    proof: text('proof'),
+    collectedBy: uuid('collected_by').references(() => users.id),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true, mode: 'date' }),
+  },
+  table => [index('idx_client_consents_client').on(table.clientId)]
+);
+
 // --- Domaine 4 — Produits (cœur, complété en Phase 1) ------------------------
 export const products = pgTable('products', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -257,6 +287,10 @@ export const products = pgTable('products', {
   currencies: text('currencies').array().notNull().default(['XOF']),
   status: productStatus('status').notNull().default('actif'),
   version: integer('version').notNull().default(1),
+  // Phase 7 (fin-B1) : ces deux colonnes n'existaient pas avant cette phase —
+  // catalogue client filtré par souscription en ligne.
+  souscriptionEnLigne: boolean('souscription_en_ligne').notNull().default(false),
+  libreService: boolean('libre_service').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 });
@@ -1028,6 +1062,65 @@ export const transitAccounts = pgTable('transit_accounts', {
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 });
 
+// Phase 7 (fin-B7) : réception de paiement mobile money, idempotente par
+// (provider, providerTransactionId) — deux notifications du même webhook ne
+// créent qu'une seule ligne (critère de sortie explicite). L'argent reçu
+// reste en transit (`transitAccounts`) jusqu'à son rattachement à un
+// contrat identifié.
+export const mobileMoneyPayments = pgTable(
+  'mobile_money_payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    provider: varchar('provider', { length: 40 }).notNull(),
+    providerTransactionId: varchar('provider_transaction_id', { length: 120 }).notNull(),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => clients.id),
+    contractId: uuid('contract_id').references(() => contracts.id),
+    amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
+    status: varchar('status', { length: 20 }).notNull().default('recu'),
+    transitAccountId: uuid('transit_account_id').references(() => transitAccounts.id),
+    rawPayload: jsonb('raw_payload'),
+    receivedAt: timestamp('received_at', { withTimezone: true, mode: 'date' })
+      .notNull()
+      .defaultNow(),
+    reconciledAt: timestamp('reconciled_at', { withTimezone: true, mode: 'date' }),
+  },
+  table => [
+    unique('uq_mobile_money_payments_provider_tx').on(table.provider, table.providerTransactionId),
+    index('idx_mobile_money_payments_client').on(table.clientId),
+  ]
+);
+
+// Phase 8 (fin-E2) : file de synchronisation hors-ligne — existe depuis la
+// migration 0001 (idempotence déjà garantie par UNIQUE(entity_uuid)), mais
+// jamais alimentée avant cette phase (aucun module `sync` n'existait).
+export const syncQueueStatus = pgEnum('sync_queue_status', [
+  'en_attente',
+  'en_cours',
+  'traitee',
+  'en_conflit',
+  'rejetee',
+]);
+
+export const syncQueue = pgTable('sync_queue', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  deviceId: varchar('device_id', { length: 80 }).notNull(),
+  entityType: varchar('entity_type', { length: 40 }).notNull(),
+  // client_uuid de l'opération (idempotence) — PAS l'identifiant métier du
+  // client dans le payload, un concept différent (voir sync/service.ts).
+  entityUuid: uuid('entity_uuid').notNull(),
+  payload: jsonb('payload').notNull(),
+  status: syncQueueStatus('status').notNull().default('en_attente'),
+  attempts: smallint('attempts').notNull().default(0),
+  receiptNo: varchar('receipt_no', { length: 40 }),
+  result: jsonb('result'),
+  processedAt: timestamp('processed_at', { withTimezone: true, mode: 'date' }),
+  acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true, mode: 'date' }),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  createdBy: uuid('created_by'),
+});
+
 // --- Domaine 7bis — Contentieux, radiation & fin de cycle (Sprint 14-15) -----
 export const litigationCases = pgTable(
   'litigation_cases',
@@ -1393,14 +1486,12 @@ export const provisions = pgTable('provisions', {
 });
 
 // --- Domaine 9 — Plateforme & onboarding (SP16, US-P-01 → 06) ---------------
-// (statut d'étape : VARCHAR en base — a_faire / en_cours / fait, migration 0014)
-export const tenantWizardSteps = pgTable('tenant_wizard_steps', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  status: varchar('status', { length: 12 }).notNull().default('a_faire'),
-  data: jsonb('data').notNull().default({}),
-  completedAt: timestamp('completed_at', { withTimezone: true, mode: 'date' }),
-  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-});
+// `tenant_wizard_steps` et `tenant_feature_flags` (table suivante) ont été
+// supprimées en base par la migration 0052 (ADR-007, opérateur unique) : leur
+// contenu portait l'onboarding multi-tenant, disparu avec la console `/pf`.
+// Ces deux déclarations Drizzle n'avaient pas été retirées du schéma (aucune
+// table correspondante en base, aucun import ailleurs dans le code — audit
+// single-operator-audit.mjs, phase 2 du plan ERP global).
 
 // --- Domaine 10 — Intégrations & imports (SP17, US-P-07 → 10) -------------
 export const integrationProviders = pgTable('integration_providers', {
@@ -1465,13 +1556,6 @@ export const importErrors = pgTable(
 
 // --- Domaine 11 — Portail self-service & facturation (SP18-19, US-P-12 → 21)
 export const billingStatus = pgEnum('billing_status', ['emise', 'payee', 'partielle']);
-
-export const tenantFeatureFlags = pgTable('tenant_feature_flags', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  enabled: boolean('enabled').notNull().default(false),
-  updatedBy: uuid('updated_by').references(() => users.id),
-  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-});
 
 export const billingInvoices = pgTable('billing_invoices', {
   id: uuid('id').primaryKey().defaultRandom(),

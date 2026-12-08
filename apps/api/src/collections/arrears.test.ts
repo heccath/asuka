@@ -11,6 +11,7 @@ import {
   operatorId,
   resetBusinessData,
 } from '../db/operator-fixtures.js';
+import { createRule } from '../rules/rules.service.js';
 
 import { executeCollectionAction, listArrears, runArrearsScan } from './service.js';
 
@@ -238,5 +239,39 @@ describe('scan des impayés (D3)', () => {
     expect(row.rows[0]).toMatchObject({ status: 'regularise', next_action: null });
     expect(await listArrears()).toHaveLength(2);
     expect(contractId).toBeTruthy();
+  });
+
+  // D7 (phase 5) : `recouvrement.escalade` n'était jamais lu par le scan — le
+  // plan d'escalade restait figé (ESCALATION_STEPS) quelle que soit la
+  // configuration dans /bo/parametrage. Vérifie qu'une règle active change
+  // réellement la première action suggérée.
+  it('une règle recouvrement.escalade active change le plan appliqué par le scan', async () => {
+    if (!reachable) return;
+    await asRequest(agence, async () => {
+      await createRule(userId, {
+        key: 'recouvrement.escalade',
+        scopeType: 'global',
+        value: { etapes: [{ jour: 1, action: 'visite' }] },
+        status: 'actif',
+      });
+    });
+    const original = await admin.query<{ client_id: string; product_id: string }>(
+      `SELECT client_id, product_id FROM contracts WHERE id = $1`,
+      [contractId]
+    );
+    const freshContract = await mkContract(
+      agence,
+      original.rows[0].client_id,
+      original.rows[0].product_id,
+      'TESTARR-0099',
+      'impaye'
+    );
+    const freshInst = await mkInst(freshContract.scheduleId, 2);
+    await runArrearsScan();
+    const row = await admin.query<{ next_action: string }>(
+      `SELECT next_action FROM arrears WHERE installment_id = $1`,
+      [freshInst]
+    );
+    expect(row.rows[0].next_action).toBe('visite');
   });
 });

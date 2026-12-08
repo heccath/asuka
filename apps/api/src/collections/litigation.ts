@@ -13,7 +13,7 @@
 import { and, desc, eq, ne, sql } from 'drizzle-orm';
 
 import { auditWrite } from '../db/audit.js';
-import { getDb } from '../db/context.js';
+import { getDb, getPrisma } from '../db/context.js';
 import {
   arrears,
   clients,
@@ -199,8 +199,19 @@ export async function listReschedulings() {
 }
 
 /** Approbateurs possibles d'une radiation : utilisateurs actifs portant recouvrement.executer. */
+/** BUG B23 (campagne de recette) : la double validation d'une radiation
+ *  (US-O-31) exige deux personnes distinctes, n'importe où dans l'IMF —
+ *  pas seulement dans l'agence de l'acteur courant. Une lecture scopée
+ *  par la RLS structure (`getDb()`) rendait TOUT second approbateur
+ *  invisible pour `recouvrement`/`chef_agence`, y compris `dg` (sans
+ *  structure posée, donc hors du sous-arbre visible d'un acteur scopé) —
+ *  la fonctionnalité devenait impraticable pour quiconque n'était pas
+ *  déjà un acteur non restreint. `getPrisma()` est utilisé ici
+ *  volontairement : ce chemin hors-RLS est documenté (`db/prisma-
+ *  client.ts`) et approprié pour une recherche délibérément transverse
+ *  aux agences, comme la liste des rôles/utilisateurs globale du portail. */
 export async function listWriteOffApprovers(exceptUserId: string) {
-  const rows = await getDb().execute<{ id: string; name: string }>(sql`
+  const rows = await getPrisma().$queryRaw<{ id: string; name: string }[]>`
     SELECT u.id::text AS id,
            COALESCE(NULLIF(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''),
                     u.email) AS name
@@ -208,8 +219,8 @@ export async function listWriteOffApprovers(exceptUserId: string) {
      WHERE u.deleted_at IS NULL AND u.status = 'actif' AND u.id <> ${exceptUserId}::uuid
        AND EXISTS (SELECT 1 FROM app_user_permissions(u.id)
                     WHERE module = 'recouvrement' AND action = 'executer')
-     ORDER BY 2`);
-  return rows.rows;
+     ORDER BY 2`;
+  return rows;
 }
 
 /** Envoie l'OTP de seconde validation au second approbateur (purpose `write_off`). */
@@ -230,14 +241,16 @@ export async function requestWriteOffOtp(
     .then(r => r[0]);
   if (!wo) throw bad('Proposition de radiation inconnue.');
   if (wo.status !== 'proposee') throw bad(`Radiation déjà ${wo.status}.`);
-  const target = await db.execute<{ recipient: string | null }>(sql`
+  // BUG B23 : même raison que listWriteOffApprovers — recherche hors RLS,
+  // délibérément transverse aux agences.
+  const target = await getPrisma().$queryRaw<{ recipient: string | null }[]>`
     SELECT COALESCE(u.phone, u.email) AS recipient FROM users u
      WHERE u.id = ${secondApprover}::uuid AND u.deleted_at IS NULL AND u.status = 'actif'
        AND EXISTS (SELECT 1 FROM app_user_permissions(u.id)
-                    WHERE module = 'recouvrement' AND action = 'executer')`);
-  if (!target.rows[0]) throw bad('Second approbateur inconnu ou sans droit de radiation.');
+                    WHERE module = 'recouvrement' AND action = 'executer')`;
+  if (!target[0]) throw bad('Second approbateur inconnu ou sans droit de radiation.');
   const { requestOtp } = await import('../auth/service.js');
-  return requestOtp(secondApprover, 'write_off', target.rows[0].recipient ?? 'utilisateur');
+  return requestOtp(secondApprover, 'write_off', target[0].recipient ?? 'utilisateur');
 }
 
 /** Chronologie du dossier (US-O-29) : huissier, audiences, décisions… */

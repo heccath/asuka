@@ -57,7 +57,10 @@ export default defineConfig({
   retries: 0,
   reporter: [['list']],
   timeout: 60_000,
-  expect: { timeout: 10_000 },
+  // Phase 9 (fin-F1) : 10 s ne suffisait pas toujours à la première
+  // navigation vers une page lourde (ex. /bo) en mode dev Next.js — premier
+  // accès = compilation à la demande, pas seulement un rendu déjà prêt.
+  expect: { timeout: 20_000 },
   use: {
     baseURL: API_URL,
     trace: 'retain-on-failure',

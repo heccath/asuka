@@ -5,11 +5,17 @@
   "type": "module",
   "scripts": {
     "migrate": "node scripts/migrate.mjs",
+    "control-migrate": "node scripts/control-migrate.mjs",
     "seed": "node scripts/seed.mjs",
     "db:reset": "node scripts/migrate.mjs --reset && node scripts/seed.mjs",
-    "audit:single-operator": "node scripts/single-operator-audit.mjs"
+    "audit:single-operator": "node scripts/single-operator-audit.mjs",
+    "audit:duplicates": "node scripts/check-duplicates.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "pg": "^8.13.0"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.0"
   }
 }

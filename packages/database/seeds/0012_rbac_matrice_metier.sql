@@ -32,6 +32,15 @@
 -- socle (seed 0007) et n'a AUCUN parent. Il n'est jamais modifié ici.
 --
 -- Ce seed est IDEMPOTENT : il se rejoue sans effet de bord.
+--
+-- 28/11/2026 (phase 4, decisions-phase4.md DEC-P4-roles) : `dg_cash`,
+-- `dg_groups`, `dg_roles` et `dg_structures` sont désormais supprimés —
+-- réaffectés à `dg` par la migration `0103_rbac_8_roles.sql` sur les
+-- installations qui les avaient, jamais créés sur une installation neuve
+-- (seed 0009 modifié). Le bloc 3-quater-bis ci-dessous les référence encore :
+-- il ne trouve plus aucun rôle à ces codes et ne fait donc plus rien — laissé
+-- tel quel pour ne pas rouvrir ce fichier de matrice déjà testé et pour
+-- documenter la matrice historique de ces variantes dans l'historique git.
 -- =============================================================================
 
 
@@ -427,6 +436,7 @@ DECLARE
   v_heritage  INT;
   v_caisse_c  INT;
   v_caisse_r  INT;
+  v_huit      INT;
   v_comptable_lire TEXT[];
   v_vides     TEXT;
   v_racine    INT;
@@ -481,16 +491,47 @@ BEGIN
   END IF;
 
   -- (e) la racine d'installation reste intacte et sans parent
+  --
+  -- ES-RBAC-77-76 (phase 4, decisions-phase4.md) : la dérive documentaire
+  -- entre « 76 » (plan-chantiers.md, plan-conformite.md) et « 77 »
+  -- (etat-systeme.md) venait de versions différentes du seed 0007 au moment
+  -- où chaque document a été écrit. Compte DIRECT des permissions du seed
+  -- 0007 actuel (packages/database/seeds/0007_rbac_operateur.sql) : 77. C'est
+  -- le chiffre qui fait foi désormais — les documents cités ci-dessus sont
+  -- corrigés en conséquence par cette même phase.
   SELECT count(*) INTO v_racine
     FROM role_permissions rp JOIN roles r ON r.id = rp.role_id
    WHERE r.code = 'super_admin';
-  IF v_racine < 70 THEN
-    RAISE EXCEPTION 'CH-2 : le socle du super_admin est à % permissions — attendu 76/77', v_racine;
+  IF v_racine <> 77 THEN
+    RAISE EXCEPTION 'CH-2 : le socle du super_admin est à % permissions — attendu exactement 77 (ES-RBAC-77-76)', v_racine;
   END IF;
   IF EXISTS (SELECT 1 FROM roles WHERE code = 'super_admin' AND parent_id IS NOT NULL) THEN
     RAISE EXCEPTION 'CH-2 : super_admin a un parent — la racine doit rester racine';
   END IF;
 
-  RAISE NOTICE 'CH-2 OK : héritage coupé sur 12 rôles, invariants (a)-(e) vérifiés, socle racine = % permissions',
+  -- (f) DEC-P4-roles (phase 4) : exactement huit rôles métier, sans parent_id.
+  -- Vérifiable ICI (pas dans la migration 0103) car ce seed tourne APRÈS que
+  -- seed 0009 a créé les rôles et que la migration 0103 a supprimé les
+  -- quatre variantes DG_* sur une installation qui les avait.
+  SELECT count(*) INTO v_huit
+    FROM roles
+   WHERE code IN ('agent', 'agent_portail', 'agent_groups', 'caissier',
+                  'chef_agence', 'dg', 'comptable', 'recouvrement');
+  IF v_huit <> 8 THEN
+    RAISE EXCEPTION 'DEC-P4-roles : % rôle(s) métier trouvé(s) — attendu exactement 8', v_huit;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM roles
+     WHERE code IN ('agent', 'agent_portail', 'agent_groups', 'caissier',
+                    'chef_agence', 'dg', 'comptable', 'recouvrement')
+       AND parent_id IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'DEC-P4-roles : un rôle métier a encore un parent_id';
+  END IF;
+  IF EXISTS (SELECT 1 FROM roles WHERE code IN ('dg_cash', 'dg_groups', 'dg_roles', 'dg_structures')) THEN
+    RAISE EXCEPTION 'DEC-P4-roles : une variante DG_* existe encore — migration 0103 non appliquée ?';
+  END IF;
+
+  RAISE NOTICE 'CH-2 OK : héritage coupé, invariants (a)-(f) vérifiés, socle racine = % permissions, 8 rôles métier',
     v_racine;
 END $$;

@@ -21,6 +21,7 @@ import { ApiError, apiFetch } from '../../lib/api';
 import { logout as apiLogout, stopImpersonation as apiStopImpersonation } from '../../lib/auth';
 import { filterMenu, type MenuGroup } from '../../lib/menu';
 import { clearSession, getToken, isDemoSession } from '../../lib/session';
+import { applyBrandColor } from '../../lib/theme';
 import { SplashLoader } from '../ui/Loader';
 
 export interface SessionUser {
@@ -31,10 +32,16 @@ export interface SessionUser {
 }
 
 export interface Session {
-  status: 'loading' | 'ready' | 'anonymous';
+  status: 'loading' | 'ready' | 'anonymous' | 'error';
   user: SessionUser | null;
   groups: MenuGroup[];
-  operator: { id: string; name: string; code: string } | null;
+  operator: {
+    id: string;
+    name: string;
+    code: string;
+    logoUrl: string | null;
+    primaryColor: string | null;
+  } | null;
   structure: { id: string; name: string; type: string } | null;
   permissions: { module: string; action: string }[];
   isDemo: boolean;
@@ -109,7 +116,13 @@ interface MePayload {
   };
   impersonatedBy: { id: string; email: string | null } | null;
   structure: { id: string; name: string; type: string } | null;
-  operator: { id: string; name: string; code: string } | null;
+  operator: {
+    id: string;
+    name: string;
+    code: string;
+    logoUrl: string | null;
+    primaryColor: string | null;
+  } | null;
   permissions: { module: string; action: string }[];
   menu: { module: string; label: string; route: string; group: string }[];
 }
@@ -151,6 +164,43 @@ function Splash() {
   return <SplashLoader />;
 }
 
+/** Écran d'erreur (BUG B19) : l'API est joignable mais refuse la requête —
+ *  jamais de repli démo silencieux ici. Propose de réinitialiser le
+ *  périmètre de consultation posé (cause la plus fréquente : une structure
+ *  devenue invalide pour cet acteur) puis de réessayer, ou de se
+ *  déconnecter. */
+function ErrorScreen({ message, onLogout }: { message: string; onLogout: () => void }) {
+  const resetScopeAndRetry = () => {
+    try {
+      window.localStorage.removeItem('asuka.scope.structure');
+    } catch {
+      // Stockage indisponible — on tente quand même le rechargement.
+    }
+    window.location.reload();
+  };
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+      <p className="text-primary-900 max-w-md text-sm font-medium">{message}</p>
+      <div className="flex gap-3">
+        <button
+          type="button"
+          onClick={resetScopeAndRetry}
+          className="bg-accent-solid hover:bg-primary-700 text-on-accent rounded-lg px-4 py-2 text-sm font-semibold transition-colors"
+        >
+          Réinitialiser le périmètre et réessayer
+        </button>
+        <button
+          type="button"
+          onClick={onLogout}
+          className="border-primary-300 text-primary-800 rounded-lg border px-4 py-2 text-sm font-semibold"
+        >
+          Se déconnecter
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function AuthGate({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [status, setStatus] = useState<Session['status']>('loading');
@@ -162,6 +212,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [isDemo, setIsDemo] = useState(false);
   const [demoNotice, setDemoNotice] = useState<string | null>(null);
   const [impersonatedBy, setImpersonatedBy] = useState<Session['impersonatedBy']>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -171,10 +222,17 @@ export function AuthGate({ children }: { children: ReactNode }) {
         setIsDemo(true);
         setUser(DEMO_USER);
         setGroups(filterMenu(DEMO_PERMISSIONS));
-        setOperator({ id: 'demo', name: 'IMF Dakar', code: 'DEMO' });
+        setOperator({
+          id: 'demo',
+          name: 'IMF Dakar',
+          code: 'DEMO',
+          logoUrl: null,
+          primaryColor: null,
+        });
         setStructure({ id: 'demo-siege', name: 'Siège — IMF Dakar', type: 'siege' });
         setPermissions(DEMO_PERMISSIONS);
         setImpersonatedBy(null);
+        applyBrandColor(null);
         setStatus('ready');
         return;
       }
@@ -201,9 +259,16 @@ export function AuthGate({ children }: { children: ReactNode }) {
         setGroups(me.menu.length > 0 ? groupServerMenu(me.menu) : filterMenu(me.permissions));
         setOperator(
           me.operator
-            ? { id: me.operator.id, name: me.operator.name, code: me.operator.code }
+            ? {
+                id: me.operator.id,
+                name: me.operator.name,
+                code: me.operator.code,
+                logoUrl: me.operator.logoUrl ?? null,
+                primaryColor: me.operator.primaryColor ?? null,
+              }
             : null
         );
+        applyBrandColor(me.operator?.primaryColor ?? null);
         setStructure(
           me.structure
             ? { id: me.structure.id, name: me.structure.name, type: me.structure.type }
@@ -225,15 +290,37 @@ export function AuthGate({ children }: { children: ReactNode }) {
           setStatus('anonymous');
           return;
         }
+        // BUG B19 (campagne de recette) : l'API JOIGNABLE qui refuse la
+        // requête (403 notamment — ex. périmètre de consultation posé
+        // devenu invalide pour cet acteur) ne doit JAMAIS retomber
+        // silencieusement sur des données fictives : un acteur authentifié
+        // croirait alors voir de vraies données alors qu'elles sont
+        // inventées. Seule une API réellement INJOIGNABLE (échec réseau,
+        // donc pas un ApiError — la réponse HTTP elle-même n'existe pas)
+        // justifie le repli démo explicite.
+        if (err instanceof ApiError) {
+          setErrorMessage(
+            `Impossible de charger votre session (${err.status} ${err.code}) : ${err.message}`
+          );
+          setStatus('error');
+          return;
+        }
         // API injoignable (réseau, serveur down) → repli démo explicite.
         setIsDemo(true);
         setDemoNotice('Mode démo — API injoignable : les données affichées sont fictives.');
         setUser(DEMO_USER);
         setGroups(filterMenu(DEMO_PERMISSIONS));
-        setOperator({ id: 'demo', name: 'IMF Dakar', code: 'DEMO' });
+        setOperator({
+          id: 'demo',
+          name: 'IMF Dakar',
+          code: 'DEMO',
+          logoUrl: null,
+          primaryColor: null,
+        });
         setStructure({ id: 'demo-siege', name: 'Siège — IMF Dakar', type: 'siege' });
         setPermissions(DEMO_PERMISSIONS);
         setImpersonatedBy(null);
+        applyBrandColor(null);
         setStatus('ready');
       }
     };
@@ -291,6 +378,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   if (status === 'loading') return <Splash />;
   if (status === 'anonymous') return null; // redirection /login en cours
+  if (status === 'error') {
+    return (
+      <ErrorScreen
+        message={errorMessage ?? 'Impossible de charger votre session.'}
+        onLogout={() => void handleLogout()}
+      />
+    );
+  }
 
   return (
     <SessionContext.Provider value={value}>

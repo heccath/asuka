@@ -119,3 +119,18 @@ export function buildOtpSender(env: NodeJS.ProcessEnv = process.env): OtpSender 
     maxRetries: env.SMS_MAX_RETRIES !== undefined ? Number(env.SMS_MAX_RETRIES) : undefined,
   });
 }
+
+/** Garde-fail-fast (RG-Q1-FAILFAST, plan-rg-decisions.md §1) : lève si
+ *  l'environnement est `production` sans passerelle SMS configurée.
+ *  Fonction pure et testable — `main.ts` l'appelle au démarrage. */
+export function assertSmsGatewayConfigured(
+  env: NodeJS.ProcessEnv = process.env,
+  senderConfigured = Boolean(env.SMS_PROVIDER_URL?.trim())
+): void {
+  if (env.NODE_ENV === 'production' && !senderConfigured) {
+    throw new Error(
+      'SMS_PROVIDER_URL est obligatoire en production (RG-Q1-FAILFAST) : ' +
+        'aucune passerelle SMS configurée, le serveur refuse de démarrer.'
+    );
+  }
+}

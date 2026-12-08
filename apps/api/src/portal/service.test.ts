@@ -31,7 +31,10 @@ import {
   getPortal,
   listFeatureFlags,
   listPendingUsers,
+  listTeam,
+  reassignTeam,
   setFeatureFlag,
+  setUserManager,
   setUserRoles,
   setUserStatus,
   setUserStructure,
@@ -87,7 +90,13 @@ beforeAll(async () => {
   await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
   await operatorId(admin);
   await resetBusinessData(admin);
-  await purgeTestRoles(admin, ['caissier', 'agent']);
+  await purgeTestRoles(admin, [
+    'caissier',
+    'agent',
+    'instructeur_test',
+    'decideur_test',
+    'gov_test',
+  ]);
   await createTestRole(admin, 'caissier', 'Caissier');
 
   structureId = await createStructureRow(admin, 'Siège Portail', 'siege', undefined, 'Dakar');
@@ -100,7 +109,13 @@ afterAll(async () => {
   try {
     await admin.query(`SELECT set_config('app.audit_maintenance', 'on', false)`);
     await resetBusinessData(admin);
-    await purgeTestRoles(admin, ['caissier', 'agent']);
+    await purgeTestRoles(admin, [
+      'caissier',
+      'agent',
+      'instructeur_test',
+      'decideur_test',
+      'gov_test',
+    ]);
   } finally {
     await admin.end();
     await appPool.end();
@@ -462,5 +477,190 @@ describe('portail self-service (SP18)', () => {
       [targetId]
     );
     expect(moved.rows[0].structure_id).toBe(siegeId);
+  });
+
+  // ---------------------------------------------------------------------------
+  // RG-Q5-CUMUL (phase 4) : séparation des tâches du cycle de crédit.
+  // ---------------------------------------------------------------------------
+  it.skipIf(!reachable)(
+    'refuse le cumul instruction + décision du cycle de crédit (RG-Q5-CUMUL)',
+    async () => {
+      await createTestRole(admin, 'instructeur_test', 'Instructeur', {
+        permissions: [
+          { module: 'credits', action: 'creer' },
+          { module: 'credits', action: 'evaluer' },
+        ],
+      });
+      await createTestRole(admin, 'decideur_test', 'Décideur', {
+        permissions: [{ module: 'credits', action: 'decider' }],
+      });
+
+      await expect(
+        asRequest({ structureId, userId }, async () => {
+          await createUser(userId, {
+            email: 'cumul@test.test',
+            phone: '+221770000120',
+            password: 'MotDePasse123!',
+            firstName: 'Cumul',
+            lastName: 'Test',
+            structureId,
+            roleCodes: ['instructeur_test', 'decideur_test'],
+          });
+        })
+      ).rejects.toThrow(/RG-Q5-CUMUL/);
+
+      // Chaque rôle seul reste autorisé — la règle porte sur le cumul, pas sur
+      // la permission elle-même.
+      let created!: Awaited<ReturnType<typeof createUser>>;
+      await asRequest({ structureId, userId }, async () => {
+        created = await createUser(userId, {
+          email: 'instructeur@test.test',
+          phone: '+221770000121',
+          password: 'MotDePasse123!',
+          firstName: 'Instructeur',
+          lastName: 'Seul',
+          structureId,
+          roleCodes: ['instructeur_test'],
+        });
+      });
+      expect(created.roles).toEqual(['instructeur_test']);
+    }
+  );
+
+  // ---------------------------------------------------------------------------
+  // fin-C2 (phase 4) : aucune élévation vers l'autorité RBAC (roles.configurer).
+  // ---------------------------------------------------------------------------
+  it.skipIf(!reachable)(
+    'refuse à un compte sans roles.configurer de créer un compte qui en reçoit (fin-C2)',
+    async () => {
+      await createTestRole(admin, 'gov_test', 'Gouvernance', {
+        permissions: [{ module: 'roles', action: 'configurer' }],
+      });
+      // `userId` (acteur de ce fichier de test) ne porte aucun rôle, donc
+      // aucune permission — y compris pas `roles.configurer`.
+      await expect(
+        asRequest({ structureId, userId }, async () => {
+          await createUser(userId, {
+            email: 'gov@test.test',
+            phone: '+221770000122',
+            password: 'MotDePasse123!',
+            firstName: 'Gov',
+            lastName: 'Test',
+            structureId,
+            roleCodes: ['gov_test'],
+          });
+        })
+      ).rejects.toThrow(/Élévation de privilège/);
+    }
+  );
+
+  // ---------------------------------------------------------------------------
+  // Sous-utilisateurs (fin-C1/C3/C4, phase 4).
+  // ---------------------------------------------------------------------------
+  describe('sous-utilisateurs (phase 4)', () => {
+    it.skipIf(!reachable)(
+      'rattache un sous-utilisateur, refuse l’auto-rattachement et le cycle (fin-C1)',
+      async () => {
+        const managerId = await createTestUser(admin, 'manager-c1@test.test', 'hash', structureId);
+        const subId = await createTestUser(admin, 'sub-c1@test.test', 'hash', structureId);
+
+        await asRequest({ structureId, userId }, async () => {
+          await setUserManager(userId, subId, managerId);
+        });
+        const row = await admin.query<{ manager_id: string }>(
+          `SELECT manager_id FROM users WHERE id = $1::uuid`,
+          [subId]
+        );
+        expect(row.rows[0].manager_id).toBe(managerId);
+
+        // Auto-rattachement refusé (service — avant même le trigger SQL).
+        await expect(
+          asRequest({ structureId, userId }, async () => {
+            await setUserManager(userId, subId, subId);
+          })
+        ).rejects.toThrow(/propre responsable/);
+
+        // Cycle refusé EN BASE (trigger app_users_manager_guard, migration 0104) :
+        // manager-c1 ne peut pas être rattaché à sub-c1, qui est déjà son sous-utilisateur.
+        await expect(
+          asRequest({ structureId, userId }, async () => {
+            await setUserManager(userId, managerId, subId);
+          })
+        ).rejects.toThrow(/Cycle de rattachement/);
+      }
+    );
+
+    it.skipIf(!reachable)(
+      'liste l’équipe directe et indirecte d’un responsable (fin-C3)',
+      async () => {
+        const topId = await createTestUser(admin, 'top-c3@test.test', 'hash', structureId);
+        const midId = await createTestUser(admin, 'mid-c3@test.test', 'hash', structureId);
+        const leafId = await createTestUser(admin, 'leaf-c3@test.test', 'hash', structureId);
+
+        await asRequest({ structureId, userId }, async () => {
+          await setUserManager(userId, midId, topId);
+          await setUserManager(userId, leafId, midId);
+        });
+
+        let team!: Awaited<ReturnType<typeof listTeam>>;
+        await asRequest({ structureId, userId }, async () => {
+          team = await listTeam(topId);
+        });
+        const byId = new Map(team.map(m => [m.id, m.depth]));
+        expect(byId.get(midId)).toBe(1);
+        expect(byId.get(leafId)).toBe(2);
+      }
+    );
+
+    it.skipIf(!reachable)(
+      'réaffecte une équipe en lot, puis autorise la désactivation du responsable (fin-C3/C4)',
+      async () => {
+        const leavingId = await createTestUser(admin, 'leaving-c4@test.test', 'hash', structureId);
+        const newManagerId = await createTestUser(
+          admin,
+          'nouveau-manager-c4@test.test',
+          'hash',
+          structureId
+        );
+        const subA = await createTestUser(admin, 'sub-a-c4@test.test', 'hash', structureId);
+        const subB = await createTestUser(admin, 'sub-b-c4@test.test', 'hash', structureId);
+
+        await asRequest({ structureId, userId }, async () => {
+          await setUserManager(userId, subA, leavingId);
+          await setUserManager(userId, subB, leavingId);
+        });
+
+        // fin-C4 : désactivation refusée tant que des sous-utilisateurs actifs
+        // restent rattachés.
+        await expect(
+          asRequest({ structureId, userId }, async () => {
+            await setUserStatus(userId, leavingId, 'desactive');
+          })
+        ).rejects.toThrow(/Réaffectez d'abord/);
+
+        await asRequest({ structureId, userId }, async () => {
+          await reassignTeam(userId, [subA, subB], newManagerId);
+        });
+        const reassigned = await admin.query<{ manager_id: string }>(
+          `SELECT manager_id FROM users WHERE id = $1::uuid`,
+          [subA]
+        );
+        expect(reassigned.rows[0].manager_id).toBe(newManagerId);
+
+        // La désactivation réussit désormais, et révoque les sessions actives.
+        await admin.query(
+          `INSERT INTO user_sessions (user_id, token_jti, expires_at) VALUES ($1::uuid, $2, now() + interval '1 day')`,
+          [leavingId, `jti-c4-${leavingId}`]
+        );
+        await asRequest({ structureId, userId }, async () => {
+          await setUserStatus(userId, leavingId, 'desactive');
+        });
+        const session = await admin.query<{ revoked_at: string | null }>(
+          `SELECT revoked_at FROM user_sessions WHERE user_id = $1::uuid`,
+          [leavingId]
+        );
+        expect(session.rows[0].revoked_at).not.toBeNull();
+      }
+    );
   });
 });

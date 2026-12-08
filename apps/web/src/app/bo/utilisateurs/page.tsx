@@ -228,6 +228,14 @@ export default function UtilisateursPage() {
       } catch (err) {
         setError(err instanceof ApiError ? err.message : 'Impossible de charger les utilisateurs.');
       }
+      // D11 (phase 5) : « Rôles disponibles » affichait 0 au premier chargement
+      // — fetchRoles() n'était appelé qu'à l'ouverture de la modale de
+      // création, jamais à l'arrivée sur la page.
+      try {
+        setRoles(await fetchRoles());
+      } catch {
+        // Le compteur reste à 0 ; la modale de création retentera l'appel.
+      }
     })();
   }, [isDemo]);
 

@@ -11,7 +11,14 @@ import {
   resetBusinessData,
 } from '../db/operator-fixtures.js';
 
-import { getConsumption, getInvoiceDetail, listInvoices } from './service.js';
+import {
+  generateMonthlyInvoice,
+  getConsumption,
+  getInvoiceDetail,
+  listInvoices,
+  parsePeriod,
+  recordInvoicePayment,
+} from './service.js';
 
 const ADMIN_URL = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/asuka';
 const APP_URL =
@@ -141,5 +148,93 @@ describe('facturation (D10d)', () => {
     expect(sms).toMatchObject({ qty: 500, amount: '50000.00' });
     const live = c.currentMonth.byChannel.find(x => x.channel === 'sms');
     expect(live).toMatchObject({ count: 2, cost: '50.00' });
+  });
+});
+
+describe('génération de facture et règlements (D10d, phase 10)', () => {
+  it('parsePeriod refuse un format ou un mois invalide', () => {
+    expect(() => parsePeriod('2026/06')).toThrow();
+    expect(() => parsePeriod('2026-13')).toThrow();
+    expect(() => parsePeriod('abc')).toThrow();
+    expect(parsePeriod('2026-06').toISOString().slice(0, 10)).toBe('2026-06-01');
+  });
+
+  it.skipIf(!reachable)(
+    'génère la facture du mois (abonnement + consommation) et est idempotente',
+    async () => {
+      const notif = (
+        await admin.query<{ id: string }>(
+          `INSERT INTO notifications (recipient_type, recipient_id, status)
+           VALUES ('client', $1, 'envoyee') RETURNING id`,
+          [structureId]
+        )
+      ).rows[0].id;
+      await admin.query(
+        `INSERT INTO notification_deliveries (notification_id, channel, delivered_at, cost)
+         VALUES ($1, 'sms', '2026-06-15', 30), ($1, 'sms', '2026-06-16', 30)`,
+        [notif]
+      );
+
+      const invoice = await asRequest(() => generateMonthlyInvoice(parsePeriod('2026-06')));
+      expect(invoice.invoice).toMatchObject({ period: '2026-06', status: 'emise' });
+      expect(Number(invoice.invoice.amount)).toBeCloseTo(50_000 + 60, 2);
+      expect(invoice.lines.map(l => l.type)).toEqual(['abonnement', 'sms']);
+      expect(invoice.lines.find(l => l.type === 'sms')).toMatchObject({
+        qty: 2,
+        amount: '60.00',
+      });
+
+      const again = await asRequest(() => generateMonthlyInvoice(parsePeriod('2026-06')));
+      expect(again.invoice.id).toBe(invoice.invoice.id);
+      const count = await admin.query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM billing_invoices WHERE period = '2026-06-01'`
+      );
+      expect(count.rows[0].n).toBe('1');
+    }
+  );
+
+  it.skipIf(!reachable)(
+    'enregistre un règlement partiel puis total et met à jour le statut',
+    async () => {
+      const invoice = await asRequest(() => generateMonthlyInvoice(parsePeriod('2026-05')));
+      expect(invoice.invoice.status).toBe('emise');
+      const total = Number(invoice.invoice.amount);
+
+      const partial = await asRequest(() =>
+        recordInvoicePayment(invoice.invoice.id, {
+          amount: total - 10_000,
+          method: 'virement',
+          reference: 'VIR-100',
+          receivedBy: userId,
+        })
+      );
+      expect(partial.invoice.status).toBe('partielle');
+      expect(Number(partial.invoice.amount_paid)).toBeCloseTo(total - 10_000, 2);
+
+      const full = await asRequest(() =>
+        recordInvoicePayment(invoice.invoice.id, {
+          amount: 10_000,
+          method: 'especes',
+          reference: null,
+          receivedBy: userId,
+        })
+      );
+      expect(full.invoice.status).toBe('payee');
+      expect(full.payments).toHaveLength(2);
+    }
+  );
+
+  it.skipIf(!reachable)('refuse un règlement qui dépasse le solde restant', async () => {
+    const invoice = await asRequest(() => generateMonthlyInvoice(parsePeriod('2026-04')));
+    await expect(
+      asRequest(() =>
+        recordInvoicePayment(invoice.invoice.id, {
+          amount: Number(invoice.invoice.amount) + 1,
+          method: 'virement',
+          reference: null,
+          receivedBy: userId,
+        })
+      )
+    ).rejects.toMatchObject({ status: 400 });
   });
 });

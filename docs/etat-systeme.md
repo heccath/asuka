@@ -272,6 +272,38 @@ exact `{ error: 'forbidden', message: 'Permission <module>.<action> requise.' }`
 > `DELETE /api/v1/roles/:id` est gardé par `roles.modifier`, pas par `roles.supprimer`
 > (`apps/api/src/roles/roles.controller.ts:72`).
 
+> ✅ **Correction (28/11/2026)** — cette section date de février 2026 et décrit un
+> état corrigé depuis par les chantiers CH-1 et CH-2 (`docs/plan-chantiers.md`),
+> vérifié ligne à ligne dans le cadre de la phase 1 du
+> [plan ERP global](plan-erp-global.md) (voir [decisions-phase1.md](decisions-phase1.md)) :
+>
+> - **Héritage coupé** : le seed `0012_rbac_matrice_metier.sql` détache les 12 rôles
+>   métier de `super_admin` (`parent_id = NULL`) et leur applique une matrice
+>   différenciée, avec des invariants vérifiés au chargement (aucun héritage, le
+>   caissier n'a ni comptabilité ni reporting, `comptabilite.lire` limité à
+>   `{comptable, dg}`, aucun rôle métier sans permission). Le seed `0010` reste en
+>   base pour les installations déjà migrées mais est **supplanté** par le `0012`,
+>   qui s'exécute après lui (ordre alphabétique) et purge sa matrice.
+> - **`roles.supprimer` existe et garde `DELETE /api/v1/roles/:id`** séparément de
+>   `roles.modifier` (`apps/api/src/roles/roles.controller.ts:10,86`) — le chantier
+>   CH-1 a séparé les quatre opérations d'écriture (`creer`/`modifier`/`configurer`/
+>   `supprimer`).
+> - **Le rôle `comptable` existe** (seed `0011_roles_metier.sql`) et porte une
+>   matrice propre à la comptabilité (seed `0012`), il n'a plus zéro permission
+>   effective.
+> - **L'AML bloque réellement** : `decideKyc` et `convertToClient`
+>   (`apps/api/src/kyc/service.ts`) refusent la validation et la conversion sur un
+>   dossier gelé (`aml_status = 'gel'`), avec une relecture de la liste de
+>   sanctions au moment de la décision — ce n'est pas un codage en dur « ok ».
+> - **L'OTP client** est généré par `crypto.randomInt` (`auth/otp.ts`), jamais
+>   journalisé en clair hors développement, et un numéro ambigu lève une erreur
+>   plutôt que d'être résolu au hasard (migration 0065).
+>
+> Reste réellement ouvert, et resitué dans le [plan ERP global](plan-erp-global.md) :
+> le test automatisé de la matrice (`rbac-matrix.test.ts`, phase 4) n'existe pas
+> encore, et le nombre exact de gates/permissions n'a pas été réinventorié (à
+> refaire en phase 4 plutôt que de corriger ce chiffre à la main ici).
+
 ---
 
 ## 6. Tests et intégration continue
@@ -410,6 +442,65 @@ yarn audit:quality
 | **E2E**                      | 🟡 À vérifier   | Nécessite API démarrée + base migrée ; non exécuté lors de cette passe                                  |
 | **CI `db-integration`**      | 🔴 Périmé       | Référence encore `tenants`/`tenant_id` (ADR-007)                                                        |
 | **Apps Flutter**             | 🟢 Intégrées    | Hors périmètre Yarn ; partagées via `packages/offline_sync`                                             |
+
+> ✅ **Correction (28/11/2026)**, vérifiée dans le cadre de la phase 1 du
+> [plan ERP global](plan-erp-global.md) — ce tableau date de février 2026 et
+> mesurait une base **non re-seedée** avec les fichiers de seed alors non commités
+> (voir le point 8.1.2 ci-dessous, qui l'explique). Depuis :
+>
+> - **Vigilance / listes** : `decideKyc` et `convertToClient` refusent la validation
+>   et la conversion sur `aml_status = 'gel'` (`apps/api/src/kyc/service.ts:260-272,359-366`),
+>   avec une relecture de la liste au moment de la décision — plus seulement une
+>   interrogation sans garde.
+> - **RBAC — matrice / application / rôle `comptable`** : corrigés par les seeds
+>   `0009` à `0013` (héritage coupé, 4 opérations d'écriture séparées sur
+>   `/api/v1/roles`, matrice propre du comptable) — détail dans la correction de
+>   la section 5.2 plus haut.
+> - **Espace client — OTP / identité** : corrigés par la migration 0065
+>   (`crypto.randomInt`, pas de code en logs, `clients_phone_key` unique,
+>   résolution par téléphone qui refuse l'ambiguïté plutôt que `LIMIT 1`).
+>
+> Restent non vérifiés dans cette passe : conservation 5 ans (purge KYC), espace
+> client — session (révocation testée mais pas auditée ici), RGPD, CI
+> `db-integration`. Voir [plan-erp-global.md](plan-erp-global.md) §5 pour leur
+> suivi.
+
+> ✅ **Correction (29/11/2026)**, phases 6 à 9 du [plan ERP global](plan-erp-global.md) —
+> plusieurs lignes du tableau ci-dessus et de la section précédente sont maintenant
+> stales :
+>
+> - **RGPD — consentement** : plus « absent ». Table `client_consents` (migration
+>   0105, phase 6) alimentée au point de collecte directe (inscription en ligne) et
+>   à la soumission d'une demande de crédit — voir [decisions-phase6.md](decisions-phase6.md).
+> - **Conservation 5 ans** : plus « absent ». `relationship_end` est désormais posé
+>   pour tout client sans produit actif (pas seulement à la clôture d'un litige), et
+>   une anonymisation automatique à 5 ans tourne dans la tâche d'entretien périodique
+>   (`maintenance/maintenance.service.ts`) — voir decisions-phase6.md.
+> - **Vigilance / listes** : la ligne 429 ci-dessus reste correcte pour `gel`
+>   (gardé depuis la phase 1), mais `vigilance_renforcee`/`ppe` n'avaient aucune
+>   diligence supplémentaire ni aucun moyen applicatif de classer un client —
+>   corrigé en phase 6 (`decideKyc` exige une confirmation explicite,
+>   `POST /clients/:id/aml` pour classer).
+> - **Portail client et mobile money (phase 7)** : le portail s'est étendu
+>   (catalogue, dépôt de demande et de pièce en self-service, préférence de
+>   notification, modification de profil) et un module `mobile-money/` reçoit
+>   désormais des paiements réels (webhook idempotent, rapprochement via
+>   `transit_accounts`) — voir [decisions-phase7.md](decisions-phase7.md).
+> - **Synchronisation hors-ligne (phase 8)** : le protocole `/api/v1/sync/*`
+>   (push/pull/ack/catalog) était entièrement spécifié et testé côté client Dart
+>   mais sans AUCUNE implémentation serveur — un module `apps/api/src/sync/`
+>   l'implémente désormais pour les opérations à mapping sûr (prospect, relance
+>   terrain, encaissement hors-ligne d'échéance) — voir [decisions-phase8.md](decisions-phase8.md).
+> - **Tests web** : le tableau « E2E : à vérifier » ci-dessus concernait les
+>   tests Playwright ; les tests Vitest du web (`apps/web`) avaient 25 échecs sur
+>   5 fichiers (`window.localStorage` undefined sous Node ≥ 22 — un store
+>   expérimental de Node masque celui de jsdom) depuis au moins la phase 1,
+>   jamais corrigés jusqu'à la phase 9 — voir [decisions-phase9.md](decisions-phase9.md).
+> - **E2E** : jamais exécuté en CI avant la phase 9, ni même relancé manuellement
+>   depuis la migration 0103 (matrice RBAC à 8 rôles) — l'avoir enfin exécuté a
+>   révélé deux régressions silencieuses (permissions du fixture e2e désalignées,
+>   ordre de purge en échec sur une contrainte de clé étrangère), corrigées en
+>   phase 9. Désormais dans le job `e2e` de `.github/workflows/ci.yml`.
 
 ### 8.1 Points ouverts identifiés mais non documentés ailleurs
 

@@ -39,7 +39,7 @@ Le contrôle d'accès (RBAC, permissions, menu dynamique) est documenté dans
 >   intactes après restauration, GRANTs conformes.
 >
 > **Convention (importante)** : la migration 0002 pose un `ALTER DEFAULT
-> PRIVILEGES` global (DML sur toutes les tables pour `asuka_app`) — c'est le
+PRIVILEGES` global (DML sur toutes les tables pour `asuka_app`) — c'est le
 > socle pour les tables métier. **Toute future table sensible** (accès via
 > fonctions `SECURITY DEFINER` uniquement, ex. `support_sessions`) **doit
 > déclarer un `REVOKE ALL ... FROM asuka_app` explicite** dans sa migration,
@@ -124,10 +124,28 @@ nationale de renseignement financier — type CENTIF/GABAC selon les pays) :
 
 ## 8. Décisions actées
 
-| #   | Décision                                           | Détail d'implémentation                                                                                                                                                                                                                                                                                                                                                 |
-| --- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | **OTP SMS sur toutes les actions sensibles**       | Envoi d'un code à usage unique par SMS pour toute action sensible, en interne (décaissement, retrait, clôture avec écart, transfert, modification de configuration) et côté client (retrait en ligne, modification des coordonnées bancaires). L'OTP s'ajoute à la double validation par 2ᵉ utilisateur (voir [Acteurs & Accès](actors.md), §9) — il n'en dispense pas. |
-| 2   | **Signature : consentement tracé en v1**           | Les contrats sont signés via un consentement cliquable **horodaté et journalisé** (qui, quand, version du contrat, terminal). La **e-signature avancée** (certificats, conformité type eIDAS/OHADA) est prévue en v2 — voir [Gestion documentaire](document-management.md).                                                                                             |
-| 3   | **Conservation KYC : 5 ans après fin de relation** | Les pièces KYC sont conservées **5 ans après la dernière opération du client** (standard LCB-FT), puis archivées et purgées (voir [Gestion documentaire](document-management.md)). Durée paramétrable par opérateur si la réglementation locale l'exige.                                                                                                                |
-| 4   | **Gel des avoirs : abonnement + manuel**           | Mise à jour des listes de personnes/entités sanctionnées via un **flux automatisé** (liste nationale/internationale) complété par des **ajouts manuels** de l'opérateur. Toute modification est tracée et datée.                                                                                                                                                        |
-| 5   | **Rate limiting & durcissement HTTP (✅ Sprint 9)** | Limiteur global 600 req/min/IP (10/min sur login/OTP) — en mémoire pour le pilote mono-instance, Redis si plusieurs instances ; CORS restreint par `CORS_ORIGINS` ; body limit 1 Mo ; timeout 30 s ; `X-Request-Id` (corrélation logs/support) ; `yarn npm audit` en gate CI bloquante.                                                              |
+| #   | Décision                                            | Détail d'implémentation                                                                                                                                                                                                                                                                                                                                                 |
+| --- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **OTP SMS sur toutes les actions sensibles**        | Envoi d'un code à usage unique par SMS pour toute action sensible, en interne (décaissement, retrait, clôture avec écart, transfert, modification de configuration) et côté client (retrait en ligne, modification des coordonnées bancaires). L'OTP s'ajoute à la double validation par 2ᵉ utilisateur (voir [Acteurs & Accès](actors.md), §9) — il n'en dispense pas. |
+| 2   | **Signature : consentement tracé en v1**            | Les contrats sont signés via un consentement cliquable **horodaté et journalisé** (qui, quand, version du contrat, terminal). La **e-signature avancée** (certificats, conformité type eIDAS/OHADA) est prévue en v2 — voir [Gestion documentaire](document-management.md).                                                                                             |
+| 3   | **Conservation KYC : 5 ans après fin de relation**  | Les pièces KYC sont conservées **5 ans après la dernière opération du client** (standard LCB-FT), puis archivées et purgées (voir [Gestion documentaire](document-management.md)). Durée paramétrable par opérateur si la réglementation locale l'exige.                                                                                                                |
+| 4   | **Gel des avoirs : abonnement + manuel**            | Mise à jour des listes de personnes/entités sanctionnées via un **flux automatisé** (liste nationale/internationale) complété par des **ajouts manuels** de l'opérateur. Toute modification est tracée et datée.                                                                                                                                                        |
+| 5   | **Rate limiting & durcissement HTTP (✅ Sprint 9)** | Limiteur global 600 req/min/IP (10/min sur login/OTP) — en mémoire pour le pilote mono-instance, Redis si plusieurs instances ; CORS restreint par `CORS_ORIGINS` ; body limit 1 Mo ; timeout 30 s ; `X-Request-Id` (corrélation logs/support) ; `yarn npm audit` en gate CI bloquante.                                                                                 |
+
+## 9. ES-PRISMA-RLS (phase 4, 28/11/2026) — état du client Prisma vis-à-vis du RLS
+
+`getDb()` (Drizzle) applique toujours le RLS par structure (`SET LOCAL` posé par
+`tenantMiddleware`, même connexion). `getPrisma()` ne l'applique PAS — c'est un choix
+d'architecture antérieur à cette phase (filtre `tenantId`/scopage manuel dans le code
+appelant), documenté dans `apps/api/src/db/prisma-client.ts`.
+
+Un client Prisma RLS-strict existe (`getScopedPrisma()`, branché sur `scoped-pool.ts` —
+même connexion que `getDb()`, `release()` neutralisé pour ne pas relâcher la transaction
+HTTP en cours, garde explicite contre `prisma.$transaction()`) mais **n'est pas branché
+par défaut sur `getPrisma()`** : essayé pendant cette phase, puis retiré après avoir cassé
+65 tests — plusieurs appelants (ex. `notifyNewUser` dans `portal/service.ts`) lancent une
+requête Prisma **après** la réponse HTTP, sans l'attendre, et la transaction partagée est
+déjà relâchée à ce moment-là. La migration vers le client RLS-strict doit donc se faire
+appelant par appelant (`getScopedPrisma()` directement, en vérifiant l'absence de ce
+motif « fire-and-forget »), jamais en changeant `getPrisma()` lui-même. Détail dans
+[decisions-phase4.md](decisions-phase4.md).

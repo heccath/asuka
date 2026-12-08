@@ -125,6 +125,12 @@ beforeAll(async () => {
     [clientId, productId, agenceId, caissierId]
   );
   contractId = ct.rows[0].id;
+  // BUG B22 (campagne de recette) : `recordRepayment` exige désormais un
+  // décaissement réel (status 'execute') avant d'accepter un remboursement.
+  await admin.query(
+    `INSERT INTO disbursements (contract_id, gross_amount, net_amount, status) VALUES ($1, 300000, 300000, 'execute')`,
+    [contractId]
+  );
   const sch = await admin.query<{ id: string }>(
     `INSERT INTO loan_schedules (contract_id, generated_by) VALUES ($1, $2) RETURNING id`,
     [contractId, caissierId]

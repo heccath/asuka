@@ -128,6 +128,8 @@ export interface ClientPortfolio {
     type: string;
     status: string;
     amount: number;
+    /** Capital restant dû (intérêts imputés d'abord) — migration 0102, DEC-A14. */
+    capitalOutstanding: number;
     interestRate: number;
     maturityDate: string | null;
   }>;
@@ -158,6 +160,7 @@ export const demoClientPortfolio: ClientPortfolio = {
       type: 'credit_individuel',
       status: 'actif',
       amount: 350000,
+      capitalOutstanding: 322500,
       interestRate: 12,
       maturityDate: '2026-11-30',
     },
@@ -167,6 +170,7 @@ export const demoClientPortfolio: ClientPortfolio = {
       type: 'credit_individuel',
       status: 'cloture',
       amount: 120000,
+      capitalOutstanding: 0,
       interestRate: 12,
       maturityDate: '2025-06-30',
     },

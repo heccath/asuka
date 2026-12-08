@@ -91,11 +91,84 @@ describe('entretien périodique (A5)', () => {
     try {
       await holder.query(`SELECT pg_advisory_lock(7315020001)`);
       const result = await runMaintenance();
-      expect(result).toEqual({ ran: false, otpsDeleted: 0, sessionsDeleted: 0 });
+      expect(result).toEqual({
+        ran: false,
+        otpsDeleted: 0,
+        sessionsDeleted: 0,
+        relationshipsEnded: 0,
+        clientsAnonymized: 0,
+      });
     } finally {
       await holder.query(`SELECT pg_advisory_unlock(7315020001)`);
       await holder.end();
     }
     await expect(runMaintenance()).resolves.toMatchObject({ ran: true });
   });
+
+  it.skipIf(!reachable)(
+    'marque la fin de relation d’un client sans produit actif (RGPD/LCB-FT, phase 6)',
+    async () => {
+      const structureId = await createStructureRow(admin, 'Agence MT2', 'agence');
+      const c = await admin.query<{ id: string }>(
+        `INSERT INTO clients (structure_id, last_name, phone, status)
+         VALUES ($1, 'SansProduit', '+221770000037', 'client') RETURNING id`,
+        [structureId]
+      );
+      const noProductId = c.rows[0].id;
+      const result = await runMaintenance();
+      expect(result.relationshipsEnded).toBeGreaterThanOrEqual(1);
+      const row = await admin.query<{ relationship_end: string | null }>(
+        `SELECT relationship_end FROM clients WHERE id = $1`,
+        [noProductId]
+      );
+      expect(row.rows[0].relationship_end).toBeTruthy();
+    }
+  );
+
+  it.skipIf(!reachable)(
+    'n’anonymise pas un client sous gel même après 5 ans de fin de relation',
+    async () => {
+      const structureId = await createStructureRow(admin, 'Agence MT3', 'agence');
+      const c = await admin.query<{ id: string }>(
+        `INSERT INTO clients (structure_id, first_name, last_name, phone, aml_status, relationship_end, status)
+         VALUES ($1, 'Awa', 'Gel', '+221770000038', 'gel', CURRENT_DATE - interval '6 years', 'client')
+         RETURNING id`,
+        [structureId]
+      );
+      const frozenId = c.rows[0].id;
+      await runMaintenance();
+      const row = await admin.query<{ anonymized_at: string | null; first_name: string }>(
+        `SELECT anonymized_at, first_name FROM clients WHERE id = $1`,
+        [frozenId]
+      );
+      expect(row.rows[0].anonymized_at).toBeNull();
+      expect(row.rows[0].first_name).toBe('Awa');
+    }
+  );
+
+  it.skipIf(!reachable)(
+    'anonymise un client dont la relation est terminée depuis plus de 5 ans',
+    async () => {
+      const structureId = await createStructureRow(admin, 'Agence MT4', 'agence');
+      const c = await admin.query<{ id: string }>(
+        `INSERT INTO clients (structure_id, first_name, last_name, phone, email, aml_status, relationship_end, status)
+         VALUES ($1, 'Ibrahima', 'Ancien', '+221770000039', 'ancien@test.test', 'ok', CURRENT_DATE - interval '6 years', 'client')
+         RETURNING id`,
+        [structureId]
+      );
+      const oldId = c.rows[0].id;
+      const result = await runMaintenance();
+      expect(result.clientsAnonymized).toBeGreaterThanOrEqual(1);
+      const row = await admin.query<{
+        first_name: string;
+        phone: string | null;
+        email: string | null;
+        anonymized_at: string | null;
+      }>(`SELECT first_name, phone, email, anonymized_at FROM clients WHERE id = $1`, [oldId]);
+      expect(row.rows[0].first_name).toBe('Anonymise');
+      expect(row.rows[0].phone).toBeNull();
+      expect(row.rows[0].email).toBeNull();
+      expect(row.rows[0].anonymized_at).toBeTruthy();
+    }
+  );
 });

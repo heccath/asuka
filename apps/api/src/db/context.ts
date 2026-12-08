@@ -5,34 +5,52 @@
 // ARCHITECTURE :
 //   getDb() → Drizzle(poolClient avec RLS) ✅ pour les opérations tenant-scopées
 //   getPrisma() → PrismaClient singleton → Prisma sans RLS, filtre tenantId manuel
-import { AsyncLocalStorage } from 'node:async_hooks';
-
 import type { PrismaClient } from '@prisma/client';
 import { sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
-import type { PoolClient } from 'pg';
 
-import { db as poolDb } from './client.js';
-import { prisma as globalPrisma } from './prisma-client.js';
+import { getRequestEstablishmentSlug, getRequestPool } from './establishment-context.js';
+import { prismaFor } from './prisma-client.js';
+import { requestContext } from './request-context.js';
 import * as schema from './schema.js';
 
-export const requestContext = new AsyncLocalStorage<PoolClient>();
+export { requestContext };
 
-/** Drizzle Db scopée à la requête courante (transaction + tenant), sinon pool global. */
+/** Drizzle Db scopée à la requête courante (transaction + tenant) ; sinon,
+ *  Drizzle lié au pool de l'IMF résolue pour le contexte courant
+ *  (establishmentContext — jobs multi-IMF), ou au pool par défaut en
+ *  mono-IMF (comportement historique inchangé : getRequestPool() renvoie
+ *  toujours le pool par défaut quand establishmentContext n'est pas posé). */
 export function getDb(): NodePgDatabase<typeof schema> {
   const client = requestContext.getStore();
   if (client) {
     return drizzle(client, { schema });
   }
-  return poolDb;
+  return drizzle(getRequestPool(), { schema });
 }
 
 /**
- * PrismaClient singleton. Les opérations tenant-scopées utilisent
- * getDb() (Drizzle) pour le RLS, ou getPrisma() avec filtre tenantId manuel.
+ * Client Prisma de l'IMF résolue pour la requête courante (le singleton par
+ * défaut en mono-IMF, comportement historique inchangé). Les opérations
+ * tenant-scopées utilisent getDb() (Drizzle) pour le RLS ; getPrisma() reste
+ * sans RLS, filtre tenantId manuel, comme avant le multi-IMF — seule la base
+ * CIBLÉE change (docs/decisions-phase2.md, DEC-P0).
+ *
+ * ES-PRISMA-RLS (phase 4, decisions-phase4.md) : le client RLS-strict existe
+ * (`getScopedPrisma()`, db/prisma-client.ts + db/scoped-pool.ts) mais
+ * `getPrisma()` ne le route pas automatiquement ici — basculer CE point
+ * d'entrée a été essayé et annulé : plusieurs appelants lancent une requête
+ * Prisma en « fire-and-forget » APRÈS la réponse HTTP (ex.
+ * `notifyNewUser(...).catch(...)` dans portal/service.ts, volontairement non
+ * attendue pour ne jamais faire échouer la réponse). Le client RLS-strict
+ * exige la connexion de la transaction HTTP encore ouverte ; une requête
+ * exécutée après coup échoue (`ScopedPool.connect()` sans client en
+ * contexte) — 65 tests l'ont confirmé. La migration se fait donc AU CAS PAR
+ * CAS, appelant par appelant (`getScopedPrisma()` directement), jamais en
+ * changeant ce point d'entrée partagé.
  */
 export function getPrisma(): PrismaClient {
-  return globalPrisma;
+  return prismaFor(getRequestPool(), getRequestEstablishmentSlug());
 }
 
 /**

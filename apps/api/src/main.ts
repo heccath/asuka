@@ -16,11 +16,11 @@ import helmet from 'helmet';
 
 import { AppModule } from './app.module.js';
 import { setOtpSender } from './auth/otp.js';
-import { buildOtpSender } from './auth/sms-sender.js';
+import { assertSmsGatewayConfigured, buildOtpSender } from './auth/sms-sender.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
-import { pool } from './db/client.js';
 import { metricsAuth, metricsHandler, metricsMiddleware } from './metrics/metrics.js';
 import { authenticate } from './middleware/auth.js';
+import { establishmentMiddleware } from './middleware/establishment.js';
 import {
   corsOptions,
   globalLimiter,
@@ -40,6 +40,12 @@ async function bootstrap(): Promise<void> {
   // (développement ; en production la console ne livre rien, cf. auth/otp.ts).
   const otpSender = buildOtpSender();
   if (otpSender) setOtpSender(otpSender);
+
+  // Garde-fail-fast (RG-Q1-FAILFAST, plan-rg-decisions.md §1) : aucun
+  // démarrage en production sans passerelle SMS réelle — un OTP qui ne part
+  // jamais (cf. ConsoleOtpSender) n'est pas un défaut acceptable pour un
+  // client ou un agent qui attend son code de connexion.
+  assertSmsGatewayConfigured(process.env, Boolean(otpSender));
 
   const nestApp = await NestFactory.create<NestExpressApplication>(AppModule, {
     // Les parsers de corps sont montés ci-dessous (express.json limit 1 Mo —
@@ -93,10 +99,15 @@ async function bootstrap(): Promise<void> {
   // soumises au seul limiteur global de 600 req/min (plan-conformite.md V-01).
   nestApp.use('/api/v1/client/auth', authLimiter);
 
+  // Résolution de l'IMF (PLAN-P3-connexions) : no-op en mono-IMF
+  // (ASUKA_CONTROL_URL absent) — doit être monté AVANT tenantMiddleware, qui
+  // lit le pool qu'il pose.
+  nestApp.use(establishmentMiddleware());
+
   // Transaction par requête + scopage STRUCTURE (agence), posés ici. Le
   // COMMIT/ROLLBACK est décidé sur le statut de la réponse.
   // Opérateur unique (ADR-007) : plus de session tenant ni d'en-tête tenant.
-  nestApp.use(tenantMiddleware(pool));
+  nestApp.use(tenantMiddleware());
 
   // Validation déclarative (DTOs class-validator, à venir) — souple au départ
   // (whitelist off) pour ne pas casser le contrat, puis durcissement progressif.

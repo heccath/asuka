@@ -2,6 +2,7 @@
 // Prisma pour le CRUD simple, getDb() pour les SQL functions et jointures complexes (RLS).
 import { and, eq, gte, inArray, lt, lte, sql, type SQL } from 'drizzle-orm';
 
+import { allocateInterestFirst } from '../common/repayment-allocation.js';
 import { auditWrite } from '../db/audit.js';
 import { getDb, getPrisma, getTenantId } from '../db/context.js';
 import {
@@ -259,16 +260,22 @@ export async function postRepaymentEntry(input: RepaymentPostingInput): Promise<
   for (const a of input.allocations) {
     const inst = await prisma.installment.findUnique({
       where: { id: a.installmentId },
-      select: { principal: true, interest: true, fees: true, total: true },
+      select: { principal: true, interest: true, fees: true },
     });
     if (!inst) continue;
-    const total = Number(inst.total);
-    const principalShare = total > 0 ? Number(inst.principal) / total : 0;
-    const interestShare = total > 0 ? Number(inst.interest) / total : 0;
-    const feesShare = total > 0 ? Number(inst.fees) / total : 0;
-    principalTotal = roundMoney(principalTotal + a.amount * principalShare);
-    interestTotal = roundMoney(interestTotal + a.amount * interestShare);
-    feesTotal = roundMoney(feesTotal + a.amount * feesShare);
+    // Imputation intérêts d'abord (DEC-A13) : un paiement partiel couvre
+    // d'abord les intérêts de l'échéance, puis les frais, puis le capital —
+    // jamais une répartition prorata entre les trois (anomalie de recette
+    // A13 : 37 970 F de capital / 9 113 F d'intérêts sur un paiement partiel,
+    // alors que les intérêts dus n'étaient pas couverts).
+    const { interestPaid, feesPaid, principalPaid } = allocateInterestFirst(a.amount, {
+      interest: Number(inst.interest),
+      fees: Number(inst.fees),
+      principal: Number(inst.principal),
+    });
+    principalTotal = roundMoney(principalTotal + principalPaid);
+    interestTotal = roundMoney(interestTotal + interestPaid);
+    feesTotal = roundMoney(feesTotal + feesPaid);
     lateTotal = roundMoney(lateTotal + a.lateInterest);
   }
 

@@ -16,7 +16,11 @@ export default defineConfig({
     // (apps/api, garde + base *_test) et l'E2E (e2e/, garde + base *_test) ont
     // leurs propres configurations. Sans cette exclusion, `yarn vitest run` depuis
     // la racine ramassait les suites DB et les lançait sur le 5432 du `.env` racine.
-    exclude: ['**/node_modules/**', '**/dist/**', 'apps/api/**', 'e2e/**'],
+    // packages/database a sa propre configuration (garde par variable
+    // d'environnement explicite — PLAN-P1-tests-runner) : sans cette
+    // exclusion, `yarn vitest run` depuis la racine ramasserait ses tests et
+    // les lancerait sans le garde-fou.
+    exclude: ['**/node_modules/**', '**/dist/**', 'apps/api/**', 'e2e/**', 'packages/database/**'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],

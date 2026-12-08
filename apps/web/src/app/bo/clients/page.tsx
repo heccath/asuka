@@ -139,10 +139,14 @@ export default function ClientsPage() {
     void (async () => {
       try {
         await reload();
-        setLiveLoaded(true);
         setError(null);
       } catch (err) {
         setError(err instanceof ApiError ? err.message : 'Impossible de charger les clients.');
+      } finally {
+        // Phase 9 (fin-F1/G3) : posé aussi en cas d'échec — sinon l'écran
+        // restait indéfiniment dans l'état "chargement" (confondu avec
+        // "aucun client") quand l'appel échouait.
+        setLiveLoaded(true);
       }
     })();
   }, [isDemo]);
@@ -293,6 +297,7 @@ export default function ClientsPage() {
                   .toLowerCase()
                   .includes(query.trim().toLowerCase()))
           )}
+          loading={!isDemo && !liveLoaded}
           rowKey={r => r.id}
           emptyMessage={
             query || filter !== 'tous'

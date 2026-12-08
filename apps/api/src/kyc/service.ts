@@ -1,12 +1,12 @@
 // Service KYC — parcours Clients & KYC (Sprint 3–4, US-C-01 → 11).
 // Drizzle via getDb() pour toutes les opérations — Prisma hors transaction RLS
 // bloque les INSERT/UPDATE sur les tables scopées tenant (42501).
-import { eq, inArray, sql } from 'drizzle-orm';
+import { desc, eq, inArray, sql } from 'drizzle-orm';
 
 import { normalizePhone } from '../common/phone.js';
 import { auditWrite } from '../db/audit.js';
 import { getDb } from '../db/context.js';
-import { clients, kycRefusals, structures } from '../db/schema.js';
+import { clientConsents, clients, kycRefusals, structures } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
 
 /** Téléphone au format E.164, ou 400 : une saisie illisible est refusée plutôt
@@ -47,11 +47,23 @@ export interface RegisterProspectInput {
   zone?: string;
   structureId?: string;
   onboardingChannel?: 'en_ligne' | 'guichet' | 'agent';
+  /** RGPD (phase 6, fin-A4a) : version de la mention d'information acceptée.
+   *  Requis pour l'inscription en ligne (collecte directe auprès de la
+   *  personne) ; optionnel au guichet/agent, où le consentement est recueilli
+   *  autrement (processus papier/verbal, hors de ce chantier). */
+  consentVersion?: string;
 }
 
 export async function registerProspect(input: RegisterProspectInput): Promise<{ id: string }> {
   const db = getDb();
   const phone = requirePhone(input.phone);
+  const onboardingChannel = input.onboardingChannel ?? 'en_ligne';
+  // `consentVersion` n'est PAS imposé ici : ce service est aussi appelé
+  // directement par les chantiers guichet/agent et par les suites de tests
+  // (fixtures) qui n'ont pas à simuler la mention d'information. L'exigence
+  // (requis pour le canal en ligne) vit dans le contrôleur HTTP public
+  // (`kyc.controller.ts`), seul point d'entrée réellement « collecte directe
+  // auprès de la personne » que le RGPD vise ici.
 
   const fullName = `${input.firstName} ${input.lastName}`.trim();
   const aml = await checkAml(fullName);
@@ -81,9 +93,19 @@ export async function registerProspect(input: RegisterProspectInput): Promise<{ 
       kycStatus: 'a_valider',
       amlStatus: aml.status,
       amlCheckedAt: new Date(),
-      onboardingChannel: input.onboardingChannel ?? 'en_ligne',
+      onboardingChannel,
     })
     .returning({ id: clients.id });
+
+  if (input.consentVersion?.trim()) {
+    await db.insert(clientConsents).values({
+      clientId: inserted[0].id,
+      purpose: 'collecte_donnees',
+      legalBasis: 'consentement',
+      version: input.consentVersion.trim(),
+      granted: true,
+    });
+  }
 
   await auditWrite({
     action: 'clients.register_prospect',
@@ -164,15 +186,49 @@ export interface AddDocumentInput {
   storageRef: string;
   ocrData?: Record<string, unknown>;
   validUntil?: string;
+  // Phase 7 (fin-B6) : avant cette phase, `storage_ref` était un simple
+  // texte jamais validé — ni type ni taille de fichier n'étaient contrôlés
+  // nulle part. Facultatifs ici (pour ne pas casser les appelants
+  // back-office existants qui ne les passent pas) mais VALIDÉS dès qu'ils
+  // sont transmis — en particulier systématiquement par le dépôt
+  // self-service client (kyc.controller.ts / client-portal), seul point
+  // d'entrée qui les rend obligatoires.
+  mimeType?: string;
+  sizeBytes?: number;
 }
 
+/** image/jpeg, image/png, application/pdf — pièces d'identité/justificatifs usuels. */
+export const ALLOWED_DOCUMENT_MIME_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
+/** 5 Mo — généreux pour une photo de pièce d'identité, sans autoriser un fichier arbitraire. */
+export const MAX_DOCUMENT_SIZE_BYTES = 5 * 1024 * 1024;
+
 export async function addClientDocument(input: AddDocumentInput): Promise<{ id: string }> {
+  if (input.mimeType !== undefined && !ALLOWED_DOCUMENT_MIME_TYPES.includes(input.mimeType)) {
+    throw new HttpError(
+      `Type de fichier non autorisé (${ALLOWED_DOCUMENT_MIME_TYPES.join(', ')} uniquement).`,
+      422,
+      'unsupported_media_type'
+    );
+  }
+  if (
+    input.sizeBytes !== undefined &&
+    (!Number.isFinite(input.sizeBytes) ||
+      input.sizeBytes <= 0 ||
+      input.sizeBytes > MAX_DOCUMENT_SIZE_BYTES)
+  ) {
+    throw new HttpError(
+      `Fichier trop volumineux (${MAX_DOCUMENT_SIZE_BYTES / (1024 * 1024)} Mo maximum).`,
+      422,
+      'payload_too_large'
+    );
+  }
   const db = getDb();
   const rows = await db.execute<{ id: string }>(sql`
-    INSERT INTO client_documents (client_id, document_type, storage_ref, ocr_data, valid_until)
+    INSERT INTO client_documents (client_id, document_type, storage_ref, ocr_data, valid_until, mime_type, size_bytes)
     VALUES (${input.clientId}::uuid, ${input.documentType}, ${input.storageRef},
             ${JSON.stringify(input.ocrData ?? {})}::jsonb,
-            ${input.validUntil ? input.validUntil : null}::date)
+            ${input.validUntil ? input.validUntil : null}::date,
+            ${input.mimeType ?? null}, ${input.sizeBytes ?? null})
     RETURNING id
   `);
 
@@ -199,8 +255,21 @@ export interface KycListRow {
   createdAt: Date;
 }
 
-async function listDossiers(statuses: string[]): Promise<KycListRow[]> {
+// Phase 9 (fin-F3) : avant cette phase, cette liste n'était bornée par
+// aucune limite — un SELECT complet quel que soit le nombre de dossiers.
+const DEFAULT_LIST_LIMIT = 200;
+const MAX_LIST_LIMIT = 500;
+
+async function listDossiers(
+  statuses: string[],
+  opts: { limit?: number; offset?: number } = {}
+): Promise<KycListRow[]> {
   const db = getDb();
+  const limit = Math.min(
+    opts.limit && opts.limit > 0 ? opts.limit : DEFAULT_LIST_LIMIT,
+    MAX_LIST_LIMIT
+  );
+  const offset = opts.offset && opts.offset > 0 ? opts.offset : 0;
   const rows = await db
     .select({
       id: clients.id,
@@ -216,16 +285,25 @@ async function listDossiers(statuses: string[]): Promise<KycListRow[]> {
     })
     .from(clients)
     .leftJoin(structures, eq(clients.structureId, structures.id))
-    .where(inArray(clients.status, statuses as never));
+    .where(inArray(clients.status, statuses as never))
+    .orderBy(desc(clients.createdAt))
+    .limit(limit)
+    .offset(offset);
   return rows.map(r => ({ ...r, createdAt: new Date(r.createdAt) }));
 }
 
-export async function listProspects(): Promise<KycListRow[]> {
-  return listDossiers(['prospect', 'prospect_qualifie']);
+export async function listProspects(opts?: {
+  limit?: number;
+  offset?: number;
+}): Promise<KycListRow[]> {
+  return listDossiers(['prospect', 'prospect_qualifie'], opts);
 }
 
-export async function listClients(): Promise<KycListRow[]> {
-  return listDossiers(['client', 'prospect_qualifie']);
+export async function listClients(opts?: {
+  limit?: number;
+  offset?: number;
+}): Promise<KycListRow[]> {
+  return listDossiers(['client', 'prospect_qualifie'], opts);
 }
 
 export type KycDecision = 'valide' | 'pieces_demandees' | 'refuse';
@@ -234,6 +312,12 @@ export interface DecideKycInput {
   clientId: string;
   decision: KycDecision;
   motif?: string;
+  // Revue renforcée (phase 6, CONF-LCB01-05) : confirmation explicite de
+  // l'agent qu'il a appliqué la vigilance renforcée (vérification
+  // d'origine des fonds, bénéficiaire effectif...) avant de valider un
+  // dossier `vigilance_renforcee`/`ppe`. Absent par défaut : un simple
+  // oubli ne doit jamais valider silencieusement un dossier à risque élevé.
+  enhancedReviewConfirmed?: boolean;
 }
 
 export async function decideKyc(input: DecideKycInput): Promise<{ id: string }> {
@@ -268,6 +352,22 @@ export async function decideKyc(input: DecideKycInput): Promise<{ id: string }> 
         'Gel des avoirs : la validation est impossible tant que la mesure n’est pas levée par la conformité.',
         409,
         'aml_gel'
+      );
+    }
+    // Revue renforcée (phase 6) : vigilance renforcée / PPE exige une
+    // confirmation explicite — sans ça, un dossier à risque élevé se
+    // validerait comme n'importe quel autre. `checkAml` ne détecte que les
+    // sanctions (gel) ; vigilance_renforcee/ppe sont des classifications
+    // manuelles portées par `clients.aml_status` (voir reclassifyAmlStatus
+    // ci-dessous), donc on ne regarde que le statut en base.
+    if (
+      (amlOnFile === 'vigilance_renforcee' || amlOnFile === 'ppe') &&
+      !input.enhancedReviewConfirmed
+    ) {
+      throw new HttpError(
+        'Vigilance renforcée requise : confirmez la revue renforcée (origine des fonds, bénéficiaire effectif) avant de valider ce dossier.',
+        422,
+        'enhanced_review_required'
       );
     }
     const expired = await db.execute<{ n: number }>(sql`
@@ -338,6 +438,49 @@ export async function decideKyc(input: DecideKycInput): Promise<{ id: string }> 
     entityType: 'clients',
     entityId: input.clientId,
     after: { decision: input.decision, motif: input.motif ?? null },
+  });
+
+  return { id: input.clientId };
+}
+
+export interface ClassifyAmlInput {
+  clientId: string;
+  status: 'ok' | 'vigilance_renforcee' | 'ppe' | 'gel';
+  motif: string;
+}
+
+/**
+ * Classification LCB-FT manuelle (phase 6, CONF-LCB01-05) — avant cette
+ * phase, `clients.aml_status` ne se mettait jamais à jour via l'application
+ * (seul le SQL direct, dans les tests, le faisait) : aucune route n'existait
+ * pour qu'un agent conformité classe un client PPE ou sous vigilance
+ * renforcée, ni pour lever un gel. Trace systématique dans l'audit — le
+ * motif n'est pas optionnel : une classification LCB-FT doit toujours être
+ * justifiée (opposable, comme le refus KYC).
+ */
+export async function classifyAmlStatus(input: ClassifyAmlInput): Promise<{ id: string }> {
+  const db = getDb();
+  if (!input.motif.trim()) {
+    throw new HttpError('Le motif de la classification est obligatoire.', 400, 'bad_request');
+  }
+  const row = await db
+    .select({ id: clients.id, amlStatus: clients.amlStatus })
+    .from(clients)
+    .where(eq(clients.id, input.clientId))
+    .limit(1);
+  if (!row[0]) throw new HttpError('Dossier client introuvable.', 404, 'not_found');
+
+  await db
+    .update(clients)
+    .set({ amlStatus: input.status, amlCheckedAt: new Date() })
+    .where(eq(clients.id, input.clientId));
+
+  await auditWrite({
+    action: `kyc.aml_classified.${input.status}`,
+    entityType: 'clients',
+    entityId: input.clientId,
+    before: { amlStatus: row[0].amlStatus },
+    after: { amlStatus: input.status, motif: input.motif },
   });
 
   return { id: input.clientId };

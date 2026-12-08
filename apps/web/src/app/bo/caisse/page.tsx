@@ -157,7 +157,6 @@ export default function CaissePage() {
         }));
         setRegisters(rows);
         setRawRegisters(list);
-        setLiveLoaded(true);
         setError(null);
         if (rows.length > 0) {
           setRegisterId(rows[0].id);
@@ -165,6 +164,10 @@ export default function CaissePage() {
         }
       } catch (err) {
         setError(err instanceof ApiError ? err.message : 'Impossible de charger les caisses.');
+      } finally {
+        // Phase 9 (fin-F1/G3) : posé même en cas d'échec — sinon l'écran
+        // reste indéfiniment en état "chargement".
+        setLiveLoaded(true);
       }
     })();
   }, [isDemo]);
@@ -271,6 +274,9 @@ export default function CaissePage() {
   const today = ops.filter(o => o.statut === 'validee');
   const encaisse = today.filter(o => o.type === 'encaissement').reduce((s, o) => s + o.montant, 0);
   const decaisse = today.filter(o => o.type === 'decaissement').reduce((s, o) => s + o.montant, 0);
+  // Solde théorique du jour, pas le total encaissé (DEC-A15) : sinon la carte
+  // affiche le même chiffre que « Encaissé (jour) » et ignore les décaissements.
+  const solde = encaisse - decaisse;
   const currentRegister = registers.find(r => r.id === registerId);
 
   const columns: Column<CashOpRow>[] = [
@@ -369,8 +375,8 @@ export default function CaissePage() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
           label="Fonds de caisse"
-          value={encaisse.toLocaleString('fr-FR') + ' FCFA'}
-          hint="jour"
+          value={solde.toLocaleString('fr-FR') + ' FCFA'}
+          hint="solde du jour"
           tone="brand"
         />
         <StatCard
@@ -464,6 +470,7 @@ export default function CaissePage() {
                   <DataTable
                     columns={columns}
                     data={ops}
+                    loading={!liveLoaded}
                     rowKey={r => r.id}
                     emptyMessage="Aucune opération."
                   />

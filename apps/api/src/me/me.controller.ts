@@ -168,15 +168,24 @@ async function operatorInfo(db: ReturnType<typeof getDb>): Promise<{
   name: string;
   country: string;
   baseCurrency: string;
+  logoUrl: string | null;
+  primaryColor: string | null;
 } | null> {
+  // logo_url/primary_color (phase 10, D10e) : lus ici, pas derrière
+  // `parametrage.lire` comme `/api/v1/tenant` — la marque opérateur doit
+  // s'appliquer pour TOUS les rôles authentifiés, pas seulement les
+  // porteurs de la permission de configuration (decisions-phase10.md).
   const rows = await db.execute<{
     id: string;
     code: string;
     name: string;
     country: string;
     baseCurrency: string;
+    logoUrl: string | null;
+    primaryColor: string | null;
   }>(
-    sql`SELECT id, code, name, country, base_currency AS "baseCurrency"
+    sql`SELECT id, code, name, country, base_currency AS "baseCurrency",
+               logo_url AS "logoUrl", primary_color AS "primaryColor"
           FROM operator LIMIT 1`
   );
   const row = rows.rows[0];
@@ -187,5 +196,7 @@ async function operatorInfo(db: ReturnType<typeof getDb>): Promise<{
     name: String(row.name),
     country: String(row.country),
     baseCurrency: String(row.baseCurrency),
+    logoUrl: row.logoUrl == null ? null : String(row.logoUrl),
+    primaryColor: row.primaryColor == null ? null : String(row.primaryColor),
   };
 }

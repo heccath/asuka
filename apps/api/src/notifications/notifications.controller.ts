@@ -78,7 +78,8 @@ export class NotificationsController {
   // Vérifie l'isolation : la requête passe par le pool applicatif (asuka_app) —
   // le RLS s'applique (les notifications d'un autre tenant sont invisibles).
   @Get('_verify_scope')
-  async verifyScope(): Promise<{ scope: string; visible: number }> {
+  async verifyScope(@Req() req: Request): Promise<{ scope: string; visible: number }> {
+    if (!req.auth) throw new AuthError('unauthorized', 'Jeton manquant.');
     const db = getDb();
     const rows = await db.execute(sql`SELECT count(*)::int AS n FROM notifications`);
     return { scope: 'tenant', visible: Number(rows.rows[0]?.n ?? 0) };

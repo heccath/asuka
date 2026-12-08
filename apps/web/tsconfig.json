@@ -29,7 +29,9 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
     "**/*.mts",
-    ".next/dev/dev/types/**/*.ts"
+    ".next/dev/dev/types/**/*.ts",
+    ".next-imf2/types/**/*.ts",
+    ".next-imf2/dev/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

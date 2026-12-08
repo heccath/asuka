@@ -3,9 +3,11 @@
 import { sql } from 'drizzle-orm';
 
 import { postRepaymentEntry } from '../accounting/service.js';
+import { allocateInterestFirst } from '../common/repayment-allocation.js';
 import { auditWrite } from '../db/audit.js';
 import { getDb, getPrisma } from '../db/context.js';
 import { HttpError } from '../http-errors.js';
+import { getRuleValue } from '../rules/rules.service.js';
 import { depositToAccount, transferBetweenAccounts } from '../savings/service.js';
 
 // ---------------------------------------------------------------------------
@@ -127,6 +129,26 @@ export async function recordRepayment(input: RecordRepaymentInput): Promise<Repa
       `Remboursement refusé : contrat au statut « ${contract.status} ».`,
       409,
       'invalid_status'
+    );
+  }
+  // BUG B22 (campagne de recette) : `contracts.status` passe à 'actif' dès
+  // l'octroi, AVANT tout décaissement réel (le décaissement est une étape
+  // distincte, tracée uniquement par `disbursements`) — sans ce contrôle,
+  // un remboursement pouvait être enregistré pour de l'argent que
+  // l'institution n'avait jamais effectivement remis au client. `execute`
+  // (guichet, confirmé) ET `en_attente` (mobile money, fonds déjà envoyés
+  // au client — seule la confirmation du fournisseur est en attente)
+  // comptent tous deux comme réellement décaissés ; seul `planifie`
+  // (réservation avant envoi) ne l'est pas encore.
+  const disbursed = await prisma.disbursement.findFirst({
+    where: { contractId: input.contractId, status: { in: ['execute', 'en_attente'] } },
+    select: { id: true },
+  });
+  if (!disbursed) {
+    throw new HttpError(
+      'Remboursement refusé : ce contrat n’a jamais été décaissé.',
+      409,
+      'not_disbursed'
     );
   }
 
@@ -264,24 +286,26 @@ export interface EarlyRepaymentQuote {
 
 export async function quoteEarlyRepayment(contractId: string): Promise<EarlyRepaymentQuote> {
   const list = await getInstallments(contractId);
-  const capitalOutstanding = roundMoney(
-    list.reduce(
-      (s, i) =>
-        s +
-        (Number(i.principal) -
-          Number(i.paidAmount) * (Number(i.principal) / Math.max(Number(i.total), 1))),
-      0
-    )
-  );
-  const interestToDate = roundMoney(
-    list.reduce(
-      (s, i) =>
-        s +
-        (Number(i.interest) -
-          Number(i.paidAmount) * (Number(i.interest) / Math.max(Number(i.total), 1))),
-      0
-    )
-  );
+  // Capital restant dû et intérêts restant dus (DEC-A13) : le montant déjà
+  // réglé sur une échéance (`paidAmount`) est imputé intérêts d'abord, puis
+  // frais, puis capital — jamais au prorata des trois. Pour une échéance déjà
+  // réglée en entier, le résultat est identique à l'ancien calcul prorata ;
+  // seule une échéance partiellement réglée change de valeur.
+  let capitalOutstanding = 0;
+  let interestToDate = 0;
+  for (const i of list) {
+    const principal = Number(i.principal);
+    const interest = Number(i.interest);
+    const alloc = allocateInterestFirst(Number(i.paidAmount), {
+      interest,
+      fees: Number(i.fees),
+      principal,
+    });
+    capitalOutstanding = roundMoney(
+      capitalOutstanding + Math.max(0, principal - alloc.principalPaid)
+    );
+    interestToDate = roundMoney(interestToDate + Math.max(0, interest - alloc.interestPaid));
+  }
   return {
     contractId,
     capitalOutstanding,
@@ -497,7 +521,7 @@ export async function requestRescheduling(
   }
   const ct = await prisma.contract.findUnique({
     where: { id: input.contractId },
-    select: { status: true },
+    select: { status: true, productId: true },
   });
   if (!ct) throw new HttpError('Contrat inconnu.', 404, 'not_found');
   if (ct.status !== 'actif' && ct.status !== 'impaye') {
@@ -512,9 +536,13 @@ export async function requestRescheduling(
     orderBy: { counter: 'desc' },
     select: { counter: true },
   });
-  if ((existing?.counter ?? 0) >= 1) {
+  // D7 (phase 5) : plafond branché sur la règle `credit.reechelonnements_max`
+  // (portée produit, sinon globale) — 1 par défaut (US-C-39), inchangé tant
+  // qu'aucune règle n'est configurée.
+  const { max } = await getRuleValue('credit.reechelonnements_max', { productId: ct.productId });
+  if ((existing?.counter ?? 0) >= max) {
     throw new HttpError(
-      'Rééchelonnement au-delà du maximum (1 par défaut) : refusé (US-C-39).',
+      `Rééchelonnement au-delà du maximum (${max}) : refusé (US-C-39).`,
       409,
       'max_rescheduling'
     );

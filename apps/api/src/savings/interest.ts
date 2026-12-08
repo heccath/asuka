@@ -14,8 +14,8 @@ import type { PoolClient } from 'pg';
 
 import { postSavingsInterestEntry } from '../accounting/postings-savings.js';
 import { auditWrite } from '../db/audit.js';
-import { pool } from '../db/client.js';
 import { getDb, requestContext } from '../db/context.js';
+import { getRequestPool } from '../db/establishment-context.js';
 import { savingsAccounts, savingsInterestAccruals, savingsTransactions } from '../db/schema.js';
 
 import { clientStructure, productParam, roundMoney } from './service.js';
@@ -25,7 +25,7 @@ const MS_DAY = 86_400_000;
 /** Exécute `fn` dans le contexte de requête courant, sinon dans une transaction dédiée. */
 async function inUnit<T>(fn: () => Promise<T>): Promise<T> {
   if (requestContext.getStore()) return fn();
-  const client: PoolClient = await pool.connect();
+  const client: PoolClient = await getRequestPool().connect();
   try {
     await client.query('BEGIN');
     const res = await requestContext.run(client, fn);

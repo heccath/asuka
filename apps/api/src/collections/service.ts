@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm';
 import { auditWrite } from '../db/audit.js';
 import { getDb } from '../db/context.js';
 import { HttpError } from '../http-errors.js';
+import { getRuleValue } from '../rules/rules.service.js';
 
 export interface ArrearRow {
   arrearId: string;
@@ -44,10 +45,12 @@ export interface ScanStats {
   total: number;
 }
 
-const STEPS_VALUES = sql.join(
-  ESCALATION_STEPS.map(s => sql`(${s.day}::int, ${s.action}::text)`),
-  sql`, `
-);
+function stepsValues(steps: { day: number; action: string }[]) {
+  return sql.join(
+    steps.map(s => sql`(${s.day}::int, ${s.action}::text)`),
+    sql`, `
+  );
+}
 
 /**
  * Scan des impayés, idempotent : une ligne `arrears` par échéance échue non soldée
@@ -57,6 +60,13 @@ const STEPS_VALUES = sql.join(
  */
 export async function runArrearsScan(): Promise<ScanStats> {
   const db = getDb();
+  // D7 (phase 5) : plan d'escalade branché sur la règle `recouvrement.escalade`
+  // (portée globale — le scan traite tout le portefeuille en un seul passage ;
+  // une portée par agence/produit exigerait de résoudre la règle PAR échéance,
+  // hors budget de ce branchement). `ESCALATION_STEPS` reste le défaut du
+  // catalogue (rules/catalog.ts) tant qu'aucune règle active n'est configurée.
+  const escalade = await getRuleValue('recouvrement.escalade');
+  const STEPS_VALUES = stepsValues(escalade.etapes.map(e => ({ day: e.jour, action: e.action })));
   const upserted = await db.execute<{ inserted: boolean }>(sql`
     WITH due AS (
       SELECT i.id AS installment_id, ls.contract_id, i.due_date,
@@ -140,7 +150,14 @@ export interface ArrearFilters {
   maxDays?: number;
   structureId?: string;
   includeRegularised?: boolean;
+  limit?: number;
+  offset?: number;
 }
+
+// Phase 9 (fin-F3) : avant cette phase, aucune limite — un SELECT complet
+// quel que soit le nombre d'impayés.
+const ARREARS_DEFAULT_LIMIT = 200;
+const ARREARS_MAX_LIMIT = 500;
 
 interface ArrearSql extends Record<string, unknown> {
   arrear_id: string;
@@ -167,6 +184,11 @@ export async function listArrears(filters: ArrearFilters = {}): Promise<ArrearRo
   if (filters.minDays != null) where.push(sql`a.days_overdue >= ${filters.minDays}`);
   if (filters.maxDays != null) where.push(sql`a.days_overdue <= ${filters.maxDays}`);
   if (filters.structureId) where.push(sql`c.structure_id = ${filters.structureId}::uuid`);
+  const limit = Math.min(
+    filters.limit && filters.limit > 0 ? filters.limit : ARREARS_DEFAULT_LIMIT,
+    ARREARS_MAX_LIMIT
+  );
+  const offset = filters.offset && filters.offset > 0 ? filters.offset : 0;
   const rows = await db.execute<ArrearSql>(sql`
     SELECT a.id AS arrear_id, a.installment_id, a.contract_id, a.due_date, a.days_overdue,
            a.status::text AS status, a.next_action, a.next_action_due, a.collection_score,
@@ -182,6 +204,7 @@ export async function listArrears(filters: ArrearFilters = {}): Promise<ArrearRo
       LEFT JOIN structures s ON s.id = c.structure_id
      WHERE ${sql.join(where, sql` AND `)}
      ORDER BY a.days_overdue DESC, a.collection_score ASC NULLS LAST, a.id
+     LIMIT ${limit} OFFSET ${offset}
   `);
   return rows.rows.map(r => ({
     arrearId: r.arrear_id,
@@ -218,10 +241,26 @@ export async function executeCollectionAction(
   if (!ESCALATION_STEPS.some(s => s.action === input.actionType)) {
     throw new HttpError('actionType invalide.', 400, 'bad_request');
   }
-  const arrear = await db.execute<{ id: string; due_date: string | Date }>(
-    sql`SELECT id, due_date FROM arrears WHERE id = ${input.arrearId}::uuid`
+  const arrear = await db.execute<{
+    id: string;
+    due_date: string | Date;
+    status: string;
+    next_action: string | null;
+  }>(
+    sql`SELECT id, due_date, status::text AS status, next_action FROM arrears WHERE id = ${input.arrearId}::uuid`
   );
   if (!arrear.rows[0]) throw new HttpError('Impayé introuvable.', 404, 'not_found');
+  // BUG B24 (campagne de recette) : avant ce correctif, une relance pouvait
+  // être rejouée sans aucun contrôle après la fin du cycle d'escalade
+  // (impayé déjà `compromise`/`regularise`), ou être soumise hors séquence
+  // (ex. « lettre » avant « sms »/« appel ») sans que rien ne s'y oppose.
+  if (['compromise', 'regularise'].includes(arrear.rows[0].status)) {
+    throw new HttpError(
+      `Relance impossible : impayé déjà « ${arrear.rows[0].status} ».`,
+      409,
+      'conflict'
+    );
+  }
   const created = await db.execute<{ id: string }>(sql`
     INSERT INTO collection_actions (arrear_id, action_type, executed_by, result, channel_ref)
     VALUES (${input.arrearId}::uuid, ${input.actionType}::collection_action_type,

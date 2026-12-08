@@ -2,6 +2,14 @@
 
 Ce document décrit l'architecture réelle du monorepo **asuka**.
 
+> ⚠️ **Document daté du sprint 0** — l'arborescence ci-dessous nommait encore
+> `apps/mobile`/`apps/desktop` en 🚧 et ne listait pas `apps/mobile_client` ;
+> l'API était décrite comme Express plutôt que NestJS. Corrigé le 29/11/2026
+> (phase 9) sur l'arborescence ; le reste du document (sections suivantes,
+> non revues ligne à ligne dans cette passe) peut encore dater du même
+> sprint — se reporter à [etat-systeme.md](etat-systeme.md) et aux
+> `decisions-phaseN.md` pour l'état courant réel.
+
 ## 1. Vue d'ensemble
 
 **asuka** est un monorepo orchestré par **Turborepo** et géré avec **Yarn 4**
@@ -12,14 +20,16 @@ ESLint, Prettier, Vitest, commitlint.
 ```
 asuka/
 ├── apps/                        # Applications déployables
-│   ├── api/                     # ✅ API (Express) — livrée au sprint 0
-│   ├── web/                     # ✅ Web (Next.js) — design system (SP2-T2) ; back-office à venir
-│   ├── mobile/                  # 🚧 Mobile (Flutter) — clients & agents
-│   └── desktop/                 # 🚧 Desktop (Flutter) — opérateurs
+│   ├── api/                     # ✅ API NestJS 11 (Express sous-jacent), port 4004
+│   ├── web/                     # ✅ Web (Next.js 16 / React 19) — back-office + portail client
+│   ├── mobile_agent/            # ✅ Mobile agent (Flutter) — tournées, encaissement hors-ligne
+│   ├── mobile_client/           # ✅ Mobile client (Flutter) — portefeuille, paiements
+│   └── desktop_operator/        # ✅ Desktop opérateur (Flutter) — caisse, clôture, mode papier
 ├── packages/                    # Packages partagés (@repo/*)
 │   ├── config/                  # ✅ Base TypeScript stricte (@repo/config)
-│   ├── database/                # ✅ Migrations SQL (~70 tables), seeds, runners
-│   ├── api-contracts/           # ✅ Spec OpenAPI sync + mock serveur
+│   ├── database/                # ✅ Migrations SQL, seeds, runners
+│   ├── api-contracts/           # ✅ Spec OpenAPI du protocole de sync + mock serveur
+│   ├── offline_sync/            # ✅ Socle hors-ligne partagé (Dart pur) — file, conflits, reçus
 │   ├── logger/                  # 🚧 Logger structuré
 │   ├── types/                   # 🚧 Types TypeScript partagés
 │   └── ...                      # 🚧 utils, result, constants, ui…
@@ -126,6 +136,7 @@ Structure livrée (Phase 4 — ✅) :
 > `pubspec.lock` (convention Dart), les apps committent le leur.
 
 ### 3.4 Design system web (`apps/web`) — ✅ sprint 2 (SP2-T2) + refonte « CloudBoard » (plan-amelioration.md)
+
 - **Stack** : Next.js 16 (App Router, Tailwind v4, build webpack), React 19,
   Storybook 10 (Vite 7 — voir §2 pour le pourquoi du pin).
 - **Tokens** (`src/styles/tokens.css`) : accent violet (`#8B5CF6 → #A855F7`) par
